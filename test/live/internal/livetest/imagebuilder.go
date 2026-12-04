@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 
+	"codefloe.com/itiquette/forge-lab-contract/labcontract"
 	"gopkg.in/yaml.v3"
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
@@ -211,21 +212,21 @@ func ChooseGitLabSnapshotBuilder(tb interface {
 	return ImageBuilderChoice{Builder: builder, RunnerLabels: []string{tag}, kanikoArchive: archive}
 }
 
-// ContainerRunnerLabel is the label of the contract's runner that permits
+// ContainerRunnerRoute identifies the contract's runner that permits
 // user namespaces, for a scenario that runs a container itself with Podman,
 // such as a service's readiness, whichever builder the run selects builds
 // the image: running one needs the namespaces as rootless Buildah does. A
 // lab that names no such runner reports the scenario not covered, with why
 // the scenario runs a container.
-func ContainerRunnerLabel(tb TB, target Target, why string) string {
+func ContainerRunnerRoute(tb TB, target Target, why string) (string, labcontract.JobProfile) {
 	tb.Helper()
 
-	label := PrivilegedRunnerLabel(tb, target)
+	label, profile := PrivilegedRunnerRoute(tb, target)
 	if label == "" {
 		NotCoveredf(tb, "%s, which needs the contract's privileged runner pool, whose runners permit user namespaces, whichever builder builds the image", why)
 	}
 
-	return label
+	return label, profile
 }
 
 // JobImage is the builder's job image for the image builds of a layer served

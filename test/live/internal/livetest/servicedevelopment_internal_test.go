@@ -125,6 +125,8 @@ func TestServiceDevelopment_PreservesSource(t *testing.T) {
 			var shellJobs struct {
 				Jobs map[string]struct {
 					Uses    string            `yaml:"uses"`
+					RunsOn  string            `yaml:"runs-on"`
+					Image   string            `yaml:"container"`
 					With    map[string]string `yaml:"with"`
 					Secrets map[string]string `yaml:"secrets"`
 					Steps   []struct {
@@ -143,6 +145,18 @@ func TestServiceDevelopment_PreservesSource(t *testing.T) {
 			// contains no signatures or attestations.
 			if len(shellJobs.Jobs) != 2 || !strings.Contains(shellJobs.Jobs["snapshot"].Uses, "/snapshot-images.yml@") || len(shellJobs.Jobs["readiness"].Steps) == 0 {
 				t.Fatal("the service development workflow has the snapshot and readiness roles alone")
+			}
+
+			if build := shellJobs.Jobs["snapshot"].With["build-runs-on-linux-amd64"]; build != "${{ vars.CI_RUNNER_LABEL_CONTAINER }}" {
+				t.Fatalf("snapshot must use the image build pool, got %q", build)
+			}
+
+			if readiness := shellJobs.Jobs["readiness"].RunsOn; readiness != "${{ fromJSON(vars.CI_RUNNER_LABEL_READINESS) }}" {
+				t.Fatalf("Podman readiness must use its own pool binding, got %q", readiness)
+			}
+
+			if image := shellJobs.Jobs["readiness"].Image; image != "${{ vars.CI_READINESS_JOB_IMAGE }}" {
+				t.Fatalf("Podman readiness must use its own job image binding, got %q", image)
 			}
 
 			// Which image builds a producer is the repository's variable, as

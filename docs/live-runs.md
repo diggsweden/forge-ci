@@ -1337,9 +1337,13 @@ administrator inputs: `FORGE_CI_LIVE_ADMIN_<CHECK>=true` enforces that check
 on every case, unset enforces none, and the run header records them. The
 builder is each case's own. The GitLab table has every demo once a builder;
 the Forgejo table has `hello-maven-service` with both and the others with
-Buildah. On Forgejo both builders' image builds, and the service's
-readiness, run on the contract's container/readiness runner
-(`CI_RUNNER_LABEL_CONTAINER`); on GitLab kaniko builds on the ordinary runner.
+Buildah. On Forgejo, snapshot and release image builds use the contract's
+builder route (`CI_RUNNER_LABEL_CONTAINER`): Kaniko on `kaniko-userns` and
+Buildah on `nested-container` when the ordinary pool is profiled. Podman
+readiness uses the nested-capable route (`CI_RUNNER_LABEL_READINESS`), even
+when Kaniko built the image. On `nested-container`, readiness uses the
+prepared Buildah job image, which supplies Podman and rootless UID mappings
+without installing packages during the job.
 
 On Forgejo the phases, each ending the
 lifecycle when it fails, with their acceptance owners unchanged:

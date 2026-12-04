@@ -31,14 +31,22 @@ jobs:
       SNAPSHOT_REGISTRY_PASSWORD: ${{ secrets.DEVELOPMENT_REGISTRY_TOKEN }}
   readiness:
     needs: snapshot
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL_CONTAINER) }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL_READINESS) }}
+    container: ${{ vars.CI_READINESS_JOB_IMAGE }}
     steps:
       - uses: @ACTIONS@setup-forge-ci@@PIN@
       - uses: @ACTIONS@checkout-consumer@@PIN@
         with:
           ref: ${{ needs.snapshot.outputs.source-sha }}
       - name: Prepare isolated runtime tools
-        run: forge-ci container setup-image-builder --image-builder buildah --extra-packages "podman jq nftables" --print-store=false --summary=false
+        env:
+          READINESS_JOB_IMAGE: ${{ vars.CI_READINESS_JOB_IMAGE }}
+        run: |
+          if [ -n "$READINESS_JOB_IMAGE" ]; then
+            forge-ci container setup-image-builder --image-builder buildah --install-packages=false --print-store=false --summary=false
+          else
+            forge-ci container setup-image-builder --image-builder buildah --extra-packages "podman jq nftables" --print-store=false --summary=false
+          fi
       - name: Pull the immutable published digest
         env:
           IMAGES_JSON: ${{ needs.snapshot.outputs.container-images-json }}

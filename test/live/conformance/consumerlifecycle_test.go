@@ -14,6 +14,9 @@ import (
 	"strings"
 	"testing"
 
+	"codefloe.com/itiquette/forge-lab-contract/labcontract"
+
+	"github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
 	"github.com/diggsweden/forge-ci/test/live/internal/livetest"
 )
@@ -91,7 +94,41 @@ func runForgejoConsumerLifecycle(t *testing.T, root string, private bool) {
 
 	// The service's readiness runs the published image with Podman, on the
 	// contract's runner that permits it, whichever builder builds the image.
-	containerLabel := livetest.ContainerRunnerLabel(t, target, "service readiness runs the published image with Podman")
+	readinessLabel, readinessProfile := livetest.ContainerRunnerRoute(t, target, "service readiness runs the published image with Podman")
+
+	var readinessArchive string
+	if readinessProfile == labcontract.JobProfileNestedContainer {
+		readinessArchive = os.Getenv(livetest.BuildahJobImageArchiveEnv)
+		if readinessArchive == "" {
+			livetest.NotCoveredf(t, "nested-container readiness needs %s with Podman and rootless UID mappings", livetest.BuildahJobImageArchiveEnv)
+		}
+
+		livetest.CheckJobImageArchive(t, readinessArchive, false)
+	}
+
+	pools := livetest.TrialCellPools(t, target, settings, builder)
+	builderImage := settings.Variables["CI_IMAGE_BUILDER_JOB_IMAGE"]
+
+	if builderImage != "" && !container.ValidDigestReference(builderImage) {
+		t.Fatal("CI_IMAGE_BUILDER_JOB_IMAGE must be a complete digest-pinned image reference")
+	}
+
+	var builderArchive string
+
+	kaniko := builder == livetest.ImageBuilderKaniko
+	if builderImage == "" && (kaniko || pools.HasBuilds && pools.Builds.JobProfile == labcontract.JobProfileNestedContainer) {
+		archiveEnv := livetest.BuildahJobImageArchiveEnv
+		if kaniko {
+			archiveEnv = livetest.KanikoJobImageArchiveEnv
+		}
+
+		builderArchive = os.Getenv(archiveEnv)
+		if builderArchive == "" {
+			livetest.NotCoveredf(t, "%s needs %s or a digest-pinned CI_IMAGE_BUILDER_JOB_IMAGE", builder, archiveEnv)
+		}
+
+		livetest.CheckJobImageArchive(t, builderArchive, kaniko)
+	}
 
 	// The development phase snapshots the consumer's one container from the
 	// declaration its release builds its images from; the snapshot builds
@@ -142,6 +179,10 @@ func runForgejoConsumerLifecycle(t *testing.T, root string, private bool) {
 		t.Fatal(err)
 	}
 
+	if err := pools.ValidateWorkflows(workflows); err != nil {
+		t.Fatal(err)
+	}
+
 	livetest.Admitted(t)
 
 	keys := trialReleaseKeys(t, target, &facts)
@@ -150,7 +191,7 @@ func runForgejoConsumerLifecycle(t *testing.T, root string, private bool) {
 	// The layer is the consumer trial's, as for its other events: a kaniko
 	// job image is labelled for that repository, and a run admits it for no
 	// other (livetest.ConsumerTrialLayer).
-	scenario := layerScenario{target: target, label: livetest.RunnerLabel(t, target)}
+	scenario := layerScenario{target: target, label: pools.Label()}
 	if demo != "" {
 		scenario.layer, scenario.repo = newConsumerRepos(t, target, consumer, name, private)
 	} else {
@@ -190,12 +231,32 @@ func runForgejoConsumerLifecycle(t *testing.T, root string, private bool) {
 	// values must agree with it, then come the caller's. The commit the
 	// release requests is not known before the merge; until then it is the base.
 	runtime, err := livetest.MergeConsumerVariables(plan.Variables, map[string]string{
-		layerRunnerVariable: runnerLabelsJSON(t, scenario.label), containerRunnerVariable: runnerLabelsJSON(t, containerLabel),
-		"FORGE_CI_REPOSITORY": scenario.layer.Repository, layerRegistryUserVariable: registryUser(target, external),
+		layerRunnerVariable: runnerLabelsJSON(t, scenario.label), containerRunnerVariable: runnerLabelsJSON(t, cmp.Or(pools.BuildLabel(), scenario.label)),
+		"CI_RUNNER_LABEL_READINESS": runnerLabelsJSON(t, readinessLabel),
+		"FORGE_CI_REPOSITORY":       scenario.layer.Repository, layerRegistryUserVariable: registryUser(target, external),
 		"SERVICE_IMAGE_REPOSITORY": image, "DEVELOPMENT_REGISTRY_USERNAME": target.CredentialUsername,
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	if readinessArchive != "" {
+		readinessRepo := livetest.ScratchRepo("readiness-job-image")
+		livetest.SweepPackagesAfter(t, target, readinessRepo)
+		runtime["CI_READINESS_JOB_IMAGE"] = livetest.PushJobImage(t, target, readinessRepo, readinessArchive)
+	}
+
+	if builderArchive != "" && builderArchive == readinessArchive {
+		runtime["CI_IMAGE_BUILDER_JOB_IMAGE"] = runtime["CI_READINESS_JOB_IMAGE"]
+	} else if builderArchive != "" {
+		builderRepo := livetest.ScratchRepo(builder + "-job-image")
+		livetest.SweepPackagesAfter(t, target, builderRepo)
+
+		if kaniko {
+			runtime["CI_IMAGE_BUILDER_JOB_IMAGE"] = livetest.PushKanikoJobImage(t, target, builderRepo, builderArchive, scenario.layer)
+		} else {
+			runtime["CI_IMAGE_BUILDER_JOB_IMAGE"] = livetest.PushJobImage(t, target, builderRepo, builderArchive)
+		}
 	}
 
 	maps.Copy(runtime, livetest.ServiceSnapshotJobImageVariables(livetest.Context(t), t, consumer, settings.Variables))

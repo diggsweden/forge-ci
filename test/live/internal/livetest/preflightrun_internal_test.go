@@ -29,8 +29,8 @@ func TestPreflightRun_ReadsRunnerLabelsAndReleaseSSHRoute(t *testing.T) {
 			t.Errorf("ordinary label = %q", got)
 		}
 
-		if got := ContainerRunnerLabel(t, target, "snapshot builds with Buildah"); got != "nested-container" {
-			t.Errorf("container label = %q", got)
+		if label, profile := ContainerRunnerRoute(t, target, "service readiness"); label != "nested-container" || profile != labcontract.JobProfileNestedContainer {
+			t.Errorf("container route = %q, %q", label, profile)
 		}
 
 		target.endpoint.Runners[1].Tags = []string{"site-builder"}

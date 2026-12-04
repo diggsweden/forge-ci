@@ -56,6 +56,9 @@ RUN set -eux; \
     jq \
     libcap2-bin \
     netavark \
+    nftables \
+    passt \
+    podman \
     uidmap; \
   rm -rf /var/lib/apt/lists/*; \
   printf '[storage]\ndriver = "vfs"\nrunroot = "/run/containers/storage"\ngraphroot = "/var/lib/containers/storage"\n' \
