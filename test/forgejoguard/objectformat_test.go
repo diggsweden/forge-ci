@@ -26,7 +26,7 @@ func TestBootstrapCheckouts_StateTheObjectFormatOfTheirPin(t *testing.T) {
 	root := reporoot.Path(t)
 	sha1Only := map[string]bool{".forgejo/workflows/self-pullrequest.yml": true}
 
-	for _, dir := range []string{".forgejo/workflows", "examples/forgejo"} {
+	for _, dir := range []string{".forgejo/workflows", "examples/forgejo", "templates"} {
 		entries, err := os.ReadDir(filepath.Join(root, dir))
 		if err != nil {
 			t.Fatal(err)

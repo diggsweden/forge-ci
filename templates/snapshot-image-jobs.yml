@@ -85,7 +85,11 @@ spec:
         # Node reads none of those; npm needs it for the forge's registry.
         export NODE_EXTRA_CA_CERTS=${ca_bundle}
       fi
-      git init --quiet "${SNAPSHOT_HELPERS}"
+      # A 64-hex pin is a SHA-256 commit, which fetches only into a SHA-256
+      # repository.
+      object_format=sha1
+      if [ "${#SNAPSHOT_ENGINE_SHA}" -eq 64 ]; then object_format=sha256; fi
+      git init --quiet --object-format="${object_format}" "${SNAPSHOT_HELPERS}"
       git -C "${SNAPSHOT_HELPERS}" remote add origin "${FORGE_CI_REPOSITORY_URL}"
       # A forge that could not be reached is asked three times, and the job
       # then ends as unavailable, exit 69. Any other refusal of the fetch
