@@ -69,9 +69,15 @@ func TestParseTrialSettings_Image(t *testing.T) {
 		}
 	}
 
+	two := []string{"ghcr.io/example-org/hello-cli", "ghcr.io/example-org/hello-api"}
+	if settings, err := ParseTrialSettings(TrialRelease, []string{"image=" + two[0], "image=" + two[1]}); err != nil || !slices.Equal(settings.Images, two) {
+		t.Errorf("two images, each in a setting of its own: %+v, %v", settings.Images, err)
+	}
+
 	for _, words := range [][]string{
 		{"image=ghcr.io/example-org/hello-cli@sha256:abc"},
 		{"image=ghcr.io/example-org/hello-cli", "image=ghcr.io/example-org/hello-cli"},
+		{"image=ghcr.io/example-org/hello-cli,ghcr.io/example-org/hello-api"},
 		{"image=hello-cli"},
 	} {
 		if _, err := ParseTrialSettings(TrialRelease, words); err == nil {
