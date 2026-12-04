@@ -104,6 +104,7 @@ func TestPin_DiscoversGitLabPins(t *testing.T) {
 		"  project: team/forge-ci\n  file: /templates/check.yml\n  ref: '" + oldPin + "'\n",
 	} {
 		dir, files := writeFiles(t, map[string]string{".gitlab-ci.yml": "include:\n" + include})
+
 		result, err := appconsumer.Pin(t.Context(), appconsumer.PinInput{
 			Checkout: fakeCheckout{tags: []string{"v0.2.0"}, origin: origin}, Ref: "v0.2.0", Dir: dir, Files: files,
 		})

@@ -250,6 +250,7 @@ func TestBaseLifecycleCoordinatesAdmitStageFlavorsAndBothBuilders(t *testing.T) 
 // caller capturing builder-identity in this image must build in the same image.
 func TestBaseLifecyclePreservesNativeBuilderExecutionImage(t *testing.T) {
 	t.Parallel()
+
 	for _, file := range []string{baseLifecycleWorkflow, ".forgejo/workflows/base-images.yml", ".forgejo/workflows/release-images.yml"} {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()

@@ -304,7 +304,9 @@ func installGitLabResultsCommentToken(t *testing.T, ctx context.Context, client 
 	}
 
 	const scope = "pr/comment"
+
 	stored := false
+
 	if livetest.DemoName() != "" {
 		t.Cleanup(func() {
 			cleanup, stop := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
@@ -314,6 +316,7 @@ func installGitLabResultsCommentToken(t *testing.T, ctx context.Context, client 
 			if revokeErr != nil && (response == nil || response.StatusCode != http.StatusNotFound) {
 				t.Errorf("could not revoke GitLab results-comment token %d", token.ID)
 			}
+
 			if stored {
 				response, removeErr := client.ProjectVariables.RemoveVariable(project, gitlabResultsCommentVariable,
 					&gitlabapi.RemoveProjectVariableOptions{Filter: &gitlabapi.VariableFilter{EnvironmentScope: scope}}, gitlabapi.WithContext(cleanup))
@@ -330,6 +333,7 @@ func installGitLabResultsCommentToken(t *testing.T, ctx context.Context, client 
 	}, gitlabapi.WithContext(ctx)); err != nil {
 		t.Fatal("could not store the GitLab results-comment token")
 	}
+
 	stored = true
 
 	return token.Token

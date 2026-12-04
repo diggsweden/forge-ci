@@ -228,9 +228,11 @@ func (p PrepareLive) facts(ctx context.Context, getenv func(string) string, stde
 	if err != nil {
 		return preparedFacts{}, err
 	}
+
 	if facts.account, err = labAccountOf(endpoint); err != nil {
 		return preparedFacts{}, err
 	}
+
 	if facts.road, err = endpointRoad(endpoint); err != nil {
 		return preparedFacts{}, err
 	}

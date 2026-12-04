@@ -1485,6 +1485,7 @@ func validateGitLabReleaseRunnerRouting(jobs []*gitlabapi.Job, expected map[stri
 		if job == nil {
 			return errors.New("release routing job listing contains a null entry")
 		}
+
 		if want, routed := expected[job.Name]; routed {
 			if seen[job.Name] {
 				return fmt.Errorf("release routing lists duplicate planned job %q", job.Name)
@@ -1493,6 +1494,7 @@ func validateGitLabReleaseRunnerRouting(jobs []*gitlabapi.Job, expected map[stri
 			if !slices.Equal(job.TagList, want.tags) || job.Runner.ID == 0 || job.Status != "success" {
 				return fmt.Errorf("job %q did not succeed with the requested tags %v", job.Name, want.tags)
 			}
+
 			if want.runnerID != 0 && job.Runner.ID != want.runnerID {
 				return fmt.Errorf("job %q ran on runner %d, want GitLab registration %d", job.Name, job.Runner.ID, want.runnerID)
 			}

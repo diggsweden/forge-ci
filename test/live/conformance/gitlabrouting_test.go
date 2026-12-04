@@ -25,24 +25,28 @@ import (
 
 func TestGitLabDemoCommentCredentialCleanup(t *testing.T) {
 	t.Setenv("FORGE_CI_LIVE_DEMO", "fixture")
+
 	requests := make(chan string, 8)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, r *http.Request) {
 		requests <- r.Method + " " + r.URL.Path
-		w.Header().Set("Content-Type", "application/json")
+
+		response.Header().Set("Content-Type", "application/json")
+
 		switch r.Method + " " + r.URL.Path {
 		case "POST /api/v4/projects/42/access_tokens":
-			_, _ = io.WriteString(w, `{"id":7,"token":"fixture-comment-token"}`)
+			_, _ = io.WriteString(response, `{"id":7,"token":"fixture-comment-token"}`)
 		case "POST /api/v4/projects/42/variables":
-			_, _ = io.WriteString(w, `{"key":"PR_COMMENT_TOKEN"}`)
+			_, _ = io.WriteString(response, `{"key":"PR_COMMENT_TOKEN"}`)
 		case "DELETE /api/v4/projects/42/access_tokens/7":
-			w.WriteHeader(http.StatusNoContent)
+			response.WriteHeader(http.StatusNoContent)
 		case "DELETE /api/v4/projects/42/variables/PR_COMMENT_TOKEN":
 			if scope := r.URL.Query().Get("filter[environment_scope]"); scope != "pr/comment" {
 				t.Errorf("unexpected variable deletion scope: %q", scope)
 			}
-			w.WriteHeader(http.StatusNoContent)
+
+			response.WriteHeader(http.StatusNoContent)
 		default:
-			http.Error(w, "unexpected request", http.StatusBadRequest)
+			http.Error(response, "unexpected request", http.StatusBadRequest)
 		}
 	}))
 	t.Cleanup(server.Close)
@@ -52,10 +56,12 @@ func TestGitLabDemoCommentCredentialCleanup(t *testing.T) {
 		require.Equal(t, "fixture-comment-token", installGitLabResultsCommentToken(t, t.Context(), client, "42"))
 	})
 	close(requests)
+
 	var got []string
 	for request := range requests {
 		got = append(got, request)
 	}
+
 	require.Equal(t, []string{
 		"POST /api/v4/projects/42/access_tokens",
 		"POST /api/v4/projects/42/variables",
@@ -264,10 +270,12 @@ func TestGitLabReleaseRunnerRoutingRequiresExactKanikoRegistration(t *testing.T)
 	t.Parallel()
 
 	const registration = "lab-gitlab-runner-kaniko-userns"
+
 	listed := []*gitlabapi.Runner{{ID: 11, Description: registration}, {ID: 12, Description: "other-runner"}}
 	id, err := uniqueGitLabKanikoRegistration(listed)
 	require.NoError(t, err)
 	require.EqualValues(t, 11, id)
+
 	_, err = uniqueGitLabKanikoRegistration(append(listed, &gitlabapi.Runner{ID: 13, Description: registration}))
 	require.Error(t, err)
 	_, err = uniqueGitLabKanikoRegistration(listed[1:])
@@ -276,17 +284,23 @@ func TestGitLabReleaseRunnerRoutingRequiresExactKanikoRegistration(t *testing.T)
 	expected := map[string]gitLabReleaseRunnerRole{
 		"Images: build (amd64)": {tags: []string{"kaniko-userns"}, role: runners.Build, runnerID: id},
 	}
+
 	jobs := gitLabRoutingJobs(expected)
 	for _, job := range jobs {
 		if job.Name == "Images: build (amd64)" {
 			job.Runner.ID = id
+
 			require.NoError(t, validateGitLabReleaseRunnerRouting(jobs, expected))
 			require.ErrorContains(t, validateGitLabReleaseRunnerRouting(append(jobs, nil), expected), "null entry")
+
 			job.Runner.ID = 12
+
 			require.ErrorContains(t, validateGitLabReleaseRunnerRouting(jobs, expected), "want GitLab registration 11")
+
 			return
 		}
 	}
+
 	t.Fatal("routing fixture omitted the Kaniko build")
 }
 

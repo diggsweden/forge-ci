@@ -71,6 +71,7 @@ func endpointsRoad[K comparable](endpoints map[K]labcontract.Endpoint) (string, 
 		if err != nil {
 			return "", err
 		}
+
 		if road != "" && road != on {
 			return "", fmt.Errorf("the run's endpoints are on both Forge Lab roads; run each road's endpoints in a run of its own: %w", errs.ErrValidation)
 		}

@@ -460,7 +460,7 @@ func TestReleaseGate_PreservesTheStrictIntegrationTier(t *testing.T) {
 	}
 
 	release := load("self-release.yml")
-	// The internal evidence job still has a temporary waiver on tag pushes.
+	// The evidence and black-box jobs have temporary waivers on tag pushes.
 	var triggers map[string]yaml.Node
 	require.NoError(t, release.On.Decode(&triggers))
 	require.Len(t, triggers, 1)
@@ -477,7 +477,7 @@ func TestReleaseGate_PreservesTheStrictIntegrationTier(t *testing.T) {
 	require.Equal(t, "${{ github.event_name != 'push' }}", release.Jobs["evidence"].If)
 	require.NotContains(t, jobNeeds(release.Jobs["release"]), "evidence")
 	require.NotContains(t, jobNeeds(release.Jobs["wait-for-images"]), "evidence")
-	require.Equal(t, "${{ false }}", release.Jobs["blackbox"].If)
+	require.Equal(t, "${{ github.event_name != 'push' }}", release.Jobs["blackbox"].If)
 	require.NotContains(t, jobNeeds(release.Jobs["release"]), "blackbox")
 	require.NotContains(t, jobNeeds(release.Jobs["wait-for-images"]), "blackbox")
 

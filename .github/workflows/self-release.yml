@@ -72,9 +72,9 @@ jobs:
           } >>"$GITHUB_OUTPUT"
 
   blackbox:
-    # Temporarily disabled for releases. To restore the gate, remove this
-    # condition and add blackbox back to both downstream needs lists.
-    if: ${{ false }}
+    # Temporarily waived on release tag pushes, this workflow's only trigger.
+    # To restore the gate, remove this condition and add blackbox back to both downstream needs lists.
+    if: ${{ github.event_name != 'push' }}
     name: Strict external black-box gate
     runs-on: ubuntu-26.04
     timeout-minutes: 60

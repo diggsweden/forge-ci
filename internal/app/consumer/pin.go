@@ -223,21 +223,7 @@ func rewritePins(dir string, files []string, from, to, tag string) ([]string, er
 		}
 
 		text := pinComment.ReplaceAllStringFunc(string(body), func(m string) string {
-			end := strings.IndexAny(m, "\"' \t\r")
-			if end < 0 {
-				end = len(m)
-			}
-
-			if m[:end] != "@"+from {
-				return m
-			}
-
-			quote := ""
-			if end < len(m) && (m[end] == '"' || m[end] == '\'') {
-				quote = m[end : end+1]
-			}
-
-			return "@" + to + quote + comment + m[len(strings.TrimSuffix(m, "\r")):]
+			return rewritePinComment(m, from, to, comment)
 		})
 
 		text = strings.ReplaceAll(text, from, to)
@@ -253,6 +239,24 @@ func rewritePins(dir string, files []string, from, to, tag string) ([]string, er
 	}
 
 	return changed, nil
+}
+
+func rewritePinComment(match, from, to, comment string) string {
+	end := strings.IndexAny(match, "\"' \t\r")
+	if end < 0 {
+		end = len(match)
+	}
+
+	if match[:end] != "@"+from {
+		return match
+	}
+
+	quote := ""
+	if end < len(match) && (match[end] == '"' || match[end] == '\'') {
+		quote = match[end : end+1]
+	}
+
+	return "@" + to + quote + comment + match[len(strings.TrimSuffix(match, "\r")):]
 }
 
 // partialRewrite is a failure at file rel after the files in changed were

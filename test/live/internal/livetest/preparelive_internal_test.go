@@ -184,26 +184,33 @@ func TestPrepareLive_RefusesLowDiskBeforeBuildOrReset(t *testing.T) {
 	mock := preparedTools(t)
 	repo := preparedRepo(t, "0")
 	dir := t.TempDir()
+
 	marker := filepath.Join(dir, "prepared.env")
 	if err := os.WriteFile(marker, []byte("previous\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	prepare, err := ParsePrepareLive(repo, []string{forgeLabCheckout(t), dir, "forgejo"})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	facts := preparedLimits(t)
 	facts.road = "k3s"
+
 	err = prepare.prepare(t.Context(), facts, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "live image preparation") || !strings.Contains(err.Error(), "16 GiB free") || strings.Contains(err.Error(), "smaller set") {
 		t.Fatalf("got %v, want the preparation headroom refusal", err)
 	}
+
 	if body, err := os.ReadFile(marker); err != nil || string(body) != "previous\n" {
 		t.Fatalf("previous prepare changed: %q, %v", body, err)
 	}
+
 	if _, err := os.Stat(filepath.Join(repo, "scripts/ci/engine-binary.sh.receipt")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("engine check started or its receipt could not be inspected: %v", err)
 	}
+
 	if names := mock.AllNames(); !slices.Equal(names, []string{"forge-labctl"}) {
 		t.Fatalf("a refused prepare invoked %q", names)
 	}
@@ -352,21 +359,26 @@ func TestPrepareLive_CleansIncompleteImageArchives(t *testing.T) {
 	t.Setenv("FAIL_AFTER_EXPORT", "1")
 	preparedTools(t)
 	repo, dir := preparedRepo(t, "0"), t.TempDir()
+
 	prepare, err := ParsePrepareLive(repo, []string{forgeLabCheckout(t), dir, "forgejo"})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	facts := preparedLimits(t)
 	facts.env = append(facts.env, "FAIL_AFTER_EXPORT=1")
+
 	var exit *exec.ExitError
 	if err := prepare.prepare(t.Context(), facts, &bytes.Buffer{}); !errors.As(err, &exit) || exit.ExitCode() != 17 {
 		t.Fatalf("got %v, want the archive export's status", err)
 	}
+
 	for _, name := range []string{"images", "prepared.env"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("incomplete %s was retained: %v", name, err)
 		}
 	}
+
 	if _, err := os.Stat(filepath.Join(dir, "demos", "alpha", "demo")); err != nil {
 		t.Fatalf("demo evidence was not retained: %v", err)
 	}

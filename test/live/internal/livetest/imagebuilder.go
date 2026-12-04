@@ -172,9 +172,11 @@ func ChooseImageBuilder(tb TB, target Target) ImageBuilderChoice {
 		if err != nil {
 			tb.Fatalf("livetest: %v", err)
 		}
+
 		if gap != "" {
 			NotCoveredf(tb, "%s", gap)
 		}
+
 		return ImageBuilderChoice{Builder: ImageBuilderKaniko, RunnerLabels: []string{pool.BuildLabel()}, kanikoArchive: archive}
 	}
 
