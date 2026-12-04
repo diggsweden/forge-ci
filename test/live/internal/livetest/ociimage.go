@@ -184,6 +184,31 @@ func CheckJobImageArchive(tb TB, archive string, kaniko bool) {
 	}
 }
 
+// CheckForgejoReadinessArchive admits the native rootless Podman job image
+// before any consumer resources are created. Older Buildah-only archives have
+// the same title but do not declare Podman support.
+func CheckForgejoReadinessArchive(tb TB, archive string) {
+	tb.Helper()
+
+	config, err := readJobImage(tb, archive).ConfigFile()
+	if err != nil {
+		tb.Fatalf("livetest: read the readiness job image configuration: %v", err)
+	}
+
+	if err := validateForgejoReadinessImage(config); err != nil {
+		tb.Fatalf("livetest: readiness archive %q: %v", archive, err)
+	}
+}
+
+func validateForgejoReadinessImage(config *v1.ConfigFile) error {
+	if config.OS != "linux" || config.Architecture != "amd64" || config.Config.User != "1000:0" ||
+		config.Config.Labels["org.diggsweden.forge-ci.rootless-podman"] != variableTrue {
+		return fmt.Errorf("rebuild the linux/amd64 containers/buildah-job image with rootless Podman support and USER 1000:0: %w", errs.ErrValidation)
+	}
+
+	return nil
+}
+
 func kanikoJobImage(tb TB, archive string, layer Layer) v1.Image {
 	tb.Helper()
 

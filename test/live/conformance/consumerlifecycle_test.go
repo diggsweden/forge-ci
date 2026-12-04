@@ -103,7 +103,7 @@ func runForgejoConsumerLifecycle(t *testing.T, root string, private bool) {
 			livetest.NotCoveredf(t, "nested-container readiness needs %s with Podman and rootless UID mappings", livetest.BuildahJobImageArchiveEnv)
 		}
 
-		livetest.CheckJobImageArchive(t, readinessArchive, false)
+		livetest.CheckForgejoReadinessArchive(t, readinessArchive)
 	}
 
 	pools := livetest.TrialCellPools(t, target, settings, builder)
@@ -127,7 +127,9 @@ func runForgejoConsumerLifecycle(t *testing.T, root string, private bool) {
 			livetest.NotCoveredf(t, "%s needs %s or a digest-pinned CI_IMAGE_BUILDER_JOB_IMAGE", builder, archiveEnv)
 		}
 
-		livetest.CheckJobImageArchive(t, builderArchive, kaniko)
+		if builderArchive != readinessArchive {
+			livetest.CheckJobImageArchive(t, builderArchive, kaniko)
+		}
 	}
 
 	// The development phase snapshots the consumer's one container from the

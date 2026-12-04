@@ -83,6 +83,7 @@ jobs:
           SOURCE_SHA: ${{ needs.snapshot.outputs.source-sha }}
           IMAGES_JSON: ${{ needs.snapshot.outputs.container-images-json }}
           READINESS_URL: @URL@
+          READINESS_JOB_IMAGE: ${{ vars.CI_READINESS_JOB_IMAGE }}
         run: |
           set -euo pipefail
           command -v curl
@@ -93,14 +94,25 @@ jobs:
           trap cleanup EXIT
           port_path=${READINESS_URL#http://127.0.0.1:}
           port=${port_path%%/*}
-          cid=$(podman run -d --pull=never -p "127.0.0.1::$port" --env-file trial-runtime/runtime.env -v "$PWD/trial-runtime:/trial:ro" "$ref")
-          binding=$(podman port "$cid" "$port/tcp")
-          [[ "$binding" =~ ^127\.0\.0\.1:[0-9]+$ ]]
-          probe_url="http://$binding/${port_path#*/}"
+          probe=(curl)
+          if [ -n "$READINESS_JOB_IMAGE" ]; then
+            # The nested job pod has no TUN device. Probe from the service's
+            # isolated loopback without forwarding ports or sharing pod networking.
+            cid=$(podman run -d --pull=never --network=none --env-file trial-runtime/runtime.env -v "$PWD/trial-runtime:/trial:ro" "$ref")
+            pid=$(podman inspect --format '{{.State.Pid}}' "$cid")
+            [[ "$pid" =~ ^[1-9][0-9]*$ ]]
+            probe=(podman unshare nsenter --target "$pid" --net -- curl)
+            probe_url=$READINESS_URL
+          else
+            cid=$(podman run -d --pull=never -p "127.0.0.1::$port" --env-file trial-runtime/runtime.env -v "$PWD/trial-runtime:/trial:ro" "$ref")
+            binding=$(podman port "$cid" "$port/tcp")
+            [[ "$binding" =~ ^127\.0\.0\.1:[0-9]+$ ]]
+            probe_url="http://$binding/${port_path#*/}"
+          fi
           ready=false
           for attempt in $(seq 1 60); do
             test "$(podman inspect --format '{{.State.Running}}' "$cid")" = true || break
-            code=$(curl --noproxy '*' --silent --show-error --max-time 2 --max-filesize 65536 --output service-evidence/readiness-body.txt --write-out '%{http_code}' "$probe_url") || code=000
+            code=$("${probe[@]}" --noproxy '*' --silent --show-error --max-time 2 --max-filesize 65536 --output service-evidence/readiness-body.txt --write-out '%{http_code}' "$probe_url") || code=000
             if [ "$code" = 200 ]; then ready=true; break; fi
             sleep 2
           done

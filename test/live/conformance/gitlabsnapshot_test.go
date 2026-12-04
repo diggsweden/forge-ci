@@ -239,14 +239,7 @@ func runGitLabSnapshotVisibility(t *testing.T, target livetest.Target, row gitla
 	livetest.RetainGitLabJobLogsAfter(t, target, repo, map[string]string{"SNAPSHOT_REGISTRY_PASSWORD": target.Token})
 
 	if !files {
-		// Only the publisher needs disk for the OCI layout, scanner DB and
-		// evidence. Stay within the lab's bounded Kubernetes runner overrides.
-		createGitLabProtectedVariables(t, client, project, []gitlabProjectVariable{
-			{"KUBERNETES_EPHEMERAL_STORAGE_REQUEST", "2Gi", "snapshot/registry"},
-			{"KUBERNETES_EPHEMERAL_STORAGE_LIMIT", "8Gi", "snapshot/registry"},
-			{"SNAPSHOT_REGISTRY_USER", target.CredentialUsername, "snapshot/registry"},
-			{"SNAPSHOT_REGISTRY_PASSWORD", target.Token, "snapshot/registry"},
-		})
+		createGitLabProtectedVariables(t, client, project, gitLabSnapshotPublisherVariables(target))
 	}
 
 	registry, err := livetest.RegistryHost(target)
@@ -357,6 +350,35 @@ func runGitLabSnapshotVisibility(t *testing.T, target livetest.Target, row gitla
 // (livetest.SnapshotFilesFindings); a file the job kept outside that
 // directory stays under its whole path, where no receipt lists it. It returns
 // the names of the jobs it read, in plan order.
+// The publisher needs space for the OCI layout, scanner DB and evidence.
+// Keep its credentials and storage overrides scoped to the same environment.
+func gitLabSnapshotPublisherVariables(target livetest.Target) []gitlabProjectVariable {
+	const scope = "snapshot/registry"
+
+	return []gitlabProjectVariable{
+		{"KUBERNETES_EPHEMERAL_STORAGE_REQUEST", "2Gi", scope},
+		{"KUBERNETES_EPHEMERAL_STORAGE_LIMIT", "8Gi", scope},
+		{"SNAPSHOT_REGISTRY_USER", target.CredentialUsername, scope},
+		{"SNAPSHOT_REGISTRY_PASSWORD", target.Token, scope},
+	}
+}
+
+func TestGitLabSnapshotPublisherVariables(t *testing.T) {
+	t.Parallel()
+
+	target := livetest.Target{CredentialUsername: "fixture-user", Token: "fixture-token"}
+
+	want := []gitlabProjectVariable{
+		{"KUBERNETES_EPHEMERAL_STORAGE_REQUEST", "2Gi", "snapshot/registry"},
+		{"KUBERNETES_EPHEMERAL_STORAGE_LIMIT", "8Gi", "snapshot/registry"},
+		{"SNAPSHOT_REGISTRY_USER", "fixture-user", "snapshot/registry"},
+		{"SNAPSHOT_REGISTRY_PASSWORD", "fixture-token", "snapshot/registry"},
+	}
+	if got := gitLabSnapshotPublisherVariables(target); !slices.Equal(got, want) {
+		t.Fatal("snapshot publisher variables must match the publisher-only storage and credential contract")
+	}
+}
+
 func requireGitLabSnapshotFiles(t *testing.T, ctx context.Context, client *gitlabapi.Client, target livetest.Target, repo string, consumer livetest.Consumer, child int64, head string, plan []byte) []string {
 	t.Helper()
 

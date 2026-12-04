@@ -643,6 +643,14 @@ the preparation budget.
 Then run the cases of the Go tables on it with `just test-live-prepared`, or one
 consumer from its `demos` with `just test-live-consumer`.
 
+For a retry, run `just test-live-verify-prepared` with the original preparation's
+lane and job-image arguments. Set `LAB_TARGETS_FILE` to an existing contract
+covering every lane in that receipt and the Forgejo publication registry, even
+if dispatch will select only GitLab. The verifier reads topology, not run
+authority. If using a temporary verification contract, verify before revoking
+it. Then use a fresh scoped contract for preflight and dispatch; the endpoint
+argument to `just test-live-prepared` limits which forge runs.
+
 Every image a prepare builds on the host is tagged with the full commit:
 `localhost/forge-ci-live-signer:<commit>`,
 `localhost/forge-ci-kaniko-job:<commit>`,
@@ -1343,7 +1351,11 @@ Buildah on `nested-container` when the ordinary pool is profiled. Podman
 readiness uses the nested-capable route (`CI_RUNNER_LABEL_READINESS`), even
 when Kaniko built the image. On `nested-container`, readiness uses the
 prepared Buildah job image, which supplies Podman and rootless UID mappings
-without installing packages during the job.
+without installing packages during the job. Preflight checks for native
+Linux/amd64, `USER 1000:0`, and the image's rootless-Podman label. Rebuild
+older Buildah-only archives instead of using them for readiness.
+The probe enters the service's loopback-only network namespace on that
+route; it does not depend on `/dev/net/tun` or share the job pod's network.
 
 On Forgejo the phases, each ending the
 lifecycle when it fails, with their acceptance owners unchanged:
@@ -1420,6 +1432,11 @@ variables are the documented ones, `CI_PIPELINE_SOURCE` and
 `CI_COMMIT_REF_NAME`. The GitLab `snapshot-images` component has no standalone
 trial: the lifecycle's development phase is its first conformance exercise,
 so a failure there may be the component's rather than the flow's.
+
+Like the standalone snapshot scenario, the lifecycle sets a 2 GiB ephemeral
+storage request and an 8 GiB limit for `snapshot/registry` only. This gives
+the publisher room for the OCI layout, scanner database and evidence without
+changing runner defaults or release jobs.
 
 On hosted GitHub (`TestGitHubLayer_ConsumerLifecycle`) the same five phases
 run in one disposable repository of the test organization, against the engine

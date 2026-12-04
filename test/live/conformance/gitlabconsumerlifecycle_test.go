@@ -274,11 +274,7 @@ func runGitLabConsumerLifecycleVisibility(t *testing.T, row gitlabLifecycleRow, 
 		livetest.DeleteSecretsAfter(t, target, repo, append([]string{"SNAPSHOT_REGISTRY_PASSWORD"}, gitlabReleaseSecrets...))
 	}
 
-	// The development registry credential, for the snapshot's publisher alone.
-	createGitLabProtectedVariables(t, client, project, []gitlabProjectVariable{
-		{"SNAPSHOT_REGISTRY_USER", target.CredentialUsername, "snapshot/registry"},
-		{"SNAPSHOT_REGISTRY_PASSWORD", target.Token, "snapshot/registry"},
-	})
+	createGitLabProtectedVariables(t, client, project, gitLabSnapshotPublisherVariables(target))
 
 	registry, err := livetest.RegistryHost(target)
 	if err != nil {

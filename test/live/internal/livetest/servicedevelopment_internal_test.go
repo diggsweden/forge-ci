@@ -298,6 +298,11 @@ func requireReadinessIsolatesTheCredential(t *testing.T, names []string, env map
 	if !strings.Contains(run[fixtureStep], "bash .forge-ci/service-fixture.sh") || !strings.Contains(run[startStep], "podman run -d --pull=never ") {
 		t.Fatal("the fixture and the service start moved out of their steps")
 	}
+
+	if !strings.Contains(run[startStep], "--network=none") || !strings.Contains(run[startStep], `podman unshare nsenter --target "$pid" --net -- curl`) ||
+		strings.Contains(run[startStep], "--network=host") {
+		t.Fatal("nested readiness must probe isolated loopback without TUN or host networking")
+	}
 }
 
 // A route whose pipeline the forge's policy owns takes the declaration alone:
