@@ -214,11 +214,14 @@ snapshot_evidence_tools() {
   # decides whether findings block.
   # shellcheck source=scripts/bootstrap/install-trivy.sh
   source "${SNAPSHOT_HELPERS:?}/scripts/bootstrap/install-trivy.sh"
-  install_trivy
+  install_trivy || return
   if [ "${sbom}" = true ]; then
     # shellcheck source=scripts/bootstrap/install-syft.sh
     source "${SNAPSHOT_HELPERS:?}/scripts/bootstrap/install-syft.sh"
-    install_syft
+    # Reuse the image's Syft only if its bytes match the verified release.
+    if ! syft_is_pinned_binary; then
+      install_syft
+    fi
   fi
 }
 

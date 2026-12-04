@@ -20,6 +20,21 @@ readonly SYFT_SHA256_LINUX_ARM64="410cbfa0ae0f63246bc0057843760b1de2833cd23919e0
 readonly SYFT_SHA256_DARWIN_AMD64="f0e8568a9429ac1c8e4ae9e9c399fede5fcd09e4a7348b47b0532baf1c6500c1"
 readonly SYFT_SHA256_DARWIN_ARM64="17012a5a110323bb1069e513a8665f1ae445905c56b4e3f9a9df4f95c5bb6161"
 
+# These hashes are for the executable extracted from the verified Linux archives.
+# An unknown platform or different binary uses the verified installer instead.
+syft_is_pinned_binary() {
+  local binary expected actual
+  case "$SYFT_VERSION/$(uname -s)/$(ci_normalize_arch "$(uname -m)")" in
+  v1.57.0/Linux/amd64) expected=103469021520fc36c94fe5d2139bb45506f520a8043c61b8dcb161053933ba9e ;;
+  v1.57.0/Linux/arm64) expected=16681d296eb9d4c89ffb9556609a8e4b31e370b3b7b4027829338c4190b254e5 ;;
+  *) return 1 ;;
+  esac
+  binary=$(command -v syft) || return 1
+  [[ "$binary" = /* && -f "$binary" && -x "$binary" ]] || return 1
+  actual=$(sha256sum <"$binary") || return 1
+  [[ "${actual%% *}" = "$expected" ]]
+}
+
 install_syft() {
   local install_dir raw_os raw_arch platform os arch asset sha256 archive version
   install_dir="$(ci_install_dir syft)" || return 1
