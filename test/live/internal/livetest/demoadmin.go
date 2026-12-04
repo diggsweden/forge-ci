@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -110,6 +111,22 @@ func GroupDemos(repositories []DemoRepository) []DemoSet {
 	slices.SortFunc(sets, func(first, second DemoSet) int { return strings.Compare(first.Name, second.Name) })
 
 	return sets
+}
+
+// DemoContractPath is the absolute path of the demo account's contract, the
+// file `just targets-revoke` takes once no demo is left.
+func DemoContractPath() (string, error) {
+	located, err := labcontract.Locate(demoAccount)
+	if err != nil {
+		return "", err
+	}
+
+	path, err := filepath.Abs(located)
+	if err != nil {
+		return "", fmt.Errorf("live-target contract path %q: %w: %w", located, err, labcontract.ErrFile)
+	}
+
+	return path, nil
 }
 
 // AcceptDemoTarget reads the demo account's contract and accepts its endpoint

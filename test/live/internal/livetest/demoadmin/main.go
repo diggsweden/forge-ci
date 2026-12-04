@@ -259,12 +259,24 @@ func afterwards(ctx context.Context, forge demos, in request, stdout io.Writer) 
 		return err
 	}
 
-	if len(left) == 0 {
-		_, _ = fmt.Fprintf(stdout, "No demo is left on %s. When none is left on the other lab forge either, retire the account's token in Forge Lab:\n"+
-			"  just targets-revoke ~/.local/state/forge-lab/targets/demo.json\n", in.forge)
+	if len(left) > 0 {
+		return nil
 	}
 
+	contract, err := livetest.DemoContractPath()
+	if err != nil {
+		return err
+	}
+
+	_, _ = fmt.Fprintf(stdout, "No demo is left on %s. When none is left on the other lab forge either, retire the account's token in Forge Lab:\n"+
+		"  just targets-revoke %s\n", in.forge, shellQuote(contract))
+
 	return nil
+}
+
+// shellQuote quotes a path for a POSIX shell command line.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func show(stdout io.Writer, set livetest.DemoSet) {

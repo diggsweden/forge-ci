@@ -98,3 +98,20 @@ func TestRemove_RefusesAnUnknownDemo(t *testing.T) {
 		t.Fatalf("remove() = %v, deleted %v", err, fake.deleted)
 	}
 }
+
+// The revoke hint names the contract the deletion read, quoted for the shell,
+// not a default path that may not be the one in use.
+func TestAfterwards_NamesTheContractInUse(t *testing.T) {
+	path := t.TempDir() + "/it's demo.json"
+	t.Setenv("LAB_TARGETS_FILE", path)
+
+	var stdout bytes.Buffer
+	if err := afterwards(t.Context(), &fakeDemos{}, request{forge: forgeForgejo}, &stdout); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "just targets-revoke '" + strings.ReplaceAll(path, "'", `'\''`) + "'\n"
+	if !strings.HasSuffix(stdout.String(), want) {
+		t.Fatalf("hint = %q, want it to end with %q", stdout.String(), want)
+	}
+}
