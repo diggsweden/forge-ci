@@ -3946,9 +3946,8 @@ regression test.
   `TestReuse_NeverRerunsAFailedEngineBuild`).
 - Give each consumer, visibility, event and workflow its own repository.
   Unsigned and test-signed development workflows collide otherwise.
-- Name several images in one comma-separated `image=` setting. A repeated
-  setting is refused
-  (`TestParseGitHubTrialSettings_RejectsRepeatedImageSelectors`).
+- Name each image in an `image=` setting of its own; naming the same image
+  twice is refused (`TestParseTrialSettings_Image`).
 - Bound concurrency, keep one log and exit status per case, and wait for
   every case and its cleanup before the session ends. A cancelled run is a
   final result, not a run to wait for.
