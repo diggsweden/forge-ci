@@ -141,6 +141,25 @@ rc_release_checkout() {
     --repo-url "${RC_SERVER_URL}/${CI_PROJECT_PATH}.git"
 }
 
+# The image build's private HOME can hold subordinate-UID Buildah layers.
+# Enter the same user namespace for that store only, not for the checkout.
+rc_cleanup_work() {
+  local work=${RC_WORK:?} store
+  store="${work}/home/.local/share/containers/storage"
+  case "${rc_job_role:?}" in
+  image-build | base-build | base-child-build)
+    if [ "${CI_IMAGE_BUILDER:-}" = buildah ] && [ -d "${store}" ]; then
+      if [ "$(realpath -e -- "${store}")" != "${store}" ]; then
+        echo 'ERROR: private release Buildah store is not at its expected path.' >&2
+        return 1
+      fi
+      buildah unshare rm -rf -- "${store}" || return
+    fi
+    ;;
+  esac
+  rm -rf -- "${work}"
+}
+
 # rc_image_builder prepares the image job's builder before any Containerfile
 # is built. The job runs in builder-job-image, whichever the builder. Buildah
 # is set up as the snapshot builds set it up, from what the image carries:

@@ -386,6 +386,7 @@ stages: [check, prepare, build, images, sign, publish]
     esac
     export FORGE_CI_PROVIDER=gitlab
     source "${RC_HELPERS_DIR}/.gitlab/bin/release.sh"
+    trap 'rc_status=$?; rc_cleanup_work || { if [ "${rc_status}" -eq 0 ]; then rc_status=1; fi; }; exit "${rc_status}"' EXIT
     rc_release_context
 # A producer's after_script is its hand-off directory, then this. The
 # uploader and the next job can run as different users. Publish readable

@@ -33,6 +33,51 @@ func TestNativeImageEvidenceWired_BeforeDigest(t *testing.T) {
 	require.Less(t, strings.Index(publish, "rc_bundle_release_image_sboms"), strings.Index(publish, "release dist-digest"))
 }
 
+func TestReleaseCleanupUsesBuildahNamespaceOnlyForPrivateStore(t *testing.T) {
+	for _, linked := range []bool{false, true} {
+		t.Run(map[bool]string{false: "private store", true: "linked store"}[linked], func(t *testing.T) {
+			root := t.TempDir()
+			work := filepath.Join(root, "work")
+			store := filepath.Join(work, "home", ".local", "share", "containers", "storage")
+			outside := filepath.Join(root, "outside")
+
+			require.NoError(t, os.MkdirAll(filepath.Dir(store), 0o700))
+			require.NoError(t, os.Mkdir(outside, 0o700))
+
+			if linked {
+				require.NoError(t, os.Symlink(outside, store))
+			} else {
+				require.NoError(t, os.Mkdir(store, 0o700))
+			}
+
+			command := exec.CommandContext(t.Context(), "bash", "-c", `set -euo pipefail
+source "$1"
+RC_WORK=$2
+rc_job_role=image-build
+CI_IMAGE_BUILDER=buildah
+buildah() {
+  test "$#" -eq 5 && test "$1 $2 $3 $4" = 'unshare rm -rf --'
+  test "$5" = "$RC_WORK/home/.local/share/containers/storage"
+  echo private-store-cleanup
+  command rm -rf -- "$5"
+}
+trap rc_cleanup_work EXIT`, "cleanup", filepath.Join(reporoot.Path(t), ".gitlab/bin/release.sh"), work)
+			output, err := command.CombinedOutput()
+
+			if linked {
+				require.Error(t, err)
+				require.NotContains(t, string(output), "private-store-cleanup")
+			} else {
+				require.NoError(t, err, "%s", output)
+				require.Contains(t, string(output), "private-store-cleanup")
+				require.NoDirExists(t, work)
+			}
+
+			require.DirExists(t, outside)
+		})
+	}
+}
+
 func TestImageHandoffRetainsEvidenceWithoutSARIF(t *testing.T) {
 	dir := t.TempDir()
 	images, dist := filepath.Join(dir, "images"), filepath.Join(dir, "dist")
