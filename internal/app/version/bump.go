@@ -213,7 +213,8 @@ func bumpMaven(ctx context.Context, ops MavenOps, dir string, cliOpts []string, 
 	args = append(args, cliOpts...)
 
 	args = append(args,
-		"versions:set",
+		// Resolve the exact plugin, not Maven's repository prefix/version metadata.
+		"org.codehaus.mojo:versions-maven-plugin:2.21.0:set",
 		"-DnewVersion="+ver,
 		"-DgenerateBackupPoms=false",
 		"-DprocessAllModules=true",

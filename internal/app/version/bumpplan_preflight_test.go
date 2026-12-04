@@ -312,7 +312,7 @@ func TestBumpPlanPreflight_PreservesMavenTargetSelection(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		want := append(slices.Clone(opts), "versions:set", "-DnewVersion=2.0.0", "-DgenerateBackupPoms=false", "-DprocessAllModules=true", "-DskipTests")
+		want := append(slices.Clone(opts), "org.codehaus.mojo:versions-maven-plugin:2.21.0:set", "-DnewVersion=2.0.0", "-DgenerateBackupPoms=false", "-DprocessAllModules=true", "-DskipTests")
 		if !slices.Equal(maven.args, want) || maven.dir != "." {
 			t.Fatalf("args=%v dir=%q", maven.args, maven.dir)
 		}

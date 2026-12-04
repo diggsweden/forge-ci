@@ -110,7 +110,7 @@ func TestBump_PreservesNativeVersionForms(t *testing.T) {
 				}))
 			}
 
-			require.Equal(t, []string{"--file=alternate.xml", "versions:set", "-DnewVersion=" + ver, "-DgenerateBackupPoms=false", "-DprocessAllModules=true", "-DskipTests"}, maven.args)
+			require.Equal(t, []string{"--file=alternate.xml", "org.codehaus.mojo:versions-maven-plugin:2.21.0:set", "-DnewVersion=" + ver, "-DgenerateBackupPoms=false", "-DprocessAllModules=true", "-DskipTests"}, maven.args)
 			require.Equal(t, []string{"version", ver, "--no-git-tag-version", "--allow-same-version"}, npm.args)
 		})
 	}
@@ -296,7 +296,7 @@ func TestBump_Maven(t *testing.T) {
 		t.Errorf("dir = %q, want %q", mvn.dir, dir)
 	}
 
-	want := []string{"--batch-mode", "versions:set", "-DnewVersion=1.2.3",
+	want := []string{"--batch-mode", "org.codehaus.mojo:versions-maven-plugin:2.21.0:set", "-DnewVersion=1.2.3",
 		"-DgenerateBackupPoms=false", "-DprocessAllModules=true", "-DskipTests"}
 	if !slices.Equal(mvn.args, want) {
 		t.Errorf("args = %v, want %v", mvn.args, want)

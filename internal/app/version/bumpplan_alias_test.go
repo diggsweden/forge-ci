@@ -351,7 +351,7 @@ func TestBumpPlanAliases_DuplicatesCreationAndNativeOverrides(t *testing.T) {
 	require.NotEmpty(t, sink.Single("file-pattern"))
 	require.Equal(t, 1, maven.calls)
 	require.Equal(t, ".", maven.dir)
-	require.Equal(t, []string{"--file=release.xml", "versions:set", "-DnewVersion=2.0.0", "-DgenerateBackupPoms=false", "-DprocessAllModules=true", "-DskipTests"}, maven.args)
+	require.Equal(t, []string{"--file=release.xml", "org.codehaus.mojo:versions-maven-plugin:2.21.0:set", "-DnewVersion=2.0.0", "-DgenerateBackupPoms=false", "-DprocessAllModules=true", "-DskipTests"}, maven.args)
 	require.Equal(t, 1, npm.calls)
 	require.Equal(t, ".", npm.dir)
 	require.Equal(t, []string{"version", "2.0.0", "--no-git-tag-version", "--allow-same-version"}, npm.args)

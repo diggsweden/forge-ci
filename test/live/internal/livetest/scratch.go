@@ -593,8 +593,37 @@ func SweepPackagesAfter(tb TB, target Target, repo string) {
 
 		if _, err := repos.SweepPackages(ctx, repo); err != nil {
 			tb.Errorf("livetest: sweep the packages named %s*: %v", repo, err)
+
+			return
+		}
+
+		if target.Forge == provider.ForgeForgejo {
+			receipt, err := readSweptPackageAbsence(ctx, target, repo)
+			tb.Logf("%s", receipt)
+
+			if err != nil {
+				tb.Errorf("livetest: %v", err)
+			}
 		}
 	})
+}
+
+func readSweptPackageAbsence(ctx context.Context, target Target, prefix string) (string, error) {
+	name := target.Owner + "/" + prefix + "*"
+
+	packages, err := ownerPackages(ctx, target)
+	if err != nil {
+		return scratchCleanupPrefix + "package-sweep " + name + " unverified", fmt.Errorf("read back the swept packages %s: %w", name, err)
+	}
+
+	for _, pkg := range packages {
+		if strings.HasPrefix(pkg.Name, prefix) {
+			return scratchCleanupPrefix + "package-sweep " + name + " present",
+				fmt.Errorf("package sweep left %s/%s@%s: %w", target.Owner, pkg.Name, pkg.Version, errs.ErrValidation)
+		}
+	}
+
+	return scratchCleanupPrefix + "package-sweep " + name + " absent", nil
 }
 
 // PrepareTag gives a scratch repository a commit and a tag to release from.

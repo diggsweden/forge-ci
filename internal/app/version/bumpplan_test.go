@@ -146,7 +146,7 @@ func TestBumpPlan_EngineTargetsExactChangeSet(t *testing.T) {
 		":(glob)custom/*.properties", ":(exclude)custom/private*", ":(literal)custom/[literal]", "custom/file?.txt",
 	}
 	require.Equal(t, strings.Join(wantPaths, " "), sink.Single("file-pattern"))
-	require.Equal(t, []string{"-f", "release.xml", "versions:set", "-DnewVersion=2.0.0", "-DgenerateBackupPoms=false", "-DprocessAllModules=true", "-DskipTests"}, maven.args)
+	require.Equal(t, []string{"-f", "release.xml", "org.codehaus.mojo:versions-maven-plugin:2.21.0:set", "-DnewVersion=2.0.0", "-DgenerateBackupPoms=false", "-DprocessAllModules=true", "-DskipTests"}, maven.args)
 	require.Equal(t, "java", maven.dir)
 	require.Equal(t, 1, maven.calls)
 	require.Equal(t, []string{"version", "2.0.0", "--no-git-tag-version", "--allow-same-version"}, npm.args)

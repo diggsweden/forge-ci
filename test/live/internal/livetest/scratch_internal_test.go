@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	gitlabapi "gitlab.com/gitlab-org/api/client-go"
+
+	"github.com/diggsweden/forge-ci/internal/domain/provider"
 )
 
 func TestLiveTest_PrepareGitLabTagsSeedsOnlyTheFirstRelease(t *testing.T) {
@@ -201,5 +203,45 @@ func TestLiveTest_ScratchAbsenceReceipts(t *testing.T) {
 	receipts, err := scratchAbsenceReceipts("forgeci", repo, false, nil, false)
 	if want := []string{"FORGE_CI_LIVE_CLEANUP repository forgeci/fci-consumer-trial absent"}; !reflect.DeepEqual(receipts, want) || err != nil {
 		t.Errorf("unlisted packages: receipts are %q and the error %v, want %q", receipts, err, want)
+	}
+}
+
+func TestReadSweptPackageAbsence(t *testing.T) {
+	for _, test := range []struct {
+		state, body string
+		status      int
+	}{
+		{"absent", `[{"name":"fci-unrelated","version":"v1"}]`, http.StatusOK},
+		{"present", `[{"name":"fci-readiness-job-image-extra","version":"v1"}]`, http.StatusOK},
+		{"unverified", `{}`, http.StatusServiceUnavailable},
+	} {
+		t.Run(test.state, func(t *testing.T) {
+			server, ca := labTLSServer(t, http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+				if request.Method != http.MethodGet || request.URL.Path != "/api/v1/packages/fixture" {
+					t.Errorf("unexpected package read: %s %s", request.Method, request.URL.Path)
+				}
+
+				response.WriteHeader(test.status)
+				_, _ = io.WriteString(response, test.body)
+			}))
+
+			original := http.DefaultTransport
+			transport := original.(*http.Transport).Clone()
+			transport.DialContext = (&dialRecorder{to: server.Listener.Addr().String()}).dial
+			http.DefaultTransport = transport
+
+			t.Cleanup(func() {
+				http.DefaultTransport = original
+
+				transport.CloseIdleConnections()
+			})
+
+			target := Target{Forge: provider.ForgeForgejo, Host: labHost, Owner: "fixture", CAFile: "captured", caPEM: ca, accepted: true}
+
+			receipt, err := readSweptPackageAbsence(t.Context(), target, "fci-readiness-job-image")
+			if want := scratchCleanupPrefix + "package-sweep fixture/fci-readiness-job-image* " + test.state; receipt != want || (err != nil) != (test.state != "absent") {
+				t.Fatalf("read-back = %q, %v; want %q", receipt, err, want)
+			}
+		})
 	}
 }

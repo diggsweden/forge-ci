@@ -56,7 +56,10 @@ RUN set -eux; \
     jq \
     libcap2-bin \
     netavark \
-    uidmap; \
+    nftables \
+    podman \
+    uidmap \
+    util-linux; \
   rm -rf /var/lib/apt/lists/*; \
   printf '[storage]\ndriver = "vfs"\nrunroot = "/run/containers/storage"\ngraphroot = "/var/lib/containers/storage"\n' \
     >/etc/containers/storage.conf; \
@@ -79,4 +82,5 @@ ENV HOME=/home/build
 USER 1000:0
 
 LABEL org.opencontainers.image.title="forge-ci buildah job image" \
+      org.diggsweden.forge-ci.rootless-podman="true" \
       org.opencontainers.image.description="Job image for forge-ci container builds with Buildah"

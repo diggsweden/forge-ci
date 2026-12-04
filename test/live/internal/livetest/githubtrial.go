@@ -1642,12 +1642,16 @@ func (trial *GitHubTrial) engineRun(repo, commit string, rerunFailed bool) *gith
 	}
 }
 
-// listRunJobs lists the jobs of the run's latest attempt, again after an
-// answer of a gateway that could not reach GitHub.
+// listRunJobs lists the jobs of the run's latest attempt. Give a gateway
+// failure time to clear before losing evidence that cleanup will delete.
+// This budget covers only the jobs GET, never dispatch or rerun writes.
 func (trial *GitHubTrial) listRunJobs(ctx context.Context, repo string, run *github.WorkflowRun) (*github.Jobs, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+
 	var jobs *github.Jobs
 
-	err := retry.Run(ctx, nil, 3, time.Second, func() error {
+	err := retry.Run(ctx, nil, 5, time.Second, func() error {
 		var (
 			response *github.Response
 			err      error
@@ -1666,7 +1670,7 @@ func (trial *GitHubTrial) listRunJobs(ctx context.Context, repo string, run *git
 		}
 
 		return retry.Permanent(err)
-	}, retry.WithBackoff(retry.Constant))
+	}, retry.WithBackoff(retry.Exponential))
 
 	return jobs, err
 }

@@ -47,17 +47,21 @@ func publishedDigests() map[string]string {
 }
 
 func TestReportRun_RetriesTransientJobReads(t *testing.T) {
+	t.Parallel()
+
 	for _, tc := range []struct {
 		name      string
 		status    int
 		recover   bool
 		wantCalls int
 	}{
-		{"temporary gateway failure", http.StatusBadGateway, true, 2},
+		{"gateway recovers after old budget", http.StatusBadGateway, true, 4},
 		{"permission denied", http.StatusForbidden, false, 1},
-		{"persistent gateway failure", http.StatusBadGateway, false, 3},
+		{"persistent gateway failure", http.StatusBadGateway, false, 5},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			calls := 0
 
 			server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
@@ -67,7 +71,7 @@ func TestReportRun_RetriesTransientJobReads(t *testing.T) {
 					t.Errorf("unexpected diagnostic request: %s %s", request.Method, request.URL)
 				}
 
-				if !tc.recover || calls == 1 {
+				if !tc.recover || calls < tc.wantCalls {
 					response.WriteHeader(tc.status)
 					_ = json.NewEncoder(response).Encode(map[string]string{"message": "fixture API failure"})
 
