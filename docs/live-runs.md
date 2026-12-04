@@ -1395,12 +1395,10 @@ PATH". It selects its builder as the other events do, with the consumer's
 (`fci-consumer-trial-layer`, beside its own `fci-consumer-lifecycle`): a run
 admits a kaniko job image only for the repository its source label names, and
 a prepared case pushes the saved one labelled for that repository, so one
-image serves every event and visibility of the case; under kaniko,
-`CI_IMAGE_BUILDER_JOB_IMAGE` pinned by digest is required before anything is
-created, as the run admits it by digest and label in the development phase.
-It needs what the published snapshot and a Forgejo release
-need: the contract's container/readiness runner, whichever builder builds the
-image, `FORGE_CI_LIVE_SIGNER_IMAGE`, ssh-keygen and gpg.
+image serves every event and visibility of the case. For a direct Kaniko
+trial, supply a digest-pinned `CI_IMAGE_BUILDER_JOB_IMAGE` or a saved archive
+via `FORGE_CI_LIVE_KANIKO_JOB_IMAGE_ARCHIVE`. The lifecycle also needs its
+separate readiness route, `FORGE_CI_LIVE_SIGNER_IMAGE`, ssh-keygen and gpg.
 
 On GitLab (`TestGitLabLayer_ConsumerLifecycle`) the same five phases run in
 one project under one pinned policy file, whose includes serve the three
@@ -1429,9 +1427,8 @@ one: its project lint reads the project's own repository, not a policy in
 another project, so a refused include or component input is read from the
 pipeline's `yaml_errors`, as for every GitLab trial. The include rules'
 variables are the documented ones, `CI_PIPELINE_SOURCE` and
-`CI_COMMIT_REF_NAME`. The GitLab `snapshot-images` component has no standalone
-trial: the lifecycle's development phase is its first conformance exercise,
-so a failure there may be the component's rather than the flow's.
+`CI_COMMIT_REF_NAME`. The standalone snapshot trial exercises the same
+component without the merge and signed-release phases.
 
 Like the standalone snapshot scenario, the lifecycle sets a 2 GiB ephemeral
 storage request and an 8 GiB limit for `snapshot/registry` only. This gives
