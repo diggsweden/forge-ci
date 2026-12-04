@@ -651,6 +651,17 @@ authority. If using a temporary verification contract, verify before revoking
 it. Then use a fresh scoped contract for preflight and dispatch; the endpoint
 argument to `just test-live-prepared` limits which forge runs.
 
+After the last retry that needs a preparation, its local image archives can
+be retired independently of its evidence. Do this under the same live-run
+coordination used for preparation: confirm all consuming runs have finished,
+their cleanup and credential revocation passed, and no process is using the
+exact archive files. Inventory and remove only those files. Keep the reuse
+receipt, `prepared.env`, logs, and verdicts; the retained receipt records what
+was prepared but cannot be used to dispatch once the archives are gone. Do not
+prune shared image stores. On k3s, recheck kubelet headroom above eviction after
+its storage stats refresh; a fresh host filesystem reading alone does not
+admit another build.
+
 Every image a prepare builds on the host is tagged with the full commit:
 `localhost/forge-ci-live-signer:<commit>`,
 `localhost/forge-ci-kaniko-job:<commit>`,
@@ -3323,10 +3334,13 @@ scheduled. The snapshot's own producer build is the build; nothing is built a
 second time.
 
 The readiness job runs the published digest with Podman on the contract's
-container/readiness runner: it needs the Buildah setup helper and apt, trust
-in the lab registry configured in the fixture, and rootless port forwarding;
-the readiness URL names the container port and Podman maps it to a random
-loopback host port. For a private consumer the job logs in with the
+readiness runner. The ordinary route installs its runtime tools and maps the
+service port to a random loopback port. The Kubernetes `nested-container`
+route uses the prepared job image, probes the service's isolated loopback
+without port forwarding, and reuses the job pod's existing `/proc` mount
+read-only, with its masked submounts. This is the job pod's process view,
+not the node's, and is not a separate PID view for the service. The runner
+profile is unchanged. For a private consumer the job logs in with the
 development registry credential into a job-local auth file, pulls the digest
 and deletes the file before any later step runs. An optional runtime fixture
 script (`FORGE_CI_LIVE_SERVICE_FIXTURE`, an absolute regular CI script) then

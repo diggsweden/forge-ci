@@ -267,6 +267,7 @@ func requireReadinessIsolatesTheCredential(t *testing.T, names []string, env map
 		pullStep    = "Pull the immutable published digest"
 		fixtureStep = "Produce the nonsecret runtime fixture at the selected source"
 		startStep   = "Start the pulled digest and probe its readiness"
+		procMount   = "--mount type=bind,source=/proc,target=/proc,ro"
 	)
 
 	want := []string{"Prepare isolated runtime tools", pullStep, fixtureStep, startStep}
@@ -303,6 +304,11 @@ func requireReadinessIsolatesTheCredential(t *testing.T, names []string, env map
 		!strings.Contains(run[startStep], `default_sysctls = []`) || !strings.Contains(run[startStep], `CONTAINERS_CONF_OVERRIDE="$containers_conf"`) ||
 		strings.Contains(run[startStep], "--network=host") {
 		t.Fatal("nested readiness must probe isolated loopback without TUN or host networking")
+	}
+
+	start := run[startStep]
+	if strings.Count(start, procMount) != 1 || !strings.Contains(start, "--network=none "+procMount) || strings.Contains(start, "bind-nonrecursive") {
+		t.Fatal("only nested readiness may reuse the job's proc mount read-only, preserving masked submounts")
 	}
 }
 

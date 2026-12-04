@@ -109,7 +109,9 @@ jobs:
             containers_conf=$(mktemp)
             printf '[containers]\ndefault_sysctls = []\n' > "$containers_conf"
             export CONTAINERS_CONF_OVERRIDE="$containers_conf"
-            cid=$(podman run -d --pull=never --network=none --env-file trial-runtime/runtime.env -v "$PWD/trial-runtime:/trial:ro" "$ref")
+            # A fresh procfs mount is refused inside this pod. Reuse its
+            # existing proc view read-only, including its masked submounts.
+            cid=$(podman run -d --pull=never --network=none --mount type=bind,source=/proc,target=/proc,ro --env-file trial-runtime/runtime.env -v "$PWD/trial-runtime:/trial:ro" "$ref")
             pid=$(podman inspect --format '{{.State.Pid}}' "$cid")
             [[ "$pid" =~ ^[1-9][0-9]*$ ]]
             probe=(podman unshare nsenter --target "$pid" --net -- curl)
