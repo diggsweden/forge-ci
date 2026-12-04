@@ -90,7 +90,13 @@ jobs:
           ref=$(jq -er 'if length == 1 then .[0].ref else error("one image required") end' <<<"$IMAGES_JSON")
           [[ "$ref" =~ @sha256:[0-9a-f]{64}$ ]]
           cid=
-          cleanup() { if [ -n "$cid" ]; then podman rm -f "$cid" >/dev/null; fi; }
+          containers_conf=
+          cleanup() {
+            local status=0
+            if [ -n "$cid" ]; then podman rm -f "$cid" >/dev/null || status=$?; fi
+            if [ -n "$containers_conf" ]; then rm -f -- "$containers_conf" || status=$?; fi
+            return "$status"
+          }
           trap cleanup EXIT
           port_path=${READINESS_URL#http://127.0.0.1:}
           port=${port_path%%/*}
@@ -98,6 +104,11 @@ jobs:
           if [ -n "$READINESS_JOB_IMAGE" ]; then
             # The nested job pod has no TUN device. Probe from the service's
             # isolated loopback without forwarding ports or sharing pod networking.
+            # Podman's default ping sysctl is not needed for HTTP, and the
+            # nested job's /proc/sys is read-only.
+            containers_conf=$(mktemp)
+            printf '[containers]\ndefault_sysctls = []\n' > "$containers_conf"
+            export CONTAINERS_CONF_OVERRIDE="$containers_conf"
             cid=$(podman run -d --pull=never --network=none --env-file trial-runtime/runtime.env -v "$PWD/trial-runtime:/trial:ro" "$ref")
             pid=$(podman inspect --format '{{.State.Pid}}' "$cid")
             [[ "$pid" =~ ^[1-9][0-9]*$ ]]

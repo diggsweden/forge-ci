@@ -300,6 +300,7 @@ func requireReadinessIsolatesTheCredential(t *testing.T, names []string, env map
 	}
 
 	if !strings.Contains(run[startStep], "--network=none") || !strings.Contains(run[startStep], `podman unshare nsenter --target "$pid" --net -- curl`) ||
+		!strings.Contains(run[startStep], `default_sysctls = []`) || !strings.Contains(run[startStep], `CONTAINERS_CONF_OVERRIDE="$containers_conf"`) ||
 		strings.Contains(run[startStep], "--network=host") {
 		t.Fatal("nested readiness must probe isolated loopback without TUN or host networking")
 	}
