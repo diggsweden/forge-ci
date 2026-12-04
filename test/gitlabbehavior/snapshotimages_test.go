@@ -203,6 +203,55 @@ func TestSnapshotNativeContainerFirst_GathersEmptyBoundContext(t *testing.T) {
 	}
 }
 
+func TestSnapshotEvidenceUsesPinnedImageSyftOrVerifiedInstaller(t *testing.T) {
+	root := reporoot.Path(t)
+	for _, tc := range []struct{ name, sbom, installed, want string }{
+		{"pinned Syft", "true", "pinned", "trivy\n"},
+		{"wrong Syft version", "true", "old", "trivy\ninstall syft\n"},
+		{"missing Syft", "true", "missing", "trivy\ninstall syft\n"},
+		{"SBOM not requested", "false", "missing", "trivy\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			helpers := t.TempDir()
+
+			bootstrap := filepath.Join(helpers, "scripts", "bootstrap")
+			if err := os.MkdirAll(bootstrap, 0o700); err != nil {
+				t.Fatal(err)
+			}
+
+			for name, script := range map[string]string{
+				"install-trivy.sh": "install_trivy() { echo trivy; }\n",
+				"install-syft.sh":  "readonly SYFT_VERSION=v1.57.0\ninstall_syft() { echo 'install syft'; }\n",
+			} {
+				if err := os.WriteFile(filepath.Join(bootstrap, name), []byte(script), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			program := `set -euo pipefail
+source "$1"
+SNAPSHOT_HELPERS=$2
+syft() {
+  case "$installed" in
+    pinned) printf '%s\n' '{"version":"1.57.0"}' ;;
+    old) printf '%s\n' '{"version":"1.55.0"}' ;;
+    missing) return 127 ;;
+  esac
+}
+installed=$4
+expected_sbom=$3
+snapshot_engine() { printf '%s\n' "$expected_sbom"; }
+snapshot_evidence_tools app`
+			command := exec.CommandContext(t.Context(), "bash", "-c", program, "snapshot-evidence", filepath.Join(root, ".forgejo/bin/snapshot-images.sh"), helpers, tc.sbom, tc.installed)
+
+			output, err := command.CombinedOutput()
+			if err != nil || string(output) != tc.want {
+				t.Fatalf("evidence tools = %q, %v; want %q", output, err, tc.want)
+			}
+		})
+	}
+}
+
 func TestSnapshotNativeGather_UsesFrozenSourceAndDoesNotPublishAfterFailure(t *testing.T) {
 	for _, refused := range []bool{false, true} {
 		t.Run(map[bool]string{false: "success", true: "missing-producer"}[refused], func(t *testing.T) {

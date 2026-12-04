@@ -214,11 +214,15 @@ snapshot_evidence_tools() {
   # decides whether findings block.
   # shellcheck source=scripts/bootstrap/install-trivy.sh
   source "${SNAPSHOT_HELPERS:?}/scripts/bootstrap/install-trivy.sh"
-  install_trivy
+  install_trivy || return
   if [ "${sbom}" = true ]; then
     # shellcheck source=scripts/bootstrap/install-syft.sh
     source "${SNAPSHOT_HELPERS:?}/scripts/bootstrap/install-syft.sh"
-    install_syft
+    # The publisher's pinned runtime image already ships this tool. Keep
+    # the verified installer for runners without the expected version.
+    if ! syft version --output json 2>/dev/null | jq -e --arg version "${SYFT_VERSION#v}" '.version == $version' >/dev/null; then
+      install_syft
+    fi
   fi
 }
 
