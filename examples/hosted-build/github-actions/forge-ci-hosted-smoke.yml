@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+name: Forge CI hosted build conformance
+run-name: Forge CI hosted smoke ${{ inputs.request-id }}
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Native hosted build target
+        required: true
+        type: choice
+        options:
+          - darwin/arm64
+          - darwin/amd64
+          - linux/amd64
+      request-id:
+        description: Correlation nonce from the Forge CI conformance test
+        required: true
+        type: string
+      expected-commit:
+        description: Reviewed workflow commit for this run
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  smoke:
+    name: Forge CI hosted artifact round trip
+    if: inputs.target == 'darwin/arm64' || inputs.target == 'darwin/amd64' || inputs.target == 'linux/amd64'
+    runs-on: ${{ fromJSON('{"darwin/arm64":"macos-15","darwin/amd64":"macos-15-intel","linux/amd64":"ubuntu-latest"}')[inputs.target] }}
+    timeout-minutes: 5
+    steps:
+      - name: Produce fixed conformance evidence
+        shell: bash
+        env:
+          REQUEST_ID: ${{ inputs.request-id }}
+          EXPECTED_COMMIT: ${{ inputs.expected-commit }}
+          TARGET: ${{ inputs.target }}
+          HOSTING: ${{ runner.environment }}
+        run: |
+          [[ "$REQUEST_ID" =~ ^[0-9a-f]{32}$ ]]
+          [[ "$EXPECTED_COMMIT" == "$GITHUB_SHA" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          case "$TARGET" in
+            darwin/arm64) arch=arm64; kernel=Darwin ;;
+            darwin/amd64) arch=x86_64; kernel=Darwin ;;
+            linux/amd64) arch=x86_64; kernel=Linux ;;
+            *) exit 2 ;;
+          esac
+          [[ "$HOSTING" == github-hosted && "$(uname -m)" == "$arch" && "$(uname -s)" == "$kernel" ]]
+          mkdir evidence
+          cat > smoke.c <<'EOF'
+          #include <stdio.h>
+          int main(void) { return puts("forge-ci hosted artifact smoke") < 0; }
+          EOF
+          if [[ "$kernel" == Darwin ]]; then
+            xcrun clang -arch "$arch" -Os -Wall -Wextra -Werror smoke.c -o evidence/smoke
+            version=$(sw_vers -productVersion)
+          else
+            cc -Os -Wall -Wextra -Werror smoke.c -o evidence/smoke
+            version=$(lsb_release -rs)
+            [[ "$(lsb_release -is)" == Ubuntu ]]
+          fi
+          evidence/smoke > evidence/payload.txt
+          printf 'request=%s\nrun=%s\nattempt=%s\ncommit=%s\nhosting=%s\narch=%s\nkernel=%s\nversion=%s\n' \
+            "$REQUEST_ID" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" "$HOSTING" \
+            "$(uname -m)" "$kernel" "$version" > evidence/runner.txt
+      - name: Upload conformance evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: hosted-smoke-${{ inputs.request-id }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 1

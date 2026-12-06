@@ -1,0 +1,77 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+name: Forge CI hosted project
+run-name: Forge CI project ${{ inputs.request-id }} ${{ inputs.plan-sha256 }}
+on:
+  workflow_dispatch:
+    inputs:
+      request-id:
+        type: string
+        required: true
+      expected-commit:
+        type: string
+        required: true
+      plan-sha256:
+        type: string
+        required: true
+      target:
+        type: choice
+        required: true
+        options: [darwin/arm64, darwin/amd64]
+
+permissions:
+  contents: read
+
+jobs:
+  project:
+    if: inputs.target == 'darwin/arm64' || inputs.target == 'darwin/amd64'
+    name: Forge CI hosted project build
+    runs-on: ${{ inputs.target == 'darwin/amd64' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 25
+    env:
+      PLAN_SHA: ${{ inputs.plan-sha256 }}
+      TARGET: ${{ inputs.target }}
+    steps:
+      - name: Require authorized first attempt
+        shell: bash
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected-commit }}
+          REQUEST_ID: ${{ inputs.request-id }}
+          HOSTING: ${{ runner.environment }}
+        run: |
+          [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_SHA" == "$EXPECTED_COMMIT" ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$HOSTING" == github-hosted ]]
+          [[ "$REQUEST_ID" =~ ^[0-9a-f]{32}$ && "$PLAN_SHA" =~ ^[0-9a-f]{64}$ ]]
+      - name: Check out the reviewed lender recipe
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Prepare approved build inputs and build
+        shell: bash
+        run: |
+          umask 077
+          work=$(mktemp -d "${RUNNER_TEMP:?}/hosted-project.XXXXXX")
+          # Operator-supplied preparation at the reviewed lender commit.
+          ./ci/prepare-hosted-build "$PLAN_SHA" "$TARGET" "$work"
+          forge_ci=$(jq -er .forge_ci "$work/toolchain-paths.json")
+          [[ "$forge_ci" == /* && -x "$forge_ci" ]]
+          "$forge_ci" platform hosted-build --plan "$work/plan.json" \
+            --plan-sha256 "$PLAN_SHA" --bundle "$work/source.tar" \
+            --toolchain-lock "$work/toolchain.lock" --workspace "$work/build" \
+            --compiler "$(jq -er .compiler "$work/toolchain-paths.json")" \
+            --developer-dir "$(jq -er .developer_dir "$work/toolchain-paths.json")" \
+            --dependency-cache "$(jq -er .dependency_cache "$work/toolchain-paths.json")" \
+            > "$work/result.json"
+          [[ "$(jq -er .receipt.target "$work/result.json")" == "$TARGET" ]]
+          mkdir "$work/artifact"
+          cp -- "$(jq -er .binary_path "$work/result.json")" "$work/artifact/binary"
+          printf 'path=%s\n' "$work/artifact/binary" >> "$GITHUB_OUTPUT"
+        id: build
+      - name: Upload only the unsigned binary
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: hosted-project-${{ inputs.request-id }}
+          path: ${{ steps.build.outputs.path }}
+          if-no-files-found: error
+          retention-days: 1
