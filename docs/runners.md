@@ -449,7 +449,7 @@ the multi-job `release-images.yml`, which needs persistent runner capacity
 | `CI_RUNNER_LENDER` | variable | `github`; unset or `none` when the container runners exist already |
 | `CI_RUNNER_LENDER_REPOSITORY` | variable | github: `owner/repository` of the lender repository |
 | `CI_RUNNER_LENDER_REF` | variable, optional | github: the branch `lend-runner.yml` is dispatched on; default `main` |
-| `CI_RUNNER_LENDER_API_URL` | variable, optional | github: API root for a custom lender workflow; the bundled workflow supports GitHub.com only. The default is api.github.com, never the runner's own `$GITHUB_API_URL`. |
+| `CI_RUNNER_LENDER_API_URL` | variable, optional | HTTPS API root for a custom lender workflow. Defaults to `https://api.github.com`, not the runner's `$GITHUB_API_URL`. |
 | `CI_RUNNER_LENDER_TOKEN` | secret | github: a fine-grained token with Actions write on the lender repository and nothing else |
 
 ### Lenders

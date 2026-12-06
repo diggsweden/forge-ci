@@ -59,16 +59,17 @@ func (l *Lender) Name() string {
 // the orchestrating forge on its own.
 func (l *Lender) Request(ctx context.Context, req lender.Request) (lender.Dispatch, error) {
 	base := l.apiBase()
+	root, err := url.Parse(base + "/")
+	if err != nil || root.Scheme != "https" || root.Hostname() == "" || root.User != nil || root.RawQuery != "" || root.ForceQuery || root.Fragment != "" {
+		return lender.Dispatch{}, fmt.Errorf("lender API URL must be an absolute HTTPS URL without credentials, query or fragment: %w", errs.ErrUsage)
+	}
 
 	token := l.Token.For(base)
 	if token == "" {
 		return lender.Dispatch{}, fmt.Errorf("no token may be sent to %s: pass the lender's token with --token-file, a runner-issued token stays with its own forge: %w", base, errs.ErrUsage)
 	}
 
-	client, err := l.client(base, token)
-	if err != nil {
-		return lender.Dispatch{}, err
-	}
+	client := l.client(root, token)
 
 	inputs := map[string]any{"ttl-minutes": strconv.Itoa(int(req.TTL / time.Minute))}
 	if req.Platform.IsLinux() {
@@ -108,7 +109,7 @@ func (l *Lender) apiBase() string {
 	return defaultAPIBase
 }
 
-func (l *Lender) client(base, token string) (*gogithub.Client, error) {
+func (l *Lender) client(root *url.URL, token string) *gogithub.Client {
 	httpClient := l.HTTPClient
 	if httpClient == nil {
 		httpClient = defaultHTTPClient()
@@ -116,17 +117,12 @@ func (l *Lender) client(base, token string) (*gogithub.Client, error) {
 
 	client := gogithub.NewClient(httpretry.SameAuthority(httpClient, "GitHub")).WithAuthToken(token)
 
-	if base != defaultAPIBase {
-		root, err := url.Parse(base + "/")
-		if err != nil {
-			return nil, fmt.Errorf("configure GitHub API base %q: %w", base, err)
-		}
-
+	if root.String() != defaultAPIBase+"/" {
 		client.BaseURL = root
 		client.UploadURL = githubUploadURL(root)
 	}
 
-	return client, nil
+	return client
 }
 
 // classifyDispatchError names the answers the generic classifier reads

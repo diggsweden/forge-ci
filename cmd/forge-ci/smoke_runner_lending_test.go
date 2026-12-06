@@ -7,10 +7,12 @@ package main_test
 
 import (
 	"encoding/json"
+	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -19,10 +21,13 @@ import (
 )
 
 func TestBinary_RequestRunner_DispatchesOnceWithExplicitToken(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("requires Go's SSL_CERT_FILE support for an isolated TLS fixture")
+	}
 	_ = testenv.New(t)
 	const token = "lender-smoke-canary"
 	var calls atomic.Int32
-	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	api := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		var body struct {
 			Ref    string            `json:"ref"`
@@ -37,6 +42,11 @@ func TestBinary_RequestRunner_DispatchesOnceWithExplicitToken(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	t.Cleanup(api.Close)
+	certFile := filepath.Join(t.TempDir(), "lender-ca.pem")
+	if err := os.WriteFile(certFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: api.Certificate().Raw}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SSL_CERT_FILE", certFile)
 	tokenFile := filepath.Join(t.TempDir(), "lender-token")
 	if err := os.WriteFile(tokenFile, []byte(token+"\n"), 0o600); err != nil {
 		t.Fatal(err)

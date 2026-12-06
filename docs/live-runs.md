@@ -953,8 +953,9 @@ forge:
 bash test/live/verify-lending-pilot.sh <evidence-dir> <github-workflow-sha> <github-run-id> <github-worker-id> <forgejo-run-id> <forgejo-runner-id>
 ```
 
-The operator collects the GitHub attempt and jobs, Forgejo jobs and runner
-records before and after the loan, the artifact ZIP, and cleanup confirmation.
+Retain the GitHub attempt and job records (with each job's `run_id` and
+`run_attempt`), the Forgejo job and runner records, the artifact ZIP, and the
+cleanup confirmation.
 This command checks the retained records; it does not provision a VM, dispatch
 a workflow, or replace a new live run when the bootstrap changes.
 

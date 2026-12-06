@@ -14,8 +14,9 @@ jq -e --arg sha "$sha" --argjson run "$run" '
   length == 1 and (.[0] | .id == $run and .head_sha == $sha and .run_attempt == 1
     and .event == "workflow_dispatch" and .status == "completed" and .conclusion == "success")
 ' "$dir/gh-run.json" >/dev/null
-jq -e --argjson worker "$worker" '
+jq -e --argjson worker "$worker" --argjson run "$run" '
   .jobs | length == 2
+    and all(.[]; .run_id == $run and .run_attempt == 1)
     and any(.[]; .name == "Verify approved runner availability" and .conclusion == "success")
     and any(.[]; .name == "Lend one linux/amd64 runner" and .runner_id == $worker and .conclusion == "success"
       and ([.steps[] | select(.conclusion == "success") | .name] |

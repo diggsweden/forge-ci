@@ -67,7 +67,7 @@ func TestLender_ReturnsTheCloudDispatchRunID(t *testing.T) {
 func lenderServer(t *testing.T, status int, calls *[]dispatchCall) *httptest.Server {
 	t.Helper()
 
-	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		raw, _ := io.ReadAll(request.Body)
 
 		var body map[string]any
@@ -90,13 +90,26 @@ func lenderServer(t *testing.T, status int, calls *[]dispatchCall) *httptest.Ser
 	return server
 }
 
+func TestLender_RejectsUnsafeAPIRootBeforeTransport(t *testing.T) {
+	t.Parallel()
+	for _, base := range []string{"http://git.example.test/api/v3", "http://127.0.0.1/api/v3", "https://user@git.example.test/api/v3", "https://git.example.test/api/v3?other=1", "https://git.example.test/api/v3#fragment"} {
+		lend := &github.Lender{APIBase: base, Token: runcontext.OperatorCredential("lender-canary"), HTTPClient: &http.Client{Transport: lenderTransport(func(*http.Request) (*http.Response, error) {
+			t.Fatal("an unsafe API root reached the transport")
+			return nil, nil
+		})}}
+		if _, err := lend.Request(t.Context(), lender.Request{Platform: lender.LinuxAMD64, TTL: 20 * time.Minute}); !errors.Is(err, errs.ErrUsage) {
+			t.Errorf("API base %q: got %v, want usage error", base, err)
+		}
+	}
+}
+
 func TestLender_DispatchesTheLenderWorkflowWithArchitectureAndWait(t *testing.T) {
 	t.Parallel()
 
 	var calls []dispatchCall
 
 	server := lenderServer(t, http.StatusNoContent, &calls)
-	lend := &github.Lender{Owner: "acme", Repository: "lender", Ref: "main", APIBase: server.URL, Token: runcontext.OperatorCredential("lender-canary")}
+	lend := &github.Lender{Owner: "acme", Repository: "lender", Ref: "main", APIBase: server.URL, HTTPClient: server.Client(), Token: runcontext.OperatorCredential("lender-canary")}
 
 	if _, err := lend.Request(t.Context(), lender.Request{Platform: lender.LinuxARM64, TTL: 20 * time.Minute}); err != nil {
 		t.Fatal(err)
@@ -128,7 +141,7 @@ func TestLender_DispatchesAMacOSRequestByPlatform(t *testing.T) {
 	var calls []dispatchCall
 
 	server := lenderServer(t, http.StatusNoContent, &calls)
-	lend := &github.Lender{Owner: "acme", Repository: "lender", Ref: "main", APIBase: server.URL, Token: runcontext.OperatorCredential("lender-canary")}
+	lend := &github.Lender{Owner: "acme", Repository: "lender", Ref: "main", APIBase: server.URL, HTTPClient: server.Client(), Token: runcontext.OperatorCredential("lender-canary")}
 
 	if _, err := lend.Request(t.Context(), lender.Request{Platform: lender.DarwinARM64, TTL: 30 * time.Minute}); err != nil {
 		t.Fatal(err)
@@ -152,7 +165,7 @@ func TestLender_NamesAnOutdatedLenderWorkflow(t *testing.T) {
 	var calls []dispatchCall
 
 	server := lenderServer(t, http.StatusUnprocessableEntity, &calls)
-	lend := &github.Lender{Owner: "acme", Repository: "lender", Ref: "main", APIBase: server.URL, Token: runcontext.OperatorCredential("lender-canary")}
+	lend := &github.Lender{Owner: "acme", Repository: "lender", Ref: "main", APIBase: server.URL, HTTPClient: server.Client(), Token: runcontext.OperatorCredential("lender-canary")}
 
 	_, err := lend.Request(t.Context(), lender.Request{Platform: lender.DarwinARM64, TTL: 20 * time.Minute})
 	if !errors.Is(err, errs.ErrValidation) {
@@ -176,7 +189,7 @@ func TestLender_WithholdsACredentialBoundToAnotherForge(t *testing.T) {
 
 	server := lenderServer(t, http.StatusNoContent, &calls)
 	bound := runcontext.Token().Resolve(envMap{"GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://codefloe.com", "GITHUB_TOKEN": "forgejo-job-canary"}.lookup)
-	lend := &github.Lender{Owner: "acme", Repository: "lender", Ref: "main", APIBase: server.URL, Token: bound}
+	lend := &github.Lender{Owner: "acme", Repository: "lender", Ref: "main", APIBase: server.URL, HTTPClient: server.Client(), Token: bound}
 
 	_, err := lend.Request(t.Context(), lender.Request{Platform: lender.LinuxAMD64, TTL: 20 * time.Minute})
 	if !errors.Is(err, errs.ErrUsage) || !strings.Contains(err.Error(), "--token-file") {
@@ -206,7 +219,7 @@ func TestLender_ClassifiesGitHubsAnswers(t *testing.T) {
 			var calls []dispatchCall
 
 			server := lenderServer(t, tc.status, &calls)
-			lend := &github.Lender{Owner: "acme", Repository: "lender", Ref: "main", APIBase: server.URL, Token: runcontext.OperatorCredential("lender-canary")}
+			lend := &github.Lender{Owner: "acme", Repository: "lender", Ref: "main", APIBase: server.URL, HTTPClient: server.Client(), Token: runcontext.OperatorCredential("lender-canary")}
 
 			_, err := lend.Request(t.Context(), lender.Request{Platform: lender.LinuxAMD64, TTL: 20 * time.Minute})
 			if !errors.Is(err, tc.want) {

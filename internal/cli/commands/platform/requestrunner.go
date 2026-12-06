@@ -72,7 +72,7 @@ func requestRunnerCommand(build func(lenderSelection, runcontext.Credential) (le
 			&cli.StringFlag{Name: flagLender, Sources: cli.EnvVars("CI_RUNNER_LENDER"), Usage: "github, or none; unset means none: the container runners exist already"},
 			&cli.StringFlag{Name: flagLenderTarget, Sources: cli.EnvVars("CI_RUNNER_LENDER_REPOSITORY"), Usage: "github: owner/repository holding lend-runner.yml"},
 			&cli.StringFlag{Name: flagLenderRef, Value: "main", Sources: cli.EnvVars("CI_RUNNER_LENDER_REF"), Usage: "github: the branch lend-runner.yml is dispatched on"},
-			&cli.StringFlag{Name: flagLenderAPIURL, Sources: cli.EnvVars("CI_RUNNER_LENDER_API_URL"), Usage: "github: the API root of an enterprise server (default: api.github.com; never the runner's $GITHUB_API_URL)"},
+			&cli.StringFlag{Name: flagLenderAPIURL, Sources: cli.EnvVars("CI_RUNNER_LENDER_API_URL"), Usage: "github: the HTTPS API root of an enterprise server (default: api.github.com; never the runner's $GITHUB_API_URL)"},
 			&cli.StringFlag{Name: flagPlatform, Usage: "os/arch of the job the runner is for: linux/amd64, linux/arm64 or darwin/arm64"},
 			&cli.StringFlag{Name: flagArch, Usage: "the job's Linux architecture, amd64 or arm64: the same as --platform linux/<arch>"},
 			&cli.IntFlag{Name: flagTTLMinutes, Value: defaultTTLMinutes, Usage: "how long the lent runner waits for its job before the machine is released"},

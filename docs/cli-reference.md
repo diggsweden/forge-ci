@@ -3033,7 +3033,7 @@ EXAMPLES:
 | `--lender` | github, or none; unset means none: the container runners exist already | string | `""` | `$CI_RUNNER_LENDER` |
 | `--lender-repository` | github: owner/repository holding lend-runner.yml | string | `""` | `$CI_RUNNER_LENDER_REPOSITORY` |
 | `--lender-ref` | github: the branch lend-runner.yml is dispatched on | string | `"main"` | `$CI_RUNNER_LENDER_REF` |
-| `--lender-api-url` | github: the API root of an enterprise server (default: api.github.com; never the runner's $GITHUB_API_URL) | string | `""` | `$CI_RUNNER_LENDER_API_URL` |
+| `--lender-api-url` | github: the HTTPS API root of an enterprise server (default: api.github.com; never the runner's $GITHUB_API_URL) | string | `""` | `$CI_RUNNER_LENDER_API_URL` |
 | `--platform` | os/arch of the job the runner is for: linux/amd64, linux/arm64 or darwin/arm64 | string | `""` | n/a |
 | `--arch` | the job's Linux architecture, amd64 or arm64: the same as --platform linux/<arch> | string | `""` | n/a |
 | `--ttl-minutes` | how long the lent runner waits for its job before the machine is released | int | `20` | n/a |
