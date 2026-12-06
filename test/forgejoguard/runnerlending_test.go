@@ -6,6 +6,7 @@ package forgejoguard
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -153,11 +154,9 @@ func TestRequestRunnerSteps_PassTheLenderTokenOverStdinOnly(t *testing.T) {
 	}
 }
 
-// The lender workflow has no authority on GitHub and uses no action: it fetches
-// the pinned engine's lending script without credentials and runs it with the
-// registration token, the one secret. A request chooses an architecture and a
-// wait; the labels the runner registers with are this repository's own.
-func TestLenderExampleLends_WithoutGitHubAuthorityOrForeignActions(t *testing.T) {
+// The inventory credential never reaches the worker, and the registration
+// token never reaches the hosted inventory job.
+func TestLenderExampleLends_SeparatesInventoryAndRegistration(t *testing.T) {
 	t.Parallel()
 
 	document := loadDocument(t, lenderExample)
@@ -170,30 +169,83 @@ func TestLenderExampleLends_WithoutGitHubAuthorityOrForeignActions(t *testing.T)
 	dispatch := mappingValue(mappingValue(document, "on"), "workflow_dispatch")
 	inputs := mappingValue(dispatch, "inputs")
 
-	options := make([]string, 0, 2)
-	for _, option := range sequenceValues(mappingValue(mappingValue(inputs, "arch"), "options")) {
-		options = append(options, scalarString(option))
+	// Every forge-ci sends a Linux request as arch, so the input stays;
+	// platform carries the others. Neither is required: a request sends one.
+	names := make([]string, 0, 3)
+	for _, entry := range mappingEntries(inputs) {
+		names = append(names, scalarString(entry.Key))
 	}
 
-	if !slices.Equal(options, []string{"amd64", "arm64"}) || scalarString(mappingValue(mappingValue(inputs, "arch"), "type")) != "choice" {
-		t.Errorf("arch must be a choice of amd64 and arm64, got %v", options)
+	if !slices.Equal(names, []string{"arch", "platform", "ttl-minutes"}) {
+		t.Errorf("inputs are %v, want arch, platform and ttl-minutes; labels and machines are the lender's configuration, never a request input", names)
 	}
 
-	if mappingValue(inputs, "labels") != nil {
-		t.Error("labels are the lender's configuration, never a request input")
+	for _, name := range []string{"arch", "platform"} {
+		if input := mappingValue(inputs, name); scalarString(mappingValue(input, "required")) != "false" {
+			t.Errorf("input %s must be optional: a request sends arch or platform", name)
+		}
 	}
 
-	if len(parsed.jobs) != 1 {
-		t.Fatalf("the lender has %d jobs, want one", len(parsed.jobs))
+	inventory, hasInventory := parsed.jobs["inventory"]
+	if len(parsed.jobs) != 2 || !hasInventory {
+		t.Fatalf("the lender must have separate inventory and lending jobs")
+	}
+	if inventory.runsOn() != "ubuntu-24.04" || scalarString(mappingValue(inventory.node, "environment")) != "forgejo-lending-inventory" || len(inventory.steps()) != 1 {
+		t.Fatal("inventory must run one read-only step in its separate hosted environment")
+	}
+	selection := inventory.steps()[0]
+	if scalarString(mappingValue(mappingValue(selection, "env"), "INVENTORY_TOKEN")) != "${{ secrets.LENDER_INVENTORY_TOKEN }}" || scalarString(mappingValue(selection, "uses")) != "" {
+		t.Fatal("inventory must use the dedicated credential without running an action")
+	}
+	if anyString(inventory.node, func(v string) bool { return strings.Contains(v, "FORGEJO_RUNNER_REGISTRATION_TOKEN") }) {
+		t.Fatal("the hosted inventory must not receive the registration token")
 	}
 
 	for name, target := range parsed.jobs {
-		if got := target.runsOn(); got != "${{ inputs.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}" {
-			t.Errorf("job %s selects its VM by %q, want the hosted label of the requested architecture", name, got)
+		if name == "inventory" {
+			continue
+		}
+		if got := scalarString(mappingValue(target.node, "environment")); got != "forgejo-lending" {
+			t.Errorf("job %s must use the forgejo-lending environment, got %q", name, got)
+		}
+		steps := target.steps()
+		if len(steps) != 4 {
+			t.Fatalf("job %s has %d steps, want request check, reachability check, fetch and registration", name, len(steps))
+		}
+		probe := scalarString(mappingValue(steps[1], "run"))
+		for _, required := range []string{"/api/v1/version", "--disable", "--proto '=https'", "--noproxy '*'", "--max-time 15", "--max-filesize 4096", `test "$status" = 200`, "jq --exit-status"} {
+			if !strings.Contains(probe, required) {
+				t.Errorf("reachability check before registration lacks %q", required)
+			}
+		}
+		for _, step := range steps[:3] {
+			if anyString(step, func(value string) bool { return strings.Contains(value, "secrets.FORGEJO_RUNNER_REGISTRATION_TOKEN") }) {
+				t.Errorf("job %s gives the registration token to a step before registration", name)
+			}
 		}
 
-		if !anyString(target.node, func(v string) bool { return v == "gh-vm,arch=${{ inputs.arch }}" }) {
-			t.Errorf("job %s must register with the lender's own labels, gh-vm and the architecture", name)
+		selectors := sequenceValues(mappingValue(target.node, "runs-on"))
+		if len(selectors) != 2 || scalarString(selectors[0]) != "self-hosted" || scalarString(selectors[1]) != "${{ needs.inventory.outputs.runner-label }}" {
+			t.Errorf("job %s must require the self-hosted label and the verified unique label", name)
+		}
+		if scalarString(mappingValue(target.node, "needs")) != "inventory" || !strings.Contains(scalarString(mappingValue(target.node, "if")), "needs.inventory.result == 'success'") {
+			t.Errorf("job %s must require a successful inventory gate before scheduling", name)
+		}
+
+		if first := mappingValue(sequenceValues(mappingValue(target.node, "steps"))[0], "name"); scalarString(first) != "Check the request" {
+			t.Errorf("job %s must check the request before it fetches or runs anything, first step is %q", name, scalarString(first))
+		}
+
+		if !anyString(target.node, func(v string) bool { return strings.Contains(v, `if [ -z "${MACHINE_LABELS}" ]; then`) }) {
+			t.Errorf("job %s must refuse a platform its machine table does not lend", name)
+		}
+
+		if scalarString(mappingValue(mappingValue(steps[3], "env"), "RUNNER_LABELS")) != "${{ needs.inventory.outputs.forgejo-labels }}" ||
+			!strings.Contains(scalarString(mappingValue(steps[0], "run")), `[[ "$ACTUAL_RUNNER" != "$EXPECTED_RUNNER" ]]`) {
+			t.Errorf("job %s must recheck the selected worker name and register with the verified Forgejo labels", name)
+		}
+		if anyString(target.node, func(v string) bool { return strings.Contains(v, "LENDER_INVENTORY_TOKEN") }) {
+			t.Error("the lent worker must not receive the inventory credential")
 		}
 
 		for _, step := range target.steps() {
@@ -202,14 +254,11 @@ func TestLenderExampleLends_WithoutGitHubAuthorityOrForeignActions(t *testing.T)
 			}
 		}
 
-		if !jobRunsStep(target, "git checkout --quiet --detach FETCH_HEAD") || !jobRunsStep(target, `test "$(git rev-parse HEAD)" = "${ENGINE_REF}"`) {
-			t.Errorf("job %s must fetch the engine without credentials and verify the pinned commit", name)
-		}
-
-		// The instance's URL is one variable; a second spelling of its host
-		// would drift from the instance the runner registers with.
-		if !jobRunsStep(target, `git remote add origin "${FORGEJO_INSTANCE_URL:?}/OWNER/forge-ci"`) {
-			t.Errorf("job %s must fetch the engine from the instance in FORGEJO_INSTANCE_URL", name)
+		fetch := scalarString(mappingValue(steps[2], "run"))
+		for _, required := range []string{`mktemp -d "${RUNNER_TEMP:?}/lender.XXXXXXXX"`, "GIT_ALLOW_PROTOCOL=https", "http.followRedirects=false", "checkout --quiet --detach FETCH_HEAD", `test "$(git rev-parse HEAD)" = "${ENGINE_REF}"`, `git remote add origin "${FORGEJO_INSTANCE_URL:?}/${ENGINE_REPOSITORY:?}"`} {
+			if !strings.Contains(fetch, required) {
+				t.Errorf("job %s pinned source fetch lacks %q", name, required)
+			}
 		}
 
 		if !jobRunsStep(target, "sudo --preserve-env=FORGEJO_INSTANCE_URL,FORGEJO_RUNNER_REGISTRATION_TOKEN,RUNNER_LABELS,LEND_TTL_MINUTES") || !jobRunsStep(target, "bash "+lendScript) {
@@ -221,13 +270,61 @@ func TestLenderExampleLends_WithoutGitHubAuthorityOrForeignActions(t *testing.T)
 
 	anyString(document, func(value string) bool {
 		for _, reference := range secret.FindAllString(value, -1) {
-			if reference != "secrets.FORGEJO_RUNNER_REGISTRATION_TOKEN" {
-				t.Errorf("the lender reads %s; the registration token is its one secret", reference)
+			if reference != "secrets.FORGEJO_RUNNER_REGISTRATION_TOKEN" && reference != "secrets.LENDER_INVENTORY_TOKEN" {
+				t.Errorf("the lender reads unexpected secret %s", reference)
 			}
 		}
 
 		return false
 	})
+}
+
+func TestLenderExampleLends_InventoryRefusesUnavailableWorkers(t *testing.T) {
+	t.Parallel()
+	for _, tool := range []string{"bash", "jq"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("requires %s to exercise the workflow's inventory step offline", tool)
+		}
+	}
+	workflow := loadWorkflow(t, lenderExample)
+	step := runScript(workflow.jobs["inventory"].steps()[0])
+	const worker = `{"id":42,"name":"macos-runner","status":"online","busy":false,"labels":[{"name":"self-hosted"},{"name":"macOS"},{"name":"ARM64"},{"name":"lend-macos-42"}]}`
+	const table = `{"darwin/arm64":{"runner-id":42,"runner-name":"macos-runner","github-label":"lend-macos-42","labels":"gh-macos,arch=arm64"}}`
+	for _, tc := range []struct{ name, machine, inventory, want string }{
+		{"approved", table, `{"total_count":1,"runners":[` + worker + `]}`, "runner-label=lend-macos-42\nrunner-name=macos-runner\nforgejo-labels=gh-macos,arch=arm64\n"},
+		{"missing table", "{}", `{"total_count":1,"runners":[` + worker + `]}`, ""},
+		{"busy", table, `{"total_count":1,"runners":[` + strings.Replace(worker, `"busy":false`, `"busy":true`, 1) + `]}`, ""},
+		{"offline", table, `{"total_count":1,"runners":[` + strings.Replace(worker, `"online"`, `"offline"`, 1) + `]}`, ""},
+		{"wrong ID", table, `{"total_count":1,"runners":[` + strings.Replace(worker, `"id":42`, `"id":43`, 1) + `]}`, ""},
+		{"wrong name", table, `{"total_count":1,"runners":[` + strings.Replace(worker, `"macos-runner"`, `"other-runner"`, 1) + `]}`, ""},
+		{"wrong architecture", table, `{"total_count":1,"runners":[` + strings.Replace(worker, `"ARM64"`, `"X64"`, 1) + `]}`, ""},
+		{"duplicate label", table, `{"total_count":2,"runners":[` + worker + `,` + strings.Replace(worker, `"id":42`, `"id":43`, 1) + `]}`, ""},
+		{"incomplete inventory", table, `{"total_count":2,"runners":[` + worker + `]}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			receipt := filepath.Join(t.TempDir(), "output")
+			// No network or real credentials: curl is replaced before invoking the unchanged step.
+			cmd := exec.CommandContext(t.Context(), "bash", "--noprofile", "--norc", "-c", `curl() { IFS= read -r header; [[ "$header" == 'Authorization: Bearer fake_token' ]] || return 1; printf '%s\n' "$INVENTORY"; }`+"\n"+step)
+			cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "ARCH=", "PLATFORM=darwin/arm64", "GITHUB_REPOSITORY=example/lender", "INVENTORY_TOKEN=fake_token", "GITHUB_OUTPUT=" + receipt, "MACHINE_TABLE=" + tc.machine, "INVENTORY=" + tc.inventory}
+			out, err := cmd.CombinedOutput()
+			if tc.want == "" {
+				if err == nil {
+					t.Fatal("an unapproved or unavailable worker was accepted")
+				}
+				if _, err := os.Stat(receipt); !os.IsNotExist(err) {
+					t.Fatalf("refusal must not emit a scheduling output: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("approved worker rejected: %v: %s", err, out)
+			}
+			got, err := os.ReadFile(receipt)
+			if err != nil || string(got) != tc.want {
+				t.Fatalf("output = %q, %v; want %q", got, err, tc.want)
+			}
+		})
+	}
 }
 
 // The lending script registers an ephemeral runner as a dedicated unprivileged
@@ -246,8 +343,14 @@ func TestLendScriptRegistersEphemeralAsAnUnprivilegedUser_WithACleanEnvironment(
 		"one-job --wait",
 		`sudo -u "$LENDER_USER" env -i`,
 		"useradd --create-home",
+		// A Mac's lender is a hidden dscl user; on either kind of machine the
+		// starter's home is closed to it before the runner registers.
+		`dscl . -create "/Users/${LENDER_USER}"`,
+		`dscl . -create "/Users/${LENDER_USER}" Password '*'`,
+		"close_starter_home",
+		`fail "the lender's user can still read ${home}"`,
 		// The TTL bounds the wait for a job, never a job that has started.
-		`[[ -d "${RUNNER_DIR}/work" ]]`,
+		`[[ -d "${workroot}/work" ]]`,
 		`kill -INT "$runner_pid"`,
 		"install-forgejo-runner.sh",
 	} {

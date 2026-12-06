@@ -2,38 +2,45 @@
 #
 # SPDX-License-Identifier: CC0-1.0
 #
-# Lend a GitHub-hosted VM to a Forgejo instance as an ephemeral runner.
+# Lend a disposable VM to a Forgejo instance as an ephemeral runner.
 #
 # A runner pool that shares its kernel between tenants denies user
-# namespaces, and rootless Buildah and Podman cannot run without them.
-# GitHub-hosted runners are throwaway VMs that permit them. A job on the
-# Forgejo instance runs `forge-ci platform request-runner`, which dispatches
-# this workflow; this job starts forgejo-runner on the VM, registered to that
-# instance for exactly one job with the labels below, and the VM is gone when
-# the job is. Nothing is built here, and no job of this repository ever runs
-# on the lent runner.
+# namespaces, which rootless Buildah and Podman need, and a Linux pool has
+# no macOS machine. GitHub-hosted runners are throwaway VMs that have both.
+# A job on the Forgejo instance runs `forge-ci platform request-runner`,
+# which dispatches this workflow; this job starts forgejo-runner on the VM,
+# registered to that instance for exactly one job with the labels below, and
+# the VM is gone when the job is. Nothing is built here, and no job of this
+# repository ever runs on the lent runner.
 #
-# Copy to .github/workflows/lend-runner.yml of a public repository the
-# lending organization owns, then replace the placeholders:
+# Copy to .github/workflows/lend-runner.yml of a repository the lending
+# organization owns. Configure:
+#   protected environment forgejo-lending, restricted to the approved ref
+#   environment variables:
+#     FORGEJO_INSTANCE_URL   HTTPS origin, with no trailing slash
+#     LENDER_ENGINE_REPOSITORY   owner/repo on that Forgejo instance
+#     LENDER_ENGINE_COMMIT       full reviewed commit SHA, reachable without a token
+#   environment secret FORGEJO_RUNNER_REGISTRATION_TOKEN
+#                                     the test repository's registration token
+#   protected environment forgejo-lending-inventory, restricted to the approved ref
+#   inventory environment secret LENDER_INVENTORY_TOKEN (repo Administration: read)
+#   repository variable LENDER_MACHINES (approved GitHub self-hosted workers)
 #
-#   OWNER/forge-ci      the engine repository on the Forgejo instance; the
-#                       lending script is fetched from there at the pinned
-#                       commit
-#   PIN_FORGE_CI_SHA    the forge-ci commit the orchestrating repositories pin
+# A request names a platform: linux/amd64 or linux/arm64 as the arch input
+# (amd64, arm64), which every forge-ci sends for Linux, or darwin/arm64 as
+# the platform input. The table pins a worker's GitHub registration ID,
+# exact name and unique scheduling label, plus its separate Forgejo labels.
+# No missing or unavailable worker falls back to another machine. Example:
 #
-# Set these on the repository:
-#   variable   FORGEJO_INSTANCE_URL   https URL of the Forgejo instance, no
-#                                     trailing slash
-#   secret     FORGEJO_RUNNER_REGISTRATION_TOKEN
-#                                     the instance's runner registration token
+#   {"darwin/arm64": {"runner-id": 42, "runner-name": "macos-runner",
+#                     "github-label": "lend-macos-42", "labels": "gh-macos,arch=arm64"}}
 #
-# The VM labels (ubuntu-26.04, ubuntu-26.04-arm) and the labels the runner
-# registers with (gh-vm, arch=<arch>) are literals of this file: fixed hosted
-# labels, changed here when they change. The orchestrating side sets
-# CI_RUNNER_LABEL_CONTAINER to the same labels, ["gh-vm","arch=amd64"], and
-# gives its request job a token that may start
-# this workflow and nothing else. Labels are this repository's choice: a
-# request names an architecture and a wait, never a label.
+# A table without darwin/arm64 lends no Mac. The orchestrating
+# side waits on the same labels: CI_RUNNER_LABEL_CONTAINER is
+# ["gh-vm","arch=amd64"], a macOS job runs on [gh-macos, arch=arm64]. It
+# gives its request job a token that may start this workflow and nothing
+# else. Labels are this repository's choice: a request names a platform and
+# a wait, never a label.
 #
 # Whoever holds the registration token can register a runner that receives
 # the instance's container jobs and their secrets. Keep this repository's
@@ -43,22 +50,88 @@ name: Lend a runner
 on:
   workflow_dispatch:
     inputs:
+      # Strings, not choices: a request sends one of the two, and the machine
+      # table is the list of what may be lent.
       arch:
-        description: Architecture of the job the runner is for
-        required: true
-        type: choice
-        options: [amd64, arm64]
+        description: Architecture of the Linux job the runner is for (amd64, arm64)
+        required: false
+        default: ""
+        type: string
+      platform:
+        description: Platform of any other job the runner is for (darwin/arm64)
+        required: false
+        default: ""
+        type: string
       ttl-minutes:
         description: How long the runner waits for its job before the VM is released
         required: false
         default: "20"
         type: string
-# The job talks to the Forgejo instance only; it needs nothing from GitHub.
+# Neither job uses the default GitHub token.
 permissions: {}
 jobs:
+  inventory:
+    name: Verify approved runner availability
+    runs-on: ubuntu-24.04
+    environment: forgejo-lending-inventory
+    timeout-minutes: 2
+    outputs:
+      runner-label: ${{ steps.select.outputs.runner-label }}
+      runner-name: ${{ steps.select.outputs.runner-name }}
+      forgejo-labels: ${{ steps.select.outputs.forgejo-labels }}
+    steps:
+      - name: Require an online and idle approved runner
+        id: select
+        shell: bash
+        env:
+          ARCH: ${{ inputs.arch }}
+          PLATFORM: ${{ inputs.platform }}
+          MACHINE_TABLE: ${{ vars.LENDER_MACHINES }}
+          INVENTORY_TOKEN: ${{ secrets.LENDER_INVENTORY_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$ARCH" && -n "$PLATFORM" ]] || [[ -z "$ARCH$PLATFORM" ]]; then
+            echo 'ERROR: specify exactly one of arch and platform' >&2
+            exit 1
+          fi
+          platform=${PLATFORM:-linux/$ARCH}
+          case "$platform" in
+            linux/amd64) os=linux; arch=x64 ;;
+            linux/arm64) os=linux; arch=arm64 ;;
+            darwin/arm64) os=macos; arch=arm64 ;;
+            *) echo 'ERROR: unsupported lending platform' >&2; exit 1 ;;
+          esac
+          [[ -n "$MACHINE_TABLE" ]] || { echo 'ERROR: configure LENDER_MACHINES' >&2; exit 1; }
+          machine=$(jq -ce --arg platform "$platform" '.[$platform] | select(
+            (."runner-id" | type == "number" and . > 0 and . == floor) and
+            (."runner-name" | test("^[A-Za-z0-9_.-]+\\z")) and
+            (."github-label" | test("^lend-[a-z0-9][a-z0-9-]*\\z")) and
+            (.labels | test("^[A-Za-z0-9_.=-]+(,[A-Za-z0-9_.=-]+)*\\z"))
+          )' <<< "$MACHINE_TABLE") || { echo 'ERROR: no valid approved worker for this platform' >&2; exit 1; }
+          [[ -n "$machine" ]] || { echo 'ERROR: no approved worker selected' >&2; exit 1; }
+          [[ "$INVENTORY_TOKEN" =~ ^[A-Za-z0-9_]+$ ]] || { echo 'ERROR: configure the read-only LENDER_INVENTORY_TOKEN' >&2; exit 1; }
+          # Keep the header out of argv and request only repository-visible workers.
+          runners=$(printf 'Authorization: Bearer %s\n' "$INVENTORY_TOKEN" |
+            curl --disable --fail --silent --show-error --proto '=https' --noproxy '*' \
+              --max-time 15 --max-filesize 1048576 --header @- \
+              --header 'Accept: application/vnd.github+json' \
+              --header 'X-GitHub-Api-Version: 2022-11-28' \
+              -- "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runners?per_page=100")
+          jq -e --argjson machine "$machine" --arg os "$os" --arg arch "$arch" '
+            . as $inventory | .runners as $runners |
+            ($runners | type == "array") and ($inventory.total_count == ($runners | length)) and
+            ([$runners[] | select(any(.labels[]; (.name | ascii_downcase) == $machine."github-label"))] |
+             length == 1 and (.[0] |
+               .id == $machine."runner-id" and .name == $machine."runner-name" and .status == "online" and .busy == false and
+               ([.labels[].name | ascii_downcase] | index("self-hosted") != null and index($os) != null and index($arch) != null)))
+          ' <<< "$runners" >/dev/null || { echo 'ERROR: approved worker not uniquely available (offline, busy, wrong identity/labels, or incomplete inventory)' >&2; exit 1; }
+          jq -r '"runner-label=\(."github-label")\nrunner-name=\(."runner-name")\nforgejo-labels=\(.labels)"' <<< "$machine" >> "$GITHUB_OUTPUT"
   lend:
-    name: Lend one ${{ inputs.arch }} runner
-    runs-on: ${{ inputs.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
+    name: Lend one ${{ inputs.platform || format('linux/{0}', inputs.arch) }} runner
+    environment: forgejo-lending
+    needs: inventory
+    if: ${{ needs.inventory.result == 'success' && needs.inventory.outputs.runner-label != '' && needs.inventory.outputs.runner-name != '' && needs.inventory.outputs.forgejo-labels != '' }}
+    runs-on: [self-hosted, "${{ needs.inventory.outputs.runner-label }}"]
     # The longest wait a request may ask for (180 minutes) plus the longest job
     # the lent runner may host; the runner's own job timeout is two hours.
     timeout-minutes: 300
@@ -66,27 +139,83 @@ jobs:
       run:
         shell: bash
     steps:
+      # Before anything is fetched: a request names one platform, and the
+      # machine table lends it.
+      - name: Check the request
+        env:
+          ARCH: ${{ inputs.arch }}
+          PLATFORM: ${{ inputs.platform }}
+          MACHINE_LABELS: ${{ needs.inventory.outputs.forgejo-labels }}
+          EXPECTED_RUNNER: ${{ needs.inventory.outputs.runner-name }}
+          ACTUAL_RUNNER: ${{ runner.name }}
+          FORGEJO_INSTANCE_URL: ${{ vars.FORGEJO_INSTANCE_URL }}
+          ENGINE_REPOSITORY: ${{ vars.LENDER_ENGINE_REPOSITORY }}
+          ENGINE_REF: ${{ vars.LENDER_ENGINE_COMMIT }}
+        run: |
+          set -euo pipefail
+          if [[ "$ACTUAL_RUNNER" != "$EXPECTED_RUNNER" ]]; then
+            echo 'ERROR: GitHub assigned a different worker than the approved one' >&2
+            exit 1
+          fi
+          if [ -n "${ARCH}" ] && [ -n "${PLATFORM}" ]; then
+            echo "ERROR: a request names arch or platform, not both" >&2
+            exit 1
+          fi
+          if [ -z "${ARCH}${PLATFORM}" ]; then
+            echo "ERROR: a request names arch (a Linux architecture) or platform (os/arch)" >&2
+            exit 1
+          fi
+          if [ -z "${MACHINE_LABELS}" ]; then
+            echo 'ERROR: this lender has no labels for the requested machine' >&2
+            exit 1
+          fi
+          if ! [[ "$FORGEJO_INSTANCE_URL" =~ ^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?$ ]]; then
+            echo 'ERROR: FORGEJO_INSTANCE_URL must be an HTTPS origin without credentials or a path' >&2
+            exit 1
+          fi
+          if ! [[ "$ENGINE_REPOSITORY" =~ ^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$ && "$ENGINE_REF" =~ ^[a-f0-9]{40}$ ]]; then
+            echo 'ERROR: configure LENDER_ENGINE_REPOSITORY and the full LENDER_ENGINE_COMMIT SHA' >&2
+            exit 1
+          fi
+      - name: Check Forgejo reachability without a registration token
+        env:
+          FORGEJO_INSTANCE_URL: ${{ vars.FORGEJO_INSTANCE_URL }}
+        run: |
+          set -euo pipefail
+          body=$(mktemp)
+          trap 'rm -f -- "$body"' EXIT
+          status=$(curl --disable --fail --silent --show-error --proto '=https' --noproxy '*' \
+            --connect-timeout 5 --max-time 15 --max-filesize 4096 --output "$body" \
+            --write-out '%{http_code}' -- "${FORGEJO_INSTANCE_URL}/api/v1/version")
+          test "$status" = 200
+          jq --exit-status '.version | strings | select(test("[^[:space:]]"))' "$body" >/dev/null
       # The lending script of the pinned engine commit, fetched without
       # credentials: the engine repository is public.
       - name: Fetch the lending script
         env:
           # The engine is served by the instance the runner registers with.
           FORGEJO_INSTANCE_URL: ${{ vars.FORGEJO_INSTANCE_URL }}
-          ENGINE_REF: PIN_FORGE_CI_SHA
+          ENGINE_REPOSITORY: ${{ vars.LENDER_ENGINE_REPOSITORY }}
+          ENGINE_REF: ${{ vars.LENDER_ENGINE_COMMIT }}
         run: |
           set -euo pipefail
-          git init --quiet .
-          git remote add origin "${FORGEJO_INSTANCE_URL:?}/OWNER/forge-ci"
-          GIT_TERMINAL_PROMPT=0 git -c protocol.version=2 fetch --quiet --no-tags --depth=1 --no-recurse-submodules origin "${ENGINE_REF:?}"
-          git checkout --quiet --detach FETCH_HEAD
+          checkout=$(mktemp -d "${RUNNER_TEMP:?}/lender.XXXXXXXX")
+          cd -- "$checkout"
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=https
+          git init --quiet --template= .
+          git remote add origin "${FORGEJO_INSTANCE_URL:?}/${ENGINE_REPOSITORY:?}"
+          git -c http.followRedirects=false -c http.proxy= -c protocol.version=2 fetch --quiet --no-tags --depth=1 --no-recurse-submodules origin "${ENGINE_REF:?}"
+          git -c core.hooksPath=/dev/null checkout --quiet --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "${ENGINE_REF}"
+          printf 'LENDER_CHECKOUT=%s\n' "$checkout" >> "$GITHUB_ENV"
       - name: Lend this VM for one job
         env:
           FORGEJO_INSTANCE_URL: ${{ vars.FORGEJO_INSTANCE_URL }}
           FORGEJO_RUNNER_REGISTRATION_TOKEN: ${{ secrets.FORGEJO_RUNNER_REGISTRATION_TOKEN }}
-          RUNNER_LABELS: gh-vm,arch=${{ inputs.arch }}
+          RUNNER_LABELS: ${{ needs.inventory.outputs.forgejo-labels }}
           LEND_TTL_MINUTES: ${{ inputs.ttl-minutes }}
         run: |
           set -euo pipefail
+          cd -- "${LENDER_CHECKOUT:?}"
           sudo --preserve-env=FORGEJO_INSTANCE_URL,FORGEJO_RUNNER_REGISTRATION_TOKEN,RUNNER_LABELS,LEND_TTL_MINUTES \
             bash scripts/runner-lender/lend-forgejo-runner.sh

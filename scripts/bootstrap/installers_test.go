@@ -624,10 +624,13 @@ func TestInstallerResolvers_EveryPlatformAndAliasHasAPinnedAsset(t *testing.T) {
 			"cosign-linux-amd64": linuxAMD64, "cosign-linux-arm64": linuxARM64,
 			"cosign-darwin-amd64": darwinAMD64, "cosign-darwin-arm64": darwinARM64,
 		}},
-		// A runner is lent to a Linux job; there is no macOS build to lend.
+		// A runner is lent to a Linux job or an Apple Silicon Mac; the Mac
+		// builds the release from source to the pinned checksum, and no Intel
+		// Mac is lent.
 		{script: "install-forgejo-runner.sh", resolve: "resolve_forgejo_runner_asset", pin: "resolve_forgejo_runner_sha256", refusal: "ERROR: unsupported forgejo-runner platform: ", assets: map[string][]platform{
 			"forgejo-runner-13.2.1-linux-amd64": linuxAMD64, "forgejo-runner-13.2.1-linux-arm64": linuxARM64,
-		}, unsupported: append(darwinAMD64, darwinARM64...)},
+			"forgejo-runner-13.2.1-darwin-arm64": darwinARM64,
+		}, unsupported: darwinAMD64},
 	} {
 		t.Run(tool.script, func(t *testing.T) {
 			t.Parallel()

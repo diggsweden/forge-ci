@@ -21,10 +21,10 @@ var errLenderMustNotBeBuilt = errors.New("the lender must not be built")
 
 type recordedLender struct{ requests []lender.Request }
 
-func (l *recordedLender) Request(_ context.Context, req lender.Request) error {
+func (l *recordedLender) Request(_ context.Context, req lender.Request) (lender.Dispatch, error) {
 	l.requests = append(l.requests, req)
 
-	return nil
+	return lender.Dispatch{}, nil
 }
 
 func TestRequestRunnerCommand_BuildsTheLenderFromFlagsAndTheTokenFile(t *testing.T) {
@@ -51,7 +51,24 @@ func TestRequestRunnerCommand_BuildsTheLenderFromFlagsAndTheTokenFile(t *testing
 	require.Equal(t, lenderSelection{Provider: "github", Target: "acme/lender", Ref: "main"}, gotSelection)
 	require.Equal(t, "lender-canary", gotToken.For("https://api.github.com"), "an operator token file is unrestricted and trimmed")
 	require.Len(t, lend.requests, 1)
-	require.Equal(t, lender.ArchARM64, lend.requests[0].Arch)
+	require.Equal(t, lender.LinuxARM64, lend.requests[0].Platform, "--arch names the Linux platform")
+}
+
+func TestRequestRunnerCommand_PassesThePlatform(t *testing.T) {
+	t.Parallel()
+
+	tokenFile := filepath.Join(t.TempDir(), "token")
+	require.NoError(t, os.WriteFile(tokenFile, []byte("lender-canary\n"), 0o600))
+
+	lend := &recordedLender{}
+	command := requestRunnerCommand(func(lenderSelection, runcontext.Credential) (lender.Lender, string, error) {
+		return lend, "github:acme/lender", nil
+	})
+
+	err := command.Run(t.Context(), []string{"request-runner", "--lender", "github", "--lender-repository", "acme/lender", "--platform", "darwin/arm64", "--token-file", tokenFile})
+	require.NoError(t, err)
+	require.Len(t, lend.requests, 1)
+	require.Equal(t, lender.DarwinARM64, lend.requests[0].Platform)
 }
 
 // --lender none, or no lender at all, never reads a token and never builds a

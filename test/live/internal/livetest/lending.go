@@ -28,8 +28,9 @@ import (
 const lendingWorkerImage = "data.forgejo.org/forgejo/runner:13.2.1@sha256:568cea8c15ddc01fc8f330124892f572af7db37fa28344a2c1914405793bf61d"
 
 const (
-	lendingIdle = "idle"
-	lendingJob  = "job"
+	lendingIdle     = "idle"
+	lendingJob      = "job"
+	lendingArtifact = "artifact"
 )
 
 var (
@@ -60,7 +61,7 @@ func (worker *lendingWorker) run(ctx context.Context, input []byte, args ...stri
 // and uses the accepted consumer credential, never lab administrator state.
 func CheckLocalLending(tb TB, target Target, scenario string) {
 	tb.Helper()
-	requireAccepted(tb, target)
+	requireAcceptedTarget(tb, target)
 
 	if target.Forge != provider.ForgeForgejo || target.Owner != labAccount || labcontract.Disposable(target.Host) != nil {
 		tb.Fatalf("local lending requires the accepted forgeci lab Forgejo target")
@@ -68,14 +69,25 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 		return
 	}
 
-	if scenario != lendingJob && scenario != lendingIdle && scenario != "cancel" {
+	runsJob := scenario == lendingJob || scenario == lendingArtifact
+	if !runsJob && scenario != lendingIdle && scenario != "cancel" {
 		tb.Fatalf("unknown lending case")
 
 		return
 	}
 
 	ctx := Context(tb)
+	var binary []byte
+	if scenario == lendingArtifact {
+		var err error
+		binary, err = os.ReadFile(runnerBinary(tb)) //nolint:gosec // Validated launcher-supplied runner binary.
+		if err != nil {
+			tb.Fatalf("local lending: cannot read the launcher-built runner binary: %v", err)
+		}
+	}
+
 	podman := requireLendingEngine(tb, ctx)
+	Admitted(tb)
 	repo := NewScratchRepo(tb, target, "lending-"+scenario)
 	EnableActions(tb, target, repo)
 	worker := lendingWorker{
@@ -93,11 +105,18 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 	})
 	worker.register(tb, ctx, scenario)
 	worker.start(tb, ctx)
+	if scenario == lendingArtifact {
+		if _, err := worker.run(ctx, binary, "exec", "-i", worker.container, "/bin/sh", "-c",
+			"umask 077; cat > /tmp/worker/forge-ci && chmod 700 /tmp/worker/forge-ci"); err != nil {
+			tb.Fatalf("local lending: could not stage the runner binary")
+		}
+	}
+
 	credential := worker.configure(tb, ctx)
 	worker.observeOnline(tb, ctx)
 
-	if scenario == lendingJob {
-		worker.runJob(tb)
+	if runsJob {
+		worker.runJob(tb, scenario == lendingArtifact)
 	} else {
 		worker.interrupt(tb, ctx, scenario)
 
@@ -108,7 +127,7 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 
 	worker.observeExit(tb, ctx)
 
-	if scenario != lendingJob {
+	if !runsJob {
 		worker.probeRetirementAuthority(tb, ctx, credential)
 		worker.observeRegistrationLeftBehind(tb, ctx)
 
@@ -309,10 +328,31 @@ func lendingJobWorkflow(runner string) string {
 		runner, lendingWorkerUser)
 }
 
-func (worker *lendingWorker) runJob(tb TB) {
-	target, repo, name := worker.target, worker.repo, worker.name
+const lendingArtifactBytes = "lending-one-job\n"
 
-	if conclusion := RunWorkflow(tb, target, repo, "lending", lendingJobWorkflow(name)); conclusion != runSuccess {
+func lendingArtifactWorkflow(runner string) string {
+	return fmt.Sprintf(`on: [push]
+jobs:
+  one:
+    runs-on: %s
+    steps:
+      - run: |
+          set -eu
+          test "$(id -u):$(id -g)" = %s
+          mkdir fixture
+          printf '%%s\n' '%s' > fixture/result.txt
+          SSL_CERT_FILE=/tmp/worker/ca.crt /tmp/worker/forge-ci artifact upload --name lending-result --dir fixture --retention-days 1
+`, runner, lendingWorkerUser, strings.TrimSuffix(lendingArtifactBytes, "\n"))
+}
+
+func (worker *lendingWorker) runJob(tb TB, withArtifact bool) {
+	target, repo, name := worker.target, worker.repo, worker.name
+	workflow := lendingJobWorkflow(name)
+	if withArtifact {
+		workflow = lendingArtifactWorkflow(name)
+	}
+
+	if conclusion := RunWorkflow(tb, target, repo, "lending", workflow); conclusion != runSuccess {
 		tb.Fatalf("local lending job concluded %s", conclusion)
 	}
 
@@ -327,6 +367,19 @@ func (worker *lendingWorker) runJob(tb TB) {
 	}
 
 	tb.Logf("runner=%d run=%d job=%d jobs=1 result=success", worker.created.ID, runs[0].ID, jobs[0].ID)
+	if withArtifact {
+		artifacts := RunArtifacts(tb, target, repo, runs[0].ID)
+		if len(artifacts) != 1 || artifacts[0].Name != "lending-result" || artifacts[0].Expired || artifacts[0].SizeInBytes <= 0 {
+			tb.Fatalf("local lending: expected exactly one live lending-result artifact")
+		}
+
+		tree, err := ZIPTree(ArtifactZIP(tb, target, repo, artifacts[0].ID), 1024)
+		if err != nil || len(tree) != 1 || !bytes.Equal(tree["result.txt"], []byte(lendingArtifactBytes)) {
+			tb.Fatalf("local lending: artifact %d did not contain exactly the expected fixture bytes (ZIP error: %v)", artifacts[0].ID, err)
+		}
+
+		tb.Logf("run=%d artifact=%d exact-bytes=true", runs[0].ID, artifacts[0].ID)
+	}
 }
 
 func (worker *lendingWorker) interrupt(tb TB, ctx context.Context, scenario string) {

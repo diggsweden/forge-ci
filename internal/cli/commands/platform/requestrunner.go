@@ -30,6 +30,7 @@ const (
 	flagLenderTarget = "lender-repository"
 	flagLenderRef    = "lender-ref"
 	flagLenderAPIURL = "lender-api-url"
+	flagPlatform     = "platform"
 	flagArch         = "arch"
 	flagTTLMinutes   = "ttl-minutes"
 
@@ -51,25 +52,29 @@ func requestRunnerCmd() *cli.Command {
 func requestRunnerCommand(build func(lenderSelection, runcontext.Credential) (lender.Lender, string, error)) *cli.Command {
 	return &cli.Command{
 		Name:  "request-runner",
-		Usage: "ask a lender for one ephemeral runner before a job that builds container images",
+		Usage: "ask a lender for one ephemeral runner before a job the pool cannot run",
 		Description: "A runner pool that shares its kernel between tenants denies user namespaces, which rootless " +
-			"Buildah and Podman need. The first job of such a workflow runs this command on the pool; a lender " +
-			"starts one runner on a machine that permits them, registered to this forge for exactly one job with " +
-			"the labels of CI_RUNNER_LABEL_CONTAINER (or its _ARM64 variant), and the container job waits on " +
-			"those labels. With --lender none, or no lender configured, nothing is requested: the container runners exist already.\n\n" +
+			"Buildah and Podman need, and a Linux pool has no macOS machine. The first job of such a workflow runs " +
+			"this command on the pool; a lender starts one runner on a machine that has what the later job needs, " +
+			"registered to this forge for exactly one job with the labels the lender assigns that platform (for a " +
+			"container job those of CI_RUNNER_LABEL_CONTAINER or its _ARM64 variant), and that job waits on those " +
+			"labels. With --lender none, or no lender configured, nothing is requested: those runners exist already.\n\n" +
 			"The lender's token is read from a file or stdin, never from the runner's own credentials: " +
 			"those stay with the forge that issued them.\n\n" +
 			"EXAMPLES:\n" +
 			"   # Ask the GitHub repository example-org/runner-lender for an arm64 runner\n" +
-			"   printf '%s' \"$CI_RUNNER_LENDER_TOKEN\" | forge-ci platform request-runner --lender github --lender-repository example-org/runner-lender --arch arm64 --token-file -\n\n" +
+			"   printf '%s' \"$CI_RUNNER_LENDER_TOKEN\" | forge-ci platform request-runner --lender github --lender-repository example-org/runner-lender --platform linux/arm64 --token-file -\n\n" +
+			"   # The same lender, for a job that runs on macOS\n" +
+			"   printf '%s' \"$CI_RUNNER_LENDER_TOKEN\" | forge-ci platform request-runner --lender github --lender-repository example-org/runner-lender --platform darwin/arm64 --token-file -\n\n" +
 			"   # An installation with its own container runners\n" +
-			"   forge-ci platform request-runner --lender none --arch amd64",
+			"   forge-ci platform request-runner --lender none --platform linux/amd64",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagLender, Sources: cli.EnvVars("CI_RUNNER_LENDER"), Usage: "github, or none; unset means none: the container runners exist already"},
 			&cli.StringFlag{Name: flagLenderTarget, Sources: cli.EnvVars("CI_RUNNER_LENDER_REPOSITORY"), Usage: "github: owner/repository holding lend-runner.yml"},
 			&cli.StringFlag{Name: flagLenderRef, Value: "main", Sources: cli.EnvVars("CI_RUNNER_LENDER_REF"), Usage: "github: the branch lend-runner.yml is dispatched on"},
 			&cli.StringFlag{Name: flagLenderAPIURL, Sources: cli.EnvVars("CI_RUNNER_LENDER_API_URL"), Usage: "github: the API root of an enterprise server (default: api.github.com; never the runner's $GITHUB_API_URL)"},
-			&cli.StringFlag{Name: flagArch, Required: true, Usage: "architecture of the container job: amd64 or arm64"},
+			&cli.StringFlag{Name: flagPlatform, Usage: "os/arch of the job the runner is for: linux/amd64, linux/arm64 or darwin/arm64"},
+			&cli.StringFlag{Name: flagArch, Usage: "the job's Linux architecture, amd64 or arm64: the same as --platform linux/<arch>"},
 			&cli.IntFlag{Name: flagTTLMinutes, Value: defaultTTLMinutes, Usage: "how long the lent runner waits for its job before the machine is released"},
 			clitoken.FileFlag("The lender's token."),
 		},
@@ -81,7 +86,7 @@ func requestRunnerCommand(build func(lenderSelection, runcontext.Credential) (le
 				APIURL:   cmd.String(flagLenderAPIURL),
 			}
 
-			in := apprunner.RequestInput{Arch: cmd.String(flagArch), TTLMinutes: cmd.Int(flagTTLMinutes)}
+			in := apprunner.RequestInput{Platform: cmd.String(flagPlatform), Arch: cmd.String(flagArch), TTLMinutes: cmd.Int(flagTTLMinutes)}
 
 			if selection.Provider == "" || selection.Provider == lenderNone {
 				return apprunner.Request(ctx, nil, os.Stdout, in)

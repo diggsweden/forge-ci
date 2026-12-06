@@ -19,19 +19,20 @@ var errDispatchRefused = errors.New("workflow dispatch refused")
 
 type recordingLender struct {
 	requests []lender.Request
+	dispatch lender.Dispatch
 	err      error
 }
 
-func (l *recordingLender) Request(_ context.Context, req lender.Request) error {
+func (l *recordingLender) Request(_ context.Context, req lender.Request) (lender.Dispatch, error) {
 	l.requests = append(l.requests, req)
 
-	return l.err
+	return l.dispatch, l.err
 }
 
 func TestRequest_AsksTheLenderForOneRunnerOfTheArchitecture(t *testing.T) {
 	t.Parallel()
 
-	lend := &recordingLender{}
+	lend := &recordingLender{dispatch: lender.Dispatch{RunID: 42}}
 
 	var out strings.Builder
 
@@ -40,14 +41,35 @@ func TestRequest_AsksTheLenderForOneRunnerOfTheArchitecture(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(lend.requests) != 1 || lend.requests[0].Arch != lender.ArchARM64 || lend.requests[0].TTL != 20*time.Minute {
-		t.Fatalf("requests=%+v, want one arm64 runner with a 20 minute ttl", lend.requests)
+	if len(lend.requests) != 1 || lend.requests[0].Platform != lender.LinuxARM64 || lend.requests[0].TTL != 20*time.Minute {
+		t.Fatalf("requests=%+v, want one linux/arm64 runner with a 20 minute ttl", lend.requests)
 	}
 
-	for _, want := range []string{"linux/arm64", "github:acme/lender", "20 minutes"} {
+	for _, want := range []string{"linux/arm64", "github:acme/lender", "20 minutes", "registration is not yet verified", "Lender workflow run ID: 42"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("summary %q lacks %q", out.String(), want)
 		}
+	}
+}
+
+func TestRequest_AsksTheLenderForAMacOSRunnerByPlatform(t *testing.T) {
+	t.Parallel()
+
+	lend := &recordingLender{}
+
+	var out strings.Builder
+
+	err := apprunner.Request(t.Context(), lend, &out, apprunner.RequestInput{Platform: "darwin/arm64", TTLMinutes: 30, LenderName: "github:acme/lender"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(lend.requests) != 1 || lend.requests[0].Platform != lender.DarwinARM64 || lend.requests[0].TTL != 30*time.Minute {
+		t.Fatalf("requests=%+v, want one darwin/arm64 runner with a 30 minute ttl", lend.requests)
+	}
+
+	if !strings.Contains(out.String(), "darwin/arm64") {
+		t.Errorf("summary %q lacks the platform", out.String())
 	}
 }
 
@@ -74,6 +96,10 @@ func TestRequest_RefusesBadInputBeforeAskingTheLender(t *testing.T) {
 
 	for name, in := range map[string]apprunner.RequestInput{
 		"unknown architecture": {Arch: "riscv64", TTLMinutes: 20, LenderName: "github:acme/lender"},
+		"unknown platform":     {Platform: "darwin/amd64", TTLMinutes: 20, LenderName: "github:acme/lender"},
+		"platform as arch":     {Arch: "darwin/arm64", TTLMinutes: 20, LenderName: "github:acme/lender"},
+		"platform and arch":    {Platform: "linux/amd64", Arch: "amd64", TTLMinutes: 20, LenderName: "github:acme/lender"},
+		"no platform":          {TTLMinutes: 20, LenderName: "github:acme/lender"},
 		"ttl too short":        {Arch: "amd64", TTLMinutes: 1, LenderName: "github:acme/lender"},
 		"ttl too long":         {Arch: "amd64", TTLMinutes: 181, LenderName: "github:acme/lender"},
 		"nameless lender":      {Arch: "amd64", TTLMinutes: 20},
