@@ -305,7 +305,7 @@ func TestLenderExampleLends_InventoryRefusesUnavailableWorkers(t *testing.T) {
 			receipt := filepath.Join(t.TempDir(), "output")
 			// No network or real credentials: curl is replaced before invoking the unchanged step.
 			cmd := exec.CommandContext(t.Context(), "bash", "--noprofile", "--norc", "-c", `curl() { IFS= read -r header; [[ "$header" == 'Authorization: Bearer fake_token' ]] || return 1; printf '%s\n' "$INVENTORY"; }`+"\n"+step)
-			cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "ARCH=", "PLATFORM=darwin/arm64", "GITHUB_REPOSITORY=example/lender", "INVENTORY_TOKEN=fake_token", "GITHUB_OUTPUT=" + receipt, "MACHINE_TABLE=" + tc.machine, "INVENTORY=" + tc.inventory}
+			cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "ARCH=", "PLATFORM=darwin/arm64", "GITHUB_REPOSITORY=example/lender", "GITHUB_SERVER_URL=https://github.com", "GITHUB_API_URL=https://api.github.com", "INVENTORY_TOKEN=fake_token", "GITHUB_OUTPUT=" + receipt, "MACHINE_TABLE=" + tc.machine, "INVENTORY=" + tc.inventory}
 			out, err := cmd.CombinedOutput()
 			if tc.want == "" {
 				if err == nil {
@@ -324,6 +324,23 @@ func TestLenderExampleLends_InventoryRefusesUnavailableWorkers(t *testing.T) {
 				t.Fatalf("output = %q, %v; want %q", got, err, tc.want)
 			}
 		})
+	}
+}
+
+func TestLenderExampleRefusesOtherHostsBeforeInventory(t *testing.T) {
+	t.Parallel()
+	step := runScript(loadWorkflow(t, lenderExample).jobs["inventory"].steps()[0])
+	for _, env := range [][]string{
+		{"GITHUB_SERVER_URL=https://git.example.test", "GITHUB_API_URL=https://git.example.test/api/v3"},
+		{"GITHUB_SERVER_URL=https://github.com", "GITHUB_API_URL=https://git.example.test/api/v3"},
+		nil,
+	} {
+		cmd := exec.CommandContext(t.Context(), "bash", "--noprofile", "--norc", "-c", `curl() { echo 'unexpected inventory request'; return 1; }`+"\n"+step)
+		cmd.Env = append([]string{"PATH=" + os.Getenv("PATH"), "ARCH=amd64", "PLATFORM=", "INVENTORY_TOKEN=fake_token"}, env...)
+		out, err := cmd.CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "supports GitHub.com only") || strings.Contains(string(out), "unexpected inventory request") {
+			t.Fatalf("inventory host refusal: %v: %s", err, out)
+		}
 	}
 }
 

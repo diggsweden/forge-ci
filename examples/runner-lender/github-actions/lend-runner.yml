@@ -14,7 +14,7 @@
 # the provisioner owns VM teardown. Nothing is built here, and no job of this
 # repository ever runs on the lent runner.
 #
-# Copy to .github/workflows/lend-runner.yml of a repository the lending
+# GitHub.com only. Copy to .github/workflows/lend-runner.yml of a repository the lending
 # organization owns. Configure:
 #   protected environment forgejo-lending, restricted to the approved ref
 #   environment variables:
@@ -91,6 +91,10 @@ jobs:
           INVENTORY_TOKEN: ${{ secrets.LENDER_INVENTORY_TOKEN }}
         run: |
           set -euo pipefail
+          if [[ "${GITHUB_SERVER_URL:-}" != https://github.com || "${GITHUB_API_URL:-}" != https://api.github.com ]]; then
+            echo 'ERROR: this lending workflow supports GitHub.com only' >&2
+            exit 1
+          fi
           if [[ -n "$ARCH" && -n "$PLATFORM" ]] || [[ -z "$ARCH$PLATFORM" ]]; then
             echo 'ERROR: specify exactly one of arch and platform' >&2
             exit 1

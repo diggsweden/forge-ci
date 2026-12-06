@@ -449,7 +449,7 @@ the multi-job `release-images.yml`, which needs persistent runner capacity
 | `CI_RUNNER_LENDER` | variable | `github`; unset or `none` when the container runners exist already |
 | `CI_RUNNER_LENDER_REPOSITORY` | variable | github: `owner/repository` of the lender repository |
 | `CI_RUNNER_LENDER_REF` | variable, optional | github: the branch `lend-runner.yml` is dispatched on; default `main` |
-| `CI_RUNNER_LENDER_API_URL` | variable, optional | github: the API root of an enterprise server; the default is api.github.com, never the runner's own `$GITHUB_API_URL` |
+| `CI_RUNNER_LENDER_API_URL` | variable, optional | github: API root for a custom lender workflow; the bundled workflow supports GitHub.com only. The default is api.github.com, never the runner's own `$GITHUB_API_URL`. |
 | `CI_RUNNER_LENDER_TOKEN` | secret | github: a fine-grained token with Actions write on the lender repository and nothing else |
 
 ### Lenders
@@ -464,12 +464,17 @@ Every lender runs the same script on the machine,
 install the pinned `forgejo-runner` by checksum, create an unprivileged user
 (on Linux with subordinate ids), close the starting user's home to it,
 register `--ephemeral` with the labels, run `one-job --wait` under a clean
-environment until the job is done or the wait is over. Forgejo publishes no
-macOS runner, so a Mac builds the pinned release from source with a pinned
+environment until the job is done or the wait is over. The VM bootstrap refuses
+an existing `lender` account or home; start each loan on a fresh VM. Forgejo
+publishes no macOS runner, so a Mac builds the pinned release from source with a pinned
 Go and keeps it only at the recorded checksum; `just
 check-forgejo-runner-darwin` recomputes that checksum when the pins move.
 
 ### Setting up the GitHub lender
+
+The bundled workflow supports GitHub.com only. It refuses other hosts before
+using the inventory token. A custom GitHub Enterprise Server workflow must
+bind its inventory token to the correct server independently of the dispatch CLI.
 
 1. Create a dedicated private repository in the lending organization. Limit
    access to trusted operators, protect the default branch and require signed

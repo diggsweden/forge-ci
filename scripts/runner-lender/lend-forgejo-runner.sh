@@ -96,12 +96,13 @@ host_labels() {
 # as. On Linux useradd assigns subordinate uid/gid ranges, which rootless
 # containers need.
 ensure_lender_user() {
-  if ! id -u "$LENDER_USER" >/dev/null 2>&1; then
-    case "$LENDER_OS" in
-    darwin) create_darwin_user ;;
-    *) useradd --create-home --home-dir "$LENDER_HOME" --shell /bin/bash "$LENDER_USER" ;;
-    esac
+  if id -u "$LENDER_USER" >/dev/null 2>&1 || [[ -e "$LENDER_HOME" || -L "$LENDER_HOME" ]]; then
+    fail 'refusing existing lender account or home; start with a fresh disposable VM'
   fi
+  case "$LENDER_OS" in
+  darwin) create_darwin_user ;;
+  *) useradd --create-home --home-dir "$LENDER_HOME" --shell /bin/bash "$LENDER_USER" ;;
+  esac
   if [[ "$LENDER_OS" == linux ]]; then
     grep -q "^${LENDER_USER}:" /etc/subuid || fail "no subordinate uid range for ${LENDER_USER}; rootless containers need one"
   fi
@@ -169,9 +170,9 @@ exec_as_lender() {
     "$@"
 }
 
-write_runner_config() {
+runner_config() {
   local workroot=$1
-  cat >"${workroot}/config.yml" <<EOF
+  cat <<EOF
 log:
   level: info
   job_level: info
@@ -186,6 +187,13 @@ runner:
 host:
   workdir_parent: ${workroot}/work
 EOF
+}
+
+write_vm_runner_config() {
+  local workroot=$1
+  # Open the destination only after dropping privileges.
+  # shellcheck disable=SC2016 # $1 belongs to the unprivileged shell.
+  runner_config "$workroot" | as_lender sh -c 'umask 077; cat > "$1"' sh "$workroot/config.yml"
 }
 
 main() {
@@ -210,8 +218,7 @@ main() {
   name=${RUNNER_NAME:-lender-$(hostname -s)-$$}
   labels=$(host_labels "$RUNNER_LABELS")
 
-  write_runner_config "$RUNNER_DIR"
-  chown "$LENDER_USER:$(id -gn "$LENDER_USER")" "${RUNNER_DIR}/config.yml"
+  write_vm_runner_config "$RUNNER_DIR"
 
   # The registration token is a command-line argument of this one short
   # process, which ends before the job can run; the job sees only the
@@ -261,7 +268,7 @@ run_container_loan() (
   token=$FORGEJO_RUNNER_REGISTRATION_TOKEN
   unset FORGEJO_RUNNER_REGISTRATION_TOKEN
   cd -- "$workroot"
-  write_runner_config "$workroot"
+  runner_config "$workroot" > "$workroot/config.yml"
   env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$workroot" "$runner_bin" register --no-interactive --ephemeral \
     --config config.yml --instance "$FORGEJO_INSTANCE_URL" --token "$token" --name "$name" --labels "$labels" ||
     fail 'registration refused'

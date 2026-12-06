@@ -188,6 +188,45 @@ await_one_job "$pid" fixture "$1"
 	}
 }
 
+func TestVMLoan_RefusesExistingLender(t *testing.T) {
+	t.Parallel()
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", `
+source ./lend-forgejo-runner.sh
+id() { test "$1:$2" = '-u:lender'; }
+useradd() { echo 'unexpected account creation'; return 1; }
+dscl() { echo 'unexpected account creation'; return 1; }
+ensure_lender_user
+`)
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "refusing existing lender account or home") || strings.Contains(string(out), "unexpected account creation") {
+		t.Fatalf("existing lender refusal: %v: %s", err, out)
+	}
+}
+
+func TestVMLoan_WritesConfigAsLender(t *testing.T) {
+	t.Parallel()
+	work := t.TempDir()
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", `
+source ./lend-forgejo-runner.sh
+as_lender() {
+  test ! -e "$5"
+  printf 'as lender\n'
+  "$@"
+}
+write_vm_runner_config "$1"
+`, "test-vm", work)
+	if out, err := cmd.CombinedOutput(); err != nil || string(out) != "as lender\n" {
+		t.Fatalf("config must be written by the unprivileged helper: %v: %s", err, out)
+	}
+	path := filepath.Join(work, "config.yml")
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("config permissions: %v, %v", info, err)
+	}
+	if body, err := os.ReadFile(path); err != nil || !strings.Contains(string(body), "workdir_parent: "+work+"/work") {
+		t.Fatalf("runner config = %q, err=%v", body, err)
+	}
+}
+
 func TestVMLoan_KeepsSupervisorLogOutsideTheLentWorkdir(t *testing.T) {
 	t.Parallel()
 	base := t.TempDir()

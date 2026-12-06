@@ -26,14 +26,18 @@ label=$(jq -er --argjson run "$forge_run" '
   select(length == 1) | .[0] | select(.run_id == $run and .status == "success" and .task_id > 0)
     | .runs_on | select(length == 1) | .[0] | strings | select(length > 0)
 ' "$dir/forgejo-jobs.json")
-jq -e -s --arg label "$label" '
+jq -e -s --arg label "$label" --argjson run "$forge_run" --slurpfile authorized "$dir/forgejo-jobs.json" '
   length == 2 and all(.[]; length == 1 and (.[0] | .status == "waiting" and .task_id == 0 and .runs_on == [$label]))
+    and ($authorized[0][0].repo_id | type == "number" and . > 0)
+    and (.[0][0].repo_id | type == "number" and . > 0)
+    and .[0][0].repo_id != $authorized[0][0].repo_id and .[0][0].run_id != $run
+    and .[0][0].repo_id == .[1][0].repo_id
     and .[0][0].id == .[1][0].id and .[0][0].run_id == .[1][0].run_id
 ' "$dir/unrelated-before.json" "$dir/unrelated-after.json" >/dev/null
 jq -e --argjson runner "$runner" '.id == $runner and .ephemeral == true' "$dir/forgejo-runner.json" >/dev/null
 jq -e 'if type == "array" then . == [] else .total_count == 0 and .runners == [] end' "$dir/forgejo-runners-after.json" >/dev/null
 jq -e '. == true' "$dir/gh-cleanup.json" >/dev/null
-jq -e 'length == 1 and (.[0] | .name == "lending-result" and .id > 0 and .size_in_bytes > 0 and .expired == false)' "$dir/artifacts.json" >/dev/null
+jq -e --argjson run "$forge_run" 'length == 1 and (.[0] | .run_id == $run and .name == "lending-result" and .id > 0 and .size_in_bytes > 0 and .expired == false)' "$dir/artifacts.json" >/dev/null
 python3 - "$dir/artifact.zip" <<'PY'
 import sys
 from zipfile import ZipFile
