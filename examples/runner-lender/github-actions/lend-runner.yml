@@ -6,11 +6,12 @@
 #
 # A runner pool that shares its kernel between tenants denies user
 # namespaces, which rootless Buildah and Podman need, and a Linux pool has
-# no macOS machine. GitHub-hosted runners are throwaway VMs that have both.
+# no macOS machine. This pilot uses explicitly approved disposable
+# self-hosted GitHub Actions workers, not GitHub-hosted runners.
 # A job on the Forgejo instance runs `forge-ci platform request-runner`,
 # which dispatches this workflow; this job starts forgejo-runner on the VM,
 # registered to that instance for exactly one job with the labels below, and
-# the VM is gone when the job is. Nothing is built here, and no job of this
+# the provisioner owns VM teardown. Nothing is built here, and no job of this
 # repository ever runs on the lent runner.
 #
 # Copy to .github/workflows/lend-runner.yml of a repository the lending

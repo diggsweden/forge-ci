@@ -350,7 +350,7 @@ func TestLendScriptRegistersEphemeralAsAnUnprivilegedUser_WithACleanEnvironment(
 		"close_starter_home",
 		`fail "the lender's user can still read ${home}"`,
 		// The TTL bounds the wait for a job, never a job that has started.
-		`[[ -d "${workroot}/work" ]]`,
+		`! runner_claimed_task "$runner_log"`,
 		`kill -INT "$runner_pid"`,
 		"install-forgejo-runner.sh",
 	} {

@@ -118,6 +118,7 @@ register)
 one-job)
   test "$2" = --wait
   test "$(cat .runner)" = registered
+  printf 'single task poller successfully fetched one task from https://forge.example\n' >&2
   printf 'served\n' > served
   ;;
 *) exit 1 ;;
@@ -130,7 +131,13 @@ esac
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bash, "-c", `
 source ./lend-forgejo-runner.sh
-mktemp() { command mktemp -d "${TEST_SCRATCH:?}/loan.XXXXXXXX"; }
+mktemp() {
+  if [[ $# == 2 && $1 == -d && $2 == /tmp/forgejo-loan.XXXXXXXX ]]; then
+    command mktemp -d "${TEST_SCRATCH:?}/loan.XXXXXXXX"
+  else
+    command mktemp "$@"
+  fi
+}
 run_container_loan "$1"
 `, "test-container", fake)
 	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "TEST_SCRATCH=" + scratch, "GITHUB_TOKEN=github-canary", "RUNNER_NAME=test-loan"}
@@ -147,6 +154,80 @@ run_container_loan "$1"
 	}
 	if info, err := os.Stat(filepath.Join(filepath.Dir(loans[0]), "config.yml")); err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("configuration was not private: %v, %v", info, err)
+	}
+}
+
+func TestLendScript_RequiresTaskClaimEvenAfterCleanExit(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, log, status, want string
+		ok                      bool
+	}{
+		{name: "stopped without a task", log: "single task poller is shutting down", status: "0", want: "exited without evidence it claimed a job"},
+		{name: "fast task", log: "single task poller successfully fetched one task from https://forge.example", status: "0", want: "verify its result and registration retirement on Forgejo", ok: true},
+		{name: "task then failure", log: "single task poller successfully fetched one task from https://forge.example", status: "3", want: "runner exited with status 3"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "runner.log")
+			cmd := exec.CommandContext(t.Context(), "bash", "-c", `
+source ./lend-forgejo-runner.sh
+LEND_TTL_MINUTES=2
+(printf '%s\n' "$2"; exit "$3") >"$1" &
+pid=$!
+sleep() { command sleep 0.02; }
+await_one_job "$pid" fixture "$1"
+`, "test", path, tc.log, tc.status)
+			output, err := cmd.CombinedOutput()
+			if (err == nil) != tc.ok || !strings.Contains(string(output), tc.want) {
+				t.Fatalf("await_one_job: %v; output %q, want %q (success=%t)", err, output, tc.want, tc.ok)
+			}
+			if !tc.ok && strings.Contains(string(output), "claimed a job and exited") {
+				t.Fatalf("unconfirmed loan reported success: %s", output)
+			}
+		})
+	}
+}
+
+func TestVMLoan_KeepsSupervisorLogOutsideTheLentWorkdir(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	work := filepath.Join(base, "lender")
+	if err := os.Mkdir(work, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", `
+source ./lend-forgejo-runner.sh
+test_work=$1
+mktemp() {
+  test "$#" = 2 && test "$1" = -d && test "$2" = /tmp/forgejo-lend-log.XXXXXXXX || return 1
+  command mktemp -d "${test_work%/*}/supervisor.XXXXXXXX"
+}
+mode() { stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1"; }
+exec_as_lender() {
+  test . -ef "$test_work" || return 1
+  printf 'runner output\n' >&2
+}
+await_one_job() {
+  wait "$1" || return 1
+  case "$3" in "$test_work"/*) return 1;; esac
+  test "$(mode "${3%/*}")" = 700 || return 1
+  test "$(mode "$3")" = 600 || return 1
+  test "$(cat "$3")" = 'runner output' || return 1
+  return "$test_status"
+}
+test_status=0
+run_vm_one_job runner loan "$test_work"
+test_status=17
+status=0
+run_vm_one_job runner loan "$test_work" || status=$?
+test "$status" = 17
+`, "test-vm", work)
+	if log, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("VM supervisor log: %v: %s", err, log)
+	}
+	entries, err := os.ReadDir(base)
+	if err != nil || len(entries) != 1 || entries[0].Name() != "lender" {
+		t.Fatalf("supervisor did not remove its temporary log directory: %v, %v", entries, err)
 	}
 }
 

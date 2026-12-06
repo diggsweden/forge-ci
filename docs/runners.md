@@ -456,7 +456,7 @@ the multi-job `release-images.yml`, which needs persistent runner capacity
 
 | Lender | Machine | How the request arrives | Lender-side artifact |
 |---|---|---|---|
-| `github` | a GitHub-hosted VM from the lender's machine table, by default `ubuntu-26.04`, `ubuntu-26.04-arm` or `macos-26`, free for public repositories | `workflow_dispatch` of `lend-runner.yml` | a public repository with [examples/runner-lender/github-actions/lend-runner.yml](../examples/runner-lender/github-actions/lend-runner.yml) |
+| `github` | an approved disposable self-hosted GitHub Actions worker from `LENDER_MACHINES`; no default worker or hosted fallback | `workflow_dispatch` of `lend-runner.yml` | a dedicated private repository with [examples/runner-lender/github-actions/lend-runner.yml](../examples/runner-lender/github-actions/lend-runner.yml) |
 | `none` | the installation's own runners | no request | none |
 
 Every lender runs the same script on the machine,
@@ -471,15 +471,17 @@ check-forgejo-runner-darwin` recomputes that checksum when the pins move.
 
 ### Setting up the GitHub lender
 
-1. Create a public repository in the lending organization, with the
-   collaborators who may hold the instance's registration token and no one
-   else, protected default branch, signed commits.
+1. Create a dedicated private repository in the lending organization. Limit
+   access to trusted operators, protect the default branch and require signed
+   commits. Do not allow untrusted workflows to schedule the disposable worker.
 2. Copy the example to `.github/workflows/lend-runner.yml`. Create the
    `forgejo-lending` GitHub environment and restrict deployments to the
    approved branch. Set environment variables `FORGEJO_INSTANCE_URL` (HTTPS
    origin, no trailing slash), `LENDER_ENGINE_REPOSITORY` (`owner/repo` on
    that Forgejo), and `LENDER_ENGINE_COMMIT` (full reviewed SHA). The worker
-   must be able to fetch that SHA without a token.
+   must be able to fetch that SHA anonymously from the separate Forgejo
+   bootstrap repository. That does not require making the GitHub lender
+   repository public or exposing the Forgejo server to the internet.
 3. Store `FORGEJO_RUNNER_REGISTRATION_TOKEN` only in that environment, scoped
    to the disposable Forgejo repository for the pilot. Create a separate
    environment, `forgejo-lending-inventory`, with the same branch restriction.
@@ -508,8 +510,9 @@ check-forgejo-runner-darwin` recomputes that checksum when the pins move.
    `CI_RUNNER_LENDER=github`, `CI_RUNNER_LENDER_REPOSITORY=<org>/<repo>`, and
    the secret `CI_RUNNER_LENDER_TOKEN`. A job that needs a Mac waits on the
    labels of the table's `darwin/arm64` entry.
-5. Dispatch `lend-runner.yml` once by hand and watch the runner appear and
-   disappear in the instance's runner list.
+5. Dispatch `lend-runner.yml` once by hand and check the exact Forgejo job
+   result and runner retirement from the forge. A successful lender run is
+   not proof of either.
 
 #### Pilot with private Forgejo ingress
 

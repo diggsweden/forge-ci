@@ -226,9 +226,20 @@ main() {
   printf 'Lending %s to %s as runner %s with labels %s for up to %s minutes\n' \
     "$(hostname -s)" "$FORGEJO_INSTANCE_URL" "$name" "$RUNNER_LABELS" "$LEND_TTL_MINUTES"
 
-  (cd "$RUNNER_DIR" && exec_as_lender "$runner_bin" one-job --wait --config "${RUNNER_DIR}/config.yml") &
-  await_one_job "$!" "$name" "$RUNNER_DIR"
+  run_vm_one_job "$runner_bin" "$name" "$RUNNER_DIR"
 }
+
+# The root supervisor opens and reads the log. Only the output descriptor,
+# not a path the lent user can replace, crosses the privilege boundary.
+run_vm_one_job() (
+  local runner_bin=$1 name=$2 workdir=$3 log_dir runner_log
+  umask 077
+  log_dir=$(mktemp -d /tmp/forgejo-lend-log.XXXXXXXX)
+  runner_log=$log_dir/one-job.log
+  trap 'rm -f -- "$runner_log"; rmdir -- "$log_dir"' EXIT
+  (cd "$workdir" && exec_as_lender "$runner_bin" one-job --wait --config "${workdir}/config.yml") >"$runner_log" 2>&1 &
+  await_one_job "$!" "$name" "$runner_log"
+)
 
 main_container() {
   [[ $(uname -s) == Linux && $(id -u) -ne 0 ]] || fail '--container requires non-root Linux'
@@ -256,36 +267,51 @@ run_container_loan() (
     fail 'registration refused'
   unset token
   printf 'Lending container as runner %s with labels %s for up to %s minutes\n' "$name" "$RUNNER_LABELS" "$LEND_TTL_MINUTES"
-  env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$workroot" "$runner_bin" one-job --wait --config config.yml &
+  local runner_log
+  runner_log=$(mktemp "${workroot}/one-job.XXXXXXXX")
+  env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$workroot" "$runner_bin" one-job --wait --config config.yml >"$runner_log" 2>&1 &
   local runner_pid=$!
   trap 'kill -TERM "$runner_pid" 2>/dev/null || true; exit 130' INT TERM
-  await_one_job "$runner_pid" "$name" "$workroot"
+  await_one_job "$runner_pid" "$name" "$runner_log"
 )
+
+# The pinned runner logs this when its single-task poller receives a task,
+# before executing it. Work directories can disappear before a poll sees them.
+runner_claimed_task() {
+  grep -Fq 'single task poller successfully fetched one task from ' "$1"
+}
 
 # The TTL bounds the wait for a job, not the job itself. The pod or VM owner
 # independently bounds teardown; an idle timeout does not imply deregistration.
 await_one_job() {
-  local runner_pid=$1 name=$2 workroot=$3 status=0
+  local runner_pid=$1 name=$2 runner_log=$3 status=0
   local waited=0
   while kill -0 "$runner_pid" 2>/dev/null && ((waited < LEND_TTL_MINUTES * 60)); do
-    if [[ -d "${workroot}/work" ]] && [[ -n "$(ls -A "${workroot}/work" 2>/dev/null)" ]]; then
+    if runner_claimed_task "$runner_log"; then
       break
     fi
     sleep 5
     waited=$((waited + 5))
   done
-  if kill -0 "$runner_pid" 2>/dev/null && ((waited >= LEND_TTL_MINUTES * 60)); then
+  if kill -0 "$runner_pid" 2>/dev/null && ((waited >= LEND_TTL_MINUTES * 60)) && ! runner_claimed_task "$runner_log"; then
     # INT stops polling; it does not deregister an unused ephemeral runner.
     # The second signal bounds a worker that will not stop.
     kill -INT "$runner_pid" 2>/dev/null || true
     sleep 30
     kill -KILL "$runner_pid" 2>/dev/null || true
     wait "$runner_pid" 2>/dev/null || true
+    cat -- "$runner_log"
+    rm -f -- "$runner_log"
     idle_expired "$name" "$LEND_TTL_MINUTES"
   fi
   wait "$runner_pid" || status=$?
+  local claimed=false
+  if runner_claimed_task "$runner_log"; then claimed=true; fi
+  cat -- "$runner_log"
+  rm -f -- "$runner_log"
   ((status == 0)) || fail "runner exited with status ${status}"
-  printf 'Job finished; runner %s is done.\n' "$name"
+  [[ "$claimed" == true ]] || fail "Runner $name exited without evidence it claimed a job; Forgejo registration retirement is unconfirmed. Verify the exact registration on the forge."
+  printf 'Runner %s claimed a job and exited; verify its result and registration retirement on Forgejo.\n' "$name"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

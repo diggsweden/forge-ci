@@ -31,6 +31,7 @@ const (
 	lendingIdle     = "idle"
 	lendingJob      = "job"
 	lendingArtifact = "artifact"
+	lendingScope    = "repository-scope"
 )
 
 var (
@@ -69,7 +70,7 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 		return
 	}
 
-	runsJob := scenario == lendingJob || scenario == lendingArtifact
+	runsJob := scenario == lendingJob || scenario == lendingArtifact || scenario == lendingScope
 	if !runsJob && scenario != lendingIdle && scenario != "cancel" {
 		tb.Fatalf("unknown lending case")
 
@@ -115,7 +116,9 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 	credential := worker.configure(tb, ctx)
 	worker.observeOnline(tb, ctx)
 
-	if runsJob {
+	if scenario == lendingScope {
+		worker.checkRepositoryScope(tb, ctx)
+	} else if runsJob {
 		worker.runJob(tb, scenario == lendingArtifact)
 	} else {
 		worker.interrupt(tb, ctx, scenario)
@@ -135,6 +138,53 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 	}
 
 	worker.observeRetirement(tb, ctx)
+}
+
+func (worker *lendingWorker) checkRepositoryScope(tb TB, ctx context.Context) {
+	tb.Helper()
+	const workflow = "lending-scope-check"
+	other := NewScratchRepo(tb, worker.target, "lending-unrelated")
+	EnableActions(tb, worker.target, other)
+	path, err := workflowPath(worker.target.Forge, workflow)
+	if err != nil {
+		tb.Fatalf("local lending: cannot name unrelated workflow: %v", err)
+	}
+	if err := commitFile(ctx, worker.target, other, path, "livetest: "+workflow, lendingJobWorkflow(worker.name)); err != nil {
+		tb.Fatalf("local lending: cannot queue unrelated workflow: %v", err)
+	}
+
+	var runID, jobID int64
+	observe := func() (bool, error) {
+		runs := WorkflowRuns(tb, worker.target, other)
+		if len(runs) == 0 {
+			return false, nil
+		}
+		if len(runs) != 1 || runs[0].ID <= 0 || runID != 0 && runs[0].ID != runID {
+			return false, fmt.Errorf("local lending: expected exactly the unrelated workflow run: %w", errLendingObservation)
+		}
+		jobs := RunJobs(tb, worker.target, other, runs[0].ID)
+		if len(jobs) == 0 {
+			return false, nil
+		}
+		if len(jobs) != 1 {
+			return false, fmt.Errorf("local lending: unrelated run has %d jobs, want one: %w", len(jobs), errLendingObservation)
+		}
+		job := jobs[0]
+		if job.ID <= 0 || jobID != 0 && job.ID != jobID ||
+			!slices.Equal(job.RunsOn, []string{worker.name}) || job.Started() || job.Status != runWaiting {
+			return false, fmt.Errorf("local lending: unrelated job %d must be waiting unclaimed on the exact worker label (status %q, started=%t): %w", job.ID, job.Status, job.Started(), errLendingObservation)
+		}
+		runID, jobID = runs[0].ID, job.ID
+		return true, nil
+	}
+	if err := lendingPoll(ctx, 30*time.Second, observe); err != nil {
+		tb.Fatalf("local lending: unrelated job did not queue unclaimed: %v", err)
+	}
+	worker.runJob(tb, false)
+	if ok, err := observe(); !ok || err != nil {
+		tb.Fatalf("local lending: unrelated job did not remain unclaimed after the authorized job: %v", err)
+	}
+	tb.Logf("runner=%d unrelated-run=%d unrelated-job=%d unclaimed=true", worker.created.ID, runID, jobID)
 }
 
 func requireLendingEngine(tb TB, ctx context.Context) string {

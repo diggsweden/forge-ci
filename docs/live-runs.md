@@ -600,6 +600,7 @@ The focused Forge CI conformance scenario runs through the same launcher:
 ```text
 just test-live '^TestRunnerLending_LocalLifecycle/job$'
 just test-live '^TestRunnerLending_LocalLifecycle/artifact$'
+just test-live '^TestRunnerLending_LocalLifecycle/repository-scope$'
 just test-live '^TestRunnerLending_LocalLifecycle/(idle|cancel)$'
 ```
 
@@ -625,7 +626,9 @@ repository. This establishes native host execution only, not ARM64 or Buildah.
 `job` checks exactly one successful job, worker exit and automatic registration
 absence. `artifact` adds the launcher's Linux runner binary through stdin (no
 host mount), uploads one fixed file from the lent job, and independently
-compares the ZIP from that exact Forgejo run byte for byte. `idle` waits two
+compares the ZIP from that exact Forgejo run byte for byte. `repository-scope`
+queues a job with the same label in a second repository and checks that it
+stays unclaimed while the worker serves its own repository. `idle` waits two
 minutes before SIGINT; `cancel` sends SIGINT after
 online proof without submitting a job. Neither tests cancellation mid-job.
 Both hold the [limitation](runners.md#unused-runner-retirement-limitation) as it
@@ -902,12 +905,18 @@ The smoke workflow and artifact round trip have passed on Apple Silicon.
 That does not qualify the Forgejo matrix, the configurable Go live-test
 driver, or the smoke workflow on Intel and Ubuntu.
 
-## Earlier self-hosted runner-lending evidence
+## Self-hosted runner-lending evidence
 
 This is a separate experiment, not a prerequisite for the outbound-only pilot.
 
-Forge Lab owns the disposable worker and the credential-free private HTTPS
-preflight from that worker. After the approved workflow is published and an
+Forge Lab owns disposable-worker provisioning, private HTTPS readiness, and
+the worker-side diagnostics needed to explain missing provider logs. Forge CI
+owns the lending workflow, timeout behavior, and the acceptance checks that
+correlate the provider receipts. The site operator owns network policy,
+credential scope, VM teardown, and exact-ID fallback removal of registrations
+that did not retire automatically. Missing GitHub logs do not prove an idle
+timeout; retain a worker-side witness of the timeout together with the Forgejo
+registration and cleanup evidence. After the approved workflow is published and an
 operator dispatches it against the disposable Forgejo repository, Forge CI can
 verify the GitHub half of that run. Inside an acknowledged Forge Lab GitHub
 session for `hanklankorg`, set `FORGE_CI_LIVE_GITHUB_ORG_ID` to the authorized
@@ -916,6 +925,7 @@ organization ID and set these non-secret values:
 - `FORGE_CI_LIVE_LENDING_RUN_ID`: the GitHub workflow run ID from the dispatch.
 - `FORGE_CI_LIVE_LENDING_COMMIT`: the reviewed pilot workflow's full commit SHA.
 - `FORGE_CI_LIVE_LENDING_WORKER_ID`: the disposable worker's numeric GitHub Actions runner ID.
+- `FORGE_CI_LIVE_LENDING_REPO`: the private pilot repository name (`runner-lender-private-<id>`, without the owner). If omitted, the reader uses the earlier `runner-lender-pilot` repository.
 
 ```text
 go test -tags=live -count=1 -v -run '^TestRunnerLending_GitHubPilot$' ./test/live/githubconsumer
@@ -928,6 +938,25 @@ with every lending step successful.
 It does not dispatch, rerun or cancel anything. This is not end-to-end proof:
 record the exact Forgejo job, its artifact bytes, and exact-ID registration
 retirement independently. Worker teardown remains an operator responsibility.
+
+The private Linux pilot verified the authorized job and exact artifact bytes,
+an unrelated same-label job remaining unclaimed, and automatic retirement after
+a successful loan. Separate idle and cancellation runs verified exact-ID
+fallback removal of unused Forgejo registrations. These results do not qualify
+macOS. When the site's relay blocks a GitHub log-storage destination, retain
+the worker-side timeout witness; do not broaden egress just to obtain a log.
+
+Replay retained evidence from a successful Linux loan without contacting either
+forge:
+
+```text
+bash test/live/verify-lending-pilot.sh <evidence-dir> <github-workflow-sha> <github-run-id> <github-worker-id> <forgejo-run-id> <forgejo-runner-id>
+```
+
+The operator collects the GitHub attempt and jobs, Forgejo jobs and runner
+records before and after the loan, the artifact ZIP, and cleanup confirmation.
+This command checks the retained records; it does not provision a VM, dispatch
+a workflow, or replace a new live run when the bootstrap changes.
 
 ## Prepare and run
 
