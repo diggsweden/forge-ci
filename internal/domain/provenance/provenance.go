@@ -136,6 +136,10 @@ type Input struct {
 	// ResolvedDeps are the build's resolved inputs — at minimum the source
 	// commit (see SourceDependency), plus e.g. Go modules. Caller-supplied.
 	ResolvedDeps []Dependency
+
+	// BuilderDeps are components of the build platform, observed by the
+	// attestor rather than supplied as build inputs.
+	BuilderDeps []Dependency
 }
 
 type resourceDescriptor struct {
@@ -158,7 +162,8 @@ type workflowExternalJSON struct {
 }
 
 type builderJSON struct {
-	ID string `json:"id"`
+	ID           string               `json:"id"`
+	Dependencies []resourceDescriptor `json:"builderDependencies,omitempty"`
 }
 
 type metadataJSON struct {
@@ -280,15 +285,6 @@ func buildPredicate(in Input) (predicateJSON, error) {
 		return predicateJSON{}, err
 	}
 
-	deps := make([]resourceDescriptor, 0, len(in.ResolvedDeps))
-	for _, d := range in.ResolvedDeps {
-		deps = append(deps, resourceDescriptor{
-			URI:         d.URI,
-			Digest:      map[string]string{d.DigestType: d.Digest},
-			Annotations: d.Annotations,
-		})
-	}
-
 	internal := map[string]string{}
 
 	for key, value := range in.InternalParameters {
@@ -302,10 +298,10 @@ func buildPredicate(in Input) (predicateJSON, error) {
 			BuildType:            in.BuildType,
 			ExternalParameters:   ext,
 			InternalParameters:   internal,
-			ResolvedDependencies: deps,
+			ResolvedDependencies: describeDependencies(in.ResolvedDeps),
 		},
 		RunDetails: runDetailsJSON{
-			Builder: builderJSON{ID: in.BuilderID},
+			Builder: builderJSON{ID: in.BuilderID, Dependencies: describeDependencies(in.BuilderDeps)},
 			Metadata: metadataJSON{
 				InvocationID: in.InvocationID,
 				StartedOn:    in.StartedOn,
@@ -315,6 +311,16 @@ func buildPredicate(in Input) (predicateJSON, error) {
 	}
 
 	return pred, nil
+}
+
+func describeDependencies(deps []Dependency) []resourceDescriptor {
+	result := make([]resourceDescriptor, 0, len(deps))
+	for _, d := range deps {
+		result = append(result, resourceDescriptor{
+			URI: d.URI, Digest: map[string]string{d.DigestType: d.Digest}, Annotations: d.Annotations,
+		})
+	}
+	return result
 }
 
 // Predicate renders just the SLSA Provenance v1.0 predicate JSON (no in-toto

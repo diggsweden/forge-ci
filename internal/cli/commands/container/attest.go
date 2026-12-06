@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/urfave/cli/v3"
 
@@ -15,10 +16,13 @@ import (
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/signflags"
+	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/provenance"
 	domainrelease "github.com/diggsweden/forge-ci/internal/domain/release"
 )
+
+const flagRunnerPluginImage = "runner-plugin-image"
 
 // attestCmd wires `forge-ci container attest <image>@<digest>`.
 //
@@ -56,6 +60,7 @@ func attestCmd() *cli.Command {
 			&cli.StringFlag{Name: flagBaseInputID, Sources: cli.EnvVars("BASE_INPUT_ID"), Usage: "sha256 content id of this build's base inputs, recorded as externalParameters.base_input_id (the SLSA-standard home for base lineage)"},
 			&cli.StringFlag{Name: "base-ref", Sources: cli.EnvVars("BASE_IMAGE_REF"), Usage: "the base image this was built FROM, recorded as a resolvedDependency annotated role=base-image (requires --base-digest)"},
 			&cli.StringFlag{Name: "base-digest", Sources: cli.EnvVars("BASE_IMAGE_DIGEST"), Usage: "sha256 digest of --base-ref (with or without the sha256: prefix)"},
+			&cli.StringFlag{Name: flagRunnerPluginImage, Usage: "attestor-observed runner plugin image (registry/path@sha256:...), recorded as a SLSA builder dependency"},
 		),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			image := cmd.Args().First()
@@ -75,6 +80,11 @@ func attestCmd() *cli.Command {
 
 			prov.Flavor = cmd.String(flagFlavor)
 			prov.BaseInputID = cmd.String(flagBaseInputID)
+			if cmd.IsSet(flagRunnerPluginImage) {
+				if err := recordRunnerPlugin(&prov, cmd.String(flagRunnerPluginImage), cmd.String("type"), cmd.String("predicate")); err != nil {
+					return err
+				}
+			}
 
 			baseRef, baseDigest := cmd.String("base-ref"), cmd.String("base-digest")
 			if (baseRef == "") != (baseDigest == "") {
@@ -106,6 +116,21 @@ func attestCmd() *cli.Command {
 			})
 		},
 	}
+}
+
+func recordRunnerPlugin(prov *provenance.Input, image, predicateType, predicatePath string) error {
+	if predicateType != string(domaincontainer.PredicateTypeSLSAProvenance1) || predicatePath != "" {
+		return fmt.Errorf("container attest: --runner-plugin-image requires generated --type slsaprovenance1 (no --predicate): %w", errs.ErrUsage)
+	}
+	ref, digest, pinned := strings.Cut(image, "@sha256:")
+	if !pinned || !domaincontainer.ValidSHA256Hex(digest) || !domaincontainer.ValidDigestPinnedRef(image) {
+		return fmt.Errorf("container attest: --runner-plugin-image must be a tag-free digest-pinned OCI reference: %w", errs.ErrUsage)
+	}
+	prov.BuilderDeps = append(prov.BuilderDeps, provenance.Dependency{
+		URI: "oci://" + ref, DigestType: "sha256", Digest: digest,
+		Annotations: map[string]string{"role": "runner-plugin"},
+	})
+	return nil
 }
 
 // provenanceFromEnv uses the same runner-attested source and identity as
