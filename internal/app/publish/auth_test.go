@@ -44,7 +44,7 @@ func TestRegistryAuth_ErrorWhenNoPasswordAndCustomAuth(t *testing.T) {
 	// ErrPermissionDenied is what produces; require.Error accepted any
 	// failure, including one from a later stage for another reason.
 	require.ErrorIs(t, err, errs.ErrPermissionDenied)
-	require.Contains(t, stderr.String(), "::error::registry-password")
+	require.Contains(t, stderr.String(), "::error::a registry credential is required")
 }
 
 func TestRegistryAuth_WarningsOnCITokenWithCustomRegistry(t *testing.T) {

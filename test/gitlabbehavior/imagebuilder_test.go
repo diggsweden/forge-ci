@@ -837,7 +837,7 @@ func TestImagesBuildFetchesPlannedParentsWithThePullCredentialAlone(t *testing.T
 			env:     []string{"PARENT_REGISTRY_READ_TOKEN=read-only-fixture", "PARENT_REGISTRY_USER=reader", "PARENT_REGISTRY_REPOSITORY=registry.invalid/other/parent"},
 			calls: []string{
 				fetch, " --arch amd64 --inputs-dir registry-inputs --parent-registry-repository registry.invalid/owner/publication/bases" +
-					" --parent-registry-user reader --parent-registry-auth-origin  --parent-registry-password-file - stdin=read-only-fixture token=unset pull=unset",
+					" --parent-registry-username reader --parent-registry-auth-origin  --parent-registry-password-file - stdin=read-only-fixture token=unset pull=unset",
 			},
 		},
 	} {

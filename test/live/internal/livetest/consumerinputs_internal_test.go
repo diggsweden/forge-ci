@@ -30,7 +30,7 @@ const publicationCaller = `jobs:
       release-images-path: dist/release-images.json
       base-repository: ${{ vars.BASE_IMAGE_REPOSITORY || 'ghcr.io/examplescope/myapp-base' }}
       publication-image-repository: ${{ vars.IMAGE_REPOSITORY || 'ghcr.io/examplescope/myapp' }}
-      registry-user: ${{ vars.IMAGE_REGISTRY_USER }}
+      registry-username: ${{ vars.IMAGE_REGISTRY_USER }}
       caller-workflow: release-workflow.yml
       release-asset-retention: "6"
       forge-ci-repository: examplescope/forge-ci
@@ -133,7 +133,7 @@ func TestLiveTest_PublicationCallerContract(t *testing.T) {
 func TestPublicationMigration_RejectsSplitAuthority(t *testing.T) {
 	t.Parallel()
 
-	if _, err := migratePublicationRepository(strings.Replace(publicationCaller, "      registry-user:", "      image-repository: other/authority\n      registry-user:", 1)); !errors.Is(err, errs.ErrValidation) {
+	if _, err := migratePublicationRepository(strings.Replace(publicationCaller, "      registry-username:", "      image-repository: other/authority\n      registry-username:", 1)); !errors.Is(err, errs.ErrValidation) {
 		t.Fatalf("split authority admitted: %v", err)
 	}
 

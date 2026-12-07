@@ -185,7 +185,7 @@ func parentPullForwardedSecrets(node *yaml.Node, secrets map[string]string) (map
 
 func validateParentPullCredentials(settings TrialSettings, labToken, name, jobName string, inputs, forwarded map[string]string, resolve func(string) string) error {
 	repository := resolve(inputs["parent-registry-repository"])
-	user := resolve(inputs["parent-registry-user"])
+	user := resolve(inputs["parent-registry-username"])
 	origin := resolve(inputs["parent-registry-auth-origin"])
 	secret, declaresPull := forwarded["PARENT_REGISTRY_READ_TOKEN"]
 	// Root producers can forward the shared coordinates but deliberately
@@ -200,7 +200,7 @@ func validateParentPullCredentials(settings TrialSettings, labToken, name, jobNa
 	}
 
 	if !container.ValidRepositoryName(repository) || strings.TrimSpace(user) == "" || strings.Contains(user, "${{") || secret == "" {
-		return fmt.Errorf("workflow %s job %s: authenticated parent pull requires explicit parent-registry-repository, parent-registry-user and a caller pull-only secret-file binding: %w", name, jobName, errs.ErrValidation)
+		return fmt.Errorf("workflow %s job %s: authenticated parent pull requires explicit parent-registry-repository, parent-registry-username and a caller pull-only secret-file binding: %w", name, jobName, errs.ErrValidation)
 	}
 
 	return validateParentPullSecret(settings, labToken, secret, repository, user, origin)

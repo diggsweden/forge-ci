@@ -47,8 +47,8 @@ func TestSnapshotCaller_DelegatesWithoutReleaseAuthority(t *testing.T) {
 	t.Parallel()
 
 	for path, producerImage := range map[string]string{
-		"examples/go-service/forgejo/release-snapshot-workflow.yml": "artifact-job-image-go",
-		"examples/maven-app/forgejo/release-snapshot-workflow.yml":  "artifact-job-image-java",
+		"examples/go-service/forgejo/release-snapshot-workflow.yml": "runtime-image-go",
+		"examples/maven-app/forgejo/release-snapshot-workflow.yml":  "runtime-image-java",
 	} {
 		t.Run(path, func(t *testing.T) {
 			t.Parallel()
@@ -92,7 +92,7 @@ func TestSnapshotFilesCaller_HoldsNoCredential(t *testing.T) {
 	inputs := mappingValue(caller.node, "with")
 	require.Equal(t, "true", scalarString(mappingValue(inputs, "publish-files")))
 	require.Equal(t, "PIN_FORGE_CI_SHA", scalarString(mappingValue(inputs, "forge-ci-sha")))
-	require.Contains(t, scalarString(mappingValue(inputs, "artifact-job-image-go")), "@sha256:", "the toolchain image is pinned by digest")
+	require.Contains(t, scalarString(mappingValue(inputs, "runtime-image-go")), "@sha256:", "the toolchain image is pinned by digest")
 	require.Nil(t, mappingValue(inputs, "image-repository"))
-	require.Nil(t, mappingValue(inputs, "registry-user"))
+	require.Nil(t, mappingValue(inputs, "registry-username"))
 }

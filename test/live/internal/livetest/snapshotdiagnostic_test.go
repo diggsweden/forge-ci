@@ -116,9 +116,9 @@ jobs:
       forge-ci-sha: %s
       runs-on: '["%s"]'
       build-runs-on-linux-amd64: '["%[6]s"]'
-      artifact-job-image-go: %s
+      runtime-image-go: %s
       image-repository: %s/never-published
-      registry-user: unused
+      registry-username: unused
     secrets:
       SNAPSHOT_REGISTRY_PASSWORD: ${{ secrets.SNAPSHOT_REGISTRY_PASSWORD }}
 `, RepoSlug(target, engine), engineSHA, config, RepoSlug(target, engine), engineSHA, RunnerLabel(t, target), snapshotNativeToolsImage, strings.TrimPrefix(target.BaseURL(), "https://"))

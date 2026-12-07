@@ -143,7 +143,7 @@ func TestChildBasePull_UsesOnlyReadCredential(t *testing.T) {
 		map[string]string{"_release-base-parent/parent-base.json": baseProjection},
 		"PARENT_REGISTRY_READ_TOKEN=read-only-fixture", "PARENT_REGISTRY_USER=reader", "PARENT_REGISTRY_AUTH_ORIGIN=https://gitlab.invalid")
 	if err != nil || !strings.Contains(calls, "scoped pull received credential on stdin") ||
-		!strings.Contains(calls, "--parent-registry-repository "+baseRepository+" --parent-registry-user reader --parent-registry-auth-origin https://gitlab.invalid") ||
+		!strings.Contains(calls, "--parent-registry-repository "+baseRepository+" --parent-registry-username reader --parent-registry-auth-origin https://gitlab.invalid") ||
 		strings.Contains(calls+output, "read-only-fixture") {
 		t.Fatalf("child build did not use the scoped stdin-only pull: %v\n%s\n%s", err, output, calls)
 	}

@@ -151,11 +151,11 @@ on:
         default: ''
       image-repository:
         description: >-
-          The one repository the release's images are in, the value release-images.yml's image-repository takes, for example ghcr.io/owner/project; the ledger's image refs must be in it. Empty is this forge's own registry, <host>/<owner>/<repository>. Signing, promotion and candidate cleanup log in to its registry as registry-user with RELEASE_REGISTRY_TOKEN; a registry that does not delete tags, such as GHCR, keeps the candidate tags and the cleanup reports them.
+          The one repository the release's images are in, the value release-images.yml's image-repository takes, for example ghcr.io/owner/project; the ledger's image refs must be in it. Empty is this forge's own registry, <host>/<owner>/<repository>. Signing, promotion and candidate cleanup log in to its registry as registry-username with RELEASE_REGISTRY_TOKEN; a registry that does not delete tags, such as GHCR, keeps the candidate tags and the cleanup reports them.
         type: string
         required: false
         default: ''
-      registry-user:
+      registry-username:
         description: >-
           User the registry token logs in as. Empty takes the RELEASE_REGISTRY_USER variable, the user of the RELEASE_REGISTRY_TOKEN secret; with neither, the calling repository's owner on this forge's registry; a repository on another registry, such as GHCR, must name its user there, and the run stops before it logs in when it does not.
         type: string
@@ -808,7 +808,7 @@ jobs:
           COSIGN_KEY: ${{ secrets.RELEASE_COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.RELEASE_COSIGN_PASSPHRASE }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ inputs['registry-user'] || vars.RELEASE_REGISTRY_USER }}
+          REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
           LEDGER_EXPECTED_IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
           RELEASE_IMAGES_PATH: ${{ inputs['release-images-path'] }}
         run: |
@@ -1058,7 +1058,7 @@ jobs:
       - name: Promote signed images
         env:
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ inputs['registry-user'] || vars.RELEASE_REGISTRY_USER }}
+          REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
           LEDGER_EXPECTED_IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
           RELEASE_IMAGES_PATH: ${{ inputs['release-images-path'] }}
         run: |
@@ -1236,7 +1236,7 @@ jobs:
       - name: Cleanup release candidate tags
         env:
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ inputs['registry-user'] || vars.RELEASE_REGISTRY_USER }}
+          REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
           LEDGER_EXPECTED_IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
           FORGE_CI_PACKAGE_API_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
           RELEASE_IMAGES_PATH: ${{ inputs['release-images-path'] }}

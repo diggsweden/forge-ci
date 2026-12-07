@@ -85,7 +85,7 @@ base-languages:
     expected-inputs-json: ${{ needs.plan.outputs.expected-inputs-json }}
     parent-base-json: ${{ needs.plan.outputs.parent-base-json }}
     image-repository: ghcr.io/OWNER/APP-base
-    registry-user: ${{ vars.BASE_REGISTRY_USER }}
+    registry-username: ${{ vars.BASE_REGISTRY_USER }}
     artifact-name: base-languages
     caller-workflow: release.yml
     cosign-public-key: ${{ vars.COSIGN_PUBLIC_KEY }}
@@ -98,7 +98,7 @@ base-languages:
 
 The parent projection must already have been authenticated by the consumer;
 omit it for a root. Public parents are pulled anonymously. Private parents need
-`parent-registry-repository`, `parent-registry-user` and, when applicable,
+`parent-registry-repository`, `parent-registry-username` and, when applicable,
 `parent-registry-auth-origin`, plus a separate repository-scoped pull-only
 `PARENT_REGISTRY_READ_TOKEN`. Never map the publication token to that secret.
 
@@ -117,7 +117,7 @@ Hosted cold/warm/mixed and retry acceptance remains required before adoption.
 The call must grant `packages: write`, as above, because a called workflow
 cannot elevate its caller's token permissions. Each lifecycle job narrows that
 ceiling to its own role. For GHCR under the caller repository, map
-`RELEASE_REGISTRY_TOKEN` to `secrets.GITHUB_TOKEN`, with `registry-user` set to
+`RELEASE_REGISTRY_TOKEN` to `secrets.GITHUB_TOKEN`, with `registry-username` set to
 `github.actor`. Only publication, signing and promotion jobs request package
 write permission; authentication requests read permission and builders have none.
 
@@ -409,7 +409,7 @@ resulting local layout directly to the prepared build; do not upload it as
 an Actions artifact.
 
 Public parents are pulled anonymously. For private parents, set
-`parent-registry-repository`, `parent-registry-user`, and pass a short-lived,
+`parent-registry-repository`, `parent-registry-username`, and pass a short-lived,
 scoped read-only secret as `parent-registry-read-token` on this step alone.
 Do not reuse the publishing token. If needed, set `parent-registry-auth-origin`
 to the independently trusted HTTPS origin of a separate token issuer.

@@ -84,7 +84,7 @@ func TestGitLab_RecoveryPolicyDAG(t *testing.T) {
 	}
 
 	inputs := production["inputs"].(map[string]any)
-	if inputs["engine-sha"] != engine || inputs["engine-reference"] != engine {
+	if inputs["forge-ci-sha"] != engine || inputs["engine-reference"] != engine {
 		t.Fatal("engine pin drifted to the policy wrapper's commit")
 	}
 

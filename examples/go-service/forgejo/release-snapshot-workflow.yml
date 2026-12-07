@@ -24,8 +24,8 @@ jobs:
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
       build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL }}
       build-runs-on-linux-arm64: ${{ vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64 }}
-      artifact-job-image-go: REGISTRY/OWNER/go-build@sha256:PIN_GO_BUILD_DIGEST
+      runtime-image-go: REGISTRY/OWNER/go-build@sha256:PIN_GO_BUILD_DIGEST
       image-repository: REGISTRY/OWNER/APP
-      registry-user: ${{ vars.RELEASE_REGISTRY_USER }}
+      registry-username: ${{ vars.RELEASE_REGISTRY_USER }}
     secrets:
       SNAPSHOT_REGISTRY_PASSWORD: ${{ secrets.SNAPSHOT_REGISTRY_PASSWORD }}

@@ -97,7 +97,7 @@ on:
         type: string
         required: false
         default: ''
-      registry-user:
+      registry-username:
         description: >-
           User the registry token logs in as. Empty takes the RELEASE_REGISTRY_USER variable, the user of the RELEASE_REGISTRY_TOKEN secret; with neither, the calling repository's owner on this forge's registry; another registry, such as GHCR, must name its user there, and the plan stops before any build when it does not.
         type: string
@@ -251,7 +251,7 @@ jobs:
       builds-by-name: ${{ steps.plan.outputs.builds-by-name }}
       layouts: ${{ steps.plan.outputs.layouts }}
       image-repository: ${{ steps.plan.outputs['image-repository'] }}
-      registry-user: ${{ steps.plan.outputs['registry-user'] }}
+      registry-username: ${{ steps.plan.outputs['registry-username'] }}
     env:
       FORGE_CI_REPOSITORY_URL: ${{ needs.coordinates.outputs.helpers_repository }}
     steps:
@@ -318,7 +318,7 @@ jobs:
         env:
           DECLARATION_FILE: ${{ inputs['artifacts-config'] }}
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
-          REGISTRY_USER: ${{ inputs['registry-user'] || vars.RELEASE_REGISTRY_USER }}
+          REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
           RELEASE_TAG: ${{ inputs['release-tag'] }}
           RELEASE_PLATFORMS: ${{ inputs['release-platforms'] }}
           IMAGE_PLAN_JSON: ${{ inputs['image-plan-json'] }}
@@ -423,7 +423,7 @@ jobs:
           RELEASE_TAG: ${{ inputs['release-tag'] }}
           RELEASE_SHA: ${{ inputs['release-sha'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ needs.plan.outputs['registry-user'] }}
+          REGISTRY_USER: ${{ needs.plan.outputs['registry-username'] }}
         run: |
           set -euo pipefail
           registry_token="${REGISTRY_TOKEN:?}"
@@ -791,7 +791,7 @@ jobs:
           RELEASE_IMAGES_ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
           # The plan decided the user: the owner on this forge's registry.
-          REGISTRY_USER: ${{ needs.plan.outputs['registry-user'] }}
+          REGISTRY_USER: ${{ needs.plan.outputs['registry-username'] }}
         run: |
           set -euo pipefail
           registry_token="${REGISTRY_TOKEN:?the caller passes RELEASE_REGISTRY_TOKEN, which may write the image repositories}"

@@ -23,4 +23,4 @@ jobs:
       forge-ci-repository: itiquette/forge-ci
       forge-ci-sha: 2f4e845cee96973d1082bf00a5a18689c1482148
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
-      artifact-job-image-go: ${{ vars.CI_JOB_IMAGE }}
+      runtime-image-go: ${{ vars.CI_JOB_IMAGE }}

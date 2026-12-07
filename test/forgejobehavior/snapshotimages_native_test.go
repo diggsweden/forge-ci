@@ -62,7 +62,7 @@ func TestSnapshotNativeBuilderCoordinates_SelectThePinnedBuilderImage(t *testing
 			cmd.Dir = dir
 			cmd.Env = snapshotTestEnvironment(t, "HELPERS_REPOSITORY_INPUT=fixture/engine", "SERVER_URL=https://forge.example",
 				"BUILDER_INPUT="+tc.builder, "BUILDER_JOB_IMAGE_INPUT="+tc.image, "FORGEJO_OUTPUT="+output,
-				"ARTIFACT_JOB_IMAGE_GO_INPUT=", "ARTIFACT_JOB_IMAGE_JAVA_INPUT=", "ARTIFACT_JOB_IMAGE_NODE_INPUT=", "ARTIFACT_JOB_IMAGE_RUST_INPUT=")
+				"RUNTIME_IMAGE_GO_INPUT=", "RUNTIME_IMAGE_JAVA_INPUT=", "RUNTIME_IMAGE_NODE_INPUT=", "RUNTIME_IMAGE_RUST_INPUT=")
 
 			logs, runErr := cmd.CombinedOutput()
 			if tc.refused {
@@ -504,7 +504,7 @@ snapshot_build_sbom_tool app "$PROJECT_TYPE"
 	}
 }
 
-// The plan step hands the caller's publish-files and registry-user to the
+// The plan step hands the caller's publish-files and registry-username to the
 // planner, and a plan with an image and no registry account is refused there,
 // when the plan is frozen, not in the publisher after every build.
 func TestSnapshotNativePlan_ForwardsFilesAndRefusesAnImageWithoutPublisher(t *testing.T) {
@@ -530,12 +530,12 @@ func TestSnapshotNativePlan_ForwardsFilesAndRefusesAnImageWithoutPublisher(t *te
 
 		planned, refused := strings.LastIndex(step.Run, "snapshot_plan "), strings.Index(step.Run, "snapshot_require_publisher")
 		wired = step.Env["SNAPSHOT_PUBLISH_FILES"] == "${{ inputs['publish-files'] }}" &&
-			step.Env["SNAPSHOT_REGISTRY_USER"] == "${{ inputs['registry-user'] }}" &&
+			step.Env["SNAPSHOT_REGISTRY_USER"] == "${{ inputs['registry-username'] }}" &&
 			step.Env["SECRET_SNAPSHOT_REGISTRY_PASSWORD"] == "${{ secrets.SNAPSHOT_REGISTRY_PASSWORD != '' }}" && planned >= 0 && refused > planned
 	}
 
 	if !wired {
-		t.Fatal("the plan step must pass publish-files and registry-user and refuse an image without a publisher after planning")
+		t.Fatal("the plan step must pass publish-files and registry-username and refuse an image without a publisher after planning")
 	}
 
 	script := filepath.Join(reporoot.Path(t), ".forgejo/bin/snapshot-images.sh")
@@ -572,7 +572,7 @@ snapshot_plan
 		images, user, password, namespace string
 		refused                           string
 	}{
-		"image without account":  {"web", "", "true", "snapshot", "registry-user is empty"},
+		"image without account":  {"web", "", "true", "snapshot", "registry-username is empty"},
 		"image without password": {"web", "ci-bot", "false", "snapshot", "SNAPSHOT_REGISTRY_PASSWORD is not set"},
 		"image with both":        {"web", "ci-bot", "true", "snapshot", ""},
 		"files alone":            {"", "", "false", "snapshot", ""},

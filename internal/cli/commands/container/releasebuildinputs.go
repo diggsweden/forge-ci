@@ -160,14 +160,14 @@ func registryPullFlags() []cli.Flag {
 		regflags.AuthFile(regflags.AuthFileOpts{Usage: "registry auth file for parent pulls; not with the parent-registry-* credential; omitted pulls anonymously"}),
 		&cli.StringFlag{Name: "parent-registry-repository", Usage: "exact repository authorized for the pull-only credential"},
 		&cli.StringFlag{Name: "parent-registry-auth-origin", Usage: "optional trusted HTTPS origin for a separate registry token service"},
-		&cli.StringFlag{Name: "parent-registry-user", Usage: "username for the pull-only credential"},
+		&cli.StringFlag{Name: "parent-registry-username", Usage: "username for the pull-only credential"},
 		&cli.StringFlag{Name: "parent-registry-password-file", Usage: "pull-only credential file; - reads stdin"},
 	}
 }
 
 func registryForInputPull(cmd *cli.Command, builds []pipeline.ReleaseImageBuild) (*ociregistry.Adapter, error) {
 	authFile := cmd.String(flagAuthFile)
-	if !cmd.IsSet("parent-registry-repository") && !cmd.IsSet("parent-registry-user") && !cmd.IsSet("parent-registry-password-file") && !cmd.IsSet("parent-registry-auth-origin") {
+	if !cmd.IsSet("parent-registry-repository") && !cmd.IsSet("parent-registry-username") && !cmd.IsSet("parent-registry-password-file") && !cmd.IsSet("parent-registry-auth-origin") {
 		if authFile != "" {
 			return ociregistry.WithAuthFile(authFile), nil
 		}
@@ -175,7 +175,7 @@ func registryForInputPull(cmd *cli.Command, builds []pipeline.ReleaseImageBuild)
 		return ociregistry.NewAnonymous(), nil
 	}
 
-	repository, username, path := cmd.String("parent-registry-repository"), strings.TrimSpace(cmd.String("parent-registry-user")), cmd.String("parent-registry-password-file")
+	repository, username, path := cmd.String("parent-registry-repository"), strings.TrimSpace(cmd.String("parent-registry-username")), cmd.String("parent-registry-password-file")
 	for _, build := range builds {
 		if err := validateParentPullScope(build, repository, username, path, authFile); err != nil {
 			return nil, err
@@ -196,7 +196,7 @@ func registryForInputPull(cmd *cli.Command, builds []pipeline.ReleaseImageBuild)
 
 func validateParentPullScope(build pipeline.ReleaseImageBuild, repository, username, path, authFile string) error {
 	if !domaincontainer.ValidRepositoryName(repository) || username == "" || path == "" || authFile != "" {
-		return fmt.Errorf("authenticated parent pulls require parent-registry-repository, parent-registry-user and parent-registry-password-file, without auth-file: %w", errs.ErrUsage)
+		return fmt.Errorf("authenticated parent pulls require parent-registry-repository, parent-registry-username and parent-registry-password-file, without auth-file: %w", errs.ErrUsage)
 	}
 
 	if len(build.RegistryInputs) != 1 {

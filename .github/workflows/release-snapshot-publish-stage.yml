@@ -55,7 +55,7 @@ on:
         required: false
       MAVEN_CENTRAL_PASSWORD:
         required: false
-      registry-password:
+      npm-token:
         required: false
     outputs:
       stage-ran:
@@ -156,7 +156,7 @@ jobs:
       use-ci-token: ${{ fromJson(inputs['snapshot-release-plan-json']).policy.use_ci_token }}
       runtime-image: ${{ inputs['runtime-image-node'] }}
     secrets:
-      registry-password: ${{ secrets.registry-password }}
+      npm-token: ${{ secrets['npm-token'] }}
   # Container-first cargo's lockfile-derived "build" SBOM. Artefact-first
   # cargo emits its Build SBOM inline in build-cargo.yml at snapshot-build-stage,
   # so this job only fires for cargo artefacts with build-mode:

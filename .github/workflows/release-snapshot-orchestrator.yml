@@ -26,10 +26,10 @@
 #
 # Registry Authentication:
 #   GitHub Packages (default): Uses GITHUB_TOKEN (no secrets needed)
-#   Other registries: Set use-ci-token=false and provide registry-password secret
+#   Other npm registries: Set use-ci-token=false and provide the npm-token secret
 #
 # Required Secrets:
-#   registry-password: Required when use-ci-token=false (for npmjs.org, etc)
+#   npm-token: Required when use-ci-token=false (for npmjs.org, etc)
 #
 # Required Permissions:
 #   actions: read    # Download workflow artifacts
@@ -89,7 +89,7 @@ on:
         description: "Base image repository override; empty uses <registry>/<owner>/<repository>"
         default: ""
         type: string
-      registry-user:
+      registry-username:
         default: ""
         type: string
       working-directory:
@@ -212,17 +212,17 @@ on:
     # Snapshot orchestrator: forwards to release-snapshot-build-stage (which
     # may need Android/iOS signing secrets via gradle-android /
     # xcode-ios leaves) and release-snapshot-publish-stage (only needs
-    # GITHUB_TOKEN auto-provided + the external registry-password).
+    # GITHUB_TOKEN auto-provided + the external npm-token).
     # All `required: false`: a caller passes by name only what it uses.
     secrets:
-      container-registry-password:
+      registry-password:
         description: "OCI registry credential; GitHub token is used for GHCR when omitted"
         required: false
       MAVEN_CENTRAL_USERNAME:
         required: false
       MAVEN_CENTRAL_PASSWORD:
         required: false
-      registry-password:
+      npm-token:
         description: "External NPM registry token (required when use-ci-token=false)"
         required: false
       ANDROID_KEYSTORE:
@@ -425,12 +425,12 @@ jobs:
       contents: read
       packages: write
     # release-snapshot-publish-stage forwards only to leaves using auto-
-    # provided GITHUB_TOKEN; the optional external registry-password
+    # provided GITHUB_TOKEN; the optional external npm-token
     # is the only declared secret on the snapshot-publish stage. Bracket
     # notation is required because GHA expressions parse `-` as
     # subtraction in dotted references.
     secrets:
-      registry-password: ${{ secrets['registry-password'] }}
+      npm-token: ${{ secrets['npm-token'] }}
       MAVEN_CENTRAL_USERNAME: ${{ inputs['publish-maven-snapshots'] && secrets.MAVEN_CENTRAL_USERNAME || '' }}
       MAVEN_CENTRAL_PASSWORD: ${{ inputs['publish-maven-snapshots'] && secrets.MAVEN_CENTRAL_PASSWORD || '' }}
     uses: ./.github/workflows/release-snapshot-publish-stage.yml
@@ -469,7 +469,7 @@ jobs:
       publish-files: ${{ inputs['publish-files'] }}
       image-repository: ${{ inputs['image-repository'] }}
       registry: ${{ inputs.registry }}
-      registry-user: ${{ inputs['registry-user'] }}
+      registry-username: ${{ inputs['registry-username'] }}
       runtime-image: ${{ inputs['runtime-image'] }}
       runtime-image-full: ${{ inputs['runtime-image-full'] }}
       canonical-delivery-json: *canonical-delivery
@@ -479,7 +479,7 @@ jobs:
       runtime-image-node: ${{ inputs['runtime-image-node'] }}
       runtime-image-rust: ${{ inputs['runtime-image-rust'] }}
     secrets:
-      registry-password: ${{ secrets['container-registry-password'] }}
+      registry-password: ${{ secrets['registry-password'] }}
 
   # ===== Stage 3: Summary =====
   snapshot-release-summary:

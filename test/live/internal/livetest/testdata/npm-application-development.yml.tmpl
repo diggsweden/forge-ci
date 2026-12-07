@@ -14,7 +14,7 @@ jobs:
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
       build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER }}
       image-repository: ${{ vars.SERVICE_IMAGE_REPOSITORY }}
-      registry-user: ${{ vars.DEVELOPMENT_REGISTRY_USERNAME }}
+      registry-username: ${{ vars.DEVELOPMENT_REGISTRY_USERNAME }}
     secrets:
       SNAPSHOT_REGISTRY_PASSWORD: ${{ secrets.DEVELOPMENT_REGISTRY_TOKEN }}
   checked-package:

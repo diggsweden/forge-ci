@@ -517,7 +517,7 @@ func TestReleaseImagesTagDeleter_AnotherRegistryUsesTheImagesRegistry(t *testing
 		ServerURL:               "https://forge.example",
 		Registry:                "registry.example",
 		Repository:              "owner/app",
-		RegistryUsername:        "registry-user",
+		RegistryUsername:        "registry-username",
 		ExpectedImageRepository: "registry.example/owner/app",
 		Foreign:                 true,
 	}, "/tmp/auth.json")
@@ -571,7 +571,7 @@ func TestRegistryLoginUser_DefaultsToTheOwnerOnTheForgeOnly(t *testing.T) {
 
 	_, err = registryLoginUser("", "owner/app", imageRegistry{Host: "ghcr.io", Foreign: true}, releaseUserSettings)
 	require.ErrorIs(t, err, errs.ErrUsage)
-	require.ErrorContains(t, err, "registry-user")
+	require.ErrorContains(t, err, "registry-username")
 	require.ErrorContains(t, err, "ghcr.io")
 }
 

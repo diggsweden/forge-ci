@@ -45,7 +45,7 @@ func parentWorkflowFetchJourney(t *testing.T, build, parent, revision, repositor
 		if step.Name == "Fetch the parent by digest" {
 			script = step.Run
 			require.Equal(t, "${{ inputs['parent-registry-repository'] }}", step.Env["PARENT_REGISTRY_REPOSITORY"])
-			require.Equal(t, "${{ inputs['parent-registry-user'] }}", step.Env["PARENT_REGISTRY_USER"])
+			require.Equal(t, "${{ inputs['parent-registry-username'] }}", step.Env["PARENT_REGISTRY_USER"])
 			require.Equal(t, "${{ secrets.PARENT_REGISTRY_READ_TOKEN }}", step.Env["PARENT_REGISTRY_READ_TOKEN"])
 		}
 	}

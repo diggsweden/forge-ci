@@ -382,7 +382,7 @@ fi`, captured, captured+".sbom", captured))
 		write("wrong-token", []byte("wrong\n"))
 
 		pull := func(repository, file string) []string {
-			return []string{"--parent-registry-repository", repository, "--parent-registry-user", "fixture-reader", "--parent-registry-password-file", file}
+			return []string{"--parent-registry-repository", repository, "--parent-registry-username", "fixture-reader", "--parent-registry-password-file", file}
 		}
 		require.Error(t, testFetch("wrong-token-refused", pull(host+"/shared/parent", "wrong-token")...))
 		require.NoFileExists(t, "wrong-token-refused/inputs.json")
@@ -531,7 +531,7 @@ func releasePlanFetch(t *testing.T, base pipeline.ReleaseImagesPlan, repository,
 	require.ErrorIs(t, fetch("amd64", "other-repo-inputs", "--image-repository", repository+"-other"), errs.ErrInvalidConfig)
 	// An architecture without a registry input fetches nothing and reads no
 	// credential: the password file is absent.
-	require.NoError(t, fetch("arm64", "arm64-plan-inputs", "--parent-registry-repository", credential[1], "--parent-registry-user", "fixture-reader",
+	require.NoError(t, fetch("arm64", "arm64-plan-inputs", "--parent-registry-repository", credential[1], "--parent-registry-username", "fixture-reader",
 		"--parent-registry-password-file", "absent-file"))
 	require.NoDirExists(t, "arm64-plan-inputs")
 

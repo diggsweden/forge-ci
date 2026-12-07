@@ -23,7 +23,7 @@ on:
         description: Trusted full base OCI repository. Empty for a project that publishes no snapshot image; a plan with an image is then refused.
         type: string
         default: ''
-      registry-user:
+      registry-username:
         description: Registry account of the image publication. Empty for a project that publishes no snapshot image; a plan with an image is then refused before anything builds.
         type: string
         default: ''
@@ -47,19 +47,19 @@ on:
         description: JSON array of runner labels for the native linux/arm64 image builds. Required when an image builds linux/arm64; no other input stands in for it.
         type: string
         default: ''
-      artifact-job-image-go:
+      runtime-image-go:
         description: Trusted digest-pinned Go toolchain image. Empty uses existing amd64 host tools.
         type: string
         default: ''
-      artifact-job-image-java:
+      runtime-image-java:
         description: Trusted digest-pinned Maven/Gradle JVM toolchain image. Empty uses existing amd64 host tools.
         type: string
         default: ''
-      artifact-job-image-node:
+      runtime-image-node:
         description: Trusted digest-pinned npm toolchain image. Empty uses existing amd64 host tools.
         type: string
         default: ''
-      artifact-job-image-rust:
+      runtime-image-rust:
         description: Trusted digest-pinned Cargo toolchain image. Empty uses existing amd64 host tools.
         type: string
         default: ''
@@ -98,10 +98,10 @@ jobs:
       helpers_repository: ${{ steps.validate.outputs.helpers_repository }}
       builder: ${{ steps.validate.outputs.builder }}
       builder_job_image: ${{ steps.validate.outputs.builder_job_image }}
-      artifact_job_image_go: ${{ steps.validate.outputs.artifact_job_image_go }}
-      artifact_job_image_java: ${{ steps.validate.outputs.artifact_job_image_java }}
-      artifact_job_image_node: ${{ steps.validate.outputs.artifact_job_image_node }}
-      artifact_job_image_rust: ${{ steps.validate.outputs.artifact_job_image_rust }}
+      runtime_image_go: ${{ steps.validate.outputs.runtime_image_go }}
+      runtime_image_java: ${{ steps.validate.outputs.runtime_image_java }}
+      runtime_image_node: ${{ steps.validate.outputs.runtime_image_node }}
+      runtime_image_rust: ${{ steps.validate.outputs.runtime_image_rust }}
     steps:
       - name: Validate layer and native builder coordinates
         id: validate
@@ -110,10 +110,10 @@ jobs:
           SERVER_URL: ${{ forgejo.server_url }}
           BUILDER_INPUT: ${{ vars.CI_IMAGE_BUILDER }}
           BUILDER_JOB_IMAGE_INPUT: ${{ vars.CI_IMAGE_BUILDER_JOB_IMAGE }}
-          ARTIFACT_JOB_IMAGE_GO_INPUT: ${{ inputs['artifact-job-image-go'] || vars.SNAPSHOT_ARTIFACT_JOB_IMAGE_GO }}
-          ARTIFACT_JOB_IMAGE_JAVA_INPUT: ${{ inputs['artifact-job-image-java'] || vars.SNAPSHOT_ARTIFACT_JOB_IMAGE_JAVA }}
-          ARTIFACT_JOB_IMAGE_NODE_INPUT: ${{ inputs['artifact-job-image-node'] || vars.SNAPSHOT_ARTIFACT_JOB_IMAGE_NODE }}
-          ARTIFACT_JOB_IMAGE_RUST_INPUT: ${{ inputs['artifact-job-image-rust'] || vars.SNAPSHOT_ARTIFACT_JOB_IMAGE_RUST }}
+          RUNTIME_IMAGE_GO_INPUT: ${{ inputs['runtime-image-go'] || vars.SNAPSHOT_ARTIFACT_JOB_IMAGE_GO }}
+          RUNTIME_IMAGE_JAVA_INPUT: ${{ inputs['runtime-image-java'] || vars.SNAPSHOT_ARTIFACT_JOB_IMAGE_JAVA }}
+          RUNTIME_IMAGE_NODE_INPUT: ${{ inputs['runtime-image-node'] || vars.SNAPSHOT_ARTIFACT_JOB_IMAGE_NODE }}
+          RUNTIME_IMAGE_RUST_INPUT: ${{ inputs['runtime-image-rust'] || vars.SNAPSHOT_ARTIFACT_JOB_IMAGE_RUST }}
         run: |
           set -euo pipefail
           export LC_ALL=C
@@ -158,7 +158,7 @@ jobs:
             echo 'ERROR: CI_IMAGE_BUILDER_JOB_IMAGE must be pinned by digest (<repository>@sha256:<64 hex>)' >&2
             exit 1
           fi
-          for image in "${ARTIFACT_JOB_IMAGE_GO_INPUT:-}" "${ARTIFACT_JOB_IMAGE_JAVA_INPUT:-}" "${ARTIFACT_JOB_IMAGE_NODE_INPUT:-}" "${ARTIFACT_JOB_IMAGE_RUST_INPUT:-}"; do
+          for image in "${RUNTIME_IMAGE_GO_INPUT:-}" "${RUNTIME_IMAGE_JAVA_INPUT:-}" "${RUNTIME_IMAGE_NODE_INPUT:-}" "${RUNTIME_IMAGE_RUST_INPUT:-}"; do
             if [ -n "${image}" ] && [[ ! "${image}" =~ ^[a-z0-9]+([.-][a-z0-9]+)*(:[0-9]+)?/([a-z0-9]+(([._]|__|-+)[a-z0-9]+)*/)*[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?@sha256:[0-9a-f]{64}$ ]]; then
               echo 'ERROR: snapshot artifact job images must be full digest-pinned OCI references' >&2
               exit 1
@@ -168,10 +168,10 @@ jobs:
             printf 'helpers_repository=%s\n' "${repository}"
             printf 'builder=%s\n' "${builder}"
             printf 'builder_job_image=%s\n' "${builder_job_image}"
-            if [ -n "${ARTIFACT_JOB_IMAGE_GO_INPUT:-}" ]; then printf 'artifact_job_image_go=%s\n' "${ARTIFACT_JOB_IMAGE_GO_INPUT}"; fi
-            if [ -n "${ARTIFACT_JOB_IMAGE_JAVA_INPUT:-}" ]; then printf 'artifact_job_image_java=%s\n' "${ARTIFACT_JOB_IMAGE_JAVA_INPUT}"; fi
-            if [ -n "${ARTIFACT_JOB_IMAGE_NODE_INPUT:-}" ]; then printf 'artifact_job_image_node=%s\n' "${ARTIFACT_JOB_IMAGE_NODE_INPUT}"; fi
-            if [ -n "${ARTIFACT_JOB_IMAGE_RUST_INPUT:-}" ]; then printf 'artifact_job_image_rust=%s\n' "${ARTIFACT_JOB_IMAGE_RUST_INPUT}"; fi
+            if [ -n "${RUNTIME_IMAGE_GO_INPUT:-}" ]; then printf 'runtime_image_go=%s\n' "${RUNTIME_IMAGE_GO_INPUT}"; fi
+            if [ -n "${RUNTIME_IMAGE_JAVA_INPUT:-}" ]; then printf 'runtime_image_java=%s\n' "${RUNTIME_IMAGE_JAVA_INPUT}"; fi
+            if [ -n "${RUNTIME_IMAGE_NODE_INPUT:-}" ]; then printf 'runtime_image_node=%s\n' "${RUNTIME_IMAGE_NODE_INPUT}"; fi
+            if [ -n "${RUNTIME_IMAGE_RUST_INPUT:-}" ]; then printf 'runtime_image_rust=%s\n' "${RUNTIME_IMAGE_RUST_INPUT}"; fi
           } >> "${FORGEJO_OUTPUT}"
   plan:
     name: "Check: plan"
@@ -223,7 +223,7 @@ jobs:
           SNAPSHOT_PUBLISH: ${{ inputs['publish-containers'] }}
           SNAPSHOT_PUBLISH_FILES: ${{ inputs['publish-files'] }}
           SNAPSHOT_IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
-          SNAPSHOT_REGISTRY_USER: ${{ inputs['registry-user'] }}
+          SNAPSHOT_REGISTRY_USER: ${{ inputs['registry-username'] }}
           # Presence, not value: the plan job never holds the password.
           SECRET_SNAPSHOT_REGISTRY_PASSWORD: ${{ secrets.SNAPSHOT_REGISTRY_PASSWORD != '' }}
           RUNS_ON: ${{ inputs['runs-on'] }}
@@ -263,7 +263,7 @@ jobs:
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     # Select a validated coordinate by key, never a logical expression's value.
     # format preserves an empty container (the runner default) for the no-op row.
-    container: ${{ format('{0}', needs.coordinates.outputs[fromJSON('{"go":"artifact_job_image_go","maven":"artifact_job_image_java","gradle":"artifact_job_image_java","npm":"artifact_job_image_node","cargo":"artifact_job_image_rust"}')[matrix.project_type]]) }}
+    container: ${{ format('{0}', needs.coordinates.outputs[fromJSON('{"go":"runtime_image_go","maven":"runtime_image_java","gradle":"runtime_image_java","npm":"runtime_image_node","cargo":"runtime_image_rust"}')[matrix.project_type]]) }}
     env:
       FORGE_CI_REPOSITORY_URL: ${{ needs.coordinates.outputs.helpers_repository }}
     strategy:
@@ -348,7 +348,7 @@ jobs:
     if: ${{ needs.coordinates.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.has-files == 'true' }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     # Select a validated coordinate by key, never a logical expression's value.
-    container: ${{ format('{0}', needs.coordinates.outputs[fromJSON('{"go":"artifact_job_image_go","maven":"artifact_job_image_java","gradle":"artifact_job_image_java","npm":"artifact_job_image_node","cargo":"artifact_job_image_rust"}')[matrix.project_type]]) }}
+    container: ${{ format('{0}', needs.coordinates.outputs[fromJSON('{"go":"runtime_image_go","maven":"runtime_image_java","gradle":"runtime_image_java","npm":"runtime_image_node","cargo":"runtime_image_rust"}')[matrix.project_type]]) }}
     env:
       FORGE_CI_REPOSITORY_URL: ${{ needs.coordinates.outputs.helpers_repository }}
     strategy:
@@ -631,7 +631,7 @@ jobs:
           SNAPSHOT_ADMIN_APPLICATION_TESTS: ${{ inputs['enforce-application-tests'] }}
           SNAPSHOT_ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
           IMAGE_NAME: ${{ matrix.name }}
-          SNAPSHOT_REGISTRY_USER: ${{ inputs['registry-user'] }}
+          SNAPSHOT_REGISTRY_USER: ${{ inputs['registry-username'] }}
           SNAPSHOT_REGISTRY_PASSWORD: ${{ secrets.SNAPSHOT_REGISTRY_PASSWORD }}
         run: |
           set -euo pipefail

@@ -184,9 +184,9 @@ jobs:
       forge-ci-sha: ENGINE_SHA
       runs-on: '${{ vars.CI_RUNNER_LABEL }}'
       build-runs-on-linux-amd64: '${{ vars.CI_RUNNER_LABEL }}'
-      artifact-job-image-go: GO_IMAGE
+      runtime-image-go: GO_IMAGE
       image-repository: IMAGE_REPOSITORY
-      registry-user: REGISTRY_USER
+      registry-username: REGISTRY_USER
     secrets:
       SNAPSHOT_REGISTRY_PASSWORD: ${{ secrets.SNAPSHOT_REGISTRY_PASSWORD }}
 `)
@@ -473,7 +473,7 @@ include:
       registry: REGISTRY_HOST
       job-image: TOOLS_IMAGE
       build-image: BUILD_IMAGE
-      artifact-job-image-go: TOOLS_IMAGE
+      runtime-image-go: TOOLS_IMAGE
       build-runner-tags-linux-amd64: BUILD_TAGS
       build-runner-tags-linux-arm64: []
       image-builder: IMAGE_BUILDER

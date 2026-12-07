@@ -11,7 +11,7 @@
 #
 # Supported Registries:
 # - GitHub Packages (npm.pkg.github.com) - Default, uses GITHUB_TOKEN
-# - npmjs.org - Set use-ci-token=false, provide registry-password
+# - npmjs.org - Set use-ci-token=false, provide npm-token
 # - Any custom npm registry
 #
 # How it works:
@@ -35,10 +35,10 @@
 #
 # Registry Authentication:
 #   GitHub Packages (default): Uses GITHUB_TOKEN (no secrets needed)
-#   Other registries: Set use-ci-token=false and provide registry-password secret
+#   Other registries: Set use-ci-token=false and provide npm-token secret
 #
 # Required Secrets:
-#   registry-password: Required when use-ci-token=false (for npmjs.org, etc)
+#   npm-token: Required when use-ci-token=false (for npmjs.org, etc)
 #
 # Required Permissions:
 #   actions: read   # Download workflow artifacts
@@ -105,7 +105,7 @@ on:
         default: ""
         type: string
     secrets:
-      registry-password:
+      npm-token:
         description: "NPM registry auth token (required when use-ci-token=false)"
         required: false
     outputs:
@@ -213,7 +213,7 @@ jobs:
           USE_CI_TOKEN: ${{ inputs['use-ci-token'] }}
           REGISTRY: ${{ inputs.registry }}
           CI_REGISTRY: "https://npm.pkg.github.com"
-          REGISTRY_PASSWORD: ${{ secrets['registry-password'] }}
+          REGISTRY_PASSWORD: ${{ secrets['npm-token'] }}
         run: forge-ci validate auth registry
       - name: Generate snapshot version tag
         id: tags
@@ -224,7 +224,7 @@ jobs:
         id: check-registry
         working-directory: ${{ inputs.working-directory }}
         env:
-          NODE_AUTH_TOKEN: ${{ inputs['use-ci-token'] && secrets.GITHUB_TOKEN || secrets['registry-password'] }}
+          NODE_AUTH_TOKEN: ${{ inputs['use-ci-token'] && secrets.GITHUB_TOKEN || secrets['npm-token'] }}
           VERSION: ${{ steps.tags.outputs.snapshot-version }}
           NPM_REGISTRY: ${{ inputs.registry }}
         run: forge-ci publish npm validate-version
@@ -261,7 +261,7 @@ jobs:
         if: steps.check-registry.outputs['already-published'] != 'true'
         working-directory: ${{ inputs.working-directory }}
         env:
-          NODE_AUTH_TOKEN: ${{ inputs['use-ci-token'] && secrets.GITHUB_TOKEN || secrets['registry-password'] }}
+          NODE_AUTH_TOKEN: ${{ inputs['use-ci-token'] && secrets.GITHUB_TOKEN || secrets['npm-token'] }}
           NPM_REGISTRY: ${{ inputs.registry }}
           NPM_PACKAGE_NAME: ${{ steps.meta.outputs.name }}
           SNAPSHOT_VERSION: ${{ steps.tags.outputs.snapshot-version }}

@@ -240,7 +240,7 @@ jobs:
       image-plan-json: ${{ needs.flavors-plan.outputs.plan }}
       parent-base-json: ${{ needs.base-parent.outputs.parent-base-json }}
       parent-registry-repository: ${{ vars.PARENT_REGISTRY_REPOSITORY }}
-      parent-registry-user: ${{ vars.PARENT_REGISTRY_USER }}
+      parent-registry-username: ${{ vars.PARENT_REGISTRY_USER }}
       parent-registry-auth-origin: ${{ vars.PARENT_REGISTRY_AUTH_ORIGIN }}
       artifact-name: flavors-stage
     secrets:

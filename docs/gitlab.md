@@ -1244,7 +1244,7 @@ The collect job retains `container-images.json` as a child-pipeline artifact.
 
 `publish-files: true` adds one job per declared file artifact to the child
 pipeline, `Snapshot: files <artifact>`. It builds the artifact in its
-toolchain image (`artifact-job-image-*`, else `job-image`) and keeps
+toolchain image (`runtime-image-*`, else `job-image`) and keeps
 `snapshot-files/<artifact>/` as an unsigned job artifact, named
 `<artifact>-<snapshot version>`, for 7 days; see
 [snapshot files](workflows.md#snapshot-files). The job reads no protected
@@ -1254,7 +1254,7 @@ policy project.
 
 With the default `context-job: 'Check: snapshot plan'`, the child pipeline builds
 the Go, Cargo, Maven, Gradle JVM and npm artifacts the images need from the
-planned commit. They run in the digest-pinned `artifact-job-image-go`,
+planned commit. They run in the digest-pinned `runtime-image-go`,
 `-java`, `-node` or `-rust` image when given, else in `job-image`, which must
 then carry the toolchains. To build them yourself instead, set `context-job`
 to a job of the parent pipeline that needs `Check: snapshot plan` and exports

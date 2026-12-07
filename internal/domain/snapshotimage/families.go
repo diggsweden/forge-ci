@@ -10,7 +10,7 @@ import (
 )
 
 // The toolchain families a snapshot's artifact producers build in, one image
-// each: the artifact-job-image-<family> inputs of the Forgejo workflow and the
+// each: the runtime-image-<family> inputs of the Forgejo workflow and the
 // GitLab component.
 const (
 	FamilyGo   = "go"

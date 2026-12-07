@@ -6,6 +6,7 @@ package plan
 // Flag names more than one plan subcommand declares, named once so they
 // rename in one place.
 const (
-	flagOutput    = "output"
-	flagARM64Tags = "arm64-tags"
+	flagOutput     = "output"
+	flagARM64Tags  = "arm64-tags"
+	flagForgeCISHA = "forge-ci-sha"
 )

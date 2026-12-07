@@ -55,7 +55,7 @@ on:
         description: The one repository the base's staging candidate and final tag live in, for example forge.example/owner/app-base, the same value the signer and promotion workflows take as base-repository.
         type: string
         required: true
-      registry-user:
+      registry-username:
         description: User the registry token logs in as. Empty takes the RELEASE_REGISTRY_USER variable, and with neither the owner of the calling repository on this forge's registry.
         type: string
         required: false
@@ -75,7 +75,7 @@ on:
         description: Exact parent repository (host/path, without tag or digest) for authenticated pulls. Leave empty for anonymous pulls.
         type: string
         default: ''
-      parent-registry-user:
+      parent-registry-username:
         description: Username for PARENT_REGISTRY_READ_TOKEN. Use a short-lived credential scoped to pulling the parent repository, never the release publishing token.
         type: string
         default: ''
@@ -467,7 +467,7 @@ jobs:
           IMAGE_ARCH: ${{ matrix.arch }}
           RELEASE_SHA: ${{ inputs['release-sha'] }}
           PARENT_REGISTRY_REPOSITORY: ${{ inputs['parent-registry-repository'] }}
-          PARENT_REGISTRY_USER: ${{ inputs['parent-registry-user'] }}
+          PARENT_REGISTRY_USER: ${{ inputs['parent-registry-username'] }}
           PARENT_REGISTRY_AUTH_ORIGIN: ${{ inputs['parent-registry-auth-origin'] }}
           PARENT_REGISTRY_READ_TOKEN: ${{ secrets.PARENT_REGISTRY_READ_TOKEN }}
         run: |
@@ -701,7 +701,7 @@ jobs:
           RELEASE_SHA: ${{ inputs['release-sha'] }}
           BASE_IMAGES_ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ inputs['registry-user'] || vars.RELEASE_REGISTRY_USER }}
+          REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
         run: |
           set -euo pipefail
           if [ "${STAGE_REQUIRED:?}" = false ]; then exit 0; fi
@@ -899,7 +899,7 @@ jobs:
           COSIGN_KEY: ${{ secrets.RELEASE_COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.RELEASE_COSIGN_PASSPHRASE }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ inputs['registry-user'] || vars.RELEASE_REGISTRY_USER }}
+          REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
         run: |
           set -euo pipefail
           if [ "${STAGE_REQUIRED:?}" = false ]; then exit 0; fi
@@ -1073,7 +1073,7 @@ jobs:
           TRUSTED_KEY_INPUT: ${{ inputs['cosign-public-key'] }}
           TRUSTED_KEY_SHA256_INPUT: ${{ inputs['cosign-public-key-sha256'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ inputs['registry-user'] || vars.RELEASE_REGISTRY_USER }}
+          REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
         run: |
           set -euo pipefail
           if [ "${STAGE_REQUIRED:?}" = false ]; then exit 0; fi
@@ -1248,7 +1248,7 @@ jobs:
           TRUSTED_KEY_INPUT: ${{ inputs['cosign-public-key'] }}
           TRUSTED_KEY_SHA256_INPUT: ${{ inputs['cosign-public-key-sha256'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ inputs['registry-user'] || vars.RELEASE_REGISTRY_USER }}
+          REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
         run: |
           set -euo pipefail
           if [ "${STAGE_REQUIRED:?}" = false ]; then exit 0; fi

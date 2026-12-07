@@ -196,7 +196,7 @@ CLI flag/env wiring, provider selection, or process exit-code wiring.
 |---|---|---|
 | VAL-01 | `validate prerequisites --ref-type branch` with controlled fixtures for the other prerequisite checks. | The ref-type check fails and the command exits `1`. This is a composite gate; isolate its Git/provider collaborators rather than assuming a standalone offline ref-type verb. |
 | VAL-02 | `validate tag release-guard --tag 1.0.0` (no `v`). | Exit `1`; `release tag must match vMAJOR.MINOR.PATCH`. |
-| VAL-03 | `validate auth registry` with an empty required `REGISTRY_PASSWORD`. | Exit `77`; `registry-password secret is required`. |
+| VAL-03 | `validate auth registry` with an empty required `REGISTRY_PASSWORD`. | Exit `77`; `a registry credential is required`. |
 | VAL-04 | `validate workflow input-defaults` over FIX-04 literal vs expression default. | Literal → exit `0`; expression default → exit `1` with a `::error file=…,line=…::` annotation. |
 | VAL-05 | `validate event-context` under a `pull_request` event with secrets in scope. | Refuses with the documented exit code; the message names the PR-context risk. |
 | VAL-06 | `doctor` over FIX-02 (clean) / FIX-01 (missing) / FIX-03 (sigstore w/o id-token). | Clean → exit `0`, `[OK]` lines, no `[FAIL]`; missing/invalid → exit `1` with a `[FAIL]` line and concrete remediation (`id-token: write`). |

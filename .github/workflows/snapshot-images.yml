@@ -76,7 +76,7 @@ on:
         description: "Registry host of the default image repository"
         default: "ghcr.io"
         type: string
-      registry-user:
+      registry-username:
         default: ""
         type: string
       runs-on:
@@ -574,7 +574,7 @@ jobs:
         working-directory: scan-policy
         env:
           IMAGE_NAME: ${{ matrix.image.name }}
-          REGISTRY_USER: ${{ inputs['registry-user'] || github.actor }}
+          REGISTRY_USER: ${{ inputs['registry-username'] || github.actor }}
           REGISTRY_PASSWORD: ${{ secrets.registry-password || github.token }}
           ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
         run: |

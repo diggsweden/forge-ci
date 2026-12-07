@@ -261,7 +261,7 @@ func runGitLabSnapshotVisibility(t *testing.T, target livetest.Target, row gitla
 	}
 
 	for family, producerImage := range producerImages {
-		inputs["artifact-job-image-"+family] = producerImage
+		inputs["runtime-image-"+family] = producerImage
 	}
 
 	if files {

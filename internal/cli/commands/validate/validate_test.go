@@ -148,7 +148,7 @@ func TestAuthRegistryCmd_EnvModeFailsWithoutPassword(t *testing.T) {
 		t.Fatalf("err = %v, want ErrPermissionDenied", err)
 	}
 
-	if !strings.Contains(err.Error(), "registry-password secret is required") {
+	if !strings.Contains(err.Error(), "a registry credential is required") {
 		t.Errorf("err = %v, want it to name the missing secret", err)
 	}
 }

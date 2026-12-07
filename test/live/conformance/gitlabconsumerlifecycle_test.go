@@ -310,7 +310,7 @@ func runGitLabConsumerLifecycleVisibility(t *testing.T, row gitlabLifecycleRow, 
 	}
 
 	for _, family := range families {
-		snapshotInputs["artifact-job-image-"+family] = images.build
+		snapshotInputs["runtime-image-"+family] = images.build
 	}
 
 	snapshotInclude := map[string]any{

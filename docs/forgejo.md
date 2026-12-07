@@ -299,7 +299,7 @@ the caller passes them by name. Never use `secrets: inherit`.
 | `base-images.yml` | Builds one stage of the caller's graph: a root or children of one authenticated parent. Native jobs build layouts; a separate job scans and publishes unsigned candidates. See [Base images](#base-images). | `PARENT_REGISTRY_READ_TOKEN` in the parent-fetch step only; `RELEASE_REGISTRY_TOKEN` in publication only |
 | `sign-container-images.yml` | Signs and attests a base-image ledger in one engine call. | Cosign, `RELEASE_REGISTRY_TOKEN` |
 | `base-image-lifecycle.yml` | Executes one cold stage, a root or siblings of one parent, through native build, scan/staging publication, signing, promotion and exact-reference authentication of every promoted flavor as direct jobs. The consumer owns reuse and graph ordering; authentication removes the staging candidates. | Pull-only token in parent fetch; registry token in publication/signing/promotion/authentication; Cosign key in signing only |
-| `verify-base-container-images.yml` | Verifies existing base images against the trusted key; optional explicit registry authentication supports private bases. Only missing images (or anonymous access refusal) are cache misses. With the token, `parent-bases-json` names every found base as a parent. With `expected-ref` it authenticates exactly one published base as a parent instead, and a missing base is a failure. | optional `RELEASE_REGISTRY_TOKEN`, `registry-user` for external registries; required with `expected-ref` |
+| `verify-base-container-images.yml` | Verifies existing base images against the trusted key; optional explicit registry authentication supports private bases. Only missing images (or anonymous access refusal) are cache misses. With the token, `parent-bases-json` names every found base as a parent. With `expected-ref` it authenticates exactly one published base as a parent instead, and a missing base is a failure. | optional `RELEASE_REGISTRY_TOKEN`, `registry-username` for external registries; required with `expected-ref` |
 | `promote-base-container-images.yml` | Verifies base-image signatures, then moves the final tags. | `RELEASE_REGISTRY_TOKEN` |
 | `release-images.yml` | Builds the release images `artifacts.yml` declares, one native build job per container and architecture, with the organization's image builder, then one publish job that scans every image, publishes each under its staging tag and records them for the signer. See [Release images](#release-images). | `RELEASE_REGISTRY_TOKEN`, in the fetch-inputs and publish jobs only; the optional `FORGE_CI_BUILD_SECRETS_JSON` in the build step only |
 | `snapshot-images.yml` | Builds and publishes the unsigned snapshot images of a branch. See [Snapshots](#snapshots). | `SNAPSHOT_REGISTRY_PASSWORD` |
@@ -366,7 +366,7 @@ protected, code-owner-reviewed workflow file, written out as literals, which
 the environment.
 
 `registry-login` and `release-images.yml` name the registry user by one rule:
-the user given (`username`, `registry-user` or the `RELEASE_REGISTRY_USER`
+the user given (`username`, `registry-username` or the `RELEASE_REGISTRY_USER`
 variable), else the repository's owner on this forge's own registry, whom its
 tokens log in as. Another registry, such as GHCR, has users of its own: name
 the user there, or the login stops before it sends a token.
@@ -1109,7 +1109,7 @@ containers:
 
 The registry credential is a pair the layer reads by name: the secret
 `RELEASE_REGISTRY_TOKEN` and the variable `RELEASE_REGISTRY_USER`, the user
-it logs in as. The `registry-user` input overrides the variable. With
+it logs in as. The `registry-username` input overrides the variable. With
 neither, this forge's registry takes the calling repository's owner; on
 another registry the plan stops before any build until one names the user
 there.
@@ -1225,7 +1225,7 @@ run-base-lifecycle:
     parent-base-json: ${{ needs.plan.outputs.parent-base-json }}
     artifact-name: bases-flavors
     image-repository: ${{ vars.BASE_IMAGE_REPOSITORY }}
-    registry-user: ${{ vars.RELEASE_REGISTRY_USER }}
+    registry-username: ${{ vars.RELEASE_REGISTRY_USER }}
     caller-workflow: container-bases.yml
     forge-ci-repository: OWNER/forge-ci
     forge-ci-sha: PIN_FORGE_CI_SHA
@@ -1239,7 +1239,7 @@ run-base-lifecycle:
 ```
 
 This example pulls a public parent anonymously. Private parents additionally
-require the `parent-registry-repository`, `parent-registry-user` and optional
+require the `parent-registry-repository`, `parent-registry-username` and optional
 `parent-registry-auth-origin` inputs plus `PARENT_REGISTRY_READ_TOKEN` mapped
 explicitly in `secrets`. Never substitute the publication token.
 
@@ -1325,7 +1325,7 @@ input ID, and promotion holds the image's own statement to it.
 
 Public pulls are anonymous. For a private parent, set
 `parent-registry-repository` to its exact OCI repository (without a tag or
-digest), set `parent-registry-user`, and map `PARENT_REGISTRY_READ_TOKEN`
+digest), set `parent-registry-username`, and map `PARENT_REGISTRY_READ_TOKEN`
 on the child call. Use a short-lived credential with pull-only access to
 that repository; the registry must enforce that scope. Authenticated pulls
 require verified HTTPS, including token exchanges and redirects. Credentials
@@ -1855,7 +1855,7 @@ image receipt set. Tags always include the original branch hash and finish with
 lower-case `-snapshot`; no stable aliases, promotions or signing are performed.
 
 Call the reusable workflow from the trusted, SHA-pinned layer repository. Supply
-matching `forge-ci-sha`, `forge-ci-repository`, `image-repository`, `registry-user`
+matching `forge-ci-sha`, `forge-ci-repository`, `image-repository`, `registry-username`
 and JSON-encoded `runs-on` and `build-runs-on-linux-amd64` (plus
 `build-runs-on-linux-arm64` for arm64). Pass only
 `SNAPSHOT_REGISTRY_PASSWORD` as the publication secret. Builder selection follows
@@ -1866,21 +1866,21 @@ Outputs are `source-sha` and `container-images-json`.
 unsigned run artifacts, named `<artifact-name>-files-<artifact>-<snapshot version>`
 and kept for 7 days for readers of the run, see
 [snapshot files](workflows.md#snapshot-files). A declaration with
-artifacts alone needs neither `image-repository`, `registry-user` nor
+artifacts alone needs neither `image-repository`, `registry-username` nor
 `SNAPSHOT_REGISTRY_PASSWORD`; all three are required as soon as the
 declaration has a container and `publish-containers` is not `false`: the
-plan step refuses an image without `image-repository` or `registry-user`
+plan step refuses an image without `image-repository` or `registry-username`
 before anything builds. The
 `files` job builds in the same toolchain image as an image's producer
-(`artifact-job-image-*`) and receives no secret.
+(`runtime-image-*`) and receives no secret.
 
 Declared artifacts that the images take are built first, automatically, with
 the Go, Cargo, Maven, Gradle JVM and npm builders. Go and Cargo producers fetch
 the same pinned SBOM generator as `build-go` and `build-cargo`, so their image
 needs `curl`, `tar` and `sha256sum`.
 
-Optional `artifact-job-image-go`, `artifact-job-image-java`,
-`artifact-job-image-node` and `artifact-job-image-rust` inputs select trusted
+Optional `runtime-image-go`, `runtime-image-java`,
+`runtime-image-node` and `runtime-image-rust` inputs select trusted
 digest-pinned producer toolchain images. They fall back to repository variables
 `SNAPSHOT_ARTIFACT_JOB_IMAGE_GO`, `SNAPSHOT_ARTIFACT_JOB_IMAGE_JAVA`,
 `SNAPSHOT_ARTIFACT_JOB_IMAGE_NODE` and `SNAPSHOT_ARTIFACT_JOB_IMAGE_RUST`,
@@ -1898,7 +1898,7 @@ Callers to copy:
 [`examples/go-service/forgejo/release-snapshot-workflow.yml`](../examples/go-service/forgejo/release-snapshot-workflow.yml)
 publishes container-only snapshot images,
 [`examples/maven-app/forgejo/release-snapshot-workflow.yml`](../examples/maven-app/forgejo/release-snapshot-workflow.yml)
-builds the jar first in the Java image named by `artifact-job-image-java`,
+builds the jar first in the Java image named by `runtime-image-java`,
 [`examples/go-cli/forgejo/test-snapshot-files.yml`](../examples/go-cli/forgejo/test-snapshot-files.yml)
 keeps a branch's built files with `publish-files: true`, and
 [`examples/go-cli/forgejo/release-snapshot-workflow.yml`](../examples/go-cli/forgejo/release-snapshot-workflow.yml)
@@ -2177,7 +2177,7 @@ passes `dry-run: false`; the default, `true`, previews.
 [`examples/forgejo/package-retention.yml`](../examples/forgejo/package-retention.yml)
 is a preview caller and owns the schedule. The workflow takes `runs-on`,
 `forge-ci-sha` (the commit of its `uses:` line) with the optional
-`forge-ci-repository`, the digest-pinned `signer-image`, `registry-user`, the `RELEASE_REGISTRY_TOKEN` secret, and the packages: either
+`forge-ci-repository`, the digest-pinned `signer-image`, `registry-username`, the `RELEASE_REGISTRY_TOKEN` secret, and the packages: either
 `repository`, one `ghcr.io/owner/name`, or `packages-json` listing the
 consumer pins to protect, which the example reads from the
 `PACKAGE_RETENTION_MATRIX` variable:

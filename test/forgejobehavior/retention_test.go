@@ -40,7 +40,7 @@ func TestRetentionPreviewsUnlessDeletion_IsAsked(t *testing.T) {
 	t.Parallel()
 
 	step := jobStep(t, ".forgejo/workflows/package-retention.yml", "retention", "Apply the reviewed retention policy")
-	if step.Env["GH_TOKEN"] != "${{ secrets.RELEASE_REGISTRY_TOKEN }}" || step.Env["REGISTRY_USER"] != "${{ inputs['registry-user'] }}" {
+	if step.Env["GH_TOKEN"] != "${{ secrets.RELEASE_REGISTRY_TOKEN }}" || step.Env["REGISTRY_USER"] != "${{ inputs['registry-username'] }}" {
 		t.Fatal("retention must reuse the publisher's existing registry settings")
 	}
 

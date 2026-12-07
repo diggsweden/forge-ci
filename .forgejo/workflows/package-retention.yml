@@ -35,7 +35,7 @@ on:
         description: Reviewed inventory {"include":[{"repository":"ghcr.io/owner/name","digest":"sha256:..."}]}. All rows for one repository are protected together. Give this or repository, not both.
         type: string
         default: ''
-      registry-user:
+      registry-username:
         description: GitHub account the GHCR credential logs in as.
         type: string
         required: true
@@ -211,7 +211,7 @@ jobs:
           MAX_DELETE: ${{ inputs['max-delete'] }}
           DRY_RUN: ${{ inputs['dry-run'] }}
           GH_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ inputs['registry-user'] }}
+          REGISTRY_USER: ${{ inputs['registry-username'] }}
         run: |
           set -euo pipefail
           # Anything but an explicit false previews.

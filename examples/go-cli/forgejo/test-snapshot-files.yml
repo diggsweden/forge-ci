@@ -23,4 +23,4 @@ jobs:
       forge-ci-repository: OWNER/forge-ci
       forge-ci-sha: PIN_FORGE_CI_SHA
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
-      artifact-job-image-go: REGISTRY/OWNER/go-build@sha256:PIN_GO_BUILD_DIGEST
+      runtime-image-go: REGISTRY/OWNER/go-build@sha256:PIN_GO_BUILD_DIGEST

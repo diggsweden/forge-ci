@@ -79,7 +79,7 @@ snapshot_require_publisher() {
   local images
   images=$(snapshot_engine container snapshot-images read-plan --image-plan snapshot-plan.json --field image-names) || return
   if [ -n "${images}" ] && [ -z "${SNAPSHOT_REGISTRY_USER-}" ]; then
-    echo 'ERROR: the snapshot plans an image and registry-user is empty; name the registry account, or set publish-containers to false' >&2
+    echo 'ERROR: the snapshot plans an image and registry-username is empty; name the registry account, or set publish-containers to false' >&2
     return 1
   fi
   if [ -n "${images}" ] && [ "${SECRET_SNAPSHOT_REGISTRY_PASSWORD-}" != true ]; then

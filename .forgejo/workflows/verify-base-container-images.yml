@@ -55,7 +55,7 @@ on:
         type: string
         required: false
         default: ''
-      registry-user:
+      registry-username:
         description: Registry user for RELEASE_REGISTRY_TOKEN. Required for authenticated reads from an external registry. Without a token verification is anonymous; a supplied user without a token refuses.
         type: string
         required: false
@@ -308,7 +308,7 @@ jobs:
           TRUSTED_KEY_INPUT: ${{ inputs['cosign-public-key'] }}
           TRUSTED_KEY_SHA256_INPUT: ${{ inputs['cosign-public-key-sha256'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ inputs['registry-user'] || vars.RELEASE_REGISTRY_USER }}
+          REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"
@@ -341,7 +341,7 @@ jobs:
               --registry-username "${REGISTRY_USER:-}" --registry-password-file - --auth-file "${auth_file}"
             auth=(--auth-file "${auth_file}")
           elif [ -n "${REGISTRY_USER:-}" ]; then
-            echo 'ERROR: registry-user requires RELEASE_REGISTRY_TOKEN' >&2
+            echo 'ERROR: registry-username requires RELEASE_REGISTRY_TOKEN' >&2
             exit 1
           fi
           unset registry_token REGISTRY_USER

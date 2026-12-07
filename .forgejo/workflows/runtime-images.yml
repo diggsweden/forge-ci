@@ -51,7 +51,7 @@ on:
         description: Destination registry/owner namespace, independent of the source forge.
         type: string
         required: true
-      registry-user:
+      registry-username:
         type: string
         required: true
       cosign-public-key:
@@ -244,7 +244,7 @@ jobs:
         env:
           PUBLICATION_REF: ${{ forgejo.ref }}
           RUNTIME_RUN_ID: ${{ forgejo.run_id }}-${{ forgejo.run_attempt || 1 }}
-          REGISTRY_USER: ${{ inputs['registry-user'] }}
+          REGISTRY_USER: ${{ inputs['registry-username'] }}
           PLATFORM_MATRIX: ${{ steps.platforms.outputs.matrix-json }}
         run: |
           set -euo pipefail
@@ -505,7 +505,7 @@ jobs:
     container:
       image: ${{ fromJSON(needs.collect.outputs.smoke-legs)[matrix.target][matrix.arch].ref }}
       credentials:
-        username: ${{ inputs['registry-user'] }}
+        username: ${{ inputs['registry-username'] }}
         password: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
     timeout-minutes: 20
     strategy:
@@ -589,7 +589,7 @@ jobs:
           FORGEJO_TOKEN: ${{ forgejo.token }}
       - name: Authenticate the destination registry
         env:
-          REGISTRY_USER: ${{ inputs['registry-user'] }}
+          REGISTRY_USER: ${{ inputs['registry-username'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
         run: |
           set -euo pipefail
@@ -658,7 +658,7 @@ jobs:
         run: forge-ci artifact download --name "runtime-evidence-$TARGET" --dir evidence/
       - name: Authenticate the destination registry
         env:
-          REGISTRY_USER: ${{ inputs['registry-user'] }}
+          REGISTRY_USER: ${{ inputs['registry-username'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
         run: |
           set -euo pipefail
@@ -742,7 +742,7 @@ jobs:
       - run: forge-ci artifact download --name "runtime-evidence-$TARGET" --dir evidence/
       - name: Authenticate the destination registry
         env:
-          REGISTRY_USER: ${{ inputs['registry-user'] }}
+          REGISTRY_USER: ${{ inputs['registry-username'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
         run: |
           set -euo pipefail

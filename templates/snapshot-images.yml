@@ -38,19 +38,19 @@ spec:
     build-image:
       description: Native build tools; for kaniko this must be builder-job-image.
       regex: '^[^[:space:]]+@sha256:[0-9a-f]{64}$'
-    artifact-job-image-go:
+    runtime-image-go:
       description: Trusted Go toolchain image; empty uses job-image, which must supply its tools.
       default: ''
       regex: '^$|^[^[:space:]]+@sha256:[0-9a-f]{64}$'
-    artifact-job-image-java:
+    runtime-image-java:
       description: Trusted Maven/Gradle JVM toolchain image; empty uses job-image.
       default: ''
       regex: '^$|^[^[:space:]]+@sha256:[0-9a-f]{64}$'
-    artifact-job-image-node:
+    runtime-image-node:
       description: Trusted npm toolchain image; empty uses job-image.
       default: ''
       regex: '^$|^[^[:space:]]+@sha256:[0-9a-f]{64}$'
-    artifact-job-image-rust:
+    runtime-image-rust:
       description: Trusted Cargo toolchain image; empty uses job-image.
       default: ''
       regex: '^$|^[^[:space:]]+@sha256:[0-9a-f]{64}$'
@@ -87,7 +87,7 @@ include:
     ref: $[[ component.sha ]]
     file: /templates/snapshot-image-jobs.yml
     inputs:
-      engine-sha: $[[ component.sha ]]
+      forge-ci-sha: $[[ component.sha ]]
       forge-ci-repository: $[[ inputs.forge-ci-repository ]]
       server-url: $[[ inputs.server-url ]]
       registry: $[[ inputs.registry ]]
@@ -124,10 +124,10 @@ include:
         SNAPSHOT_IMAGE_REPOSITORY='$[[ inputs.image-repository ]]' \
         SNAPSHOT_JOB_IMAGE='$[[ inputs.job-image ]]' \
         SNAPSHOT_BUILD_IMAGE='$[[ inputs.build-image ]]' \
-        SNAPSHOT_ARTIFACT_IMAGE_GO='$[[ inputs.artifact-job-image-go ]]' \
-        SNAPSHOT_ARTIFACT_IMAGE_JAVA='$[[ inputs.artifact-job-image-java ]]' \
-        SNAPSHOT_ARTIFACT_IMAGE_NODE='$[[ inputs.artifact-job-image-node ]]' \
-        SNAPSHOT_ARTIFACT_IMAGE_RUST='$[[ inputs.artifact-job-image-rust ]]' \
+        SNAPSHOT_ARTIFACT_IMAGE_GO='$[[ inputs.runtime-image-go ]]' \
+        SNAPSHOT_ARTIFACT_IMAGE_JAVA='$[[ inputs.runtime-image-java ]]' \
+        SNAPSHOT_ARTIFACT_IMAGE_NODE='$[[ inputs.runtime-image-node ]]' \
+        SNAPSHOT_ARTIFACT_IMAGE_RUST='$[[ inputs.runtime-image-rust ]]' \
         SNAPSHOT_CONTEXT_JOB='$[[ inputs.context-job ]]' \
         SNAPSHOT_RUNNER_TAGS='$[[ inputs.runner-tags ]]' \
         SNAPSHOT_AMD64_TAGS='$[[ inputs.build-runner-tags-linux-amd64 ]]' \

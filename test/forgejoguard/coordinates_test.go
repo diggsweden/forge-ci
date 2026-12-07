@@ -484,8 +484,8 @@ func assertSnapshotProducerImageLookup(t *testing.T, expression string) {
 	}
 
 	want := map[string]string{
-		"go": "artifact_job_image_go", "maven": "artifact_job_image_java", "gradle": "artifact_job_image_java",
-		"npm": "artifact_job_image_node", "cargo": "artifact_job_image_rust",
+		"go": "runtime_image_go", "maven": "runtime_image_java", "gradle": "runtime_image_java",
+		"npm": "runtime_image_node", "cargo": "runtime_image_rust",
 	}
 	if len(keys) != len(want) {
 		t.Fatalf("producer image lookup has %d entries, want %d", len(keys), len(want))

@@ -16,6 +16,23 @@ helpers) can be called directly for custom orchestration; inside this
 repository the same workflows are called by local `./.github/workflows/...`
 paths.
 
+### Input names
+
+One concept has one input name on every forge: GitHub workflows and
+actions, Forgejo workflows and actions, and GitLab components. The left
+column is the name; the right column lists names that are retired and that
+`test/lexiconguard` refuses in any declared input or secret.
+
+| Concept | Name | Retired names |
+| --- | --- | --- |
+| Account the registry credential logs in as | `registry-username`, `parent-registry-username`, `stage-registry-username`, `production-registry-username` | `registry-user`, `parent-registry-user`, `container-registry-user` |
+| OCI registry credential (secret) | `registry-password` | `container-registry-password` |
+| npm registry token of a snapshot (secret) | `npm-token` | `registry-password` on the npm publishers |
+| Digest-pinned toolchain image of a producer family | `runtime-image-<family>` | `artifact-job-image-<family>` |
+| The canonical CLI delivery of the run | `canonical-delivery-json` | `canonical-artifact-id`, `canonical-artifact-name`, `canonical-producer-run-id`, `canonical-producer-run-attempt`, `canonical-producer-engine-repository`, `canonical-producer-engine-commit`, `canonical-producer-result` |
+| Repository serving the layer | `forge-ci-repository` | the `FORGE_CI_REPOSITORY` variable (Forgejo) |
+| Commit serving the layer | `forge-ci-sha` (Forgejo, GitLab); GitHub reads it from the `uses:` line | `forge-ci-binary-ref`, `engine-sha` |
+
 ### Workflow Inventory
 
 Every file in `.github/workflows/` that can be called with `workflow_call`:

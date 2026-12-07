@@ -44,7 +44,7 @@ var requiredInputFixtures = map[string]any{
 	"checks":                           []any{"make check"},
 	"build":                            []any{"make dist"},
 	"commands":                         []any{"make check"},
-	"engine-sha":                       strings.Repeat("5", 40),
+	"forge-ci-sha":                     strings.Repeat("5", 40),
 	"engine-reference":                 "v1.2.3",
 	"changelog-config":                 ".chglog/config.yml",
 	"commit-body-config":               ".forge-ci/commit-body.yml",

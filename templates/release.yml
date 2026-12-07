@@ -379,7 +379,7 @@ release:
         file: /templates/release-jobs.yml
         inputs:
           release-policy: $[[ inputs.release-policy ]]
-          engine-sha: $[[ component.sha ]]
+          forge-ci-sha: $[[ component.sha ]]
           engine-reference: $[[ component.reference ]]
           forge-ci-repository: $[[ inputs.forge-ci-repository ]]
           consumer-project: $[[ inputs.consumer-project ]]

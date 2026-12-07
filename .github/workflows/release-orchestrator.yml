@@ -248,7 +248,7 @@ on:
         required: false
         default: ""
         type: string
-      registry-user:
+      registry-username:
         description: "Username for the destination registry login (sovereignty release promotion)."
         required: false
         default: ""
@@ -840,7 +840,7 @@ jobs:
       # Optional digital-sovereignty destination for the named production stage.
       production-repo: ${{ inputs['promote-release-repo'] }}
       production-registry: ${{ inputs['promote-release-registry'] }}
-      production-registry-username: ${{ inputs['registry-user'] }}
+      production-registry-username: ${{ inputs['registry-username'] }}
     secrets:
       production-registry-password: ${{ secrets.PROMOTE_RELEASE_REGISTRY_PASSWORD }}
   # ===== Stage 5: Release =====

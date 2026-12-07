@@ -23,7 +23,7 @@ func gitlabSnapshotPipelineCmd() *cli.Command {
 		{"image-plan", "frozen snapshot plan file snapshot-images plan --output wrote"},
 		{flagOutput, "destination path for the child pipeline (default: stdout)"},
 		{"project", "GitLab project path of forge-ci whose templates the child pipeline includes"},
-		{"engine-sha", "full forge-ci commit SHA the included templates and engine are pinned to"},
+		{flagForgeCISHA, "full forge-ci commit SHA the included templates and engine are pinned to"},
 		{"server-url", "this GitLab instance's URL as $CI_SERVER_URL reads, https://host[:port]"},
 		{"registry", "this instance's container registry as $CI_REGISTRY reads, host[:port], or empty"},
 		{"pipeline-id", "numeric ID of the parent pipeline whose plan and context jobs the child needs"},
@@ -77,7 +77,7 @@ func gitlabSnapshotPipelineCmd() *cli.Command {
 				return err
 			}
 
-			in := gitlabpipeline.SnapshotPipelineOptions{Project: cmd.String("project"), Pin: cmd.String("engine-sha"), Server: cmd.String("server-url"), Registry: cmd.String("registry"), Pipeline: cmd.String("pipeline-id"), Context: cmd.String("context-job"), JobImage: cmd.String("job-image"), BuildImage: cmd.String("build-image"), Builder: cmd.String("image-builder"), BuilderImage: cmd.String("builder-job-image"), ApplicationTests: tests, Vulnerabilities: vulnerabilities, Images: gitlabpipeline.RuntimeImages{Go: cmd.String(flagRuntimeImageGo), Java: cmd.String(flagRuntimeImageJava), Node: cmd.String(flagRuntimeImageNode), Rust: cmd.String(flagRuntimeImageRust)}}
+			in := gitlabpipeline.SnapshotPipelineOptions{Project: cmd.String("project"), Pin: cmd.String(flagForgeCISHA), Server: cmd.String("server-url"), Registry: cmd.String("registry"), Pipeline: cmd.String("pipeline-id"), Context: cmd.String("context-job"), JobImage: cmd.String("job-image"), BuildImage: cmd.String("build-image"), Builder: cmd.String("image-builder"), BuilderImage: cmd.String("builder-job-image"), ApplicationTests: tests, Vulnerabilities: vulnerabilities, Images: gitlabpipeline.RuntimeImages{Go: cmd.String(flagRuntimeImageGo), Java: cmd.String(flagRuntimeImageJava), Node: cmd.String(flagRuntimeImageNode), Rust: cmd.String(flagRuntimeImageRust)}}
 			for name, dest := range map[string]*[]string{"runner-tags": &in.Tags, "amd64-tags": &in.AMD64Tags, flagARM64Tags: &in.ARM64Tags} {
 				if err := json.Unmarshal([]byte(cmd.String(name)), dest); err != nil {
 					return fmt.Errorf("%s: %w", name, err)

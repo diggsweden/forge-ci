@@ -56,7 +56,7 @@ func SnapshotPipeline(plan snapshotimage.Plan, in SnapshotPipelineOptions) (map[
 	}
 
 	parent := map[string]any{"pipeline": in.Pipeline, keyJob: snapshotPlanJob, keyArtifacts: true}
-	inputs := map[string]any{"engine-sha": in.Pin, "forge-ci-repository": in.Project, "server-url": in.Server, "registry": in.Registry,
+	inputs := map[string]any{"forge-ci-sha": in.Pin, "forge-ci-repository": in.Project, "server-url": in.Server, "registry": in.Registry,
 		"job-image": in.JobImage, "build-image": in.BuildImage, "runner-tags": in.Tags, "image-builder": in.Builder, "builder-job-image": in.BuilderImage,
 		"enforce-application-tests": in.ApplicationTests, "enforce-vulnerabilities": in.Vulnerabilities}
 	out := snapshotJobs{"include": []any{map[string]any{"project": in.Project, "ref": in.Pin, "file": "/templates/snapshot-image-jobs.yml", "inputs": inputs}},

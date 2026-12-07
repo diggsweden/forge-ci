@@ -46,8 +46,8 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | --- | --- | --- |
 | GitHub | `forge-ci-binary-ref`, then `forge-ci-sha` | none: delete it, the `uses:` line pins the engine |
 | GitHub | `container-image-repository` | `image-repository` |
-| GitHub | `container-registry-user` | `registry-user` |
-| GitHub | `promote-release-registry-username` | `registry-user` |
+| GitHub | `container-registry-user` | `registry-username` |
+| GitHub | `promote-release-registry-username` | `registry-username` |
 | GitHub | `changelog.config` | `changelog-config` |
 | GitHub | `changelog.skipversionbump` | `changelog-skip-version-bump` |
 | GitHub | `release.draft` | `release-draft` |
@@ -58,6 +58,14 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | GitHub | `linters.swiftformat` | `linters-swiftformat` |
 | GitHub | `linters.swiftlint` | `linters-swiftlint` |
 | Forgejo | `publish-container-images` | `publish-containers` |
+| GitHub, Forgejo | `registry-user` | `registry-username` |
+| GitHub, Forgejo | `parent-registry-user` (also the `--parent-registry-user` CLI flag) | `parent-registry-username` |
+| Forgejo, GitLab | `artifact-job-image-<family>` | `runtime-image-<family>` |
+| GitHub | `canonical-artifact-id`, `canonical-artifact-name`, `canonical-producer-run-id`, `canonical-producer-run-attempt`, `canonical-producer-engine-repository`, `canonical-producer-engine-commit`, `canonical-producer-result` | `canonical-delivery-json`, one JSON object |
+| GitHub | `engine-repository`, `engine-commit` of `canonical-cli-bootstrap.yml` | none: delete them, the `uses:` line pins the engine |
+| GitHub | secret `registry-password` of `release-snapshot-orchestrator.yml` and `publish-snapshot-npm.yml`, the npm token | `npm-token` |
+| GitHub | secret `container-registry-password` of `release-snapshot-orchestrator.yml` | `registry-password` |
+| Forgejo | variable `FORGE_CI_REPOSITORY` | the `forge-ci-repository` input, now required |
 | GitLab | `request-allowed-signers` | `release-request-allowed-signers` |
 | GitLab | `request-tag` (`publish-maven-central`) | `release-request-tag` |
 | CLI | `--forge-ci-binary-ref`, `FORGE_CI_BINARY_REF` | `--forge-ci-sha`, `FORGE_CI_SHA` |
@@ -526,13 +534,13 @@ the same run's uploads. Its snapshot inputs:
 | `publish-containers` | Boolean, default `true`; `false` opts out |
 | `publish-files` | Boolean, default `false`; `true` keeps [snapshot files](#snapshot-files), built by their own job |
 | `image-repository` | Optional base OCI repository; defaults to `<registry>/<owner>/<repository>` |
-| `registry-user` | Optional registry username; defaults to the GitHub actor |
-| secret `container-registry-password` | Optional OCI credential; GHCR uses the GitHub token when omitted |
+| `registry-username` | Optional registry username; defaults to the GitHub actor |
+| secret `registry-password` | Optional OCI credential; GHCR uses the GitHub token when omitted |
 | output `container-images-json` | The collected image inventory, with source, platforms and digest refs |
 
 Called on its own, `snapshot-images.yml` takes a required `branch` and
 optional `source-sha`, `image-repository`, `registry` (default `ghcr.io`),
-`registry-user`, secret `registry-password`, and the `runtime-image-go`,
+`registry-username`, secret `registry-password`, and the `runtime-image-go`,
 `-java`, `-node` and `-rust` toolchain images. Without `source-sha` it
 resolves the branch once; with it, it builds that commit and keeps the branch
 for naming. Its `use-build-artifacts` defaults to `false`, so it builds the

@@ -791,7 +791,7 @@ build's directory yet. A stage with no build of --arch fetches nothing.
 | `--auth-file` | registry auth file for parent pulls; not with the parent-registry-* credential; omitted pulls anonymously | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--parent-registry-repository` | exact repository authorized for the pull-only credential | string | `""` | n/a |
 | `--parent-registry-auth-origin` | optional trusted HTTPS origin for a separate registry token service | string | `""` | n/a |
-| `--parent-registry-user` | username for the pull-only credential | string | `""` | n/a |
+| `--parent-registry-username` | username for the pull-only credential | string | `""` | n/a |
 | `--parent-registry-password-file` | pull-only credential file; - reads stdin | string | `""` | n/a |
 | `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}; not producer authentication (required) | string | `""` | n/a |
 | `--arch` | architecture whose builds are fetched, the native build job's own: amd64 or arm64 (required) | string | `""` | n/a |
@@ -1585,7 +1585,7 @@ are created. A plan with no registry inputs on --arch fetches nothing.
 | `--auth-file` | registry auth file for parent pulls; not with the parent-registry-* credential; omitted pulls anonymously | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--parent-registry-repository` | exact repository authorized for the pull-only credential | string | `""` | n/a |
 | `--parent-registry-auth-origin` | optional trusted HTTPS origin for a separate registry token service | string | `""` | n/a |
-| `--parent-registry-user` | username for the pull-only credential | string | `""` | n/a |
+| `--parent-registry-username` | username for the pull-only credential | string | `""` | n/a |
 | `--parent-registry-password-file` | pull-only credential file; - reads stdin | string | `""` | n/a |
 | `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}; not producer authentication | string | `""` | n/a |
 | `--image-plan` | plan file release-images plan --output wrote, instead of --build-json; requires --arch, --image-repository and --release-tag | string | `""` | n/a |
@@ -1625,7 +1625,7 @@ architecture alone, which Forgejo shows in a job's name, fetch-matrix the
 architectures of builds with registry inputs, and builds-by-name the rest of
 each row by those keys; layouts names each build's layout as <name>-<arch>,
 for the publish job; image-repository is the one repository they publish to,
-and registry-user the user the registry token logs in as there.
+and registry-username the user the registry token logs in as there.
 architecture-matrix has one row per native architecture for jobs that build
 all images of that architecture and upload one retained artifact set.
 Each image is published under staging-<final tag>
@@ -1698,7 +1698,7 @@ EXAMPLE:
 | `--label` | key=value label every image carries after the standard ones, such as org.opencontainers.image.licenses=MIT (repeatable); a standard provenance label is refused | string | `""` | n/a |
 | `--output` | also write the builds/images plan to this file | string | `""` | n/a |
 | `--runner-input` | runner input of the calling layer as it passed it, name=value, such as build-runs-on-linux-arm64=["arm64"] (repeatable); a planned platform whose input has no value is refused; none passed checks nothing | string | `""` | n/a |
-| `--registry-username` | user the registry token logs in as, written to the registry-user output; empty is the --repository owner on the forge's own registry and refused on another one | string | `""` | `$REGISTRY_USER` |
+| `--registry-username` | user the registry token logs in as, written to the registry-username output; empty is the --repository owner on the forge's own registry and refused on another one | string | `""` | `$REGISTRY_USER` |
 
 #### `forge-ci container release-images promote`
 
@@ -2537,7 +2537,7 @@ render a native GitLab snapshot child pipeline from its frozen image plan
 | `--image-plan` | frozen snapshot plan file snapshot-images plan --output wrote | string | `""` | n/a |
 | `--output` | destination path for the child pipeline (default: stdout) | string | `""` | n/a |
 | `--project` | GitLab project path of forge-ci whose templates the child pipeline includes | string | `""` | n/a |
-| `--engine-sha` | full forge-ci commit SHA the included templates and engine are pinned to | string | `""` | n/a |
+| `--forge-ci-sha` | full forge-ci commit SHA the included templates and engine are pinned to | string | `""` | n/a |
 | `--server-url` | this GitLab instance's URL as $CI_SERVER_URL reads, https://host[:port] | string | `""` | n/a |
 | `--registry` | this instance's container registry as $CI_REGISTRY reads, host[:port], or empty | string | `""` | n/a |
 | `--pipeline-id` | numeric ID of the parent pipeline whose plan and context jobs the child needs | string | `""` | n/a |

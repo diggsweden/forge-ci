@@ -19,8 +19,8 @@ image's source, platforms and digest.
 
 Set `publish-containers: false` under `with:` to turn publishing off. For
 another registry, set `image-repository` (for example
-`registry.example.com/example-org/hello`), `registry-user`, and secret
-`container-registry-password`.
+`registry.example.com/example-org/hello`), `registry-username`, and secret
+`registry-password`.
 
 ## Forgejo and GitLab
 

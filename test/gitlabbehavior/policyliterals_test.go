@@ -39,7 +39,7 @@ func TestGitLabJobs_TakeThePolicyFromTheirLiteralInputs(t *testing.T) {
 
 	pin := strings.Repeat("a", 40)
 	kaniko := "registry.invalid/team/kaniko-job@sha256:" + strings.Repeat("9", 64)
-	release := map[string]any{"job-user": "65532:65532", "engine-sha": pin, "engine-reference": pin}
+	release := map[string]any{"job-user": "65532:65532", "forge-ci-sha": pin, "engine-reference": pin}
 	releaseEnv := []string{
 		"FAKE_UID=65532", "FAKE_GID=65532", "RC_JOB_USER=65532:65532", "GIT_STRATEGY=empty", "GIT_SUBMODULE_STRATEGY=none",
 		"CI_PROJECT_PATH=team/app", "CI_COMMIT_REF_PROTECTED=true", "CI_PIPELINE_SOURCE=parent_pipeline",
@@ -86,12 +86,12 @@ func TestGitLabJobs_TakeThePolicyFromTheirLiteralInputs(t *testing.T) {
 		},
 		{
 			name: "release start with a variable signer tag", path: "templates/release-jobs.yml", script: releaseRequestStart,
-			given: map[string]any{"job-user": "65532:65532", "engine-sha": pin, "engine-reference": pin, "signer-runner-tags": []any{"release", "$SIGNER_RUNNER"}},
+			given: map[string]any{"job-user": "65532:65532", "forge-ci-sha": pin, "engine-reference": pin, "signer-runner-tags": []any{"release", "$SIGNER_RUNNER"}},
 			stop:  "object_format=sha1", env: releaseEnv, wantError: "signer-runner-tags names a $variable",
 		},
 		{
 			name: "release start without amd64 build tags", path: "templates/release-jobs.yml", script: releaseRequestStart,
-			given: map[string]any{"job-user": "65532:65532", "engine-sha": pin, "engine-reference": pin, "build-runner-tags-linux-amd64": []any{}},
+			given: map[string]any{"job-user": "65532:65532", "forge-ci-sha": pin, "engine-reference": pin, "build-runner-tags-linux-amd64": []any{}},
 			stop:  "object_format=sha1", env: releaseEnv, wantError: "build-runner-tags-linux-amd64 is empty",
 		},
 		{

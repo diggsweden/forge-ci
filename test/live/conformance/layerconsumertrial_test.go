@@ -917,7 +917,7 @@ func useExternalRegistry(t *testing.T, external *livetest.ExternalRegistry, fact
 }
 
 // layerRegistryUserVariable is the user of the layer's RELEASE_REGISTRY_TOKEN
-// secret, which the layer reads when a consumer passes no registry-user.
+// secret, which the layer reads when a consumer passes no registry-username.
 const layerRegistryUserVariable = "RELEASE_REGISTRY_USER"
 
 // registryUser is the user the trial's registry token belongs to: the
@@ -934,7 +934,7 @@ func registryUser(target livetest.Target, external *livetest.ExternalRegistry) s
 // consumer names its repository: a literal such as ghcr.io/owner/app is
 // replaced like a variable, so a trial never writes to the consumer's real
 // registry. The user is RELEASE_REGISTRY_USER alone, which the layer reads
-// when the consumer's own registry-user is empty in the lab. An external
+// when the consumer's own registry-username is empty in the lab. An external
 // registry keeps the consumer's own names.
 func useLabRegistry(t *testing.T, target livetest.Target, repo string, external *livetest.ExternalRegistry, facts *livetest.ConsumerFacts) {
 	t.Helper()

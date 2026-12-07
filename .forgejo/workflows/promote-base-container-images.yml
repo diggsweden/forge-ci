@@ -67,11 +67,11 @@ on:
         default: ''
       base-repository:
         description: >-
-          Full base-image repository. Empty derives it from the calling repository and repository-suffix. It may be on this forge's registry or on another one, such as ghcr.io/owner/project-base, which its host says; the login goes to that registry, with registry-user and RELEASE_REGISTRY_TOKEN. Must match the repository used to build, verify, and sign the bases.
+          Full base-image repository. Empty derives it from the calling repository and repository-suffix. It may be on this forge's registry or on another one, such as ghcr.io/owner/project-base, which its host says; the login goes to that registry, with registry-username and RELEASE_REGISTRY_TOKEN. Must match the repository used to build, verify, and sign the bases.
         type: string
         required: false
         default: ''
-      registry-user:
+      registry-username:
         description: >-
           User the registry token logs in as. Empty takes the RELEASE_REGISTRY_USER variable, the user of the RELEASE_REGISTRY_TOKEN secret; with neither, the calling repository's owner on this forge's registry; a repository on another registry, such as GHCR, must name its user there, and the run stops before it logs in when it does not.
         type: string
@@ -302,7 +302,7 @@ jobs:
           TRUSTED_KEY_INPUT: ${{ inputs['cosign-public-key'] }}
           TRUSTED_KEY_SHA256_INPUT: ${{ inputs['cosign-public-key-sha256'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ inputs['registry-user'] || vars.RELEASE_REGISTRY_USER }}
+          REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"

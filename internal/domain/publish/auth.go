@@ -30,7 +30,7 @@ type RegistryAuthResult struct {
 
 // ValidateRegistryAuth applies the bash's two checks:
 //
-//   - Error when use-ci-token=false and no registry-password is set
+//   - Error when use-ci-token=false and no registry credential is set
 //     (custom auth without credentials would fail at upload time).
 //   - Warning when use-ci-token=true and Registry differs from
 //     ExpectedRegistry (the CI token only authenticates against the
@@ -46,14 +46,14 @@ func ValidateRegistryAuth(in RegistryAuthInput) RegistryAuthResult {
 
 	var res RegistryAuthResult
 	if !in.UseCIToken && !in.HasPassword {
-		res.Errors = append(res.Errors, "registry-password secret is required when use-ci-token=false")
+		res.Errors = append(res.Errors, "a registry credential is required when use-ci-token=false: the registry-password secret for images, npm-token for npm")
 	}
 
 	if in.Registry != expected && in.UseCIToken {
 		res.Warnings = append(res.Warnings,
 			fmt.Sprintf("Using CI token with non-%s registry (%s)", expected, in.Registry))
 		res.Warnings = append(res.Warnings,
-			"This will likely fail. Set use-ci-token=false and provide registry-password secret")
+			"This will likely fail. Set use-ci-token=false and provide the registry's credential secret")
 	}
 
 	return res

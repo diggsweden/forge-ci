@@ -60,7 +60,7 @@ func TestReleaseJobs_HoldTheirUserToTheirImage(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			runJobUserCheck(t, releaseJobStart(t, tc.job, "buildah"), tc,
-				"$[[ inputs.engine-sha ]]", strings.Repeat("a", 40), "$[[ inputs.engine-reference ]]", "main")
+				"$[[ inputs.forge-ci-sha ]]", strings.Repeat("a", 40), "$[[ inputs.engine-reference ]]", "main")
 		})
 	}
 }
@@ -88,7 +88,7 @@ func TestEveryReleaseJob_HoldsItsUserToItsOwnVariable(t *testing.T) {
 
 					tc.job, tc.spoof = job, "Sign: files and images"
 					runJobUserCheck(t, start, tc,
-						"$[[ inputs.engine-sha ]]", strings.Repeat("a", 40), "$[[ inputs.engine-reference ]]", "main")
+						"$[[ inputs.forge-ci-sha ]]", strings.Repeat("a", 40), "$[[ inputs.engine-reference ]]", "main")
 				})
 			}
 		}

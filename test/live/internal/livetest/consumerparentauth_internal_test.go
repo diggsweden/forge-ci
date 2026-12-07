@@ -19,13 +19,13 @@ jobs:
     with:
       parent-base-json: ${{ needs.plan-root.outputs.parent-base-json }}
       parent-registry-repository: ${{ vars.PARENT_REGISTRY_REPOSITORY }}
-      parent-registry-user: ${{ vars.PARENT_REGISTRY_USER }}
+      parent-registry-username: ${{ vars.PARENT_REGISTRY_USER }}
   child:
     uses: itiquette/forge-ci/.forgejo/workflows/base-image-lifecycle.yml@` + consumerPinned + `
     with:
       parent-base-json: ${{ needs.promote-core.outputs.parent-base-json }}
       parent-registry-repository: ${{ vars.PARENT_REGISTRY_REPOSITORY }}
-      parent-registry-user: ${{ vars.PARENT_REGISTRY_USER }}
+      parent-registry-username: ${{ vars.PARENT_REGISTRY_USER }}
       parent-registry-auth-origin: ${{ vars.PARENT_REGISTRY_AUTH_ORIGIN }}
     secrets:
       PARENT_REGISTRY_READ_TOKEN: ${{ secrets.PARENT_REGISTRY_READ_TOKEN }}
@@ -51,7 +51,7 @@ jobs:
 	}
 
 	settings := TrialSettings{Workflow: "release-workflow.yml", TokenSecrets: []string{"PARENT_REGISTRY_READ_TOKEN"}}
-	if err := ValidateConsumerParentPull(workflows, settings, "lab-publish-token"); err == nil || !strings.Contains(err.Error(), "parent-registry-user") {
+	if err := ValidateConsumerParentPull(workflows, settings, "lab-publish-token"); err == nil || !strings.Contains(err.Error(), "parent-registry-username") {
 		t.Fatalf("missing coordinates admitted: %v", err)
 	}
 
@@ -111,7 +111,7 @@ jobs:
     with:
       parent-base-json: '{"ref":"example.invalid/parent@sha256:abc"}'
       parent-registry-repository: ${{ inputs.repository }}
-      parent-registry-user: ${{ inputs.reader }}
+      parent-registry-username: ${{ inputs.reader }}
     secrets:
       PARENT_REGISTRY_READ_TOKEN: ${{ secrets.READ }}
 `,

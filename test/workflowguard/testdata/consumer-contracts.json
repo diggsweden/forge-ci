@@ -962,12 +962,12 @@
         "type": "string",
         "default": ""
       },
-      "parent-registry-user": {
+      "parent-registry-username": {
         "required": false,
         "type": "string",
         "default": ""
       },
-      "registry-user": {
+      "registry-username": {
         "required": false,
         "type": "string",
         "default": ""
@@ -1064,12 +1064,12 @@
         "type": "string",
         "default": ""
       },
-      "parent-registry-user": {
+      "parent-registry-username": {
         "required": false,
         "type": "string",
         "default": ""
       },
-      "registry-user": {
+      "registry-username": {
         "required": false,
         "type": "string",
         "default": ""
@@ -1125,7 +1125,7 @@
         "type": "number",
         "default": 10
       },
-      "registry-user": {
+      "registry-username": {
         "required": true,
         "type": "string"
       },
@@ -1342,7 +1342,7 @@
         "type": "string",
         "default": ""
       },
-      "registry-user": {
+      "registry-username": {
         "required": false,
         "type": "string",
         "default": ""
@@ -1443,7 +1443,7 @@
         "type": "string",
         "default": ""
       },
-      "registry-user": {
+      "registry-username": {
         "required": false,
         "type": "string",
         "default": ""
@@ -1518,7 +1518,7 @@
         "type": "string",
         "default": "main"
       },
-      "registry-user": {
+      "registry-username": {
         "required": true,
         "type": "string"
       },
@@ -1610,7 +1610,7 @@
         "type": "string",
         "default": ""
       },
-      "registry-user": {
+      "registry-username": {
         "required": false,
         "type": "string",
         "default": ""
@@ -1710,7 +1710,7 @@
         "required": true,
         "type": "string"
       },
-      "registry-user": {
+      "registry-username": {
         "required": false,
         "type": "string",
         "default": ""
@@ -1752,26 +1752,6 @@
   },
   ".forgejo/workflows/snapshot-images.yml": {
     "inputs": {
-      "artifact-job-image-go": {
-        "required": false,
-        "type": "string",
-        "default": ""
-      },
-      "artifact-job-image-java": {
-        "required": false,
-        "type": "string",
-        "default": ""
-      },
-      "artifact-job-image-node": {
-        "required": false,
-        "type": "string",
-        "default": ""
-      },
-      "artifact-job-image-rust": {
-        "required": false,
-        "type": "string",
-        "default": ""
-      },
       "artifact-name": {
         "required": false,
         "type": "string",
@@ -1834,7 +1814,7 @@
         "type": "boolean",
         "default": false
       },
-      "registry-user": {
+      "registry-username": {
         "required": false,
         "type": "string",
         "default": ""
@@ -1842,6 +1822,26 @@
       "runs-on": {
         "required": true,
         "type": "string"
+      },
+      "runtime-image-go": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "runtime-image-java": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "runtime-image-node": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "runtime-image-rust": {
+        "required": false,
+        "type": "string",
+        "default": ""
       }
     },
     "secrets": [],
@@ -1898,7 +1898,7 @@
         "required": true,
         "type": "string"
       },
-      "registry-user": {
+      "registry-username": {
         "required": false,
         "type": "string",
         "default": ""
@@ -2143,7 +2143,7 @@
         "type": "string",
         "default": "staging"
       },
-      "registry-user": {
+      "registry-username": {
         "required": false,
         "type": "string",
         "default": ""
@@ -2368,7 +2368,7 @@
         "type": "string",
         "default": "ghcr.io"
       },
-      "registry-user": {
+      "registry-username": {
         "required": false,
         "type": "string",
         "default": ""
@@ -2454,7 +2454,7 @@
       "PROVISIONING_PROFILE_BASE64",
       "SECRETS_PROPERTIES_BASE64",
       "XCCONFIG_BASE64",
-      "container-registry-password",
+      "npm-token",
       "registry-password"
     ],
     "required_secrets": [],
@@ -3391,10 +3391,6 @@
         "required": true,
         "type": "string"
       },
-      "engine-sha": {
-        "required": true,
-        "type": ""
-      },
       "export": {
         "required": false,
         "type": "array",
@@ -3406,6 +3402,10 @@
         "default": false
       },
       "forge-ci-repository": {
+        "required": true,
+        "type": ""
+      },
+      "forge-ci-sha": {
         "required": true,
         "type": ""
       },
@@ -3792,11 +3792,11 @@
         "type": "boolean",
         "default": false
       },
-      "engine-sha": {
+      "forge-ci-repository": {
         "required": true,
         "type": ""
       },
-      "forge-ci-repository": {
+      "forge-ci-sha": {
         "required": true,
         "type": ""
       },
@@ -3829,26 +3829,6 @@
   },
   "templates/snapshot-images.yml": {
     "inputs": {
-      "artifact-job-image-go": {
-        "required": false,
-        "type": "",
-        "default": ""
-      },
-      "artifact-job-image-java": {
-        "required": false,
-        "type": "",
-        "default": ""
-      },
-      "artifact-job-image-node": {
-        "required": false,
-        "type": "",
-        "default": ""
-      },
-      "artifact-job-image-rust": {
-        "required": false,
-        "type": "",
-        "default": ""
-      },
       "artifacts-config": {
         "required": false,
         "type": "",
@@ -3926,6 +3906,26 @@
         "required": false,
         "type": "array",
         "default": []
+      },
+      "runtime-image-go": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "runtime-image-java": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "runtime-image-node": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "runtime-image-rust": {
+        "required": false,
+        "type": "",
+        "default": ""
       },
       "server-url": {
         "required": true,

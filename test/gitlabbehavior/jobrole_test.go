@@ -159,7 +159,7 @@ func runReleaseJobStart(t *testing.T, start, user, spoof string) (string, string
 
 	pin := strings.Repeat("a", 40)
 	script := strings.Replace(gitlabrender.Script(t, "templates/release-jobs.yml", start,
-		map[string]any{"job-user": "65532:65532", "engine-sha": pin, "engine-reference": pin}), "object_format=sha1\n", probe+"\n", 1)
+		map[string]any{"job-user": "65532:65532", "forge-ci-sha": pin, "engine-reference": pin}), "object_format=sha1\n", probe+"\n", 1)
 
 	ctx := commandContext(t)
 

@@ -25,7 +25,7 @@ jobs:
       forge-ci-sha: PIN_FORGE_CI_SHA
       signer-image: FORGE_HOST/OWNER/forge-ci-signer@sha256:PIN_SIGNER_IMAGE_DIGEST
       packages-json: ${{ vars.PACKAGE_RETENTION_MATRIX }}
-      registry-user: ${{ vars.RELEASE_REGISTRY_USER }}
+      registry-username: ${{ vars.RELEASE_REGISTRY_USER }}
       recent-count: 10
       max-delete: 100
     secrets:

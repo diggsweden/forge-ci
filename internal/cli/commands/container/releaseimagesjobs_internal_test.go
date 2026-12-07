@@ -118,7 +118,7 @@ func TestReleaseImagesPlan_WritesTheFileAndOutputsInOneRun(t *testing.T) {
 
 	lines := strings.Split(string(outputs), "\n")
 	require.Contains(t, lines, "image-repository=forge.example/group/app")
-	require.Contains(t, lines, "registry-user=bot")
+	require.Contains(t, lines, "registry-username=bot")
 	require.Contains(t, lines, "layouts=app-amd64 app-arm64")
 	require.True(t, strings.HasPrefix(string(outputs), "build-matrix="))
 }

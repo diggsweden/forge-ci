@@ -51,7 +51,7 @@ func TestValidateCommands_EachRefusalHasItsExitClassAndNoEffects(t *testing.T) {
 		{name: "missing required changelog", argv: []string{"validate", "changelog", "--changelog-file", fsys.Path("missing.md"), "--required"}, exit: errs.ExitCodeNoInput, cause: "full changelog"},
 		{name: "malformed config plan", argv: []string{"validate", "cargo", "--config-plan-json", "{"}, exit: errs.ExitCodeConfiguration, cause: "parse config-plan-json"},
 		{
-			name: "missing registry secret", argv: []string{"validate", "auth", "registry"}, exit: errs.ExitCodeNoPerm, cause: "registry-password secret is required",
+			name: "missing registry secret", argv: []string{"validate", "auth", "registry"}, exit: errs.ExitCodeNoPerm, cause: "a registry credential is required",
 			env: map[string]string{"USE_CI_TOKEN": "false", "REGISTRY": "registry.example.com", "CI_REGISTRY": "ghcr.io", "REGISTRY_PASSWORD": ""},
 		},
 		{name: "missing required flag", argv: []string{"validate", "tag", "commit"}, exit: errs.ExitCodeUsage, cause: `Required flag "tag" not set`},

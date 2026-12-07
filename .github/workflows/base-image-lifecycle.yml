@@ -35,9 +35,9 @@ on:
         required: true
       parent-base-json: {type: string, default: ''}
       image-repository: {type: string, required: true}
-      registry-user: {type: string, required: true}
+      registry-username: {type: string, required: true}
       parent-registry-repository: {type: string, default: ''}
-      parent-registry-user: {type: string, default: ''}
+      parent-registry-username: {type: string, default: ''}
       parent-registry-auth-origin: {type: string, default: ''}
       artifact-name:
         description: Unique artifact namespace for this stage within the run.
@@ -195,7 +195,7 @@ jobs:
           release-sha: ${{ inputs['release-sha'] }}
           inputs-dir: registry-inputs/${{ matrix.name }}-arch-${{ matrix.arch }}
           parent-registry-repository: ${{ inputs['parent-registry-repository'] }}
-          parent-registry-user: ${{ inputs['parent-registry-user'] }}
+          parent-registry-username: ${{ inputs['parent-registry-username'] }}
           parent-registry-auth-origin: ${{ inputs['parent-registry-auth-origin'] }}
           parent-registry-read-token: ${{ secrets.PARENT_REGISTRY_READ_TOKEN }}
       - name: Checkout source
@@ -337,7 +337,7 @@ jobs:
           RELEASE_SHA: ${{ inputs['release-sha'] }}
           ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ inputs['registry-user'] }}
+          REGISTRY_USER: ${{ inputs['registry-username'] }}
         run: |
           set -euo pipefail
           token="${REGISTRY_TOKEN:?}"
@@ -400,7 +400,7 @@ jobs:
           COSIGN_KEY: ${{ secrets.RELEASE_COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.RELEASE_COSIGN_PASSPHRASE }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ inputs['registry-user'] }}
+          REGISTRY_USER: ${{ inputs['registry-username'] }}
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
           RELEASE_SHA: ${{ inputs['release-sha'] }}
           CALLER_WORKFLOW: ${{ inputs['caller-workflow'] }}
@@ -449,7 +449,7 @@ jobs:
           TRUSTED_KEY: ${{ inputs['cosign-public-key'] }}
           TRUSTED_KEY_SHA256: ${{ inputs['cosign-public-key-sha256'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ inputs['registry-user'] }}
+          REGISTRY_USER: ${{ inputs['registry-username'] }}
         run: |
           set -euo pipefail
           key=$(printf '%s' "$TRUSTED_KEY")
@@ -490,7 +490,7 @@ jobs:
           TRUSTED_KEY: ${{ inputs['cosign-public-key'] }}
           TRUSTED_KEY_SHA256: ${{ inputs['cosign-public-key-sha256'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          REGISTRY_USER: ${{ inputs['registry-user'] }}
+          REGISTRY_USER: ${{ inputs['registry-username'] }}
         run: |
           set -euo pipefail
           key=$(printf '%s' "$TRUSTED_KEY")

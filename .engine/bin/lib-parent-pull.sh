@@ -17,7 +17,7 @@ forge_ci_pull_parent() (
   : "${parent_pull_secret:?set PARENT_REGISTRY_READ_TOKEN for authenticated parent pulls}"
   printf '%s' "$parent_pull_secret" | "$@" \
     --parent-registry-repository "${PARENT_REGISTRY_REPOSITORY:-}" \
-    --parent-registry-user "${PARENT_REGISTRY_USER:-}" \
+    --parent-registry-username "${PARENT_REGISTRY_USER:-}" \
     --parent-registry-auth-origin "${PARENT_REGISTRY_AUTH_ORIGIN:-}" \
     --parent-registry-password-file -
 )

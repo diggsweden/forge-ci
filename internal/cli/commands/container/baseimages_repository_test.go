@@ -104,8 +104,8 @@ func TestBaseImagesPromote_NeedsARegistryUserOffTheForge(t *testing.T) {
 		{name: "another owner", expected: "forge.example:8443/other/app-base", user: "fixture", want: errs.ErrMissingInput, contains: "Cosign public key is missing"},
 		{name: "the forge's owner by default", want: errs.ErrMissingInput, contains: "Cosign public key is missing"},
 		{name: "another registry with its user", expected: "registry.example/owner/app-base", user: "fixture", want: errs.ErrMissingInput, contains: "Cosign public key is missing"},
-		{name: "another registry without a user", expected: "registry.example/owner/app-base", want: errs.ErrUsage, contains: "registry-user"},
-		{name: "the forge without its port", expected: "forge.example/owner/app-base", want: errs.ErrUsage, contains: "registry-user"},
+		{name: "another registry without a user", expected: "registry.example/owner/app-base", want: errs.ErrUsage, contains: "registry-username"},
+		{name: "the forge without its port", expected: "forge.example/owner/app-base", want: errs.ErrUsage, contains: "registry-username"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fixture := newBaseSignFixture(t)

@@ -225,7 +225,7 @@ func TestForgejoBehavior_BaseImageSigningThroughTheEngine(t *testing.T) {
 	for _, test := range []struct {
 		name, image, suffix, repository string
 		admitted                        bool
-		// noUser leaves the registry-user input empty.
+		// noUser leaves the registry-username input empty.
 		noUser bool
 		// login is the login an admitted case shows; empty is the forge's.
 		login, refusal string
@@ -245,7 +245,7 @@ func TestForgejoBehavior_BaseImageSigningThroughTheEngine(t *testing.T) {
 		},
 		{
 			name: "refuses another registry without a registry user", image: offForge, repository: offForge,
-			noUser: true, refusal: "registry-user",
+			noUser: true, refusal: "registry-username",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

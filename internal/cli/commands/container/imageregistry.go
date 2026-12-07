@@ -81,6 +81,6 @@ func registryLoginUser(username, sourceRepository string, registry imageRegistry
 // releaseUserSettings and loginUserSettings name, for a refusal, where the
 // release and base-image verbs and a plain login take the registry user.
 var (
-	releaseUserSettings = fmt.Sprintf("the RELEASE_REGISTRY_USER variable or the workflow input registry-user (--%s, $%s)", regflags.FlagUsername, regflags.EnvUser)
+	releaseUserSettings = fmt.Sprintf("the RELEASE_REGISTRY_USER variable or the workflow input registry-username (--%s, $%s)", regflags.FlagUsername, regflags.EnvUser)
 	loginUserSettings   = fmt.Sprintf("registry-login's input username (--%s, $%s)", regflags.FlagUsername, regflags.EnvUser)
 )

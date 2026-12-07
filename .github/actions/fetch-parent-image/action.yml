@@ -20,7 +20,7 @@ inputs:
     required: true
   parent-registry-repository:
     description: Exact parent OCI repository for authenticated pulls; empty for anonymous pulls.
-  parent-registry-user:
+  parent-registry-username:
     description: Username for the separate pull-only credential.
   parent-registry-auth-origin:
     description: Optional independently trusted HTTPS origin of a separate token service.
@@ -38,7 +38,7 @@ runs:
         RELEASE_SHA: ${{ inputs.release-sha }}
         INPUTS_DIR: ${{ inputs.inputs-dir }}
         PARENT_REGISTRY_REPOSITORY: ${{ inputs.parent-registry-repository }}
-        PARENT_REGISTRY_USER: ${{ inputs.parent-registry-user }}
+        PARENT_REGISTRY_USER: ${{ inputs.parent-registry-username }}
         PARENT_REGISTRY_AUTH_ORIGIN: ${{ inputs.parent-registry-auth-origin }}
         PARENT_REGISTRY_READ_TOKEN: ${{ inputs.parent-registry-read-token }}
       run: |

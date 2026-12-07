@@ -7,7 +7,7 @@ spec:
     release-policy:
       default: stable
       regex: '^(stable|stable-prerelease|fork:[a-z][a-z0-9-]{0,31})$'
-    engine-sha:
+    forge-ci-sha:
       regex: '^([0-9a-f]{40}|[0-9a-f]{64})$'
     engine-reference:
       type: string
@@ -313,7 +313,7 @@ stages: [check, prepare, build, images, sign, publish]
     fi
     readonly RC_REGISTRY_IMAGE="${RC_REGISTRY:+${RC_REGISTRY}/${RC_CONSUMER_PROJECT,,}}"
     export CI_API_V4_URL="${RC_SERVER_URL}/api/v4" CI_REGISTRY_IMAGE="${RC_REGISTRY_IMAGE}"
-    expected='$[[ inputs.engine-sha ]]'
+    expected='$[[ inputs.forge-ci-sha ]]'
     reference='$[[ inputs.engine-reference ]]'
     test "${reference}" = "${expected}"
     test "${CI_PROJECT_PATH:?}" = "${RC_CONSUMER_PROJECT:?}"

@@ -44,7 +44,7 @@ architecture alone, which Forgejo shows in a job's name, fetch-matrix the
 architectures of builds with registry inputs, and builds-by-name the rest of
 each row by those keys; layouts names each build's layout as <name>-<arch>,
 for the publish job; image-repository is the one repository they publish to,
-and registry-user the user the registry token logs in as there.
+and registry-username the user the registry token logs in as there.
 architecture-matrix has one row per native architecture for jobs that build
 all images of that architecture and upload one retained artifact set.
 Each image is published under staging-<final tag>
@@ -118,7 +118,7 @@ EXAMPLE:
 			&cli.StringSliceFlag{Name: flagLabel, Usage: "key=value label every image carries after the standard ones, such as org.opencontainers.image.licenses=MIT (repeatable); a standard provenance label is refused"},
 			&cli.StringFlag{Name: flagOutput, Usage: "also write the builds/images plan to this file"},
 			commonflags.RunnerInput(),
-			regflags.UsernameFor("user the registry token logs in as, written to the registry-user output; empty is the --repository owner on the forge's own registry and refused on another one"),
+			regflags.UsernameFor("user the registry token logs in as, written to the registry-username output; empty is the --repository owner on the forge's own registry and refused on another one"),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
@@ -230,7 +230,7 @@ func emitConfiguredReleaseImagesPlan(ctx context.Context, cmd *cli.Command, dep 
 		return err
 	}
 
-	return dep.OutputSink.Set(ctx, "registry-user", registryUser)
+	return dep.OutputSink.Set(ctx, "registry-username", registryUser)
 }
 
 // runReleaseImagesPlan emits the plan as outputs and, with --output, writes it

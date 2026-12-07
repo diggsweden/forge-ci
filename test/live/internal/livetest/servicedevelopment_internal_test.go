@@ -163,7 +163,7 @@ func TestServiceDevelopment_PreservesSource(t *testing.T) {
 			// the snapshot-images workflow reads it; the workflow names no
 			// family and no image.
 			for input := range shellJobs.Jobs["snapshot"].With {
-				if strings.HasPrefix(input, "artifact-job-image-") {
+				if strings.HasPrefix(input, "runtime-image-") {
 					t.Fatalf("the workflow binds a producer image itself: %s", input)
 				}
 			}
@@ -609,7 +609,7 @@ func TestSnapshotEvent_SnapshotsTheFilesOfADeclarationWithoutContainer(t *testin
 		t.Fatalf("the workflow does not ask for the files alone:\n%s", workflow)
 	}
 
-	for _, registry := range []string{"image-repository", "registry-user", "secrets", "SNAPSHOT_REGISTRY_PASSWORD", "DEVELOPMENT_REGISTRY"} {
+	for _, registry := range []string{"image-repository", "registry-username", "secrets", "SNAPSHOT_REGISTRY_PASSWORD", "DEVELOPMENT_REGISTRY"} {
 		if strings.Contains(workflow, registry) {
 			t.Fatalf("a snapshot of files names %s:\n%s", registry, workflow)
 		}

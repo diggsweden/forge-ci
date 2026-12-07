@@ -133,7 +133,7 @@ func (report *RequirementsReport) keySettings(call *SetupCall, inputs *yaml.Node
 
 		if call.Forge == setupForgejo {
 			report.setting(call, inputs, "cosign-public-key", "Public PEM matching the reviewed digest")
-			call.Settings = append(call.Settings, SetupSetting{"registry-user", "input or RELEASE_REGISTRY_USER variable; forge owner only for the forge's own registry", "External registries require an explicit account; image destination comes from image-repository / runtime ledger"})
+			call.Settings = append(call.Settings, SetupSetting{"registry-username", "input or RELEASE_REGISTRY_USER variable; forge owner only for the forge's own registry", "External registries require an explicit account; image destination comes from image-repository / runtime ledger"})
 		}
 	}
 }

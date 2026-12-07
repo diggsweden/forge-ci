@@ -43,7 +43,7 @@ var (
 // serviceRecipeRegistry is what the development recipe passes for the image
 // publication, which a snapshot of file outputs alone leaves out.
 const serviceRecipeRegistry = `      image-repository: ${{ vars.SERVICE_IMAGE_REPOSITORY }}
-      registry-user: ${{ vars.DEVELOPMENT_REGISTRY_USERNAME }}
+      registry-username: ${{ vars.DEVELOPMENT_REGISTRY_USERNAME }}
     secrets:
       SNAPSHOT_REGISTRY_PASSWORD: ${{ secrets.DEVELOPMENT_REGISTRY_TOKEN }}
 `
@@ -185,7 +185,7 @@ func withoutReadinessJob(workflow string) (string, error) {
 // consumer's producers in: one repository variable per family of the staged
 // declaration's producers, SNAPSHOT_ARTIFACT_JOB_IMAGE_<FAMILY>, which the
 // snapshot-images workflow reads where its caller passes no
-// artifact-job-image-<family> input (docs/forgejo.md, Snapshots). A
+// runtime-image-<family> input (docs/forgejo.md, Snapshots). A
 // container-first service has no producer and takes none. The image is the
 // family's own where the trial's variables name one, CI_JOB_IMAGE_<FAMILY>,
 // as a case with a NodeJobImage does for the node family, and the trial's

@@ -508,9 +508,9 @@ Without either variable, JVM trust is left as it is.
 | App shape (build script writes dist/) | ✅ | Explicit application build before SBOM generation and `npm pack` | Configure the package's file selection to include the desired build output in the tarball. |
 | Version-bump (package.json + package-lock.json or npm-shrinkwrap.json) | ✅ | `forge-ci version bump --project-type npm --version 1.2.3` | Updates the manifest and its lockfile; preserves lockfile coherence. |
 | Release prerequisite checks | shared release checks | `validate-release-prerequisites.yml` | No npm-specific token, lockfile or Node-pin validator. The build uses `npm ci`; registry authentication is configured in the publisher. |
-| Publish: npmjs.com | snapshot only | `publish-snapshot-npm.yml` | Set `registry: https://registry.npmjs.org`, `use-ci-token: false` and the `registry-password` secret. Production `publish-to: npmjs` remains unsupported. |
+| Publish: npmjs.com | snapshot only | `publish-snapshot-npm.yml` | Set `registry: https://registry.npmjs.org`, `use-ci-token: false` and the `npm-token` secret. Production `publish-to: npmjs` remains unsupported. |
 | Publish: GitHub Packages | ✅ | `publish-maven-github.yml` (also handles npm scoped to `npm.pkg.github.com`) | Uses auto-provided `GITHUB_TOKEN`. |
-| Publish: other private registries | snapshot only | `publish-snapshot-npm.yml` | Set `registry`, optional `package-scope`, `use-ci-token: false` and the `registry-password` secret. The workflow generates npmrc. |
+| Publish: other private registries | snapshot only | `publish-snapshot-npm.yml` | Set `registry`, optional `package-scope`, `use-ci-token: false` and the `npm-token` secret. The workflow generates npmrc. |
 
 #### Caller responsibilities
 

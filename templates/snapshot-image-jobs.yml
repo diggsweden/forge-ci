@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: CC0-1.0
 spec:
   inputs:
-    engine-sha:
+    forge-ci-sha:
       regex: '^([0-9a-f]{40}|[0-9a-f]{64})$'
     forge-ci-repository:
       regex: '^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)+$'
@@ -66,7 +66,7 @@ spec:
       export CI_API_V4_URL="${RC_SERVER_URL}/api/v4"
       export FORGE_CI_PROVIDER=gitlab FORGE_CI_PACKAGE_PROVIDER=gitlab \
         SNAPSHOT_LAYER_PROJECT='$[[ inputs.forge-ci-repository ]]' \
-        SNAPSHOT_ENGINE_SHA='$[[ inputs.engine-sha ]]' \
+        SNAPSHOT_ENGINE_SHA='$[[ inputs.forge-ci-sha ]]' \
         CI_IMAGE_BUILDER='$[[ inputs.image-builder ]]' \
         CI_IMAGE_BUILDER_JOB_IMAGE='$[[ inputs.builder-job-image ]]'
       readonly FORGE_CI_PROVIDER FORGE_CI_PACKAGE_PROVIDER SNAPSHOT_LAYER_PROJECT SNAPSHOT_ENGINE_SHA \

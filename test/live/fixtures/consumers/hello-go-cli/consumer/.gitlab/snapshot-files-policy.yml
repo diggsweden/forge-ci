@@ -29,7 +29,7 @@ include:
       registry: registry.gitlab.example
       job-image: $CI_JOB_IMAGE
       build-image: $CI_JOB_IMAGE
-      artifact-job-image-go: $CI_JOB_IMAGE
+      runtime-image-go: $CI_JOB_IMAGE
       build-runner-tags-linux-amd64: []
       build-runner-tags-linux-arm64: []
     rules:

@@ -179,7 +179,7 @@ func TestReleaseImagesPlan_RegistryUserDefaultsOnTheForgeOnly(t *testing.T) {
 			err := cmd.Run(t.Context(), append([]string{"plan", "--release-tag", "v1.2.3", "--repository", "Acme/App"}, tc.args...))
 			if tc.want == "" {
 				require.ErrorIs(t, err, errs.ErrUsage)
-				require.ErrorContains(t, err, "registry-user")
+				require.ErrorContains(t, err, "registry-username")
 
 				return
 			}
