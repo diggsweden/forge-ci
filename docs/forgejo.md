@@ -1880,8 +1880,8 @@ needs `curl`, `tar` and `sha256sum`.
 Optional `runtime-image-go`, `runtime-image-java`,
 `runtime-image-node` and `runtime-image-rust` inputs select trusted
 digest-pinned producer toolchain images. They fall back to repository variables
-`SNAPSHOT_ARTIFACT_JOB_IMAGE_GO`, `SNAPSHOT_ARTIFACT_JOB_IMAGE_JAVA`,
-`SNAPSHOT_ARTIFACT_JOB_IMAGE_NODE` and `SNAPSHOT_ARTIFACT_JOB_IMAGE_RUST`,
+`SNAPSHOT_RUNTIME_IMAGE_GO`, `SNAPSHOT_RUNTIME_IMAGE_JAVA`,
+`SNAPSHOT_RUNTIME_IMAGE_NODE` and `SNAPSHOT_RUNTIME_IMAGE_RUST`,
 respectively. When unset, producers use the existing amd64 host tools.
 
 `context-artifact` lets a job of the same run prepare the build context

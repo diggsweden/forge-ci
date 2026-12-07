@@ -108,10 +108,10 @@ jobs:
           SERVER_URL: ${{ forgejo.server_url }}
           BUILDER_INPUT: ${{ vars.CI_IMAGE_BUILDER }}
           BUILDER_JOB_IMAGE_INPUT: ${{ vars.CI_IMAGE_BUILDER_JOB_IMAGE }}
-          RUNTIME_IMAGE_GO_INPUT: ${{ inputs['runtime-image-go'] || vars.SNAPSHOT_ARTIFACT_JOB_IMAGE_GO }}
-          RUNTIME_IMAGE_JAVA_INPUT: ${{ inputs['runtime-image-java'] || vars.SNAPSHOT_ARTIFACT_JOB_IMAGE_JAVA }}
-          RUNTIME_IMAGE_NODE_INPUT: ${{ inputs['runtime-image-node'] || vars.SNAPSHOT_ARTIFACT_JOB_IMAGE_NODE }}
-          RUNTIME_IMAGE_RUST_INPUT: ${{ inputs['runtime-image-rust'] || vars.SNAPSHOT_ARTIFACT_JOB_IMAGE_RUST }}
+          RUNTIME_IMAGE_GO_INPUT: ${{ inputs['runtime-image-go'] || vars.SNAPSHOT_RUNTIME_IMAGE_GO }}
+          RUNTIME_IMAGE_JAVA_INPUT: ${{ inputs['runtime-image-java'] || vars.SNAPSHOT_RUNTIME_IMAGE_JAVA }}
+          RUNTIME_IMAGE_NODE_INPUT: ${{ inputs['runtime-image-node'] || vars.SNAPSHOT_RUNTIME_IMAGE_NODE }}
+          RUNTIME_IMAGE_RUST_INPUT: ${{ inputs['runtime-image-rust'] || vars.SNAPSHOT_RUNTIME_IMAGE_RUST }}
         run: |
           set -euo pipefail
           export LC_ALL=C

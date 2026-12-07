@@ -61,6 +61,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | GitHub, Forgejo | `registry-user` | `registry-username` |
 | GitHub, Forgejo | `parent-registry-user` (also the `--parent-registry-user` CLI flag) | `parent-registry-username` |
 | Forgejo, GitLab | `artifact-job-image-<family>` | `runtime-image-<family>` |
+| Forgejo | variable `SNAPSHOT_ARTIFACT_JOB_IMAGE_<FAMILY>` | `SNAPSHOT_RUNTIME_IMAGE_<FAMILY>` |
 | GitHub | `canonical-artifact-id`, `canonical-artifact-name`, `canonical-producer-run-id`, `canonical-producer-run-attempt`, `canonical-producer-engine-repository`, `canonical-producer-engine-commit`, `canonical-producer-result` | `canonical-delivery-json`, one JSON object |
 | GitHub | `engine-repository`, `engine-commit` of `canonical-cli-bootstrap.yml` | none: delete them, the `uses:` line pins the engine |
 | GitHub | secret `registry-password` of `release-snapshot-orchestrator.yml` and `publish-snapshot-npm.yml`, the npm token | `npm-token` |

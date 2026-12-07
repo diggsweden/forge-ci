@@ -5,7 +5,7 @@
 # product's .forge-ci/artifacts.yml: an artifact-first service, whose jar the
 # snapshot builds first in the digest-pinned Java toolchain image, then the
 # image from it. Without the input the layer reads the repository variable
-# SNAPSHOT_ARTIFACT_JOB_IMAGE_JAVA instead.
+# SNAPSHOT_RUNTIME_IMAGE_JAVA instead.
 name: Release Snapshot Workflow
 on:
   workflow_dispatch:
