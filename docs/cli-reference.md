@@ -300,7 +300,7 @@ export immutable JVM Maven publications without signing or publishing credential
 | `--version` | required release version (leading v allowed); optional expected version in snapshot mode | string | `""` | `$VERSION` |
 | `--snapshot` | export only snapshot publications using their resolved versions; no signed release request required | bool | `false` | n/a |
 | `--central` | also require Central metadata, sources and javadoc before exporting | bool | `false` | n/a |
-| `--validate-only` | check static publication inputs before building; no tools, files or credentials are changed | bool | `false` | n/a |
+| `--dry-run` | preview the build and export (checks the static publication inputs only; changes no tools, files or credentials) without performing them | bool | `false` | n/a |
 
 #### `forge-ci build gradle run`
 
@@ -862,6 +862,9 @@ parallel stages leave each other's candidates alone.
 Requires a forge implementing both container tag listing and tag deletion
 (see the capability matrix in docs/providers.md); others refuse with an
 "unsupported" error rather than deleting unsafely.
+
+--dry-run is the default: it runs every check and lists the tags it would
+delete; pass --dry-run=false to delete them.
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -879,6 +882,7 @@ Requires a forge implementing both container tag listing and tag deletion
 | `--base-inputs-json` | JSON array mapping flavors to content/base input IDs | string | `"[]"` | `$BASE_INPUTS_JSON` |
 | `--local-registry` | list and delete through a plain OCI registry (bases kept beside the runner) instead of the forge package API | bool | `false` | `$BASE_IMAGES_LOCAL_REGISTRY` |
 | `--auth-file` | registry auth file for final/staging digest checks | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
+| `--dry-run` | report what would be deleted without deleting it (default: true; pass --dry-run=false to delete) | bool | `true` | `$BASE_IMAGES_CLEANUP_DRY_RUN` |
 
 #### `forge-ci container base-images declared-inputs`
 
@@ -1529,7 +1533,7 @@ delete release candidate tags after verifying the release's final and moving tag
 | `--expected-image-repository` | optional exact image repository allowed for ledger refs/tags at the signer/publisher boundary | string | `""` | `$LEDGER_EXPECTED_IMAGE_REPOSITORY` |
 | `--allow-missing-ledger` | accept a release without images: when the default ledger <dist-dir>/release-images.json does not exist, say so and exit 0 before any credential read or registry login. The dist directory must exist, a ledger that exists is held to every rule, and a ledger named with --ledger must exist | bool | `false` | n/a |
 | `--provider-token-file` | file containing the provider/package-API token ("-" reads stdin); defaults to $FORGE_CI_PACKAGE_API_TOKEN, then the detected forge's own token variable ($FORGEJO_TOKEN or $GITEA_TOKEN on Forgejo, $GITLAB_TOKEN on GitLab); another forge's token is never used. The token never appears in argv. | string | `""` | n/a |
-| `--dry-run` | preview registry mutations (copies/deletes) without performing them | bool | `false` | n/a |
+| `--dry-run` | report what would be deleted without deleting it (default: true; pass --dry-run=false to delete) | bool | `true` | `$RELEASE_IMAGES_CLEANUP_DRY_RUN` |
 
 #### `forge-ci container release-images describe`
 
@@ -1718,7 +1722,7 @@ promote signed release image candidates to their final/moving release tags, or t
 | `--stage-registry-username` | user the destination registry's token logs in as, when a named stage's --stage-repo is on another registry; defaults to $STAGE_REGISTRY_USER | string | `""` | n/a |
 | `--stage-registry-password-file` | file holding the destination registry's token ("-" reads stdin) when a named stage's --stage-repo is on another registry; defaults to $STAGE_REGISTRY_PASSWORD | string | `""` | n/a |
 | `--allow-missing-ledger` | accept a release without images: when the default ledger <dist-dir>/release-images.json does not exist, say so and exit 0 before any credential read or registry login. The dist directory must exist, a ledger that exists is held to every rule, and a ledger named with --ledger must exist | bool | `false` | n/a |
-| `--dry-run` | preview registry mutations (copies/deletes) without performing them | bool | `false` | n/a |
+| `--dry-run` | preview registry mutations (tag copies) without performing them | bool | `false` | n/a |
 
 #### `forge-ci container release-images publish`
 
@@ -1738,7 +1742,7 @@ release-images.json, the Trivy results and the index manifests are written to
 the scan-severity threshold its plan records; the administrator policy
 decides whether findings block.
 
---validate-only performs the same complete-set admission and scan gates without
+--dry-run performs the same complete-set admission and scan gates without
 publishing or writing a publication ledger. It uses anonymous reads only and
 refuses auth-file and split-ledgers. Scan reports remain in output-dir.
 
@@ -1766,7 +1770,7 @@ EXAMPLE:
 | `--output-dir` | directory for release-images.json and the scan evidence; must not exist yet (required) | string | `""` | n/a |
 | `--prepublication-sboms` | retain release-image platform inventories and pin signer-ready index SBOM bytes | bool | `false` | n/a |
 | `--split-ledgers` | after aggregate publication, bind all entries to the plan and write <name>-release-images.json per image for independent signing policies | bool | `false` | n/a |
-| `--validate-only` | admit and scan build-only layouts without registry writes, credentials or a publication ledger | bool | `false` | n/a |
+| `--dry-run` | preview registry writes and the publication ledger (admits and scans the build-only layouts with anonymous reads; refuses --auth-file and --split-ledgers) without performing them | bool | `false` | n/a |
 | `--digest-only` | publish one native architecture per image without tags/index/ledger; retain <name>-image.json records for unsigned development consumers | bool | `false` | n/a |
 
 #### `forge-ci container release-images rollback`
@@ -1792,7 +1796,7 @@ roll back a failed release-image promotion to a stage from its promotion journal
 | `--stage-registry-username` | user the destination registry's token logs in as, when a named stage's --stage-repo is on another registry; defaults to $STAGE_REGISTRY_USER | string | `""` | n/a |
 | `--stage-registry-password-file` | file holding the destination registry's token ("-" reads stdin) when a named stage's --stage-repo is on another registry; defaults to $STAGE_REGISTRY_PASSWORD | string | `""` | n/a |
 | `--provider-token-file` | file containing the provider/package-API token ("-" reads stdin); defaults to $FORGE_CI_PACKAGE_API_TOKEN, then the detected forge's own token variable ($FORGEJO_TOKEN or $GITEA_TOKEN on Forgejo, $GITLAB_TOKEN on GitLab); another forge's token is never used. The token never appears in argv. | string | `""` | n/a |
-| `--dry-run` | preview registry mutations (copies/deletes) without performing them | bool | `false` | n/a |
+| `--dry-run` | report what would be deleted without deleting it (default: true; pass --dry-run=false to delete) | bool | `true` | `$RELEASE_IMAGES_ROLLBACK_DRY_RUN` |
 
 #### `forge-ci container release-images sign`
 
@@ -2319,7 +2323,7 @@ EXAMPLES:
 | `--ref` | tag or commit SHA to pin (default: the newest release tag under the release policy) | string | `""` | n/a |
 | `--release-policy` | stable, or fork:WORD for a fork's vX.Y.Z-WORD.N builds (default: fork:WORD when the checkout holds one fork's builds, else stable) | string | `""` | n/a |
 | `--url` | the fork's address the workflows name, https://<host>/<owner>/<repository> (default: from the checkout's origin) | string | `""` | n/a |
-| `--dry-run` | preview files, conflicts and remaining placeholders without writing project files | bool | `false` | n/a |
+| `--dry-run` | preview project file writes (lists the files, conflicts and remaining placeholders) without performing them | bool | `false` | n/a |
 
 ## `forge-ci lint`
 
@@ -3189,7 +3193,7 @@ EXAMPLE:
 | `--release-sha` | full prepared release commit SHA | string | `""` | `$RELEASE_SHA` |
 | `--authorization-dir` | reviewed checkout root holding .forge-ci signer allowlists | string | `"."` | `$FORGE_CI_AUTHORIZATION_DIR` |
 | `--release-gpg-public-key` | public key verifying the prepared release tag when GPG-signed | string | `""` | `$RELEASE_GPG_PUBLIC_KEY` |
-| `--validate-only` | authorize and validate the resolved reactor without deploying; suitable before importing signing keys | bool | `false` | n/a |
+| `--dry-run` | preview uploads to Maven Central (authorizes the request and validates the resolved reactor; suitable before importing signing keys) without performing them | bool | `false` | n/a |
 | `--snapshot` | deploy only a resolved all-SNAPSHOT reactor using ordinary CI credentials; no signed release request required | bool | `false` | `$MAVEN_SNAPSHOT` |
 | `--maven-cli-opts` | diagnostic Maven flags and -Dproperties, whitespace-separated; use dedicated settings/profile flags | string | `""` | `$MAVEN_CLI_OPTS` |
 | `--settings-path` | path to the settings.xml passed via -s | string | `""` | `$SETTINGS_PATH` |
@@ -3220,7 +3224,7 @@ upload exported Maven-format snapshots using native metadata handling, without r
 | `--username-file` | Central token username file; defaults to $MAVEN_CENTRAL_USERNAME | string | `""` | n/a |
 | `--password-file` | Central token password file; defaults to $MAVEN_CENTRAL_PASSWORD | string | `""` | n/a |
 | `--working-dir` | exported snapshot publication directory | string | `"."` | `$WORKING_DIRECTORY` |
-| `--validate-only` | validate exported snapshots without credentials or upload | bool | `false` | n/a |
+| `--dry-run` | preview snapshot uploads (validates the exported snapshots; reads no credentials) without performing them | bool | `false` | n/a |
 
 #### `forge-ci publish maven-central validate-artifacts`
 
@@ -4832,7 +4836,7 @@ To make a key for the release bot:
 | `--principal` | the signer's email: your git user.email, or the release workflow's bot-email (required) | string | `""` | n/a |
 | `--public-key` | OpenSSH public key file (.pub) (required) | string | `""` | n/a |
 | `--file` | allowed-signers file relative to --root (default: .forge-ci/allowed_signers) | string | `""` | n/a |
-| `--dry-run` | print the line without writing it | bool | `false` | n/a |
+| `--dry-run` | preview allowed-signers file writes (prints the line instead) without performing them | bool | `false` | n/a |
 
 ### `forge-ci setup status`
 

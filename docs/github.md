@@ -576,7 +576,7 @@ matches a release job by name, match the new name:
 | `Publish: <artifact> to GitHub Packages`, `to Maven Central`, `to the App Store`, `to Google Play` | **Publish: GitHub Packages**, **Publish: Maven Central**, **Publish: App Store**, **Publish: Google Play** |
 | `Publish: <artifact> to Central snapshots` | **Publish: Maven Central snapshots** |
 | `Build and publish all release image candidates` | **Images: build and publish** |
-| `plan`, `fetch-inputs`, `build`, `public-sbom`, `publish`, `validate-only` in `release-images-build.yml` | **Images: plan**, **Images: fetch registry inputs**, **Images: build**, **Images: public SBOM**, **Images: publish**, **Images: check without publishing** |
+| `plan`, `fetch-inputs`, `build`, `public-sbom`, `publish`, `dry-run` in `release-images-build.yml` | **Images: plan**, **Images: fetch registry inputs**, **Images: build**, **Images: public SBOM**, **Images: publish**, **Images: check without publishing** |
 | `plan`, `build-artifacts`, `build-files`, `prepare-context`, `build`, `publish`, `collect` in `snapshot-images.yml` | **Images: plan**, **Build: artifact**, **Build: files**, **Images: build context**, **Images: build**, **Images: publish**, **Summary: snapshot images** |
 | `Sign: images after verified release checkpoint` | **Sign: images** |
 | `checkpoint`, `sign` in `release-images-sign.yml` | **Sign: verify release checkpoint**, **Sign: image (name)** |

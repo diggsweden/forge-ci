@@ -118,6 +118,9 @@ type BaseImageCleanupStagingInput struct {
 	Images             []BaseImageMetadata
 	BaseInputs         []BaseInput
 	ExpectedRepository string
+	// DryRun runs every check and reports the staging tags it would
+	// delete, deleting none.
+	DryRun bool
 }
 
 type baseImageRegistry interface {

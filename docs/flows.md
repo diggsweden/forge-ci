@@ -291,7 +291,8 @@ package leave each other's candidates, and the root's, alone. Cleanup is
 idempotent, but two runs of the same flavor at the same input share one
 staging tag, and one run's cleanup can remove it before the other promotes;
 run base-building workflows one at a time (a `concurrency` group on Forgejo
-and GitHub, a `resource_group` on GitLab).
+and GitHub, a `resource_group` on GitLab). Like every deleting verb it
+previews by default; the lifecycle workflow passes `--dry-run=false`.
 
 `container base-images prune` keeps every base image that the signed
 provenance of the releases you pass with `--release-images` names, and

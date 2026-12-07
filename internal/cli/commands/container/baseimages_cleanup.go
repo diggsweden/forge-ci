@@ -11,6 +11,7 @@ import (
 
 	"github.com/diggsweden/forge-ci/internal/adapters/ociregistry"
 	appbaseimages "github.com/diggsweden/forge-ci/internal/app/baseimages"
+	"github.com/diggsweden/forge-ci/internal/cli/dryrun"
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
 )
@@ -29,7 +30,10 @@ parallel stages leave each other's candidates alone.
 
 Requires a forge implementing both container tag listing and tag deletion
 (see the capability matrix in docs/providers.md); others refuse with an
-"unsupported" error rather than deleting unsafely.`,
+"unsupported" error rather than deleting unsafely.
+
+--dry-run is the default: it runs every check and lists the tags it would
+delete; pass --dry-run=false to delete them.`,
 		Flags: append(baseImagesRepositoryFlags(),
 			&cli.StringFlag{Name: "shared-core-images-json", Value: "[]", Sources: cli.EnvVars("SHARED_CORE_IMAGES_JSON"), Usage: "JSON array of shared-core base image metadata"},
 			&cli.StringFlag{Name: "base-images-json", Value: "[]", Sources: cli.EnvVars("BASE_IMAGES_JSON"), Usage: "JSON array of base image metadata; exclusive with --ledger"},
@@ -37,6 +41,7 @@ Requires a forge implementing both container tag listing and tag deletion
 			&cli.StringFlag{Name: flagBaseInputsJSON, Value: "[]", Sources: cli.EnvVars("BASE_INPUTS_JSON"), Usage: "JSON array mapping flavors to content/base input IDs"},
 			localRegistryFlag(),
 			regflags.AuthFile(regflags.AuthFileOpts{Usage: "registry auth file for final/staging digest checks"}),
+			dryrun.DeletionFlag("BASE_IMAGES_CLEANUP_DRY_RUN"),
 		),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			common, err := baseImagesCommonFromCmd(cmd, false, false)
@@ -74,6 +79,7 @@ Requires a forge implementing both container tag listing and tag deletion
 				Images:             append(sharedImages, baseImages...),
 				BaseInputs:         baseInputs,
 				ExpectedRepository: common.ExpectedRepository,
+				DryRun:             dryrun.Enabled(cmd),
 			})
 		},
 	}

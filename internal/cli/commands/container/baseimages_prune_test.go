@@ -131,7 +131,7 @@ func TestBaseImagesCleanup_LocalInventoryUsesConfiguredRegistry(t *testing.T) {
 	// The sweep lists the package only for the flavors of the images given.
 	id := strings.Repeat("f", 64)
 	images := fmt.Sprintf(`[{"flavor":"go","tag":%q,"ref":%q,"base_input_id":%q}]`, pruneBaseRepo+":"+id+"-go", pruneBaseRepo+"@sha256:"+id, id)
-	require.NoError(t, f.run(t, "cleanup", "--base-images-json", images))
+	require.NoError(t, f.run(t, "cleanup", "--base-images-json", images, "--dry-run=false"))
 	require.Empty(t, f.cosign.Invocations("cosign"))
 	require.NotEmpty(t, f.requests)
 
@@ -169,7 +169,7 @@ func TestBaseImagesCleanup_TakesThePublicationLedger(t *testing.T) {
 	// The fixture serves no final tag, so cleanup keeps the candidate and
 	// fails; that it asked for the ledger's final tag shows the ledger is
 	// what it cleans up.
-	require.Error(t, fixture.run(t, "cleanup", "--ledger", "ledger.json"))
+	require.Error(t, fixture.run(t, "cleanup", "--ledger", "ledger.json", "--dry-run=false"))
 	require.Contains(t, fixture.requests, pruneRequest{method: http.MethodGet, host: pruneRegistry, path: "/v2/owner/nested/base/manifests/" + id + "-go"})
 
 	for _, request := range fixture.requests {

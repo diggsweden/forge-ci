@@ -1297,7 +1297,7 @@ jobs:
           FORGEJO_TOKEN="${registry_token}" FORGE_CI_PROVIDER=forgejo run_forge_ci container base-images cleanup \
             --server-url "${FORGEJO_SERVER}" --repository "${FORGEJO_REPO}" --repository-suffix "${REPOSITORY_SUFFIX:-}" \
             --expected-repository "${EXPECTED_REPOSITORY}" --ledger "${ledger_file}" \
-            --base-inputs-json "${BASE_INPUTS_JSON}" --auth-file "${auth_file}"
+            --base-inputs-json "${BASE_INPUTS_JSON}" --auth-file "${auth_file}" --dry-run=false
           unset registry_token
 
       - name: Cleanup signer workspace

@@ -70,7 +70,7 @@ func TestRollback_FromJournal_RemovesAReleaseTagThePromotionCreated(t *testing.T
 
 			fixture.assertServes(t, releaseTag, pushed.Digest, "promotion should have published the release tag")
 
-			fixture.mustRun(t, "release-images rollback", fixture.releaseImagesRollback(t, journal, releaseTag)...)
+			fixture.mustRun(t, "release-images rollback", fixture.releaseImagesRollback(t, journal, releaseTag, "--dry-run=false")...)
 
 			fixture.assertAbsent(t, releaseTag, "the promotion created this tag, so rollback should remove it")
 			fixture.assertServes(t, candidateTag, pushed.Digest,
@@ -131,7 +131,7 @@ func TestRollback_FromJournal_RestoresAMovingTagToItsPreviousImage(t *testing.T)
 
 			fixture.assertServes(t, movingTag, candidate.Digest, "promotion should have moved the pointer to the candidate")
 
-			fixture.mustRun(t, "release-images rollback", fixture.releaseImagesRollback(t, journal, releaseTag)...)
+			fixture.mustRun(t, "release-images rollback", fixture.releaseImagesRollback(t, journal, releaseTag, "--dry-run=false")...)
 
 			fixture.assertServes(t, movingTag, previous.Digest,
 				"rollback must put the moving tag back on the previous release, not delete it")

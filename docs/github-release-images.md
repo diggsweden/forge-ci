@@ -39,7 +39,7 @@ release moves those tags.
 Publish from `v1-maintenance` or `release/v1` instead. Provenance retains the original git ref independently of ledger scope.
 
 `push-image: false` still admits and scans the complete native layout set via
-`release-images publish --validate-only`. It retains scan reports and separate
+`release-images publish --dry-run`. It retains scan reports and separate
 binaries without publication, a publication ledger, signing or promotion.
 
 Current outputs are the planned `image-reference`, `publication-scope`, published

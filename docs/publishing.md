@@ -508,7 +508,7 @@ With the Maven-profile path, a successful exit means the profile finished,
 not that Central has published.
 
 Native Maven deployment runs trusted consumer project code with credentials.
-Its secret-free `--validate-only` preflight is an early check; actual deployment
+Its secret-free `--dry-run` preflight is an early check; actual deployment
 also resolves and validates the reactor with the deployment environment before
 running `deploy`, including the same `skipTests` property. This catches profiles
 activated by publication credentials. It does not sandbox Maven extensions or

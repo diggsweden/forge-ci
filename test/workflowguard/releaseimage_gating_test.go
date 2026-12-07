@@ -65,7 +65,7 @@ func TestReleaseImageJobsAfterOptionalFetch(t *testing.T) {
 	jobs := mappingChild(doc.Content[0], "jobs")
 
 	workflow := struct{ Jobs map[string]gateJob }{Jobs: make(map[string]gateJob)}
-	for _, name := range []string{"publish", "public-sbom", "validate-only"} {
+	for _, name := range []string{"publish", "public-sbom", "dry-run"} {
 		job := workflow.Jobs[name]
 		require.NoError(t, mappingChild(jobs, name).Decode(&job))
 		workflow.Jobs[name] = job
@@ -132,11 +132,11 @@ func TestReleaseImageJobsAfterOptionalFetch(t *testing.T) {
 
 			ancestorSuccess := variant == "prepared-inputs"
 
-			for _, name := range []string{"publish", "public-sbom", "validate-only"} {
+			for _, name := range []string{"publish", "public-sbom", "dry-run"} {
 				job := workflow.Jobs[name]
 
 				want := push
-				if name == "validate-only" {
+				if name == "dry-run" {
 					want = !push
 				}
 

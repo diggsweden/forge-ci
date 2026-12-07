@@ -513,6 +513,37 @@ func TestCleanupStagingBaseImages_LeavesAnUnexpectedVersionWithAWarning(t *testi
 	}
 }
 
+// A dry run makes every check a real run makes and names the staging tag
+// it would delete, deleting nothing.
+func TestCleanupStagingBaseImages_DryRunDeletesNothing(t *testing.T) {
+	t.Parallel()
+
+	repo := "forge.example/examplescope/myapp-base"
+	baseID := strings.Repeat("9", 64)
+	digest := "sha256:" + strings.Repeat("a", 64)
+	candidate := repo + ":staging-" + baseID + "-rust"
+	registry := &fakeBaseImageRegistry{digests: map[string]string{repo + ":" + baseID + "-rust": digest, candidate: digest}}
+	cleaner := &fakeBaseImagePackageAPI{}
+
+	var out strings.Builder
+
+	err := CleanupStagingBaseImages(context.Background(), registry, cleaner, &out, BaseImageCleanupStagingInput{
+		Images: []BaseImageMetadata{{
+			Flavor: "rust", Tag: repo + ":" + baseID + "-rust", Ref: repo + "@" + digest,
+			CandidateTag: candidate, CandidateRef: repo + "@" + digest, BaseInputID: baseID,
+		}},
+		ExpectedRepository: repo,
+		DryRun:             true,
+	})
+	if err != nil {
+		t.Fatalf("err = %v, want none", err)
+	}
+
+	if len(cleaner.deleted) != 0 || !strings.Contains(out.String(), "Would delete staging base tag: "+candidate) {
+		t.Fatalf("deleted = %v, output = %s", cleaner.deleted, out.String())
+	}
+}
+
 func TestCleanupStagingBaseImages_FailsWhenFinalDigestDiffers(t *testing.T) {
 	t.Parallel()
 

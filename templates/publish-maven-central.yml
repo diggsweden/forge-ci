@@ -127,14 +127,14 @@ spec:
     - |
       if [ "$PUBLICATION_TYPE" != "maven" ]; then
         if [ "$MAVEN_SNAPSHOT" = "true" ]; then
-          forge-ci publish maven-central snapshot --working-dir "$PUBLICATION_DIRECTORY" --validate-only
+          forge-ci publish maven-central snapshot --working-dir "$PUBLICATION_DIRECTORY" --dry-run
         else
           forge-ci publish maven-central validate-publication --working-dir "$PUBLICATION_DIRECTORY"
         fi
       elif [ "$MAVEN_SNAPSHOT" != "true" ]; then
         forge-ci publish maven-central validate-artifacts
       fi
-    - if [ "$PUBLICATION_TYPE" = "maven" ]; then forge-ci publish maven-central deploy --validate-only; fi
+    - if [ "$PUBLICATION_TYPE" = "maven" ]; then forge-ci publish maven-central deploy --dry-run; fi
     - |
       if [ "$MAVEN_SNAPSHOT" != "true" ]; then
         GPG_PRIVATE_KEY="${RELEASE_GPG_PRIVATE_KEY:?RELEASE_GPG_PRIVATE_KEY is required}" \

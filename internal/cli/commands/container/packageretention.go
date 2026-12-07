@@ -129,7 +129,7 @@ EXAMPLE:
 						Repository: repository,
 						Rule:       packageRule,
 						MaxDelete:  cmd.Int(flagMaxDelete),
-						DryRun:     cmd.Bool(flagDryRun),
+						DryRun:     dryrun.Enabled(cmd),
 					}); err != nil {
 						return err
 					}

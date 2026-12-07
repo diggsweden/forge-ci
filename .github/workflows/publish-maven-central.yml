@@ -196,7 +196,7 @@ jobs:
           MAVEN_PROFILE: ${{ inputs.profile }}
           DEPENDENCY_TOKEN: ${{ inputs['private-dependencies'] && github.token || '' }}
           DEPENDENCY_USERNAME: ${{ github.actor }}
-        run: forge-ci publish maven-central deploy --validate-only
+        run: forge-ci publish maven-central deploy --dry-run
       - name: Validate exported publication before importing a key
         if: ${{ inputs['project-type'] != 'maven' && !inputs.snapshot }}
         run: forge-ci publish maven-central validate-publication --working-dir .forge-ci/gradle-publication

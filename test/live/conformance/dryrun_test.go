@@ -126,8 +126,9 @@ func TestDryRun_DestructiveReleaseImageVerbs_MutateNothing(t *testing.T) {
 					}
 
 					// The control. Without it, a verb that did nothing at all
-					// would pass everything above.
-					fixture.mustRun(t, testCase.verb, args...)
+					// would pass everything above. cleanup and rollback preview
+					// by default, so the wet run turns the preview off.
+					fixture.mustRun(t, testCase.verb, append(args, "--dry-run=false")...)
 
 					wet := livetest.RegistrySnapshot(t, target, fixture.repo)
 					if maps.Equal(before, wet) {

@@ -185,7 +185,7 @@ func releaseImagesPromoteCmd() *cli.Command {
 			releaseImagesStateFlags(append(
 				releaseImagesStageFlags(),
 				releaseImagesAllowMissingLedgerFlag(),
-				dryRunFlag(),
+				dryrun.Flag("registry mutations (tag copies)"),
 			)...)...,
 		),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -252,7 +252,7 @@ func releaseImagesRollbackCmd() *cli.Command {
 			releaseImagesStateFlags(append(
 				releaseImagesStageFlags(),
 				releaseImagesProviderTokenFileFlag(),
-				dryRunFlag(),
+				dryrun.DeletionFlag("RELEASE_IMAGES_ROLLBACK_DRY_RUN"),
 			)...)...,
 		),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -362,7 +362,7 @@ func releaseImagesCleanupCmd() *cli.Command {
 			releaseImagesCommonFlags(),
 			releaseImagesAllowMissingLedgerFlag(),
 			releaseImagesProviderTokenFileFlag(),
-			dryRunFlag(),
+			dryrun.DeletionFlag("RELEASE_IMAGES_CLEANUP_DRY_RUN"),
 		),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			common, err := releaseImagesCommonFromCmd(cmd)

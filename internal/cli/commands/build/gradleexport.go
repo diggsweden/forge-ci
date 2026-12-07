@@ -13,6 +13,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/adapters/gradle"
 	apppublish "github.com/diggsweden/forge-ci/internal/app/publish"
 	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
+	"github.com/diggsweden/forge-ci/internal/cli/dryrun"
 )
 
 func gradleExportCmd() *cli.Command {
@@ -26,10 +27,10 @@ func gradleExportCmd() *cli.Command {
 			&cli.StringFlag{Name: "version", Sources: cli.EnvVars("VERSION"), Usage: "required release version (leading v allowed); optional expected version in snapshot mode"},
 			&cli.BoolFlag{Name: "snapshot", Usage: "export only snapshot publications using their resolved versions; no signed release request required"},
 			&cli.BoolFlag{Name: "central", Usage: "also require Central metadata, sources and javadoc before exporting"},
-			&cli.BoolFlag{Name: "validate-only", Usage: "check static publication inputs before building; no tools, files or credentials are changed"},
+			dryrun.Flag("the build and export (checks the static publication inputs only; changes no tools, files or credentials)"),
 		}...),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			if cmd.Bool("validate-only") {
+			if dryrun.Enabled(cmd) {
 				return apppublish.ValidateGradleExport(apppublish.GradleExportInput{Directory: cmd.String("working-dir"), Output: cmd.String("output"), Project: cmd.String("project"), Version: strings.TrimPrefix(cmd.String("version"), "v"), Central: cmd.Bool("central"), Snapshot: cmd.Bool("snapshot")})
 			}
 

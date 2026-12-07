@@ -149,7 +149,7 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           SNAPSHOT_PUBLICATION: ${{ inputs['snapshot-publication'] }}
-        run: forge-ci build gradle export-publications --output .forge-ci/maven-publication --validate-only --snapshot="$SNAPSHOT_PUBLICATION"
+        run: forge-ci build gradle export-publications --output .forge-ci/maven-publication --dry-run --snapshot="$SNAPSHOT_PUBLICATION"
       # The image decides where Gradle keeps its caches; an image older or
       # newer than this workflow then still restores them.
       - name: Locate the Gradle home

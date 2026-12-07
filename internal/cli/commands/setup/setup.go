@@ -18,6 +18,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/adapters/git"
 	"github.com/diggsweden/forge-ci/internal/app/releasesetup"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
+	"github.com/diggsweden/forge-ci/internal/cli/dryrun"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/output"
 )
@@ -96,12 +97,12 @@ To make a key for the release bot:
 			&cli.StringFlag{Name: "principal", Required: true, Usage: "the signer's email: your git user.email, or the release workflow's bot-email"},
 			&cli.StringFlag{Name: "public-key", Required: true, Usage: "OpenSSH public key file (.pub)"},
 			&cli.StringFlag{Name: "file", Usage: "allowed-signers file relative to --root (default: .forge-ci/allowed_signers)"},
-			&cli.BoolFlag{Name: "dry-run", Usage: "print the line without writing it"},
+			dryrun.Flag("allowed-signers file writes (prints the line instead)"),
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			result, err := releasesetup.AddSigner(releasesetup.SignerInput{
 				Root: cmd.String("root"), File: cmd.String("file"), Principal: cmd.String("principal"),
-				PublicKeyPath: cmd.String("public-key"), DryRun: cmd.Bool("dry-run"),
+				PublicKeyPath: cmd.String("public-key"), DryRun: dryrun.Enabled(cmd),
 			})
 			if err != nil {
 				return err
@@ -112,7 +113,7 @@ To make a key for the release bot:
 			switch {
 			case result.Present:
 				_, _ = fmt.Fprintf(out, "%s already lists this key for %s; nothing changed.\n", result.File, cmd.String("principal"))
-			case cmd.Bool("dry-run"):
+			case dryrun.Enabled(cmd):
 				_, _ = fmt.Fprintln(out, result.Line)
 			default:
 				verb := "Added to"

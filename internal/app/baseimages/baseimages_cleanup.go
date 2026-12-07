@@ -81,7 +81,7 @@ func CleanupStagingBaseImages(ctx context.Context, registry imageDigestResolver,
 		return fmt.Errorf("base images cleanup: staging cleanup safety check failed: %w", errs.ErrValidation)
 	}
 
-	if err := sweepStaleStagingVersions(ctx, registry, cleaner, out, in.ExpectedRepository, flavors, archFinalTags); err != nil {
+	if err := sweepStaleStagingVersions(ctx, registry, cleaner, out, in.ExpectedRepository, flavors, archFinalTags, in.DryRun); err != nil {
 		return err
 	}
 
@@ -103,7 +103,7 @@ func cleanupPromotedStagingImages(ctx context.Context, registry imageDigestResol
 			continue
 		}
 
-		flagged, err := cleanupOnePromotedStagingImage(ctx, registry, cleaner, out, in.ExpectedRepository, archFinalTags, item, digest)
+		flagged, err := cleanupOnePromotedStagingImage(ctx, registry, cleaner, out, in.ExpectedRepository, archFinalTags, item, digest, in.DryRun)
 		if err != nil {
 			return false, err
 		}
@@ -152,7 +152,7 @@ func normalizeCleanupStagingImage(image BaseImageMetadata, expectedRepository st
 // cleanupOnePromotedStagingImage verifies the final tag before and after
 // deleting one staging tag. It returns true when a safety check failed and
 // the overall cleanup must be reported as failed.
-func cleanupOnePromotedStagingImage(ctx context.Context, registry imageDigestResolver, cleaner baseImagePackageAPI, out io.Writer, expectedRepository string, archFinalTags map[string]string, item BaseImageMetadata, digest string) (bool, error) {
+func cleanupOnePromotedStagingImage(ctx context.Context, registry imageDigestResolver, cleaner baseImagePackageAPI, out io.Writer, expectedRepository string, archFinalTags map[string]string, item BaseImageMetadata, digest string, dryRun bool) (bool, error) {
 	finalDigest, err := registry.ResolveDigest(ctx, item.Tag)
 	if err != nil {
 		return false, fmt.Errorf("base images cleanup: preserve candidate while final is unreadable: %w", err)
@@ -168,7 +168,7 @@ func cleanupOnePromotedStagingImage(ctx context.Context, registry imageDigestRes
 	}
 
 	stagingVersion := tagName(item.CandidateTag)
-	if deleteErr := deleteStagingBaseVersion(ctx, registry, cleaner, out, expectedRepository, archFinalTags, stagingVersion, item.CandidateTag); deleteErr != nil {
+	if deleteErr := deleteStagingBaseVersion(ctx, registry, cleaner, out, expectedRepository, archFinalTags, stagingVersion, item.CandidateTag, dryRun); deleteErr != nil {
 		return false, deleteErr
 	}
 
@@ -197,7 +197,7 @@ func cleanupOnePromotedStagingImage(ctx context.Context, registry imageDigestRes
 // versions are left to their own cleanup. The final images are already proven
 // here, so a version the sweep cannot safely remove, or a name outside the
 // staging policy, stays in place with a warning and does not fail the release.
-func sweepStaleStagingVersions(ctx context.Context, registry imageDigestResolver, cleaner baseImagePackageAPI, out io.Writer, expectedRepository string, flavors []string, archFinalTags map[string]string) error {
+func sweepStaleStagingVersions(ctx context.Context, registry imageDigestResolver, cleaner baseImagePackageAPI, out io.Writer, expectedRepository string, flavors []string, archFinalTags map[string]string, dryRun bool) error {
 	if len(flavors) == 0 {
 		_, _ = fmt.Fprintln(out, "No flavors given; skipping the stale staging sweep.")
 
@@ -229,7 +229,7 @@ func sweepStaleStagingVersions(ctx context.Context, registry imageDigestResolver
 			continue
 		}
 
-		if err := deleteStagingBaseVersion(ctx, registry, cleaner, out, expectedRepository, archFinalTags, version, expectedRepository+":"+version); err != nil {
+		if err := deleteStagingBaseVersion(ctx, registry, cleaner, out, expectedRepository, archFinalTags, version, expectedRepository+":"+version, dryRun); err != nil {
 			_, _ = fmt.Fprintf(out, "WARNING: left stale staging base tag %s in place: %v\n", version, err)
 		}
 	}
@@ -257,7 +257,10 @@ func reusableBaseArchFinalTags(expectedRepository string, inputs []BaseInput) (m
 	return finalTags, nil
 }
 
-func deleteStagingBaseVersion(ctx context.Context, registry imageDigestResolver, cleaner baseImagePackageAPI, out io.Writer, expectedRepository string, archFinalTags map[string]string, stagingVersion, stagingLabel string) error {
+// deleteStagingBaseVersion deletes one staging version once its final tag
+// proves it safe. With dryRun it runs every check and reports the tag it
+// would delete instead.
+func deleteStagingBaseVersion(ctx context.Context, registry imageDigestResolver, cleaner baseImagePackageAPI, out io.Writer, expectedRepository string, archFinalTags map[string]string, stagingVersion, stagingLabel string, dryRun bool) error {
 	if !validBaseStagingVersion(stagingVersion) {
 		return fmt.Errorf("base images cleanup: refusing to delete unexpected staging version: %s: %w", stagingVersion, errs.ErrValidation)
 	}
@@ -296,6 +299,12 @@ func deleteStagingBaseVersion(ctx context.Context, registry imageDigestResolver,
 	}
 
 	stagingTag := expectedRepository + ":" + stagingVersion
+
+	if dryRun {
+		_, _ = fmt.Fprintf(out, "Would delete staging base tag: %s\n", stagingLabel)
+
+		return nil
+	}
 
 	stagingDigest, _ := registry.ResolveDigest(ctx, stagingTag)
 	if err := cleaner.DeleteTag(ctx, stagingTag); err != nil {

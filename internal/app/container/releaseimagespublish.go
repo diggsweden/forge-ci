@@ -52,9 +52,9 @@ type PublishReleaseImagesInput struct {
 	Syft          ImageEvidenceSyft
 	// Opt-in preserves existing native release-image publication behavior.
 	PrepublicationSBOMs bool
-	// ValidateOnly retains complete-set admission and scan gates but creates
-	// no registry objects or publication ledger. Used by native build-only calls.
-	ValidateOnly bool
+	// DryRun retains complete-set admission and scan gates but creates no
+	// registry objects or publication ledger. Used by native build-only calls.
+	DryRun bool
 	// DigestOnly publishes native layouts without tags, an index or a release
 	// ledger. Development producers retain independently admitted image records.
 	DigestOnly bool
@@ -158,7 +158,7 @@ func PublishReleaseImages(ctx context.Context, registry ReleaseImagesRegistry, s
 
 		input.BaseRef, input.BaseMounts = image.BaseRef, mounts[image.Name]
 
-		admitted, err := admitStagedSignerImage(ctx, registry, out, input, !in.ValidateOnly)
+		admitted, err := admitStagedSignerImage(ctx, registry, out, input, !in.DryRun)
 		if err != nil {
 			return fmt.Errorf("release image %s: %w", image.Name, err)
 		}
@@ -166,7 +166,7 @@ func PublishReleaseImages(ctx context.Context, registry ReleaseImagesRegistry, s
 		staged = append(staged, admitted)
 	}
 
-	if in.ValidateOnly {
+	if in.DryRun {
 		return verifyBuildOnlyImages(ctx, registry, out, staged)
 	}
 
@@ -386,8 +386,8 @@ func ValidateNativeReleaseImagesPlan(plan pipeline.ReleaseImagesPlan) error {
 // including the collector's canonical-path mapping and cross-image collisions.
 func validateReleaseImagePublication(in PublishReleaseImagesInput) error {
 	if in.DigestOnly {
-		if in.PrepublicationSBOMs || in.ValidateOnly {
-			return fmt.Errorf("digest-only conflicts with release index evidence or validate-only: %w", errs.ErrUsage)
+		if in.PrepublicationSBOMs || in.DryRun {
+			return fmt.Errorf("digest-only conflicts with release index evidence or dry-run: %w", errs.ErrUsage)
 		}
 
 		for _, image := range in.Plan.Images {
@@ -397,7 +397,7 @@ func validateReleaseImagePublication(in PublishReleaseImagesInput) error {
 		}
 	}
 
-	if in.ValidateOnly && in.AuthFile != "" {
+	if in.DryRun && in.AuthFile != "" {
 		return fmt.Errorf("build-only validation refuses registry credentials: %w", errs.ErrUsage)
 	}
 

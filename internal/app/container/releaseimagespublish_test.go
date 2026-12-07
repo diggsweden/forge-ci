@@ -54,8 +54,8 @@ type releaseImagesPublishFixture struct {
 // also for build-only and explicit unsigned/null evidence controls.
 func TestSharedPublicationCLIEnforcementIndependentOfImageControls(t *testing.T) {
 	for _, controls := range []string{"false", "null"} {
-		for _, validateOnly := range []bool{false, true} {
-			t.Run(fmt.Sprintf("controls=%s/validate-only=%t", controls, validateOnly), func(t *testing.T) {
+		for _, dryRun := range []bool{false, true} {
+			t.Run(fmt.Sprintf("controls=%s/dry-run=%t", controls, dryRun), func(t *testing.T) {
 				fixture := newReleaseImagesPublishFixture(t)
 				require.NoError(t, os.RemoveAll(filepath.Join(fixture.in.LayoutSources["amd64"], "worker-arch-amd64")))
 				repository := fixture.in.Plan.Images[0].ImageRepository
@@ -99,8 +99,8 @@ exit 99
 				args := []string{"forge-ci", "--provider", "local", "container", "release-images", "publish", "--plan", planPath, "--image-repository", repository, "--release-tag", fixture.in.ReleaseTag, "--release-sha", fixture.in.ReleaseSHA, "--layout-source", "amd64=" + fixture.in.LayoutSources["amd64"], "--output-dir", fixture.in.OutputDir, "--enforce-vulnerabilities=true"}
 
 				args = append(args, "--server-url", fixture.in.ServerURL, "--repository", fixture.in.Repository)
-				if validateOnly {
-					args = append(args, "--validate-only")
+				if dryRun {
+					args = append(args, "--dry-run")
 				} else {
 					args = append(args, "--auth-file", fixture.in.AuthFile)
 				}
@@ -121,7 +121,7 @@ func TestBuildOnlyAdmitsAndScansEveryLayoutWithoutPublication(t *testing.T) {
 	for _, mode := range []string{"valid", "blocked", "missing architecture"} {
 		t.Run(mode, func(t *testing.T) {
 			fixture := newReleaseImagesPublishFixture(t)
-			fixture.in.ValidateOnly = true
+			fixture.in.DryRun = true
 
 			fixture.in.AuthFile = ""
 			if mode == "blocked" {
@@ -147,7 +147,7 @@ func TestBuildOnlyAdmitsAndScansEveryLayoutWithoutPublication(t *testing.T) {
 }
 
 func TestDigestOnlyConflictsStopBeforeScansAndRegistryWrites(t *testing.T) {
-	for _, mode := range []string{"validate-only", "prepublication-sboms", "multiple architectures"} {
+	for _, mode := range []string{"dry-run", "prepublication-sboms", "multiple architectures"} {
 		t.Run(mode, func(t *testing.T) {
 			fixture := newReleaseImagesPublishFixture(t)
 
@@ -157,7 +157,7 @@ func TestDigestOnlyConflictsStopBeforeScansAndRegistryWrites(t *testing.T) {
 				delete(fixture.in.LayoutSources, "arm64")
 			}
 
-			fixture.in.ValidateOnly = mode == "validate-only"
+			fixture.in.DryRun = mode == "dry-run"
 			fixture.in.PrepublicationSBOMs = mode == "prepublication-sboms"
 			require.ErrorIs(t, fixture.publish(t), errs.ErrUsage)
 			require.Zero(t, fixture.writes.Load())

@@ -24,6 +24,7 @@ import (
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
+	"github.com/diggsweden/forge-ci/internal/cli/dryrun"
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
 	"github.com/diggsweden/forge-ci/internal/cliio"
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
@@ -336,7 +337,7 @@ release-images.json, the Trivy results and the index manifests are written to
 the scan-severity threshold its plan records; the administrator policy
 decides whether findings block.
 
---validate-only performs the same complete-set admission and scan gates without
+--dry-run performs the same complete-set admission and scan gates without
 publishing or writing a publication ledger. It uses anonymous reads only and
 refuses auth-file and split-ledgers. Scan reports remain in output-dir.
 
@@ -352,7 +353,7 @@ EXAMPLE:
 			&cli.StringFlag{Name: flagOutputDir, Required: true, Usage: "directory for release-images.json and the scan evidence; must not exist yet"},
 			&cli.BoolFlag{Name: "prepublication-sboms", Usage: "retain release-image platform inventories and pin signer-ready index SBOM bytes"},
 			&cli.BoolFlag{Name: "split-ledgers", Usage: "after aggregate publication, bind all entries to the plan and write <name>-release-images.json per image for independent signing policies"},
-			&cli.BoolFlag{Name: "validate-only", Usage: "admit and scan build-only layouts without registry writes, credentials or a publication ledger"},
+			dryrun.Flag("registry writes and the publication ledger (admits and scans the build-only layouts with anonymous reads; refuses --auth-file and --split-ledgers)"),
 			&cli.BoolFlag{Name: "digest-only", Usage: "publish one native architecture per image without tags/index/ledger; retain <name>-image.json records for unsigned development consumers"},
 		),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -365,11 +366,11 @@ EXAMPLE:
 				return err
 			}
 
-			if cmd.Bool("validate-only") && (cmd.String(flagAuthFile) != "" || cmd.Bool("split-ledgers")) {
-				return fmt.Errorf("validate-only forbids auth-file and split-ledgers: %w", errs.ErrUsage)
+			if dryrun.Enabled(cmd) && (cmd.String(flagAuthFile) != "" || cmd.Bool("split-ledgers")) {
+				return fmt.Errorf("dry-run forbids auth-file and split-ledgers: %w", errs.ErrUsage)
 			}
 
-			if !cmd.Bool("validate-only") && cmd.String(flagAuthFile) == "" {
+			if !dryrun.Enabled(cmd) && cmd.String(flagAuthFile) == "" {
 				return fmt.Errorf("release-images publish pushes images: pass --auth-file: %w", errs.ErrUsage)
 			}
 
@@ -382,7 +383,7 @@ EXAMPLE:
 				scanner := trivy.New()
 
 				registry := ociregistry.NewAnonymous()
-				if !cmd.Bool("validate-only") {
+				if !dryrun.Enabled(cmd) {
 					registry = ociregistry.WithAuthFile(cmd.String(flagAuthFile))
 				}
 
@@ -400,14 +401,14 @@ EXAMPLE:
 					Syft:                syft.New(),
 					PrepublicationSBOMs: cmd.Bool("prepublication-sboms") || cmd.String("runtime-target") != "",
 					DigestOnly:          cmd.Bool("digest-only"),
-					ValidateOnly:        cmd.Bool("validate-only"),
+					DryRun:              dryrun.Enabled(cmd),
 					Gate:                thresholdGate(scanner, deps.Annotator(cmd)),
 				})
 				if err != nil {
 					return err
 				}
 
-				if cmd.Bool("validate-only") || cmd.Bool("digest-only") {
+				if dryrun.Enabled(cmd) || cmd.Bool("digest-only") {
 					return nil
 				}
 
@@ -451,8 +452,8 @@ func emitPublishedImageDigests(ctx context.Context, cmd *cli.Command, dep *deps.
 }
 
 func validateDigestOnlyFlags(cmd *cli.Command) error {
-	if cmd.Bool("digest-only") && (cmd.Bool("validate-only") || cmd.Bool("split-ledgers") || cmd.Bool("prepublication-sboms") || cmd.String("runtime-target") != "") {
-		return fmt.Errorf("digest-only conflicts with validation-only or release ledger/evidence outputs: %w", errs.ErrUsage)
+	if cmd.Bool("digest-only") && (dryrun.Enabled(cmd) || cmd.Bool("split-ledgers") || cmd.Bool("prepublication-sboms") || cmd.String("runtime-target") != "") {
+		return fmt.Errorf("digest-only conflicts with dry-run or release ledger/evidence outputs: %w", errs.ErrUsage)
 	}
 
 	return nil

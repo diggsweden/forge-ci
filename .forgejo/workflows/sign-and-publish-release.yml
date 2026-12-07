@@ -1164,7 +1164,7 @@ jobs:
             REGISTRY_USER="${registry_user}" \
             FORGE_CI_PACKAGE_API_TOKEN="${provider_token}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci container release-images cleanup --allow-missing-ledger
+            run_forge_ci container release-images cleanup --allow-missing-ledger --dry-run=false
 
       - name: Cleanup signer workspace
         if: always()

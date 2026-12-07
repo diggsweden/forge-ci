@@ -148,7 +148,7 @@ forge-ci --provider forgejo container release-images rollback \
   --journal image-promotions.jsonl --tag vX.Y.Z \
   --server-url https://forgejo.example --repository owner/repo \
   --registry-username release-bot --registry-password-file registry-token \
-  --provider-token-file forgejo-token
+  --provider-token-file forgejo-token --dry-run=false
 ```
 
 The images are at `<host>/<owner>/<repo>` unless the release set
@@ -162,7 +162,7 @@ forge-ci --provider gitlab container release-images rollback \
   --registry registry.gitlab.example \
   --expected-image-repository registry.gitlab.example/group/project-releases \
   --registry-username release-bot --registry-password-file registry-token \
-  --provider-token-file gitlab-token
+  --provider-token-file gitlab-token --dry-run=false
 ```
 
 A promotion to a named stage (`release-images promote --stage dev`) has a
@@ -192,8 +192,9 @@ deletion restriction.
 release's registry user and `RELEASE_REGISTRY_TOKEN`. The file of
 `--provider-token-file` holds a forge API token that may delete the
 repository's container tags. Each file holds the secret alone, so it stays out
-of the command line. Run the command with `--dry-run` first: it prints each tag
-it would restore or delete and changes nothing.
+of the command line. Rollback previews by default: run it without
+`--dry-run=false` first, and it prints each tag it would restore or delete and
+changes nothing. The commands above act.
 
 The journal is kept with the run for 7 days, also when the promotion failed:
 
@@ -207,7 +208,8 @@ finds, so a rollback takes the first failed attempt's journal. It holds image
 references, tags and digests, and no credential.
 
 After a successful forward retry or journal-backed rollback, use
-`release-images cleanup` for staging tags. It takes the release stage only
+`release-images cleanup --dry-run=false` for staging tags; without
+`--dry-run=false` it previews. It takes the release stage only
 and verifies the final and moving tags before it deletes a candidate, so run
 it after `promote --stage release`. Cleanup is tag-scoped and must not delete a
 manifest still referenced by a release tag.
@@ -266,7 +268,7 @@ publishes runs once and waits for you.
 | `Images: base sign and promote` | The above; some or all of the stage's final base tags may exist. | Retry the job. If every final tag of the stage exists and verifies, the stage is reused. If none exists, the job signs and promotes the stage. If only some exist, it signs nothing and promotes again, which completes the stage only when every candidate already carries a signature that verifies and each existing final tag is the digest this stage staged; otherwise it refuses before a tag moves. |
 | A `Build:` or `Images:` job | The release commit and final tag; after `Images: publish`, candidate images under `staging-<final tag>` in this project's registry. | Retry the job. Each of these jobs checks the release commit again first. |
 | `Sign: files and images` | The above, and images copied into the publication project under candidate tags. | Retry the job; it starts again from the same hand-off. |
-| `Promote: images` | Some final image tags may have moved. The job's promotion journal is kept as an artifact for 7 days, also on failure. | Retry the job, or roll back with the first failed attempt's journal: `forge-ci --provider gitlab container release-images rollback --journal image-promotions.jsonl --tag vX.Y.Z`, with the server, project, registry, publication image repository and credential flags under [Container promotion partially completed](#container-promotion-partially-completed). |
+| `Promote: images` | Some final image tags may have moved. The job's promotion journal is kept as an artifact for 7 days, also on failure. | Retry the job, or roll back with the first failed attempt's journal: `forge-ci --provider gitlab container release-images rollback --journal image-promotions.jsonl --tag vX.Y.Z --dry-run=false`, with the server, project, registry, publication image repository and credential flags under [Container promotion partially completed](#container-promotion-partially-completed). |
 | `Publish: release` | Release files uploaded to the project, or the complete GitLab release. The job uploads every file first, then creates the release with all its links in one request. | Retry the job. It accepts an existing release only when its name, notes and every file match, and refuses to replace one that differs; nothing is updated in place. |
 | `Publish: npm packages` | Some packages may be published. | Retry the job: it leaves a version whose registry digest is the tarball's and publishes the rest. Other content under the same version fails it. |
 | `Publish: tidy up` | The release is complete; candidate tags remain in the publication project. | Retry the job. |

@@ -151,7 +151,7 @@ func TestLedger_Cleanup_RemovesTheCandidateAndKeepsTheRelease(t *testing.T) {
 
 			fixture.mustRun(t, "release-images promote", fixture.releaseImages(t, "promote", releaseTag,
 				"--stage", "release", "--journal", "image-promotions.jsonl")...)
-			fixture.mustRun(t, "release-images cleanup", fixture.releaseImages(t, "cleanup", releaseTag)...)
+			fixture.mustRun(t, "release-images cleanup", fixture.releaseImages(t, "cleanup", releaseTag, "--dry-run=false")...)
 
 			fixture.assertAbsent(t, candidateTag, "cleanup should delete the candidate")
 

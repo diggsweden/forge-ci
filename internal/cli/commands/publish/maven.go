@@ -16,6 +16,7 @@ import (
 	appvalidate "github.com/diggsweden/forge-ci/internal/app/validate"
 	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
+	"github.com/diggsweden/forge-ci/internal/cli/dryrun"
 	"github.com/diggsweden/forge-ci/internal/domain/version"
 )
 
@@ -71,7 +72,7 @@ func mavenCentralDeployCmd() *cli.Command {
 		Description: `EXAMPLE:
    forge-ci publish maven-central deploy --profile release --settings-path settings.xml`,
 		Flags: append(publicationAuthorizationFlags(), []cli.Flag{
-			&cli.BoolFlag{Name: "validate-only", Usage: "authorize and validate the resolved reactor without deploying; suitable before importing signing keys"},
+			dryrun.Flag("uploads to Maven Central (authorizes the request and validates the resolved reactor; suitable before importing signing keys)"),
 			&cli.BoolFlag{Name: flagSnapshot, Sources: cli.EnvVars("MAVEN_SNAPSHOT"), Usage: "deploy only a resolved all-SNAPSHOT reactor using ordinary CI credentials; no signed release request required"},
 			&cli.StringFlag{Name: "maven-cli-opts", Sources: cli.EnvVars("MAVEN_CLI_OPTS"), Usage: "diagnostic Maven flags and -Dproperties, whitespace-separated; use dedicated settings/profile flags"},
 			&cli.StringFlag{Name: "settings-path", Sources: cli.EnvVars("SETTINGS_PATH"), Usage: "path to the settings.xml passed via -s"},
@@ -99,7 +100,7 @@ func mavenCentralDeployCmd() *cli.Command {
 				return err
 			}
 
-			if cmd.Bool("validate-only") {
+			if dryrun.Enabled(cmd) {
 				return nil
 			}
 

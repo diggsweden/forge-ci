@@ -111,7 +111,7 @@ func TestGitLabPromotion_NamedStageMultiImageRollback(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			rollback := current.releaseImagesRollback(t, journal, version)
+			rollback := current.releaseImagesRollback(t, journal, version, "--dry-run=false")
 			rollback = append(rollback, "--stage", "qa", "--stage-repo", prefix)
 			current.mustRun(t, "rollback original stage promotion", rollback...)
 		}

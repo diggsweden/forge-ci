@@ -33,7 +33,7 @@ const releaseJobsArtifacts = `containers:
 `
 
 func TestDigestOnlyRefusesConflictingPublicationModesBeforeReadingInputs(t *testing.T) {
-	for _, flags := range [][]string{{"--validate-only"}, {"--split-ledgers"}, {"--prepublication-sboms"}, {"--runtime-target", "signer"}} {
+	for _, flags := range [][]string{{"--dry-run"}, {"--split-ledgers"}, {"--prepublication-sboms"}, {"--runtime-target", "signer"}} {
 		t.Run(strings.Join(flags, " "), func(t *testing.T) {
 			output := filepath.Join(t.TempDir(), "images")
 			args := make([]string, 0, 12+len(flags))

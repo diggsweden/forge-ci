@@ -295,7 +295,7 @@ func TestSharedBuildOnlyScansWithoutPublicationAuthority(t *testing.T) {
 		} `yaml:"jobs"`
 	}
 	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/release-images-build.yml"), &workflow))
-	job := workflow.Jobs["validate-only"]
+	job := workflow.Jobs["dry-run"]
 	require.Equal(t, "${{ !cancelled() && needs.resolve-bootstrap.result == 'success' && needs.plan.result == 'success' && needs.build.result == 'success' && !inputs['push-image'] }}", job.If)
 	require.NotContains(t, job.Permissions, "packages")
 
@@ -308,7 +308,7 @@ func TestSharedBuildOnlyScansWithoutPublicationAuthority(t *testing.T) {
 		if strings.Contains(step.Run, "release-images publish") {
 			scans++
 
-			require.Contains(t, step.Run, "--validate-only")
+			require.Contains(t, step.Run, "--dry-run")
 			require.NotContains(t, step.Run, "--auth-file")
 		}
 	}

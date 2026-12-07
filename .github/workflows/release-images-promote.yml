@@ -188,7 +188,7 @@ jobs:
         env: *promotion-env
         run: |
           forge-ci container release-images cleanup --dist-dir evidence/dist --expected-image-repository "$IMAGE_REPOSITORY" \
-            --tag "$RELEASE_TAG" --registry-username "$REGISTRY_USER"
+            --tag "$RELEASE_TAG" --registry-username "$REGISTRY_USER" --dry-run=false
       - name: Record this rung's result
         id: rung
         if: ${{ always() }}

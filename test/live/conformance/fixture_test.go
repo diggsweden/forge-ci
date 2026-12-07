@@ -134,11 +134,12 @@ func (f ledgerFixture) releaseImages(t *testing.T, verb, tag string, args ...str
 }
 
 // releaseImagesRollback is `container release-images rollback` undoing the
-// promotion journal names, for the fixture's repository.
-func (f ledgerFixture) releaseImagesRollback(t *testing.T, journal, tag string) []string {
+// promotion journal names, for the fixture's repository. extra carries
+// --dry-run=false for a rollback that acts: rollback previews by default.
+func (f ledgerFixture) releaseImagesRollback(t *testing.T, journal, tag string, extra ...string) []string {
 	t.Helper()
 
-	return f.releaseImages(t, "rollback", tag, "--journal", journal)
+	return f.releaseImages(t, "rollback", tag, append([]string{"--journal", journal}, extra...)...)
 }
 
 // releaseLedger is where the release-images verbs find the ledger by default.

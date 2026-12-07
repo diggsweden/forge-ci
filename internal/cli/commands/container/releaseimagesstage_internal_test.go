@@ -344,7 +344,7 @@ func TestReleaseImagesStage_OnAnotherRegistryCopiesTheImageAndItsSignature(t *te
 	output, err := fixture.output(t, subCmdRollback, append(fixture.otherRegistryArgs(), "--dry-run")...)
 	require.NoError(t, err)
 	require.Equal(t, []string{"[dry-run] would delete " + fixture.other.host + "/owner/app:stage-dev"}, dryRunLines(output))
-	err = fixture.run(t, subCmdRollback, fixture.otherRegistryArgs()...)
+	err = fixture.run(t, subCmdRollback, append(fixture.otherRegistryArgs(), "--dry-run=false")...)
 	require.ErrorIs(t, err, errs.ErrValidation)
 	require.ErrorContains(t, err, "serves the same manifest")
 	_, ok = fixture.other.digest(t, "owner/app:stage-dev")

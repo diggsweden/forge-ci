@@ -247,7 +247,7 @@ jobs:
           VERSION: ${{ inputs.version }}
           SNAPSHOT_PUBLICATION: ${{ inputs['snapshot-publication'] }}
           BUILD_MODULE: ${{ inputs['build-module'] }}
-        run: forge-ci build gradle export-publications --project "$BUILD_MODULE" --output .forge-ci/maven-publication --snapshot="$SNAPSHOT_PUBLICATION" --validate-only
+        run: forge-ci build gradle export-publications --project "$BUILD_MODULE" --output .forge-ci/maven-publication --snapshot="$SNAPSHOT_PUBLICATION" --dry-run
       - &android-locate-the-gradle-home
         # The image decides where Gradle keeps its caches; an image older or
         # newer than this workflow then still restores them.

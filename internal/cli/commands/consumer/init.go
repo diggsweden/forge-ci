@@ -21,6 +21,7 @@ import (
 
 	"github.com/diggsweden/forge-ci/internal/adapters/git"
 	appconsumer "github.com/diggsweden/forge-ci/internal/app/consumer"
+	"github.com/diggsweden/forge-ci/internal/cli/dryrun"
 	domain "github.com/diggsweden/forge-ci/internal/domain/consumer"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/projecttype"
@@ -86,7 +87,7 @@ EXAMPLES:
 			&cli.StringFlag{Name: "ref", Usage: "tag or commit SHA to pin (default: the newest release tag under the release policy)"},
 			&cli.StringFlag{Name: "release-policy", Usage: "stable, or fork:WORD for a fork's vX.Y.Z-WORD.N builds (default: fork:WORD when the checkout holds one fork's builds, else stable)"},
 			&cli.StringFlag{Name: "url", Usage: "the fork's address the workflows name, https://<host>/<owner>/<repository> (default: from the checkout's origin)"},
-			&cli.BoolFlag{Name: "dry-run", Usage: "preview files, conflicts and remaining placeholders without writing project files"},
+			dryrun.Flag("project file writes (lists the files, conflicts and remaining placeholders)"),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			checkout, dir, err := checkoutArgs(cmd)
@@ -104,7 +105,7 @@ EXAMPLES:
 			// nosemgrep: trailofbits.go.invalid-usage-of-modified-variable.invalid-usage-of-modified-variable
 			result, err := appconsumer.Init(ctx, appconsumer.InitInput{
 				Checkout: open(checkout), URL: cmd.String("url"),
-				Ref: cmd.String("ref"), ReleasePolicy: cmd.String("release-policy"), Dir: dir, Example: example, DryRun: cmd.Bool("dry-run"),
+				Ref: cmd.String("ref"), ReleasePolicy: cmd.String("release-policy"), Dir: dir, Example: example, DryRun: dryrun.Enabled(cmd),
 			})
 			if err != nil {
 				if result.DryRun && len(result.Conflicts) > 0 {

@@ -9,7 +9,6 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
-	"github.com/diggsweden/forge-ci/internal/cli/dryrun"
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
 	"github.com/diggsweden/forge-ci/internal/cliio"
 	"github.com/diggsweden/forge-ci/internal/domain/imageledger"
@@ -58,12 +57,6 @@ func loadPromotionJournal(journal, errPrefix, sourceRepository, destinationRepos
 	}
 
 	return records, nil
-}
-
-// dryRunFlag previews registry mutations without performing them. The flag
-// spelling and usage template live in the shared internal/cli/dryrun package.
-func dryRunFlag() cli.Flag {
-	return dryrun.Flag("registry mutations (copies/deletes)")
 }
 
 func promotionJournalFlag() cli.Flag {

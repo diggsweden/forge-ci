@@ -123,7 +123,7 @@ jobs:
           ENGINE_REPOSITORY: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           ENGINE_COMMIT: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           ENGINE_ORIGIN: ${{ github.server_url }}/${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          RUNTIME_IMAGE: ${{ (github.job == 'publish' || github.job == 'validate-only' || github.job == 'public-sbom') && inputs['runtime-image-full'] || inputs['runtime-image'] }}
+          RUNTIME_IMAGE: ${{ (github.job == 'publish' || github.job == 'dry-run' || github.job == 'public-sbom') && inputs['runtime-image-full'] || inputs['runtime-image'] }}
           PRODUCER_ARTIFACT_ID: ${{ fromJSON(inputs['canonical-delivery-json'])['artifact-id'] }}
           PRODUCER_ARTIFACT_NAME: ${{ fromJSON(inputs['canonical-delivery-json'])['artifact-name'] }}
           PRODUCER_RUN_ID: ${{ fromJSON(inputs['canonical-delivery-json'])['producer-run-id'] }}
@@ -568,7 +568,7 @@ jobs:
               printf '::warning::Code Scanning did not take %s; the report stays in the scan-reports artifact\n' "$category"
             fi
           done
-  validate-only:
+  dry-run:
     name: "Images: check without publishing"
     needs: [resolve-bootstrap, plan, build]
     if: ${{ !cancelled() && needs.resolve-bootstrap.result == 'success' && needs.plan.result == 'success' && needs.build.result == 'success' && !inputs['push-image'] }}
@@ -597,7 +597,7 @@ jobs:
           for arch in amd64 arm64; do
             if [ -d "layouts-$arch" ]; then sources+=(--layout-source "$arch=layouts-$arch"); fi
           done
-          forge-ci container release-images publish --validate-only --plan plan/plan.json \
+          forge-ci container release-images publish --dry-run --plan plan/plan.json \
             --enforce-vulnerabilities="$ADMIN_VULNERABILITIES" \
             --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             "${sources[@]}" --output-dir dist --prepublication-sboms

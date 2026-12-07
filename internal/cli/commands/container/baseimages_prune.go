@@ -22,7 +22,6 @@ import (
 const (
 	flagReleaseImages = "release-images"
 	flagMaxDelete     = "max-delete"
-	flagDryRun        = "dry-run"
 )
 
 func baseImagesPruneCmd() *cli.Command {
@@ -116,7 +115,7 @@ EXAMPLE:
 							KeyRef:        common.PublicKeyPath,
 						},
 						MaxDelete: cmd.Int(flagMaxDelete),
-						DryRun:    cmd.Bool(flagDryRun),
+						DryRun:    dryrun.Enabled(cmd),
 					})
 				if err != nil {
 					return err

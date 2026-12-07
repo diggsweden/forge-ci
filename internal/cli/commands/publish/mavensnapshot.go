@@ -12,6 +12,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/adapters/maven"
 	apppublish "github.com/diggsweden/forge-ci/internal/app/publish"
 	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
+	"github.com/diggsweden/forge-ci/internal/cli/dryrun"
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
 	"github.com/diggsweden/forge-ci/internal/safeexec"
 	"github.com/diggsweden/forge-ci/internal/secretenv"
@@ -30,9 +31,9 @@ func mavenModelAdapter() *maven.Adapter {
 func centralSnapshotCmd() *cli.Command {
 	return &cli.Command{
 		Name: "snapshot", Usage: "upload exported Maven-format snapshots using native metadata handling, without running consumer project code",
-		Flags: append(centralAuthFlags(), commonflags.WorkingDir("exported snapshot publication directory"), &cli.BoolFlag{Name: "validate-only", Usage: "validate exported snapshots without credentials or upload"}),
+		Flags: append(centralAuthFlags(), commonflags.WorkingDir("exported snapshot publication directory"), dryrun.Flag("snapshot uploads (validates the exported snapshots; reads no credentials)")),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			if cmd.Bool("validate-only") {
+			if dryrun.Enabled(cmd) {
 				_, err := apppublish.InspectMavenSnapshot(cmd.String("working-dir"), "")
 
 				return err

@@ -1488,7 +1488,7 @@ rc_cleanup_release() {
   GITLAB_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" REGISTRY_USER="${RELEASE_REGISTRY_USER:?}" REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" \
     rc_engine container release-images cleanup --ledger "${DIST_DIR}/release-images-publication.json" \
     --server-url "${RC_SERVER_URL}" --repository "${RC_PUBLICATION_PROJECT}" --registry "${RC_REGISTRY}" \
-    --expected-image-repository "${RC_PUBLICATION_IMAGE_REPOSITORY}"
+    --expected-image-repository "${RC_PUBLICATION_IMAGE_REPOSITORY}" --dry-run=false
 }
 
 # rc_release_failure_summary reports a release whose pipeline failed, from
