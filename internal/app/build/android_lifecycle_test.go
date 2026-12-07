@@ -66,9 +66,9 @@ func TestAndroidReleaseBuild_KnownRefusalsPreserveState(t *testing.T) {
 			t.Setenv("ANDROID_KEYSTORE_PATH", "parent-canary")
 
 			in := appbuild.AndroidReleaseBuildInput{
-				OSTempDir: osTemp,
-				Dir:       fsys.MkdirAll("project"),
-				RepoName:  "mobile", BuildTypes: "release", TempDir: fsys.MkdirAll("scratch"),
+				TempRoot: osTemp,
+				Dir:      fsys.MkdirAll("project"),
+				RepoName: "mobile", BuildTypes: "release", TempDir: fsys.MkdirAll("scratch"),
 			}
 			if name != "missing_wrapper" {
 				fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
@@ -122,8 +122,8 @@ func TestAndroidReleaseBuild_PropertiesLifetime(t *testing.T) {
 		return nil
 	}}
 	err := appbuild.AndroidReleaseBuild(t.Context(), fakeoutputsink.New(t), &recordingSummarySink{}, ops, output.Annotator{}, io.Discard, io.Discard, appbuild.AndroidReleaseBuildInput{
-		OSTempDir: osTemp,
-		Dir:       dir, RepoName: "mobile", BuildTypes: "release", SecretsPropertiesBase64: "cA==",
+		TempRoot: osTemp,
+		Dir:      dir, RepoName: "mobile", BuildTypes: "release", SecretsPropertiesBase64: "cA==",
 	})
 	require.NoError(t, err)
 	require.Len(t, ops.calls, 2)
@@ -142,8 +142,8 @@ func TestAndroidReleaseBuild_SigningDoesNotChangeParent(t *testing.T) {
 	dir := fsys.MkdirAll("project")
 	fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 	err := appbuild.AndroidReleaseBuild(t.Context(), fakeoutputsink.New(t), &recordingSummarySink{}, &androidGradleRecorder{}, output.Annotator{}, io.Discard, io.Discard, appbuild.AndroidReleaseBuildInput{
-		OSTempDir: osTemp,
-		Dir:       dir, RepoName: "mobile", BuildTypes: "release", EnableSigning: true, KeystoreBase64: "aw==", TempDir: fsys.MkdirAll("scratch"),
+		TempRoot: osTemp,
+		Dir:      dir, RepoName: "mobile", BuildTypes: "release", EnableSigning: true, KeystoreBase64: "aw==", TempDir: fsys.MkdirAll("scratch"),
 		KeystorePassword: "store password", KeyAlias: "alias", KeyPassword: "key password",
 	})
 	require.NoError(t, err)
@@ -230,8 +230,8 @@ func TestAndroidReleaseBuild_SignedCallPrefixesAndCleanup(t *testing.T) {
 			decoy := ownedTree(t, fsys.Path("decoy"))
 			fallbackBefore := ownedTree(t, fsys.Path("fallback"))
 			in := appbuild.AndroidReleaseBuildInput{
-				OSTempDir: osTemp,
-				Dir:       "project/.", EnableBuildSBOM: true, SkipTests: false,
+				TempRoot: osTemp,
+				Dir:      "project/.", EnableBuildSBOM: true, SkipTests: false,
 				RepoName: "mobile", GradleTasksOverride: " assembleChosen\t:widget:bundleChosen ", BuildTypes: "ignored-invalid",
 				EnableSigning: true, KeystoreBase64: base64.StdEncoding.EncodeToString([]byte("owned-keystore\x00\xff\n")),
 				KeystorePassword: " store-password \r\n", KeyAlias: " alias-canary ", KeyPassword: "\tkey-password\n",
@@ -524,8 +524,8 @@ func TestAndroidReleaseBuild_CredentialRefusals(t *testing.T) {
 				fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 				fsys.WriteFile("scratch/release.keystore", []byte("caller-canary"))
 				in := appbuild.AndroidReleaseBuildInput{
-					OSTempDir: osTemp,
-					Dir:       fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
+					TempRoot: osTemp,
+					Dir:      fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
 					EnableSigning: true, KeystoreBase64: "aw==", KeystorePassword: "store", KeyAlias: "alias", KeyPassword: "key", TempDir: fsys.Path("scratch"), SecretsPropertiesBase64: "cA==",
 				}
 
@@ -574,8 +574,8 @@ func TestAndroidReleaseBuild_PathRefusals(t *testing.T) {
 			fsys.WriteFile("scratch/caller", []byte("caller scratch bytes"))
 			fsys.WriteFile("caller", []byte("caller target bytes"))
 			in := appbuild.AndroidReleaseBuildInput{
-				OSTempDir: osTemp,
-				Dir:       fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
+				TempRoot: osTemp,
+				Dir:      fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
 				EnableSigning: true, KeystoreBase64: "aw==", KeystorePassword: "store", KeyAlias: "alias", KeyPassword: "key", TempDir: fsys.Path("scratch"), SecretsPropertiesBase64: "cA==",
 			}
 			want := errs.ErrValidation
@@ -681,8 +681,8 @@ func TestAndroidReleaseBuild_OptionalControls(t *testing.T) {
 			t.Setenv("ANDROID_KEYSTORE_PATH", "ambient-canary")
 			fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 			in := appbuild.AndroidReleaseBuildInput{
-				OSTempDir: osTemp,
-				Dir:       "project", RepoName: "mobile", ProductFlavor: "demoFree", BuildModule: "widget", BuildTypes: "release,debug", IncludeAAB: true,
+				TempRoot: osTemp,
+				Dir:      "project", RepoName: "mobile", ProductFlavor: "demoFree", BuildModule: "widget", BuildTypes: "release,debug", IncludeAAB: true,
 				EnableSigning: true, KeystoreBase64: "aw==", KeystorePassword: " \t\n", KeyAlias: " alias ", KeyPassword: "\r\n ", TempDir: fsys.MkdirAll("scratch"),
 			}
 			wantArgs := []string{"widget:test", "assembleDemoFreeDebug", "assembleDemoFreeRelease", "widget:bundleDemoFreeRelease"}
@@ -788,8 +788,8 @@ func TestAndroidReleaseBuild_CleanupErrorsPreservePrimaryAndCallerFiles(t *testi
 				osTemp := fsys.MkdirAll("fallback")
 				fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 				in := appbuild.AndroidReleaseBuildInput{
-					OSTempDir: osTemp,
-					Dir:       fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
+					TempRoot: osTemp,
+					Dir:      fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
 					EnableSigning: true, KeystoreBase64: "aw==", KeystorePassword: "store", KeyAlias: "alias", KeyPassword: "key", TempDir: fsys.MkdirAll("scratch"), SecretsPropertiesBase64: "cA==",
 				}
 				cause := errors.New("owned Gradle failure")
@@ -874,8 +874,8 @@ func TestAndroidReleaseBuild_LatePropertiesCollisionCleansKeystoreOnly(t *testin
 	t.Setenv("ANDROID_KEYSTORE_PATH", "ambient-canary")
 	fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 	in := appbuild.AndroidReleaseBuildInput{
-		OSTempDir: osTemp,
-		Dir:       fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
+		TempRoot: osTemp,
+		Dir:      fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
 		EnableSigning: true, KeystoreBase64: "aw==", KeystorePassword: "store", KeyAlias: "alias", KeyPassword: "key", TempDir: fsys.MkdirAll("scratch"), SecretsPropertiesBase64: "cA==",
 	}
 

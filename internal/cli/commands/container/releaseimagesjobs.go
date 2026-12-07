@@ -249,7 +249,12 @@ func checkReleaseImageSecrets(build pipeline.ReleaseImageBuild, envelope string)
 // publish fetches them. A fetched parent's build keeps them, as publish holds
 // no credential for it.
 func stageReleaseImageBuild(ctx context.Context, cmd *cli.Command, builder imageBuilder, build pipeline.ReleaseImageBuild, baseRef, envelope string) error {
-	mounts, removeSecrets, err := appcontainer.MountBuildSecrets(runcontext.TempRoot(os.Getenv), build.BuildSecrets, envelope)
+	root, err := cienv.TempRoot("")
+	if err != nil {
+		return err
+	}
+
+	mounts, removeSecrets, err := appcontainer.MountBuildSecrets(root, build.BuildSecrets, envelope)
 	if err != nil {
 		return err
 	}

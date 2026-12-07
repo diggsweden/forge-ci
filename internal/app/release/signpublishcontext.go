@@ -50,7 +50,11 @@ func SignPublishContext(out io.Writer, in SignPublishContextInput) error {
 		return fmt.Errorf("sign-publish-context: env-file is required: %w", errs.ErrUsage)
 	}
 
-	stateDir, err := os.MkdirTemp(defaultReleaseRunnerTemp(in.RunnerTemp), "forge-ci-sign-and-publish.*")
+	if strings.TrimSpace(in.RunnerTemp) == "" {
+		return fmt.Errorf("sign-publish-context: temp-dir is required: %w", errs.ErrUsage)
+	}
+
+	stateDir, err := os.MkdirTemp(in.RunnerTemp, "forge-ci-sign-and-publish.*")
 	if err != nil {
 		return fmt.Errorf("sign-publish-context: create state dir: %w", err)
 	}
@@ -77,23 +81,6 @@ func SignPublishContext(out io.Writer, in SignPublishContextInput) error {
 	}
 
 	return nil
-}
-
-// defaultReleaseRunnerTemp falls back to the OS temp dir when the run
-// context carries no scratch directory.
-//
-// It does NOT consult $RUNNER_TEMP. value arrives from --temp-dir, whose
-// sources are cienv.TempDir() ($CI_TEMP_DIR, $RUNNER_TEMP) — a superset of
-// that one name — so an env read here could only ever re-answer what value
-// already holds, and would reintroduce the CI_TEMP_DIR-blind precedence the
-// flag exists to avoid. The app layer receives the run context; it does not
-// go looking for it.
-func defaultReleaseRunnerTemp(value string) string {
-	if strings.TrimSpace(value) != "" {
-		return value
-	}
-
-	return os.TempDir()
 }
 
 func appendReleaseEnvFile(path string, entries ...string) error {

@@ -76,8 +76,8 @@ func TestAndroidReleaseBuild_PreflightRefusals(t *testing.T) {
 
 				beforeEnv, beforeTree := os.Environ(), ownedTree(t, fsys.Root)
 				in := appbuild.AndroidReleaseBuildInput{
-					OSTempDir: osTemp,
-					Dir:       dir, EnableBuildSBOM: true,
+					TempRoot: osTemp,
+					Dir:      dir, EnableBuildSBOM: true,
 					RepoName:                "test-app",
 					EnableSigning:           true,
 					KeystoreBase64:          base64.StdEncoding.EncodeToString([]byte("synthetic keystore")),
@@ -145,8 +145,8 @@ func TestAndroidReleaseBuild_PreflightAcceptsBoundedBlobs(t *testing.T) {
 			osTemp := fsys.MkdirAll("fallback")
 			fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 			in := appbuild.AndroidReleaseBuildInput{
-				OSTempDir: osTemp,
-				Dir:       fsys.MkdirAll("project"), EnableBuildSBOM: true,
+				TempRoot: osTemp,
+				Dir:      fsys.MkdirAll("project"), EnableBuildSBOM: true,
 				RepoName:                "test-app",
 				EnableSigning:           true,
 				KeystoreBase64:          "aw==",

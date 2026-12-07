@@ -42,7 +42,12 @@ func withReleaseImageDockerConfig(authFile string, fn func() error) error {
 		return fn()
 	}
 
-	dir, err := os.MkdirTemp(runnerTempDir(), "forge-ci-release-image-docker-config-*")
+	root, err := cienv.TempRoot("")
+	if err != nil {
+		return err
+	}
+
+	dir, err := os.MkdirTemp(root, "forge-ci-release-image-docker-config-*")
 	if err != nil {
 		return fmt.Errorf("release image verify: create Docker config dir: %w", err)
 	}

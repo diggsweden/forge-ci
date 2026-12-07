@@ -57,9 +57,9 @@ func TestAndroidReleaseBuild_SBOMTempPreflight(t *testing.T) {
 			}
 
 			// The command resolves an alias before the app sees it.
-			in.OSTempDir = selected
+			in.TempRoot = selected
 			if name == "alias" {
-				in.OSTempDir = tempDir
+				in.TempRoot = tempDir
 			}
 
 			for _, key := range []string{"ANDROID_KEYSTORE_PATH", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD"} {
@@ -131,8 +131,8 @@ func TestAndroidReleaseBuild_SBOMCleanupErrors(t *testing.T) {
 			osTemp := sbomTemp
 
 			in := appbuild.AndroidReleaseBuildInput{
-				OSTempDir: osTemp,
-				Dir:       fsys.Path("project"), EnableBuildSBOM: true,
+				TempRoot: osTemp,
+				Dir:      fsys.Path("project"), EnableBuildSBOM: true,
 				RepoName: "android-app", BuildTypes: "release", SBOMToolVersion: "2.3.4",
 				EnableSigning: true, KeystoreBase64: "aw==", KeystorePassword: "store", KeyAlias: "alias", KeyPassword: "key",
 				TempDir: fsys.MkdirAll("signing"), SecretsPropertiesBase64: "cA==",
@@ -254,8 +254,8 @@ func TestAndroidReleaseBuild_IntegratedArtifactNames(t *testing.T) {
 
 				sink, ops := fakeoutputsink.New(t), &androidGradleRecorder{}
 				err := appbuild.AndroidReleaseBuild(t.Context(), sink, &recordingSummarySink{}, ops, output.Annotator{}, io.Discard, io.Discard, appbuild.AndroidReleaseBuildInput{
-					OSTempDir: osTemp,
-					Dir:       fsys.Path("project"), ArtifactName: testCase.override,
+					TempRoot: osTemp,
+					Dir:      fsys.Path("project"), ArtifactName: testCase.override,
 					ArtifactNamePrefix: "fixture", RepoName: "android-app", ProductFlavor: "demoFree", IncludeDateStamp: testCase.includeDate,
 					BuildTypes: "release", IncludeAAB: true, BuildModule: "application",
 				})

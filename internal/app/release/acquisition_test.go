@@ -77,15 +77,16 @@ func plannedZIPDownloader(t *testing.T, members map[string]string) provider.RunA
 }
 
 func TestAcquisition_SourceFilesCannotBecomeProducerAssets(t *testing.T) {
+	tempRoot := t.TempDir()
 	fsys := testfs.NewReal(t)
 	fsys.Chdir()
-	t.Setenv("CI_TEMP_DIR", t.TempDir())
+
 	fsys.WriteFile("release-artifacts/unexpected.jar", []byte("source preseed"))
 	fsys.WriteFile("services/api/fixture-sbom.spdx.json", []byte(`{"source":"fixture"}`))
 	fsys.WriteFile("root-sbom.cyclonedx.json", []byte(`{"source":"root fixture"}`))
 	fsys.WriteFile("explicit.txt", []byte("explicit attachment"))
 
-	dir, err := apprelease.AcquireArtifacts(t.Context(), plannedZIPDownloader(t, map[string]string{"expected.jar": "actual producer\x00bytes"}), nil, nil,
+	dir, err := apprelease.AcquireArtifacts(t.Context(), plannedZIPDownloader(t, map[string]string{"expected.jar": "actual producer\x00bytes"}), nil, nil, tempRoot,
 		apprelease.DownloadArtifactsInput{ArtifactTransferPlanJSON: acquisitionPlan, RunID: "1", Repository: "o/r"})
 	require.NoError(t, err)
 	asm, err := apprelease.Assemble(nil, apprelease.AssembleInput{
@@ -128,12 +129,13 @@ func TestAcquisition_IndependentInventoryRejectsActualProducerExtraOrMissing(t *
 		"missing":  {"other.jar": "not the expected member"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			tempRoot := t.TempDir()
 			fsys := testfs.NewReal(t)
 			fsys.Chdir()
-			t.Setenv("CI_TEMP_DIR", t.TempDir())
+
 			fsys.WriteFile("oracle/expected.jar", []byte("producer"))
 
-			dir, err := apprelease.AcquireArtifacts(t.Context(), plannedZIPDownloader(t, members), nil, nil,
+			dir, err := apprelease.AcquireArtifacts(t.Context(), plannedZIPDownloader(t, members), nil, nil, tempRoot,
 				apprelease.DownloadArtifactsInput{ArtifactTransferPlanJSON: acquisitionPlan, RunID: "1", Repository: "o/r"})
 			require.NoError(t, err)
 			asm, err := apprelease.Assemble(nil, apprelease.AssembleInput{
@@ -156,16 +158,17 @@ func TestAcquisition_IndependentInventoryRejectsActualProducerExtraOrMissing(t *
 }
 
 func TestAcquisition_PreservesProducerSBOMMembers(t *testing.T) {
+	tempRoot := t.TempDir()
 	fsys := testfs.NewReal(t)
 	fsys.Chdir()
-	t.Setenv("CI_TEMP_DIR", t.TempDir())
+
 	fsys.WriteFile("same-sbom.spdx.json", []byte("source fixture with the same basename"))
 
 	const producerSBOM = `{"spdxVersion":"SPDX-2.3","name":"actual producer"}`
 
 	dir, err := apprelease.AcquireArtifacts(t.Context(), plannedZIPDownloader(t, map[string]string{
 		"expected.jar": "producer", "same-sbom.spdx.json": producerSBOM,
-	}), nil, nil, apprelease.DownloadArtifactsInput{ArtifactTransferPlanJSON: acquisitionPlan, RunID: "1", Repository: "o/r"})
+	}), nil, nil, tempRoot, apprelease.DownloadArtifactsInput{ArtifactTransferPlanJSON: acquisitionPlan, RunID: "1", Repository: "o/r"})
 	require.NoError(t, err)
 	asm, err := apprelease.Assemble(nil, apprelease.AssembleInput{
 		ConfigPlanJSON: releaseAssemblyConfigJSON(t), ArtifactTransferPlanJSON: acquisitionPlan,
@@ -179,12 +182,13 @@ func TestAcquisition_PreservesProducerSBOMMembers(t *testing.T) {
 }
 
 func TestAcquisition_ExplicitSourceSBOMRemainsAnAttachment(t *testing.T) {
+	tempRoot := t.TempDir()
 	fsys := testfs.NewReal(t)
 	fsys.Chdir()
-	t.Setenv("CI_TEMP_DIR", t.TempDir())
+
 	fsys.WriteFile("explicit-sbom.spdx.json", []byte("explicit source SBOM"))
 
-	dir, err := apprelease.AcquireArtifacts(t.Context(), plannedZIPDownloader(t, map[string]string{"expected.jar": "producer"}), nil, nil,
+	dir, err := apprelease.AcquireArtifacts(t.Context(), plannedZIPDownloader(t, map[string]string{"expected.jar": "producer"}), nil, nil, tempRoot,
 		apprelease.DownloadArtifactsInput{ArtifactTransferPlanJSON: acquisitionPlan, RunID: "1", Repository: "o/r"})
 	require.NoError(t, err)
 	asm, err := apprelease.Assemble(nil, apprelease.AssembleInput{
@@ -204,17 +208,18 @@ func TestAcquireArtifacts_RefusalAndFailureAreBounded(t *testing.T) {
 	fsys.Chdir()
 
 	temp := t.TempDir()
-	t.Setenv("CI_TEMP_DIR", temp)
 	require.NoError(t, os.WriteFile(filepath.Join(temp, "caller-canary"), []byte("keep"), 0o600))
 
 	dl := &fakeArtifactDownloader{}
-	_, err := apprelease.AcquireArtifacts(t.Context(), dl, nil, nil, apprelease.DownloadArtifactsInput{
+	_, err := apprelease.AcquireArtifacts(t.Context(), dl, nil, nil, temp, apprelease.DownloadArtifactsInput{
 		ArtifactTransferPlanJSON: strings.Replace(acquisitionPlan, `"required":true`, `"required":true},{"kind":"unknown","name":"bad","path":"x"`, 1),
 	})
 	require.ErrorIs(t, err, errs.ErrInvalidConfig)
+	_, err = apprelease.AcquireArtifacts(t.Context(), dl, nil, nil, " ", apprelease.DownloadArtifactsInput{ArtifactTransferPlanJSON: acquisitionPlan})
+	require.ErrorIs(t, err, errs.ErrUsage)
 	require.Empty(t, dl.calls)
 	dl.fail = map[string]error{"build-artifacts": errArtifactNotFound}
-	_, err = apprelease.AcquireArtifacts(context.Background(), dl, nil, nil, apprelease.DownloadArtifactsInput{ArtifactTransferPlanJSON: acquisitionPlan})
+	_, err = apprelease.AcquireArtifacts(context.Background(), dl, nil, nil, temp, apprelease.DownloadArtifactsInput{ArtifactTransferPlanJSON: acquisitionPlan})
 	require.ErrorIs(t, err, errArtifactNotFound)
 	entries, err := os.ReadDir(temp)
 	require.NoError(t, err)
@@ -223,15 +228,14 @@ func TestAcquireArtifacts_RefusalAndFailureAreBounded(t *testing.T) {
 
 	// Retry acquires another fresh root, not the previously failed destination.
 	failedDir := dl.calls[0].Dir
-	dir, err := apprelease.AcquireArtifacts(t.Context(), plannedZIPDownloader(t, map[string]string{"expected.jar": "producer"}), nil, nil,
+	dir, err := apprelease.AcquireArtifacts(t.Context(), plannedZIPDownloader(t, map[string]string{"expected.jar": "producer"}), nil, nil, temp,
 		apprelease.DownloadArtifactsInput{ArtifactTransferPlanJSON: acquisitionPlan, RunID: "1", Repository: "o/r"})
 	require.NoError(t, err)
 	require.NotEqual(t, failedDir, filepath.Join(dir, "release-artifacts"))
 	_, err = os.Stat(failedDir)
 	require.ErrorIs(t, err, os.ErrNotExist)
 
-	t.Setenv("CI_TEMP_DIR", fsys.Root)
-	_, err = apprelease.AcquireArtifacts(t.Context(), dl, nil, nil, apprelease.DownloadArtifactsInput{ArtifactTransferPlanJSON: acquisitionPlan})
+	_, err = apprelease.AcquireArtifacts(t.Context(), dl, nil, nil, fsys.Root, apprelease.DownloadArtifactsInput{ArtifactTransferPlanJSON: acquisitionPlan})
 	require.ErrorIs(t, err, errs.ErrValidation)
 }
 
@@ -310,8 +314,8 @@ func TestAcquireArtifacts_TempParentMayContainCheckout(t *testing.T) {
 	fsys := testfs.NewReal(t)
 	fsys.WriteFile("source/canary", []byte("source"))
 	t.Chdir(fsys.Path("source"))
-	t.Setenv("CI_TEMP_DIR", fsys.Root)
-	dir, err := apprelease.AcquireArtifacts(t.Context(), plannedZIPDownloader(t, map[string]string{"expected.jar": "producer"}), nil, nil,
+	tempRoot := fsys.Root
+	dir, err := apprelease.AcquireArtifacts(t.Context(), plannedZIPDownloader(t, map[string]string{"expected.jar": "producer"}), nil, nil, tempRoot,
 		apprelease.DownloadArtifactsInput{ArtifactTransferPlanJSON: acquisitionPlan, RunID: "1", Repository: "o/r"})
 	require.NoError(t, err)
 	require.Equal(t, fsys.Root, filepath.Dir(dir))
@@ -350,7 +354,7 @@ func TestAcquireArtifacts_RequiredTransfersNeedActualRegularMembers(t *testing.T
 
 			temp := testfs.NewReal(t)
 			temp.WriteFile("caller-canary", []byte("untouched"))
-			t.Setenv("CI_TEMP_DIR", temp.Root)
+			tempRoot := temp.Root
 			before := acquisitionTreeSnapshot(t, temp.Root)
 			sink := fakeoutputsink.New(t)
 			valid := plannedZIPDownloader(t, map[string]string{"expected.jar": "actual producer"})
@@ -381,7 +385,7 @@ func TestAcquireArtifacts_RequiredTransfersNeedActualRegularMembers(t *testing.T
 			downloader := &acquisitionSequenceDownloader{downloaders: downloads}
 			input := apprelease.DownloadArtifactsInput{ArtifactTransferPlanJSON: plan, RunID: "1", Repository: "o/r"}
 
-			dir, err := apprelease.AcquireArtifacts(t.Context(), downloader, sink, nil, input)
+			dir, err := apprelease.AcquireArtifacts(t.Context(), downloader, sink, nil, tempRoot, input)
 			if kind == "count with symlink" {
 				require.ErrorIs(t, err, errs.ErrValidation)
 			} else {
@@ -399,7 +403,7 @@ func TestAcquireArtifacts_RequiredTransfersNeedActualRegularMembers(t *testing.T
 
 			// Retry is a new acquisition, never a cached partial namespace.
 			retry := &acquisitionSequenceDownloader{downloaders: []provider.RunArtifactDownloader{valid, valid}}
-			dir, err = apprelease.AcquireArtifacts(t.Context(), retry, sink, nil, input)
+			dir, err = apprelease.AcquireArtifacts(t.Context(), retry, sink, nil, tempRoot, input)
 			require.NoError(t, err)
 			require.Equal(t, dir, sink.Single("acquisition-dir"))
 			require.Equal(t, "actual producer", readFile(t, filepath.Join(dir, "release-artifacts/expected.jar")))

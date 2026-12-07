@@ -20,7 +20,6 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/secret"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
-	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
 // gpgGroup wires `forge-ci release gpg <verb>` — manages the GPG
@@ -172,10 +171,9 @@ func resolveSecretAny(envVars ...string) (string, error) {
 const agentStopTimeout = 10 * time.Second
 
 func withEphemeralGNUPGHome(ctx context.Context, fn func() error) error {
-	base := runcontext.TempRoot(os.Getenv)
-
-	if info, err := os.Stat(base); err != nil || !info.IsDir() {
-		base = os.TempDir()
+	base, err := cienv.TempRoot("")
+	if err != nil {
+		return err
 	}
 
 	home, err := os.MkdirTemp(base, "forge-ci-gnupg-*")

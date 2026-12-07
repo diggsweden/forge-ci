@@ -49,13 +49,13 @@ type AndroidReleaseBuildInput struct {
 
 	// TempDir is the run context's scratch directory, used to place the
 	// decoded keystore outside the project dir. The CLI binding reads
-	// $CI_TEMP_DIR / $RUNNER_TEMP via flag sources. Empty uses OSTempDir.
+	// $CI_TEMP_DIR / $RUNNER_TEMP via flag sources. Empty uses TempRoot.
 	// The parent must exist. Every run creates and cleans a private child
 	// below it.
 	TempDir string
-	// OSTempDir is the canonical OS temp directory, resolved by the command:
+	// TempRoot is the scratch root the command resolves (cienv.TempRoot):
 	// the Gradle SBOM scratch, and the keystore's without a TempDir.
-	OSTempDir string
+	TempRoot string
 
 	// Build-task selection (GradleTasksOverride wins; else resolved).
 	GradleTasksOverride string
@@ -249,7 +249,7 @@ func preflightAndroidProject(project *os.Root, in *AndroidReleaseBuildInput) err
 	}
 
 	if in.EnableSigning {
-		tempDir, err := androidKeystoreTempDir(cmp.Or(in.TempDir, in.OSTempDir), in.Dir)
+		tempDir, err := androidKeystoreTempDir(cmp.Or(in.TempDir, in.TempRoot), in.Dir)
 		if err != nil {
 			return err
 		}
@@ -258,7 +258,7 @@ func preflightAndroidProject(project *os.Root, in *AndroidReleaseBuildInput) err
 	}
 
 	if in.EnableBuildSBOM {
-		if _, err := gradleSBOMTempDir(in.OSTempDir); err != nil {
+		if _, err := gradleSBOMTempDir(in.TempRoot); err != nil {
 			return fmt.Errorf("preflight Gradle SBOM scratch: %w", err)
 		}
 	}
@@ -343,7 +343,7 @@ func androidSBOMStep(ctx context.Context, deps gradleDeps, in AndroidReleaseBuil
 
 	if in.EnableBuildSBOM {
 		outcome = outcomeSuccess
-		if err := GradleSBOM(ctx, deps.ops, deps.w, deps.stderr, GradleSBOMInput{CycloneDXVersion: in.SBOMToolVersion, WorkingDir: in.Dir, OSTempDir: in.OSTempDir}); err != nil {
+		if err := GradleSBOM(ctx, deps.ops, deps.w, deps.stderr, GradleSBOMInput{CycloneDXVersion: in.SBOMToolVersion, WorkingDir: in.Dir, TempRoot: in.TempRoot}); err != nil {
 			outcome = outcomeFailure
 			generationErr = fmt.Errorf("gradle-android Build SBOM generation failed: %w", err)
 		}

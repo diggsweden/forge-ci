@@ -11,6 +11,7 @@ import (
 
 	"github.com/diggsweden/forge-ci/internal/adapters/gradle"
 	appbuild "github.com/diggsweden/forge-ci/internal/app/build"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 )
 
@@ -57,7 +58,7 @@ EXAMPLE:
 				return err
 			}
 
-			osTempDir, err := osTempRoot()
+			tempRoot, err := cienv.TempRoot("")
 			if err != nil {
 				return err
 			}
@@ -71,7 +72,7 @@ EXAMPLE:
 						Tasks:           cmd.String(flagTasks),
 						SBOMToolVersion: cmd.String(flagSBOMToolVersion),
 						JavaVersion:     cmd.String("java-version"),
-						OSTempDir:       osTempDir,
+						TempRoot:        tempRoot,
 					})
 				})
 			})

@@ -27,13 +27,18 @@ func signPublishContextCmd() *cli.Command {
 			&cli.StringFlag{Name: "temp-dir", Sources: cienv.TempDir(), Usage: "scratch directory for the sign-and-publish state dir"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
+			temp, err := cienv.TempRoot(cmd.String("temp-dir"))
+			if err != nil {
+				return err
+			}
+
 			return apprelease.SignPublishContext(os.Stderr, apprelease.SignPublishContextInput{
 				ReleasePolicy: cmd.String("release-policy"),
 				ReleaseSHA:    cmd.String(flagReleaseSHA),
 				ReleaseTag:    cmd.String(flagTag),
 				ArtifactPath:  cmd.String("artifact-path"),
 				EnvFile:       cmd.String("env-file"),
-				RunnerTemp:    cmd.String("temp-dir"),
+				RunnerTemp:    temp,
 			})
 		},
 	}

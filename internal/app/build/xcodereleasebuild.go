@@ -95,9 +95,9 @@ type XcodeReleaseBuildInput struct {
 	PPBase64          string
 	// ProvisioningProfilesDir is where a signed build installs its profile.
 	ProvisioningProfilesDir string
-	// OSTempDir is the canonical OS temp directory, resolved by the command:
+	// TempRoot is the scratch root the command resolves (cienv.TempRoot):
 	// signing staging, the xcconfig and the export options go below it.
-	OSTempDir string
+	TempRoot string
 
 	// xcconfig secret + IPA export options.
 	XCConfigBase64      string
@@ -157,7 +157,7 @@ func XcodeReleaseBuild(ctx context.Context, sink ci.OutputSink, sec XcodeSecurit
 	signing := XcodeSetupCodeSigningInput{
 		CertBase64: in.CertBase64, CertPassphrase: in.CertPassphrase, PPBase64: in.PPBase64,
 		ProvisioningProfilesDir: in.ProvisioningProfilesDir,
-		TempDir:                 in.OSTempDir,
+		TempDir:                 in.TempRoot,
 	}
 
 	var cert, profile, exportOptions []byte
@@ -197,7 +197,7 @@ func XcodeReleaseBuild(ctx context.Context, sink ci.OutputSink, sec XcodeSecurit
 		return fmt.Errorf("report version: %w", err)
 	}
 
-	archive.XcconfigPath, err = writeXcodeXCConfig(xcconfig, in.OSTempDir)
+	archive.XcconfigPath, err = writeXcodeXCConfig(xcconfig, in.TempRoot)
 	if err != nil {
 		return fmt.Errorf("set up xcconfig: %w", err)
 	}
@@ -231,7 +231,7 @@ func XcodeReleaseBuild(ctx context.Context, sink ci.OutputSink, sec XcodeSecurit
 	artifacts := []string{"build/app.xcarchive"}
 
 	if in.EnableCodeSigning {
-		if err := exportXcodeIPA(ctx, buildOps, out, stderr, exportOptions, in.OSTempDir); err != nil {
+		if err := exportXcodeIPA(ctx, buildOps, out, stderr, exportOptions, in.TempRoot); err != nil {
 			return fmt.Errorf("export IPA: %w", err)
 		}
 

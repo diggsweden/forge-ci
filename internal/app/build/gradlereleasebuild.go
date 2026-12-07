@@ -30,9 +30,9 @@ type GradleReleaseBuildInput struct {
 	SBOMToolVersion string
 	// JavaVersion is reported in the build summary only.
 	JavaVersion string
-	// OSTempDir is the canonical OS temp directory, resolved by the command,
+	// TempRoot is the scratch root the command resolves (cienv.TempRoot),
 	// for the Build SBOM's init script.
-	OSTempDir string
+	TempRoot string
 }
 
 // gradleDeps is the collaborator set the gradle build steps share: the summary
@@ -157,5 +157,5 @@ func gradleBuildSBOM(ctx context.Context, deps gradleDeps, in GradleReleaseBuild
 		return fmt.Errorf("SBOM tool version is required (set --sbom-tool-version or $CYCLONEDX_GRADLE_VERSION): %w", errs.ErrUsage)
 	}
 
-	return GradleSBOM(ctx, deps.ops, deps.w, deps.stderr, GradleSBOMInput{CycloneDXVersion: in.SBOMToolVersion, WorkingDir: in.Dir, OSTempDir: in.OSTempDir})
+	return GradleSBOM(ctx, deps.ops, deps.w, deps.stderr, GradleSBOMInput{CycloneDXVersion: in.SBOMToolVersion, WorkingDir: in.Dir, TempRoot: in.TempRoot})
 }

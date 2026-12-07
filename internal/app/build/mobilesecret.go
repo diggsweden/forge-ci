@@ -17,11 +17,11 @@ import (
 // Signing blobs are small credentials, not unbounded artifact archives.
 const maxMobileSecretBytes = 16 << 20
 
-// requireOSTempDir refuses an empty scratch root: the command resolves the
-// canonical OS temp directory, and the app never reads TMPDIR itself.
-func requireOSTempDir(dir string) (string, error) {
+// requireTempRoot refuses an empty scratch root: the command resolves the
+// job scratch root (cienv.TempRoot), and the app never reads the env itself.
+func requireTempRoot(dir string) (string, error) {
 	if dir == "" {
-		return "", fmt.Errorf("the OS temporary directory is required: %w", errs.ErrUsage)
+		return "", fmt.Errorf("the scratch root is required: %w", errs.ErrUsage)
 	}
 
 	return dir, nil

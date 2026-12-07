@@ -28,7 +28,6 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/imageledger"
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
 	domainrelease "github.com/diggsweden/forge-ci/internal/domain/release"
-	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
 const (
@@ -584,7 +583,10 @@ func (c releaseImagesCommon) login(authFile string) error {
 }
 
 func withReleaseImagesDockerConfig(fn func(authFile string) error) error {
-	root := runcontext.TempRoot(os.Getenv)
+	root, err := cienv.TempRoot("")
+	if err != nil {
+		return err
+	}
 
 	dir, err := os.MkdirTemp(root, "forge-ci-release-images-docker-config-*")
 	if err != nil {

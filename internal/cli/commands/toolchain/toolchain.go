@@ -341,13 +341,18 @@ the "toolchain setup-mise-env" scope (flag > plan > env > default).`,
 				return err
 			}
 
+			temp, err := cienv.TempRoot(cmd.String(flagTempDir))
+			if err != nil {
+				return err
+			}
+
 			return apptoolchain.SetupMiseEnv(apptoolchain.SetupMiseEnvInput{
 				Home:       home,
 				BinHome:    filepath.Join(home, ".local", "bin"),
 				Cache:      cmd.Bool("cache"),
 				PathFile:   cmd.String(flagPathFile),
 				EnvFile:    cmd.String(flagEnvFile),
-				RunnerTemp: cmd.String(flagTempDir),
+				RunnerTemp: temp,
 			})
 		},
 	}

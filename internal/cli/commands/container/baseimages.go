@@ -26,7 +26,6 @@ import (
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/pathsafe"
-	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
 // flagLocalRegistry selects the plain-OCI surface over the forge package API.
@@ -282,7 +281,10 @@ func (c baseImagesCommon) login(authFile string) error {
 }
 
 func withBaseImagesDockerConfig(fn func(authFile string) error) error {
-	root := runcontext.TempRoot(os.Getenv)
+	root, err := cienv.TempRoot("")
+	if err != nil {
+		return err
+	}
 
 	dir, err := os.MkdirTemp(root, "forge-ci-base-images-docker-config-*")
 	if err != nil {

@@ -22,7 +22,7 @@ const signPublishEnvPrefix = "EXISTING=preserve me\nRELEASE_TAG=previous-value\n
 func newSignPublishContextInput(t *testing.T) (apprelease.SignPublishContextInput, string) {
 	t.Helper()
 
-	// Even a dropped RunnerTemp argument must only create state in test-owned storage.
+	// Even a stray OS temp fallback must only create state in test-owned storage.
 	fallback := t.TempDir()
 	t.Setenv("TMPDIR", fallback)
 	t.Chdir(t.TempDir())
@@ -62,23 +62,15 @@ func requireSignPublishStateDir(t *testing.T, parent string) string {
 
 func TestSignPublishContext_AppendsCompleteEnvironment(t *testing.T) {
 	for _, testCase := range []struct {
-		name        string
-		releaseSHA  string
-		runnerValue string
+		name       string
+		releaseSHA string
 	}{
-		{name: "explicit_runner_temp", releaseSHA: "abcdef1234567890abcdef1234567890abcdef12", runnerValue: "explicit"},
-		{name: "owned_tmpdir_fallback", releaseSHA: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},
-		{name: "blank_runner_temp_fallback", releaseSHA: "abcdef1234567890abcdef1234567890abcdef12", runnerValue: " \t"},
+		{name: "sha1", releaseSHA: "abcdef1234567890abcdef1234567890abcdef12"},
+		{name: "sha256", releaseSHA: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			in, fallback := newSignPublishContextInput(t)
-			dist, runner := in.ArtifactPath, in.RunnerTemp
-			parent, untouched := runner, fallback
-
-			if testCase.runnerValue != "explicit" {
-				in.RunnerTemp = testCase.runnerValue
-				parent, untouched = fallback, runner
-			}
+			in, untouched := newSignPublishContextInput(t)
+			dist, parent := in.ArtifactPath, in.RunnerTemp
 
 			in.ReleaseSHA = " \t" + testCase.releaseSHA + "\n"
 			in.ReleaseTag = "\n v1.2.3 \t"
@@ -131,11 +123,12 @@ func TestSignPublishContext_RefusesInvalidInputsWithoutSideEffects(t *testing.T)
 		{name: "missing_artifact_path", change: func(in *apprelease.SignPublishContextInput) { in.ArtifactPath = " \t" }, errContains: "artifact-path is required"},
 		{name: "slash_only_artifact_path", change: func(in *apprelease.SignPublishContextInput) { in.ArtifactPath = " /// \n" }, errContains: "artifact-path is required"},
 		{name: "missing_env_file", change: func(in *apprelease.SignPublishContextInput) { in.EnvFile = " \t" }, errContains: "env-file is required"},
+		{name: "missing_temp_dir", change: func(in *apprelease.SignPublishContextInput) { in.RunnerTemp = " \t" }, errContains: "temp-dir is required"},
 	}
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			in, fallback := newSignPublishContextInput(t)
-			envFile := in.EnvFile
+			envFile, runner := in.EnvFile, in.RunnerTemp
 			testCase.change(&in)
 
 			var out bytes.Buffer
@@ -149,7 +142,7 @@ func TestSignPublishContext_RefusesInvalidInputsWithoutSideEffects(t *testing.T)
 			require.NoError(t, err)
 			require.Equal(t, signPublishEnvPrefix, string(body))
 
-			for _, parent := range []string{in.RunnerTemp, fallback} {
+			for _, parent := range []string{runner, fallback} {
 				entries, readErr := os.ReadDir(parent)
 				require.NoError(t, readErr)
 				require.Empty(t, entries, "input refusal must precede state creation")

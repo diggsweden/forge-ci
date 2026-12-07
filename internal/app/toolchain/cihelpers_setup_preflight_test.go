@@ -216,38 +216,17 @@ func assertChangelogFile(t *testing.T, path, want string, mode os.FileMode) {
 	}
 }
 
-func TestSetupMiseEnv_UsesCanonicalOSTempFallback(t *testing.T) {
-	for _, scenario := range []string{"direct", "alias"} {
-		t.Run(scenario, func(t *testing.T) {
-			root := changelogFixtureRoot(t)
+// The command resolves the scratch root (cienv.TempRoot); the app never
+// falls back to the OS temp dir itself.
+func TestSetupMiseEnv_RefusesAnEmptyTempDir(t *testing.T) {
+	root := changelogFixtureRoot(t)
 
-			temp := filepath.Join(root, "os-temp")
-			if scenario == "alias" {
-				alias := filepath.Join(root, "temp-alias")
-				changelogSymlink(t, temp, alias)
-
-				for _, key := range []string{"TMPDIR", "TEMP", "TMP"} {
-					t.Setenv(key, alias)
-				}
-			}
-
-			in := SetupMiseEnvInput{Cache: false, Home: filepath.Join(root, "home"), BinHome: filepath.Join(root, "bin"), PathFile: filepath.Join(root, runnerPathName), EnvFile: filepath.Join(root, "ENV")}
-			if err := SetupMiseEnv(in); err != nil {
-				t.Fatalf("OS temp fallback setup failed: %v", err)
-			}
-
-			config := filepath.Join(temp, "setup-toolchain-mise-config")
-			base := filepath.Join(temp, "setup-toolchain-mise-data")
-			assertChangelogFile(t, in.EnvFile, "MISE_CONFIG_DIR="+config+"\nMISE_DATA_DIR="+filepath.Join(base, dataSubdir)+
-				"\nMISE_CACHE_DIR="+filepath.Join(base, cacheSubdir)+"\nMISE_STATE_DIR="+filepath.Join(base, stateSubdir)+"\n", runnerCreationMode(t))
-
-			for _, dir := range []string{config, filepath.Join(base, dataSubdir), filepath.Join(base, cacheSubdir), filepath.Join(base, stateSubdir)} {
-				if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-					t.Errorf("OS temp fallback directory %s: %v", dir, err)
-				}
-			}
-		})
+	in := SetupMiseEnvInput{Cache: false, Home: filepath.Join(root, "home"), BinHome: filepath.Join(root, "bin"), PathFile: filepath.Join(root, runnerPathName), EnvFile: filepath.Join(root, "ENV")}
+	if err := SetupMiseEnv(in); !errors.Is(err, errs.ErrUsage) {
+		t.Fatalf("SetupMiseEnv without a temp dir = %v, want a usage error", err)
 	}
+
+	assertChangelogAbsent(t, in.EnvFile)
 }
 
 func assertChangelogAbsent(t *testing.T, path string) {

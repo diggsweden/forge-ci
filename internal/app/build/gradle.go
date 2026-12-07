@@ -46,9 +46,9 @@ type GradleSBOMInput struct {
 	// WorkingDir is the project root containing ./gradlew. Used to
 	// pre-flight-check for the wrapper. Empty → current directory.
 	WorkingDir string
-	// OSTempDir is the canonical OS temp directory, resolved by the command,
+	// TempRoot is the scratch root the command resolves (cienv.TempRoot),
 	// that holds the init script.
-	OSTempDir string
+	TempRoot string
 }
 
 // resolveGradleVersion reads the JVM Gradle convention `version=` from
@@ -237,7 +237,7 @@ func GradleSBOM(ctx context.Context, ops GradleOps, out, stderr io.Writer, in Gr
 		return fmt.Errorf("gradlew not executable in %s: %w", wd, errs.ErrValidation)
 	}
 
-	tempDir, err := gradleSBOMTempDir(in.OSTempDir)
+	tempDir, err := gradleSBOMTempDir(in.TempRoot)
 	if err != nil {
 		return fmt.Errorf("resolve Gradle SBOM scratch: %w", err)
 	}
@@ -269,11 +269,11 @@ func GradleSBOM(ctx context.Context, ops GradleOps, out, stderr io.Writer, in Gr
 	return ops.RunInDirInherit(ctx, wd, out, stderr, "--init-script", initPath, "cyclonedxBom")
 }
 
-// SBOM scratch follows the OS temp selection, independently of signing TempDir.
+// SBOM scratch follows the command's scratch root, independently of signing TempDir.
 // The command canonicalizes trusted OS aliases for both early preflight and
 // actual creation.
-func gradleSBOMTempDir(osTempDir string) (string, error) {
-	dir, err := requireOSTempDir(osTempDir)
+func gradleSBOMTempDir(tempRoot string) (string, error) {
+	dir, err := requireTempRoot(tempRoot)
 	if err != nil {
 		return "", err
 	}

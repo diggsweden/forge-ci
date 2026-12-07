@@ -94,7 +94,7 @@ EXAMPLE:
 				}
 			}
 
-			osTempDir, err := osTempRoot()
+			tempRoot, err := cienv.TempRoot("")
 			if err != nil {
 				return err
 			}
@@ -116,7 +116,7 @@ EXAMPLE:
 					CertPassphrase:          certPassphrase,
 					PPBase64:                profileBase64,
 					ProvisioningProfilesDir: profilesDir,
-					OSTempDir:               osTempDir,
+					TempRoot:                tempRoot,
 					XCConfigBase64:          xcconfigBase64,
 					ExportOptionsBase64:     exportOptionsBase64,
 				})

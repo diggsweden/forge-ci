@@ -79,7 +79,7 @@ func TestGradleSBOM_HappyPath_PassesInitScriptAndCyclonedxBomTask(t *testing.T) 
 	ops := &fakeGradle{captureInitScript: &captured}
 
 	err := appbuild.GradleSBOM(context.Background(), ops, io.Discard, io.Discard, appbuild.GradleSBOMInput{
-		OSTempDir:        ownedOSTempDir(t),
+		TempRoot:         ownedTempRoot(t),
 		CycloneDXVersion: "3.2.1",
 		WorkingDir:       dir,
 	})
@@ -126,7 +126,7 @@ func TestGradleSBOM_DeletesInitScriptAfter(t *testing.T) {
 		return nil
 	}
 	if err := appbuild.GradleSBOM(context.Background(), runFn(captured), io.Discard, io.Discard, appbuild.GradleSBOMInput{
-		OSTempDir:        ownedOSTempDir(t),
+		TempRoot:         ownedTempRoot(t),
 		CycloneDXVersion: "3.0.0",
 		WorkingDir:       dir,
 	}); err != nil {
@@ -192,7 +192,7 @@ func TestGradleSBOM_Refusals(t *testing.T) {
 			ops := &fakeGradle{}
 
 			err := appbuild.GradleSBOM(context.Background(), ops, io.Discard, io.Discard, appbuild.GradleSBOMInput{
-				OSTempDir:        ownedOSTempDir(t),
+				TempRoot:         ownedTempRoot(t),
 				CycloneDXVersion: tc.version,
 				WorkingDir:       fsys.Root,
 			})

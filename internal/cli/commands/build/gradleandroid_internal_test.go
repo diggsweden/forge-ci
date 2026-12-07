@@ -227,7 +227,7 @@ func TestGradleAndroidRun_BindsSigningEnvironmentAndFlags(t *testing.T) {
 							require.Len(t, args, 3)
 							initPath = args[1]
 							require.Equal(t, []string{"--init-script", initPath, "cyclonedxBom"}, args)
-							require.Equal(t, fsys.Path("fallback"), filepath.Dir(initPath))
+							require.Equal(t, fsys.Path("scratch"), filepath.Dir(initPath))
 							body, readErr := os.ReadFile(initPath)
 							require.NoError(t, readErr)
 							require.Contains(t, string(body), "org.cyclonedx:cyclonedx-gradle-plugin:3.2.1")

@@ -243,12 +243,11 @@ func SetupMiseEnv(in SetupMiseEnvInput) error { //nolint:cyclop // plan both run
 		return err
 	}
 
-	temp, err := defaultRunnerTemp(in.RunnerTemp)
-	if err != nil {
-		return err
+	if strings.TrimSpace(in.RunnerTemp) == "" {
+		return fmt.Errorf("setup-mise-env: the job temp dir is required: %w", errs.ErrUsage)
 	}
 
-	temp, err = resolveMiseLocalPath(temp, false)
+	temp, err := resolveMiseLocalPath(in.RunnerTemp, false)
 	if err != nil {
 		return err
 	}
@@ -380,27 +379,6 @@ func preflightMiseLocalPaths(dirs, files []string) error { //nolint:cyclop,gocog
 	}
 
 	return nil
-}
-
-// defaultRunnerTemp falls back to the OS temp dir when the run context
-// carries no scratch directory.
-//
-// It does NOT consult $RUNNER_TEMP: value arrives from --temp-dir, whose
-// sources already include it (via cienv.TempDir()) alongside $CI_TEMP_DIR.
-// See defaultReleaseRunnerTemp in app/release for the same reasoning.
-func defaultRunnerTemp(value string) (string, error) {
-	if strings.TrimSpace(value) != "" {
-		return value, nil
-	}
-
-	// OS temp locations may have trusted aliases such as /var -> /private/var.
-	// Do not extend this exception to explicit caller-selected destinations.
-	temp, err := filepath.EvalSymlinks(os.TempDir())
-	if err != nil {
-		return "", fmt.Errorf("resolve OS temp directory: %w", err)
-	}
-
-	return temp, nil
 }
 
 func appendEnvFile(path string, entries ...string) error {

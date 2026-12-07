@@ -35,7 +35,7 @@ type XcodeSetupCodeSigningInput struct {
 	CertBase64     string
 	CertPassphrase string
 	PPBase64       string // provisioning profile, base64
-	// TempDir is the location for transient files: the canonical OS temp
+	// TempDir is the location for transient files: the scratch root
 	// directory, which the command resolves.
 	TempDir string
 	// ProvisioningProfilesDir is where the provisioning profile gets
@@ -113,7 +113,7 @@ func stageXcodeSigning(ctx context.Context, sec XcodeSecurityOps, in XcodeSetupC
 // opened without following links, so a linked temporary or profiles component
 // cannot redirect owner-only credential writes.
 func preflightXcodeSigningPaths(in XcodeSetupCodeSigningInput) (xcodeSigningPaths, error) {
-	tmp, err := requireOSTempDir(in.TempDir)
+	tmp, err := requireTempRoot(in.TempDir)
 	if err != nil {
 		return xcodeSigningPaths{}, err
 	}

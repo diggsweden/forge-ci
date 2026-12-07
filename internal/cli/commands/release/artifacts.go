@@ -470,8 +470,8 @@ EXAMPLE (as a workflow step):
 			&cli.StringFlag{Name: "run-id", Sources: cienv.RunID(), Usage: "CI run ID artifacts are downloaded from"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
-				dl, err := d.RequireRunArtifactDownloader()
+			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
+				dl, err := dep.RequireRunArtifactDownloader()
 				if err != nil {
 					return err
 				}
@@ -482,7 +482,12 @@ EXAMPLE (as a workflow step):
 					Repository:               cienv.RepositoryOf(cmd),
 				}
 				if cmd.Bool("isolated") {
-					_, err := apprelease.AcquireArtifacts(ctx, dl, d.OutputSink, os.Stderr, in)
+					tempRoot, err := cienv.TempRoot("")
+					if err != nil {
+						return err
+					}
+
+					_, err = apprelease.AcquireArtifacts(ctx, dl, dep.OutputSink, os.Stderr, tempRoot, in)
 
 					return err
 				}

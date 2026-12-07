@@ -73,7 +73,7 @@ func writeXcodeXCConfig(body []byte, tempDir string) (string, error) {
 		return "", nil
 	}
 
-	if _, err := requireOSTempDir(tempDir); err != nil {
+	if _, err := requireTempRoot(tempDir); err != nil {
 		return "", err
 	}
 

@@ -18,7 +18,6 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
 	"github.com/diggsweden/forge-ci/internal/pathsafe"
-	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
 // DownloadArtifactsInput drives DownloadArtifacts.
@@ -33,16 +32,21 @@ func DownloadArtifacts(ctx context.Context, dl provider.RunArtifactDownloader, s
 	return downloadArtifacts(ctx, dl, stderr, in, "")
 }
 
-// AcquireArtifacts gives this job a fresh producer namespace, never a directory
-// from the source checkout. The runner owns successful acquisitions until job
-// cleanup; failures remove only the private directory created by this call.
-func AcquireArtifacts(ctx context.Context, dl provider.RunArtifactDownloader, sink domainci.OutputSink, stderr io.Writer, in DownloadArtifactsInput) (string, error) {
+// AcquireArtifacts gives this job a fresh producer namespace below tempRoot,
+// the scratch root the command resolves, never a directory from the source
+// checkout. The runner owns successful acquisitions until job cleanup;
+// failures remove only the private directory created by this call.
+func AcquireArtifacts(ctx context.Context, dl provider.RunArtifactDownloader, sink domainci.OutputSink, stderr io.Writer, tempRoot string, in DownloadArtifactsInput) (string, error) {
 	_, _, err := validatedArtifactDownloads(in)
 	if err != nil {
 		return "", err
 	}
 
-	base, err := filepath.Abs(runcontext.TempRoot(os.Getenv))
+	if strings.TrimSpace(tempRoot) == "" {
+		return "", fmt.Errorf("acquisition needs the job temp root: %w", errs.ErrUsage)
+	}
+
+	base, err := filepath.Abs(tempRoot)
 	if err != nil {
 		return "", err
 	}

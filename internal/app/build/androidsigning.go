@@ -95,7 +95,7 @@ func checkBuildWritableRoot(root *os.Root) error {
 }
 
 func androidKeystoreTempDir(chosen, project string) (string, error) {
-	chosen, err := requireOSTempDir(chosen)
+	chosen, err := requireTempRoot(chosen)
 	if err != nil {
 		return "", err
 	}

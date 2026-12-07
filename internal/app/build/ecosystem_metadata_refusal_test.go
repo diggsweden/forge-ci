@@ -231,7 +231,7 @@ func TestAndroidMetadata_RefusesNoncredentialInputBeforeAnyGradleCall(t *testing
 				BuildTypes:      "release",
 				SBOMToolVersion: "2.3.4",
 				TempDir:         fsys.MkdirAll("scratch"),
-				OSTempDir:       ownedOSTempDir(t),
+				TempRoot:        ownedTempRoot(t),
 			}
 			testCase.mutate(&in)
 
