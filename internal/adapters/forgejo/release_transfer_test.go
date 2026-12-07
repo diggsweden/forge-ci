@@ -60,7 +60,7 @@ func uploadAsset(t *testing.T, srv *httptest.Server, transport http.RoundTripper
 		APIBaseOverride: srv.URL,
 	}
 
-	return p.UploadReleaseAsset(t.Context(), "v1.2.3", asset)
+	return p.UploadReleaseAsset(t.Context(), "examplescope/repo", "v1.2.3", asset)
 }
 
 // A release attachment larger than the link moves within the API client's

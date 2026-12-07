@@ -35,6 +35,7 @@ func TestForgejoBehavior_PruneBaseImages(t *testing.T) {
 			"INPUT_EXPECTED_REPOSITORY=", "INPUT_DRY_RUN=true", "INPUT_MAX_DELETE=20", "INPUT_LOCAL_REGISTRY=false",
 			"INPUT_TRANSPARENCY_LOG=none",
 			"FORGEJO_TOKEN=token-DO-NOT-PASS-AS-ARGUMENT",
+			"RUN_SERVER_URL=https://forgejo.invalid", "RUN_REPOSITORY=o/app",
 		}, overrides...)
 	}
 
@@ -46,6 +47,7 @@ func TestForgejoBehavior_PruneBaseImages(t *testing.T) {
 
 		want := []string{
 			"container", "base-images", "prune",
+			"--server-url", "https://forgejo.invalid", "--repository", "o/app",
 			"--release-images", "forge.example/o/app@sha256:" + strings.Repeat("a", 64),
 			"--cosign-public-key-path", "keys/cosign.pub", "--repository-suffix", "-base",
 			"--expected-repository", "", "--max-delete", "20", "--dry-run=true", "--local-registry=false",

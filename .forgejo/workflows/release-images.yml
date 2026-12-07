@@ -307,6 +307,8 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           run_forge_ci platform checkout \
+            --repository "${FORGEJO_REPO:?}" \
+            --server-url "${FORGEJO_SERVER:?}" \
             --ref "${CHECKOUT_REF:?}" \
             --depth 1 \
             --path source
@@ -347,6 +349,8 @@ jobs:
             --runner-input "runs-on=${RUNS_ON}" \
             --runner-input "build-runs-on-linux-amd64=${BUILD_RUNS_ON_LINUX_AMD64}" \
             --runner-input "build-runs-on-linux-arm64=${BUILD_RUNS_ON_LINUX_ARM64}" \
+            --server-url "${FORGEJO_SERVER:?}" \
+            --repository "${FORGEJO_REPO:?}" \
             --output "${GITHUB_WORKSPACE}/plan.json"
 
       - name: Upload the plan
@@ -437,6 +441,7 @@ jobs:
           run_forge_ci container release-images fetch-inputs \
             --image-plan plan/plan.json --arch "${IMAGE_ARCH:?}" \
             --image-repository "${IMAGE_REPOSITORY:?}" --release-tag "${RELEASE_TAG:?}" --release-sha "${RELEASE_SHA:?}" \
+            --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" \
             --inputs-dir registry-inputs --auth-file "${auth_file}"
       # One artifact per build, so each build job downloads only its own.
       - name: Upload registry input layouts
@@ -529,6 +534,8 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           run_forge_ci platform checkout \
+            --repository "${FORGEJO_REPO:?}" \
+            --server-url "${FORGEJO_SERVER:?}" \
             --ref "${CHECKOUT_REF:?}" \
             --depth 1 \
             --path source
@@ -607,6 +614,8 @@ jobs:
             --image-repository "${IMAGE_REPOSITORY:?}" \
             --release-tag "${RELEASE_TAG:?}" \
             --release-sha "${RELEASE_SHA:?}" \
+            --server-url "${FORGEJO_SERVER:?}" \
+            --repository "${FORGEJO_REPO:?}" \
             --created "${created}" \
             --source-dir source \
             --metadata-dir staged \
@@ -716,6 +725,8 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           run_forge_ci platform checkout \
+            --repository "${FORGEJO_REPO:?}" \
+            --server-url "${FORGEJO_SERVER:?}" \
             --ref "${CHECKOUT_REF:?}" \
             --depth 1 \
             --sparse .forge-ci \
@@ -804,6 +815,8 @@ jobs:
             --image-repository "${IMAGE_REPOSITORY:?}" \
             --release-tag "${RELEASE_TAG:?}" \
             --release-sha "${RELEASE_SHA:?}" \
+            --server-url "${FORGEJO_SERVER:?}" \
+            --repository "${FORGEJO_REPO:?}" \
             --layout-source "amd64=${workspace}/layouts-amd64" \
             --layout-source "arm64=${workspace}/layouts-arm64" \
             --prepublication-sboms \

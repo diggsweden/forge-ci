@@ -342,12 +342,11 @@ func releaseNoteBody(spec provider.ReleaseSpec) (string, error) {
 }
 
 // UploadReleaseAsset uploads a single file onto the release identified by
-// tag. The repository comes from the runner context since the
-// ReleaseAssetUploader interface carries only tag + file.
+// tag in repository, which the command names.
 // Replacement uploads before removing older same-name attachments. If removal
 // fails, both versions may remain; the error is returned without deleting the
 // successfully uploaded replacement. The API does not offer an atomic swap.
-func (p *Provider) UploadReleaseAsset(ctx context.Context, tag, file string) error {
+func (p *Provider) UploadReleaseAsset(ctx context.Context, repository, tag, file string) error {
 	if err := validateLocalReleaseAssets([]string{file}); err != nil {
 		return err
 	}
@@ -356,7 +355,7 @@ func (p *Provider) UploadReleaseAsset(ctx context.Context, tag, file string) err
 		return fmt.Errorf("UploadReleaseAsset: tag is empty: %w", errs.ErrUsage)
 	}
 
-	owner, name, err := p.repoFromEnv()
+	owner, name, err := splitRepo(repository)
 	if err != nil {
 		return err
 	}

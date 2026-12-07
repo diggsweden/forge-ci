@@ -136,7 +136,7 @@ func TestReleaseRollback_ReportsRetainedRecoveryObjects(t *testing.T) {
 					return contractResponse(req, 400, `{}`), nil
 				}
 			})}
-			err := provider.UploadReleaseAsset(t.Context(), "v1", file)
+			err := provider.UploadReleaseAsset(t.Context(), "o/r", "v1", file)
 			require.ErrorIs(t, err, errs.ErrDependencyUnavailable)
 			require.Equal(t, 2, renames)
 

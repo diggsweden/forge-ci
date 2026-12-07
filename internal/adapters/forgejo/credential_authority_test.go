@@ -91,7 +91,7 @@ func TestCredentialAuthority_EveryRoleSendsOnlyATokenIssuedForItsServer(t *testi
 			return err
 		},
 		"upload release asset": func(ctx context.Context, p *forgejo.Provider, _ string) error {
-			return p.UploadReleaseAsset(ctx, "v1", file)
+			return p.UploadReleaseAsset(ctx, "owner/repo", "v1", file)
 		},
 		"publish release": func(ctx context.Context, p *forgejo.Provider, _ string) error {
 			return p.PublishRelease(ctx, "owner/repo", provider.ReleaseSpec{Tag: "v1"})

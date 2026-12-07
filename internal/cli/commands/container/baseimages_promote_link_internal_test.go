@@ -23,7 +23,7 @@ import (
 // records what it is asked to link.
 type basePackageLinker struct{ linked []string }
 
-func (f *basePackageLinker) LinkForgePackage(_ context.Context, packageType, name string) error {
+func (f *basePackageLinker) LinkForgePackage(_ context.Context, _, packageType, name string) error {
 	f.linked = append(f.linked, packageType+" "+name)
 
 	return nil

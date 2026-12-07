@@ -70,6 +70,10 @@ runs:
         INPUT_LOCAL_REGISTRY: ${{ inputs['local-registry'] }}
         INPUT_TRANSPARENCY_LOG: ${{ inputs['transparency-log'] }}
         FORGEJO_TOKEN: ${{ inputs.token }}
+        # The run's own repository and server, from the runner's context: a
+        # REPOSITORY or CI_* name in the job's env must not move the target.
+        RUN_REPOSITORY: ${{ github.repository }}
+        RUN_SERVER_URL: ${{ github.server_url }}
       run: |
         set -euo pipefail
         # shellcheck source=.engine/bin/lib-forge-ci.sh
@@ -84,7 +88,7 @@ runs:
             ;;
         esac
         FORGE_CI_COSIGN_TRANSPARENCY="${INPUT_TRANSPARENCY_LOG}" \
-          run_forge_ci container base-images prune \
+          run_forge_ci container base-images prune --server-url "${RUN_SERVER_URL:?}" --repository "${RUN_REPOSITORY:?}" \
           --release-images "${INPUT_RELEASE_IMAGES:?release-images is required}" \
           --cosign-public-key-path "${INPUT_COSIGN_PUBLIC_KEY_PATH:?cosign-public-key-path is required}" \
           --repository-suffix "${INPUT_REPOSITORY_SUFFIX}" \

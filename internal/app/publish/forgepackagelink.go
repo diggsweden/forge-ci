@@ -23,14 +23,14 @@ import (
 // package and the reason, and the publication stays a success: the package
 // is complete and installable without the link, and the next publication of
 // the package links it.
-func LinkPackages(ctx context.Context, forge any, stderr io.Writer, packageType string, names ...string) {
-	linkPackages(ctx, forge, stderr, packageType, false, names)
+func LinkPackages(ctx context.Context, forge any, stderr io.Writer, repository, packageType string, names ...string) {
+	linkPackages(ctx, forge, stderr, repository, packageType, false, names)
 }
 
 // linkPackages is LinkPackages and reports whether the forge listed any of
 // the names. With mayBeUnpublished, a name the forge does not list is no
 // warning: the publisher, not the engine, decided whether to publish it.
-func linkPackages(ctx context.Context, forge any, stderr io.Writer, packageType string, mayBeUnpublished bool, names []string) bool {
+func linkPackages(ctx context.Context, forge any, stderr io.Writer, repository, packageType string, mayBeUnpublished bool, names []string) bool {
 	linker, ok := forge.(provider.ForgePackageLinker)
 	if !ok {
 		return false
@@ -39,7 +39,7 @@ func linkPackages(ctx context.Context, forge any, stderr io.Writer, packageType 
 	listed := false
 
 	for _, name := range names {
-		err := linker.LinkForgePackage(ctx, packageType, name)
+		err := linker.LinkForgePackage(ctx, repository, packageType, name)
 		notListed := errors.Is(err, provider.ErrForgePackageNotListed)
 		listed = listed || !notListed
 
@@ -81,7 +81,7 @@ func ForgeMavenDeploy(ctx context.Context, model, deploy MavenOps, resolver prov
 
 	// A deploy that succeeded published at least one project, so a forge
 	// that lists none of them names them differently and links nothing.
-	if links && !linkPackages(ctx, resolver, stderr, "maven", true, projects) {
+	if links && !linkPackages(ctx, resolver, stderr, in.Repository, "maven", true, projects) {
 		_, _ = fmt.Fprintf(stderr, "Warning: the Maven packages are published but not linked to the repository: the forge lists none of %s\n", strings.Join(projects, ", "))
 	}
 
@@ -130,7 +130,7 @@ func forgeMavenModel(ctx context.Context, ops MavenOps, stderr io.Writer, in For
 
 // LinkMavenPublications links the Maven packages of an uploaded publication
 // directory to the run's repository; see LinkPackages for a refused link.
-func LinkMavenPublications(ctx context.Context, forge any, stderr io.Writer, directory, version string, snapshot bool) {
+func LinkMavenPublications(ctx context.Context, forge any, stderr io.Writer, repository, directory, version string, snapshot bool) {
 	if _, ok := forge.(provider.ForgePackageLinker); !ok {
 		return
 	}
@@ -147,5 +147,5 @@ func LinkMavenPublications(ctx context.Context, forge any, stderr io.Writer, dir
 		names = append(names, publication.GroupID+":"+publication.ArtifactID)
 	}
 
-	LinkPackages(ctx, forge, stderr, "maven", names...)
+	LinkPackages(ctx, forge, stderr, repository, "maven", names...)
 }

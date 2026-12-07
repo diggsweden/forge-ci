@@ -18,6 +18,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/adapters/npm"
 	apppublish "github.com/diggsweden/forge-ci/internal/app/publish"
 	apprelease "github.com/diggsweden/forge-ci/internal/app/release"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
@@ -163,6 +164,7 @@ func deployForgeNPM(ctx context.Context, cmd *cli.Command, dependencies *deps.De
 	return apppublish.ForgePackagesNPMPublish(ctx, ops, resolver, os.Stderr, os.Stderr, apppublish.ForgePackagesNPMPublishInput{
 		WorkingDir: cmd.String("working-dir"),
 		Tag:        cmd.String("npm-tag"),
+		Repository: cienv.RepositoryOf(cmd),
 	})
 }
 
@@ -177,8 +179,9 @@ func deployForgeMaven(ctx context.Context, cmd *cli.Command, dependencies *deps.
 	}
 
 	return apppublish.ForgeMavenDeploy(ctx, mavenModelAdapter(), maven.New(), resolver, os.Stderr, os.Stderr, apppublish.ForgePackagesDeployInput{
-		CLIOpts: strings.Fields(cmd.String("maven-cli-opts")),
-		Profile: cmd.String("profile"),
+		CLIOpts:    strings.Fields(cmd.String("maven-cli-opts")),
+		Profile:    cmd.String("profile"),
+		Repository: cienv.RepositoryOf(cmd),
 	}, cmd.Bool("snapshot"))
 }
 
@@ -199,7 +202,7 @@ func deployMavenBuild(ctx context.Context, cmd *cli.Command, dependencies *deps.
 		return err
 	}
 
-	return uploadForgeMaven(ctx, resolver, directory, version, cmd.Bool(flagSnapshot))
+	return uploadForgeMaven(ctx, resolver, cienv.RepositoryOf(cmd), directory, version, cmd.Bool(flagSnapshot))
 }
 
 func deployExportedMaven(ctx context.Context, cmd *cli.Command, dependencies *deps.Deps) (result error) {
@@ -232,13 +235,13 @@ func deployExportedMaven(ctx context.Context, cmd *cli.Command, dependencies *de
 		}
 	}
 
-	return uploadForgeMaven(ctx, resolver, directory, strings.TrimPrefix(cmd.String(flagVersion), "v"), cmd.Bool(flagSnapshot))
+	return uploadForgeMaven(ctx, resolver, cienv.RepositoryOf(cmd), directory, strings.TrimPrefix(cmd.String(flagVersion), "v"), cmd.Bool(flagSnapshot))
 }
 
 // uploadForgeMaven uploads the publications of a directory to the forge's
 // Maven registry and, once they are there, links their packages to the
 // repository on a forge that keeps packages under the owner.
-func uploadForgeMaven(ctx context.Context, resolver provider.ForgeMavenRegistryResolver, directory, version string, snapshot bool) error {
+func uploadForgeMaven(ctx context.Context, resolver provider.ForgeMavenRegistryResolver, repository, directory, version string, snapshot bool) error {
 	if snapshot {
 		registry, err := resolver.ResolveForgeMavenRegistry()
 		if err != nil {
@@ -255,7 +258,7 @@ func uploadForgeMaven(ctx context.Context, resolver provider.ForgeMavenRegistryR
 		return err
 	}
 
-	apppublish.LinkMavenPublications(ctx, resolver, os.Stderr, directory, version, snapshot)
+	apppublish.LinkMavenPublications(ctx, resolver, os.Stderr, repository, directory, version, snapshot)
 
 	return nil
 }

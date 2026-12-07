@@ -52,6 +52,7 @@ func TestUploadAttachments_UploadsEveryMatchAndNothingElse(t *testing.T) {
 
 	fp := fakeprovider.New(t)
 	if err := apprelease.UploadAttachments(context.Background(), fp, &bytes.Buffer{}, output.Annotator{}, apprelease.UploadAttachmentsInput{
+		Repository: "owner/repo",
 		Tag:        "v1.0.0",
 		Pattern:    "*.tgz",
 		WorkingDir: dir,
@@ -82,6 +83,7 @@ func TestUploadAttachments_NoMatchesNoOps(t *testing.T) {
 
 	fp := fakeprovider.New(t)
 	if err := apprelease.UploadAttachments(context.Background(), fp, &bytes.Buffer{}, output.Annotator{}, apprelease.UploadAttachmentsInput{
+		Repository: "owner/repo",
 		Tag:        "v1.0.0",
 		Pattern:    "*.tgz",
 		WorkingDir: dir,
@@ -97,7 +99,8 @@ func TestUploadAttachments_NoMatchesNoOps(t *testing.T) {
 func TestUploadAttachments_EmptyPatternNoOps(t *testing.T) {
 	fp := fakeprovider.New(t)
 	if err := apprelease.UploadAttachments(context.Background(), fp, &bytes.Buffer{}, output.Annotator{}, apprelease.UploadAttachmentsInput{
-		Tag: "v1.0.0",
+		Repository: "owner/repo",
+		Tag:        "v1.0.0",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -111,8 +114,9 @@ func TestUploadAttachments_RejectsPathTraversal(t *testing.T) {
 	fp := fakeprovider.New(t)
 
 	err := apprelease.UploadAttachments(context.Background(), fp, &bytes.Buffer{}, output.Annotator{}, apprelease.UploadAttachmentsInput{
-		Tag:     "v1.0.0",
-		Pattern: "../etc/passwd",
+		Repository: "owner/repo",
+		Tag:        "v1.0.0",
+		Pattern:    "../etc/passwd",
 	})
 	if !errors.Is(err, errs.ErrValidation) || !strings.Contains(err.Error(), `contains ".."`) {
 		t.Fatalf("err = %v, want ErrValidation naming the traversal", err)
@@ -127,8 +131,9 @@ func TestUploadAttachments_RejectsAbsolutePath(t *testing.T) {
 	fp := fakeprovider.New(t)
 
 	err := apprelease.UploadAttachments(context.Background(), fp, &bytes.Buffer{}, output.Annotator{}, apprelease.UploadAttachmentsInput{
-		Tag:     "v1.0.0",
-		Pattern: "/etc/passwd",
+		Repository: "owner/repo",
+		Tag:        "v1.0.0",
+		Pattern:    "/etc/passwd",
 	})
 	if !errors.Is(err, errs.ErrValidation) || !strings.Contains(err.Error(), "must be relative") {
 		t.Fatalf("err = %v, want ErrValidation naming the containment rule", err)
@@ -158,6 +163,7 @@ func TestUploadAttachments_RefusesInternalPipelineFiles(t *testing.T) {
 			want := testCase.wantText + ": " + filepath.Join("dist", testCase.file) + ": it is the pipeline's own"
 
 			err := apprelease.UploadAttachments(context.Background(), fp, &bytes.Buffer{}, output.Annotator{}, apprelease.UploadAttachmentsInput{
+				Repository: "owner/repo",
 				Tag:        "v1.0.0",
 				Pattern:    "dist/*",
 				WorkingDir: dir,
@@ -175,7 +181,8 @@ func TestUploadAttachments_RefusesInternalPipelineFiles(t *testing.T) {
 
 func TestUploadAttachments_RejectsMissingTag(t *testing.T) {
 	err := apprelease.UploadAttachments(context.Background(), fakeprovider.New(t), io.Discard, output.Annotator{}, apprelease.UploadAttachmentsInput{
-		Pattern: "*.tgz",
+		Repository: "owner/repo",
+		Pattern:    "*.tgz",
 	})
 	if !errors.Is(err, errs.ErrUsage) || !strings.Contains(err.Error(), "tag is required") {
 		t.Fatalf("err = %v, want ErrUsage naming the missing tag", err)
@@ -191,7 +198,7 @@ type partialUploader struct {
 	attempted     []string
 }
 
-func (p *partialUploader) UploadReleaseAsset(_ context.Context, _ string, file string) error {
+func (p *partialUploader) UploadReleaseAsset(_ context.Context, _, _ string, file string) error {
 	p.attempted = append(p.attempted, filepath.Base(file))
 	if p.failBasenames[filepath.Base(file)] {
 		if p.refused {
@@ -226,7 +233,7 @@ func TestUploadAttachments_AnyFailedUploadFailsAfterAttemptingTheRest(t *testing
 			var stderr bytes.Buffer
 
 			err := apprelease.UploadAttachments(context.Background(), uploader, &bytes.Buffer{},
-				output.NewAnnotator(&stderr, output.FormatGitHub), apprelease.UploadAttachmentsInput{Tag: "v1.0.0", Pattern: "*.tgz,*.sig", WorkingDir: dir})
+				output.NewAnnotator(&stderr, output.FormatGitHub), apprelease.UploadAttachmentsInput{Repository: "owner/repo", Tag: "v1.0.0", Pattern: "*.tgz,*.sig", WorkingDir: dir})
 			if !errors.Is(err, errs.ErrDependencyUnavailable) {
 				t.Fatalf("err = %v, want ErrDependencyUnavailable", err)
 			}
@@ -257,7 +264,7 @@ func TestUploadAttachments_ARefusedUploadIsNotUnavailable(t *testing.T) {
 	writeFile(t, dir, "a.tgz")
 
 	err := apprelease.UploadAttachments(context.Background(), &partialUploader{failBasenames: map[string]bool{"a.tgz": true}, refused: true}, &bytes.Buffer{},
-		output.NewAnnotator(&bytes.Buffer{}, output.FormatGitHub), apprelease.UploadAttachmentsInput{Tag: "v1.0.0", Pattern: "*.tgz", WorkingDir: dir})
+		output.NewAnnotator(&bytes.Buffer{}, output.FormatGitHub), apprelease.UploadAttachmentsInput{Repository: "owner/repo", Tag: "v1.0.0", Pattern: "*.tgz", WorkingDir: dir})
 	if !errors.Is(err, errs.ErrValidation) || errors.Is(err, errs.ErrDependencyUnavailable) {
 		t.Fatalf("err = %v, want a failure that is not unavailable", err)
 	}
@@ -276,6 +283,7 @@ func TestUploadAttachments_SkipsDirectories(t *testing.T) {
 
 	fp := fakeprovider.New(t)
 	if err := apprelease.UploadAttachments(context.Background(), fp, &bytes.Buffer{}, output.Annotator{}, apprelease.UploadAttachmentsInput{
+		Repository: "owner/repo",
 		Tag:        "v1.0.0",
 		Pattern:    "*",
 		WorkingDir: dir,
@@ -357,6 +365,7 @@ func TestUploadAttachments_SelectedFilesCannotLeaveTheWorkingDirectory(t *testin
 			var out bytes.Buffer
 
 			err := apprelease.UploadAttachments(context.Background(), fp, &out, output.Annotator{}, apprelease.UploadAttachmentsInput{
+				Repository: "owner/repo",
 				Tag:        "v1.0.0",
 				Pattern:    tc.pattern,
 				WorkingDir: work,
@@ -390,6 +399,7 @@ func TestUploadAttachments_LinksDoNotHideRealMatches(t *testing.T) {
 
 	fp := fakeprovider.New(t)
 	if err := apprelease.UploadAttachments(context.Background(), fp, io.Discard, output.Annotator{}, apprelease.UploadAttachmentsInput{
+		Repository: "owner/repo",
 		Tag:        "v1.0.0",
 		Pattern:    "*.tgz",
 		WorkingDir: work,
@@ -414,6 +424,7 @@ func TestUploadAttachments_RejectsAnUnopenableWorkingDirectory(t *testing.T) {
 	fp := fakeprovider.New(t)
 
 	err := apprelease.UploadAttachments(context.Background(), fp, io.Discard, output.Annotator{}, apprelease.UploadAttachmentsInput{
+		Repository: "owner/repo",
 		Tag:        "v1.0.0",
 		Pattern:    "*.tgz",
 		WorkingDir: filepath.Join(t.TempDir(), "absent"),

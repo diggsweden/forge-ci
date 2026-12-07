@@ -77,14 +77,15 @@ type ForgeNPMRegistryResolver interface {
 // GitHub and GitLab bind a package to its repository when it is published
 // and do not implement the role.
 //
-// name is the package's name in its own ecosystem: the npm package name, or
-// groupId:artifactId for Maven. Linking a package that is already linked to
-// the run's repository is no error.
+// repo is the repository the command acts for, which the command names; the
+// adapter does not read it from the environment. name is the package's name
+// in its own ecosystem: the npm package name, or groupId:artifactId for
+// Maven. Linking a package that is already linked to repo is no error.
 //
 // A package the owner does not list is an error that wraps
 // ErrForgePackageNotListed: nothing was published under that name.
 type ForgePackageLinker interface {
-	LinkForgePackage(ctx context.Context, packageType, name string) error
+	LinkForgePackage(ctx context.Context, repo, packageType, name string) error
 }
 
 // ErrForgePackageNotListed says the owner lists no package of the name a

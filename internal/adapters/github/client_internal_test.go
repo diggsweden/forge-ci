@@ -121,7 +121,7 @@ func TestUploadReleaseAsset_UsesConfiguredEndpoints(t *testing.T) {
 				})},
 			}
 
-			require.NoError(t, provider.UploadReleaseAsset(t.Context(), "v1", file), "requests: %v", requests)
+			require.NoError(t, provider.UploadReleaseAsset(t.Context(), "owner/repo", "v1", file), "requests: %v", requests)
 			require.True(t, uploaded, "no asset reached the upload endpoint")
 		})
 	}

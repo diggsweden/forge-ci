@@ -1125,7 +1125,7 @@ func TestUploadReleaseAsset_NewAssetUploadsDirectly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := githubProvider.UploadReleaseAsset(context.Background(), "v1.0.0", asset); err != nil {
+	if err := githubProvider.UploadReleaseAsset(context.Background(), "owner/repo", "v1.0.0", asset); err != nil {
 		t.Fatalf("UploadReleaseAsset: %v", err)
 	}
 
@@ -1152,7 +1152,7 @@ func TestUploadReleaseAsset_RejectsUploadWithoutDigest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := providerForFake(srv).UploadReleaseAsset(context.Background(), "v1.0.0", asset)
+	err := providerForFake(srv).UploadReleaseAsset(context.Background(), "owner/repo", "v1.0.0", asset)
 	if !errors.Is(err, errs.ErrValidation) {
 		t.Fatalf("err = %v, want digest validation failure", err)
 	}
@@ -1181,7 +1181,7 @@ func TestUploadReleaseAsset_ClobbersExistingAsset(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := githubProvider.UploadReleaseAsset(context.Background(), "v1.0.0", asset); err != nil {
+	if err := githubProvider.UploadReleaseAsset(context.Background(), "owner/repo", "v1.0.0", asset); err != nil {
 		t.Fatalf("UploadReleaseAsset: %v", err)
 	}
 
@@ -1229,7 +1229,7 @@ func TestUploadReleaseAsset_FailedReplacementKeepsExistingAsset(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := providerForFake(srv).UploadReleaseAsset(context.Background(), "v1.0.0", asset)
+	err := providerForFake(srv).UploadReleaseAsset(context.Background(), "owner/repo", "v1.0.0", asset)
 	if err == nil {
 		t.Fatal("expected replacement upload failure")
 	}
@@ -1257,7 +1257,7 @@ func TestUploadReleaseAsset_MissingReleaseSurfaces404Class(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := githubProvider.UploadReleaseAsset(context.Background(), "v9.9.9", asset)
+	err := githubProvider.UploadReleaseAsset(context.Background(), "owner/repo", "v9.9.9", asset)
 	if !errors.Is(err, errs.ErrMissingInput) {
 		t.Fatalf("err = %v, want ErrMissingInput from typed 404 mapping", err)
 	}

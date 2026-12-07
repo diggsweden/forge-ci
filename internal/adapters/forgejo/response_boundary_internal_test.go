@@ -45,7 +45,7 @@ func TestForgejoResponseBoundary_RejectsMalformedJSONAndIDs(t *testing.T) {
 		if body != "{" {
 			var err error
 
-			require.NotPanics(t, func() { err = forgejoProvider.UploadReleaseAsset(t.Context(), "v1", file) })
+			require.NotPanics(t, func() { err = forgejoProvider.UploadReleaseAsset(t.Context(), "o/r", "v1", file) })
 			require.ErrorIs(t, err, errs.ErrMalformedInput)
 			require.Equal(t, 1, calls)
 
@@ -85,7 +85,7 @@ func TestForgejoPreflight_MissingFilesAndMalformedPatterns(t *testing.T) {
 	file := filepath.Join(root, "missing", "asset")
 
 	spec := provider.ReleaseSpec{Tag: "v1", Assets: []string{file}}
-	for _, err := range []error{forgejoProvider.UploadReleaseAsset(t.Context(), "v1", file), forgejoProvider.CreateRelease(t.Context(), "o/r", spec), forgejoProvider.PublishRelease(t.Context(), "o/r", spec)} {
+	for _, err := range []error{forgejoProvider.UploadReleaseAsset(t.Context(), "o/r", "v1", file), forgejoProvider.CreateRelease(t.Context(), "o/r", spec), forgejoProvider.PublishRelease(t.Context(), "o/r", spec)} {
 		require.ErrorIs(t, err, errs.ErrMissingInput)
 		require.EqualValues(t, 66, errs.ExitCodeFromError(err))
 	}

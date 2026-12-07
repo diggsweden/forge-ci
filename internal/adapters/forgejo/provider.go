@@ -175,12 +175,6 @@ func (p *Provider) clientWithToken(ctx context.Context, token string) (*gitea.Cl
 	return client, nil
 }
 
-// repoFromEnv resolves owner/repo from the runner context for roles
-// whose interface carries no repo argument (UploadReleaseAsset).
-func (p *Provider) repoFromEnv() (string, string, error) {
-	return splitRepo(runcontext.Repository().Resolve(p.envFunc()))
-}
-
 // firstNonEmpty returns the first non-empty env value among keys.
 func firstNonEmpty(get func(string) string, keys ...string) string {
 	for _, k := range keys {

@@ -52,7 +52,7 @@ func TestLinkForgePackage_LinksOnlyAPackageNoRepositoryHas(t *testing.T) {
 				linkMavenPackage: {status: http.StatusCreated},
 			}}
 
-			err := api.provider().LinkForgePackage(context.Background(), "maven", "org.example:demo")
+			err := api.provider().LinkForgePackage(context.Background(), "owner/repo", "maven", "org.example:demo")
 			if tc.wantError == "" {
 				require.NoError(t, err)
 			} else {
@@ -82,12 +82,12 @@ func TestLinkForgePackage_FindsThePackageOnALaterPageOrLinksNothing(t *testing.T
 		link:    {status: http.StatusCreated},
 	}}
 
-	require.NoError(t, api.provider().LinkForgePackage(context.Background(), "npm", "@owner/pkg"))
+	require.NoError(t, api.provider().LinkForgePackage(context.Background(), "owner/repo", "npm", "@owner/pkg"))
 	require.Equal(t, []string{pageOne + " | token tok", pageTwo + " | token tok", link + " | token tok"}, api.trace)
 
 	absent := &wireAPI{t: t, replies: map[string]wireReply{pageOne: {status: http.StatusOK, body: other}}}
 
-	err := absent.provider().LinkForgePackage(context.Background(), "npm", "@owner/pkg")
+	err := absent.provider().LinkForgePackage(context.Background(), "owner/repo", "npm", "@owner/pkg")
 	require.ErrorIs(t, err, errs.ErrMissingInput)
 	require.ErrorIs(t, err, provider.ErrForgePackageNotListed)
 	require.EqualError(t, err, "it is not listed among the npm packages of owner: missing input")
@@ -115,7 +115,7 @@ func TestLinkForgePackage_SaysPlainlyWhyForgejoRefused(t *testing.T) {
 				listMavenPackage: {status: http.StatusOK, body: mavenPackage("")},
 			}}
 
-			err := api.provider().LinkForgePackage(context.Background(), "maven", "org.example:demo")
+			err := api.provider().LinkForgePackage(context.Background(), "owner/repo", "maven", "org.example:demo")
 			require.ErrorIs(t, err, want.class)
 
 			if want.message != "" {
@@ -123,4 +123,30 @@ func TestLinkForgePackage_SaysPlainlyWhyForgejoRefused(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The package is linked to the repository the command names. On a Forgejo
+// runner, a stray GitLab project path in the environment does not move the
+// link to another owner or repository.
+func TestLinkForgePackage_LinksToTheNamedRepositoryNotAStrayProjectPath(t *testing.T) {
+	t.Parallel()
+
+	const (
+		list = "GET /api/v1/packages/own?limit=50&page=1&q=%40own%2Fpkg&type=npm"
+		link = "POST /api/v1/packages/own/npm/@own%2Fpkg/-/link/repo"
+	)
+
+	api := &wireAPI{t: t, replies: map[string]wireReply{
+		list: {status: http.StatusOK, body: `[{"type":"npm","name":"@own/pkg","version":"1.0.0","repository":null}]`},
+		link: {status: http.StatusCreated},
+	}}
+
+	forge := api.provider()
+	forge.Env = envMap(map[string]string{
+		"GITHUB_ACTIONS": "true", "FORGEJO_ACTIONS": "true", "FORGEJO_TOKEN": "tok",
+		"FORGEJO_SERVER_URL": "https://forgejo.invalid", "FORGEJO_REPOSITORY": "own/repo", "CI_PROJECT_PATH": "evil/x",
+	})
+
+	require.NoError(t, forge.LinkForgePackage(context.Background(), "own/repo", "npm", "@own/pkg"))
+	require.Equal(t, []string{list + " | token tok", link + " | token tok"}, api.trace)
 }

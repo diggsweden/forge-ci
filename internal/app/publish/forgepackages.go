@@ -18,6 +18,9 @@ type ForgePackagesDeployInput struct {
 	CLIOpts []string
 	// Profile activates the project-owned publication attachments, when selected.
 	Profile string
+	// Repository is the repository the command acts for, which the
+	// published packages are linked to on a forge that links them.
+	Repository string
 }
 
 // ForgePackagesDeploy publishes a Maven package to the forge-native registry of

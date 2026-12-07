@@ -34,6 +34,9 @@ type ForgePackagesNPMPublishInput struct {
 	WorkingDir string
 	// Tag is required: an explicit release-<version> or release-{version}.
 	Tag string
+	// Repository is the repository the command acts for, which the
+	// published package is linked to on a forge that links it.
+	Repository string
 }
 
 // ForgePackagesNPMPublish is the npm sibling of ForgePackagesDeploy: it
@@ -94,7 +97,7 @@ func ForgePackagesNPMPublish(ctx context.Context, ops NPMPublishOps, resolver pr
 
 		_, _ = fmt.Fprintf(stdout, "%s@%s is already published with tag %s and this content to %s\n", meta.Name, meta.Version, tag, reg.Registry)
 
-		LinkPackages(ctx, resolver, stderr, "npm", meta.Name)
+		LinkPackages(ctx, resolver, stderr, in.Repository, "npm", meta.Name)
 
 		return nil
 	}
@@ -117,7 +120,7 @@ func ForgePackagesNPMPublish(ctx context.Context, ops NPMPublishOps, resolver pr
 		return err
 	}
 
-	LinkPackages(ctx, resolver, stderr, "npm", meta.Name)
+	LinkPackages(ctx, resolver, stderr, in.Repository, "npm", meta.Name)
 
 	return nil
 }

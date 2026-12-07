@@ -345,7 +345,7 @@ func releaseAssetPriority(name string) int {
 // UploadReleaseAsset uploads file to the release identified by tag. A
 // same-named asset is replaced through the verified staging flow below, so a
 // failed upload does not delete the known-good object first.
-func (p *Provider) UploadReleaseAsset(ctx context.Context, tag, file string) error {
+func (p *Provider) UploadReleaseAsset(ctx context.Context, repo, tag, file string) error {
 	if tag == "" {
 		return fmt.Errorf("UploadReleaseAsset: tag is empty: %w", errs.ErrUsage)
 	}
@@ -354,7 +354,7 @@ func (p *Provider) UploadReleaseAsset(ctx context.Context, tag, file string) err
 		return fmt.Errorf("UploadReleaseAsset: file is empty: %w", errs.ErrUsage)
 	}
 
-	owner, repoName, err := p.repoFromEnv()
+	owner, repoName, err := splitRepo(repo)
 	if err != nil {
 		return err
 	}
@@ -715,11 +715,4 @@ func splitRepo(repo string) (string, string, error) {
 	}
 
 	return path.Namespace(), path.Name(), nil
-}
-
-// repoFromEnv extracts owner/repo from GITHUB_REPOSITORY; tests that
-// run UploadReleaseAsset standalone (without ResolveContext) get it
-// straight from env.
-func (p *Provider) repoFromEnv() (string, string, error) {
-	return splitRepo(p.envFunc()("GITHUB_REPOSITORY"))
 }

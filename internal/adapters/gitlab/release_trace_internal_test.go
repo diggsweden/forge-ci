@@ -165,7 +165,7 @@ func TestReleaseLinks_ALaterPageIsReadForReplacementAndStaleRemoval(t *testing.T
 	}
 
 	api := &scriptedGitLab{t: t, steps: steps, failAt: -1}
-	require.NoError(t, api.provider().UploadReleaseAsset(t.Context(), "v1", file))
+	require.NoError(t, api.provider().UploadReleaseAsset(t.Context(), "owner/repo", "v1", file))
 	require.Equal(t, api.requests(), api.trace)
 
 	stale := []scriptedStep{

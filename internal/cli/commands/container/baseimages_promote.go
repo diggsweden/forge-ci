@@ -151,7 +151,7 @@ func baseImagesPackageForge(cmd *cli.Command, common baseImagesCommon) (any, err
 // noPackageAPIToken refuses every link as one without a package-API token.
 type noPackageAPIToken struct{}
 
-func (noPackageAPIToken) LinkForgePackage(context.Context, string, string) error {
+func (noPackageAPIToken) LinkForgePackage(context.Context, string, string, string) error {
 	return errs.CredentialRequired(errs.Credential{What: "package-API token", Env: packageAPITokenEnv})
 }
 
@@ -173,7 +173,7 @@ func linkBaseImagePackages(ctx context.Context, forge any, stderr io.Writer, com
 	}
 
 	owner, _, _ := strings.Cut(common.Repository, "/")
-	apppublish.LinkPackages(ctx, forge, stderr, "container", imageledger.PackageNames(entries, common.Registry, owner)...)
+	apppublish.LinkPackages(ctx, forge, stderr, common.Repository, "container", imageledger.PackageNames(entries, common.Registry, owner)...)
 }
 
 func basePromotionImages(cmd *cli.Command, repository string) ([]appbaseimages.BaseImageMetadata, error) {

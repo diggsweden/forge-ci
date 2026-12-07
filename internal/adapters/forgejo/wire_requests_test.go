@@ -131,7 +131,7 @@ func TestUploadReleaseAsset_ReplacesAnAttachmentListedOnTheSecondPage(t *testing
 		"DELETE /api/v1/repos/owner/repo/releases/42/assets/2":             {status: http.StatusNoContent},
 	}}
 
-	require.NoError(t, api.provider().UploadReleaseAsset(t.Context(), "v1", file))
+	require.NoError(t, api.provider().UploadReleaseAsset(t.Context(), "owner/repo", "v1", file))
 	require.Equal(t, []string{
 		"GET /api/v1/repos/owner/repo/releases/tags/v1 | token tok",
 		"GET /api/v1/repos/owner/repo/releases/42/assets?limit=100&page=1 | token tok",
@@ -156,7 +156,7 @@ func TestUploadReleaseAsset_RefusesAnAttachmentListThatDoesNotAdvance(t *testing
 		"GET /api/v1/repos/owner/repo/releases/42/assets?limit=100&page=1": {status: http.StatusOK, body: `[]`, next: "1"},
 	}}
 
-	err := api.provider().UploadReleaseAsset(t.Context(), "v1", file)
+	err := api.provider().UploadReleaseAsset(t.Context(), "owner/repo", "v1", file)
 	require.ErrorIs(t, err, errs.ErrMalformedInput)
 	require.Len(t, api.trace, 2)
 }
@@ -192,7 +192,7 @@ func TestForgejoRequests_RefusalsSendNothingAndTheControlSendsExactlyOne(t *test
 			return p.ValidateToken(ctx, "", "owner/repo")
 		}},
 		"upload with an empty tag": {want: errs.ErrUsage, run: func(ctx context.Context, p *forgejo.Provider) error {
-			return p.UploadReleaseAsset(ctx, "", first)
+			return p.UploadReleaseAsset(ctx, "owner/repo", "", first)
 		}},
 		"publish two assets with one basename": {want: errs.ErrValidation, run: func(ctx context.Context, p *forgejo.Provider) error {
 			return p.PublishRelease(ctx, "owner/repo", provider.ReleaseSpec{Tag: "v1", Assets: []string{first, second}})

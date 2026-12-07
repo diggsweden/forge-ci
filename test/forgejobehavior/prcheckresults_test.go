@@ -53,6 +53,7 @@ func TestForgejoBehavior_PRCheckResults(t *testing.T) {
 			// A closed loopback port: nothing here reaches a forge.
 			"FORGEJO_SERVER_URL=https://127.0.0.1:1", "GITHUB_SERVER_URL=https://127.0.0.1:1",
 			"RESULT_COMMENT_TOKEN=inert-token", "PR_COMPACT=true", "PR_TARGET_BRANCH=main",
+			"RUN_SERVER_URL=https://127.0.0.1:1", "RUN_REPOSITORY=example/app",
 			"PROJECT_TYPE=", "PR_NUMBER=", "PR_URL=", "PR_AUTHOR=", "PR_SOURCE_REPOSITORY=", "PR_TARGET_REPOSITORY=",
 			"PR_SOURCE_COMMIT=", "CI_BRANCH=topic", "CI_RUN_URL=https://127.0.0.1:1/example/app/actions/runs/1",
 		}, env...)...)

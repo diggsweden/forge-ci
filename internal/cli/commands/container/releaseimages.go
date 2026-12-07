@@ -404,7 +404,7 @@ func releaseImagesCleanupCmd() *cli.Command {
 				// one that keeps packages under the owner links them to the
 				// repository; another forge or registry links nothing.
 				owner, _, _ := strings.Cut(common.Repository, "/")
-				apppublish.LinkPackages(ctx, deleter, os.Stderr, "container", imageledger.PackageNames(entries, common.Registry, owner)...)
+				apppublish.LinkPackages(ctx, deleter, os.Stderr, common.Repository, "container", imageledger.PackageNames(entries, common.Registry, owner)...)
 
 				reg := auditDeleter{
 					CleanupRegistry: cleanupRegistry{resolver: ociregistry.WithAuthFile(authFile), deleter: deleter},

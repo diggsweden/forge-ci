@@ -168,7 +168,7 @@ func TestUploadReleaseAsset_EachReplacementFailureHasItsTraceAndRecoveryNames(t 
 			require.NoError(t, os.WriteFile(file, []byte("new"), 0o600))
 
 			api := &replacementAPI{t: t, statuses: tc.statuses}
-			err := api.provider().UploadReleaseAsset(t.Context(), "v1", file)
+			err := api.provider().UploadReleaseAsset(t.Context(), "o/r", "v1", file)
 
 			for _, class := range tc.classes {
 				require.ErrorIs(t, err, class)

@@ -45,6 +45,11 @@ EXAMPLE:
 			commonflags.WorkingDir("directory the globs are resolved relative to"),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			repository, err := cienv.RequireRepository(cmd)
+			if err != nil {
+				return err
+			}
+
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				annot := deps.Annotator(cmd)
 
@@ -54,6 +59,7 @@ EXAMPLE:
 				}
 
 				return apprelease.UploadAttachments(ctx, up, os.Stderr, annot, apprelease.UploadAttachmentsInput{
+					Repository: repository,
 					Tag:        cmd.String(flagTag),
 					Pattern:    cmd.String("pattern"),
 					WorkingDir: cmd.String("working-dir"),

@@ -315,7 +315,7 @@ func (p *Provider) deleteStaleReleaseLinks(ctx context.Context, apiBase, encoded
 // UploadReleaseAsset uploads a single file to GitLab project uploads, then links
 // the returned URL to the release identified by tag. An existing same-name link
 // is repointed only after the new bytes have uploaded successfully.
-func (p *Provider) UploadReleaseAsset(ctx context.Context, tag, file string) error {
+func (p *Provider) UploadReleaseAsset(ctx context.Context, repo, tag, file string) error {
 	if tag == "" {
 		return fmt.Errorf("UploadReleaseAsset: tag is empty: %w", errs.ErrUsage)
 	}
@@ -324,9 +324,8 @@ func (p *Provider) UploadReleaseAsset(ctx context.Context, tag, file string) err
 		return fmt.Errorf("UploadReleaseAsset: file is empty: %w", errs.ErrUsage)
 	}
 
-	repo := p.envFunc()("CI_PROJECT_PATH")
 	if repo == "" {
-		return fmt.Errorf("UploadReleaseAsset: CI_PROJECT_PATH is required: %w", errs.ErrUsage)
+		return fmt.Errorf("UploadReleaseAsset: repository is required: %w", errs.ErrUsage)
 	}
 
 	if _, err := p.ParseRepository(repo); err != nil {

@@ -32,7 +32,7 @@ func (f *ownerRegistryForge) ResolveForgeMavenRegistry() (provider.ForgeMavenReg
 	return f.registry, nil
 }
 
-func (f *ownerRegistryForge) LinkForgePackage(_ context.Context, packageType, name string) error {
+func (f *ownerRegistryForge) LinkForgePackage(_ context.Context, _, packageType, name string) error {
 	f.record("link " + packageType + " " + name)
 
 	return nil
@@ -83,7 +83,7 @@ func TestUploadForgeMaven_LinksThePackagesAfterTheirUpload(t *testing.T) {
 
 			forge.registry = provider.ForgeMavenRegistry{ServerID: "forgejo", URL: server.URL, AuthScheme: provider.MavenAuthTokenHeader, Token: "synthetic"}
 
-			err := uploadForgeMaven(t.Context(), forge, directory, "1.2.3", false)
+			err := uploadForgeMaven(t.Context(), forge, "owner/repo", directory, "1.2.3", false)
 			require.ErrorIs(t, err, tc.wantError)
 			require.Equal(t, tc.wantEvents, forge.events)
 		})

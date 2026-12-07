@@ -16,6 +16,7 @@ import (
 	appconfig "github.com/diggsweden/forge-ci/internal/app/config"
 	apppublish "github.com/diggsweden/forge-ci/internal/app/publish"
 	apprelease "github.com/diggsweden/forge-ci/internal/app/release"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
@@ -93,7 +94,7 @@ func publishAndroidRelease(ctx context.Context, cmd *cli.Command, dep *deps.Deps
 		return dep.OutputSink.Set(ctx, outputAndroidMavenPackages, "true")
 	}
 
-	return uploadAndroidPublications(ctx, dep, artifacts, work, version)
+	return uploadAndroidPublications(ctx, dep, cienv.RepositoryOf(cmd), artifacts, work, version)
 }
 
 // androidReleaseTokenConfigured checks the flag combinations and returns the
@@ -204,7 +205,7 @@ func stageAndroidPublications(ctx context.Context, cmd *cli.Command, artifacts [
 	return nil
 }
 
-func uploadAndroidPublications(ctx context.Context, dep *deps.Deps, artifacts []pipeline.PlannedArtifact, work, version string) error {
+func uploadAndroidPublications(ctx context.Context, dep *deps.Deps, repository string, artifacts []pipeline.PlannedArtifact, work, version string) error {
 	resolver, err := dep.RequireForgeMavenRegistryResolver()
 	if err != nil {
 		return err
@@ -217,7 +218,7 @@ func uploadAndroidPublications(ctx context.Context, dep *deps.Deps, artifacts []
 	}
 
 	for _, artifact := range artifacts {
-		if err := uploadForgeMaven(ctx, resolver, filepath.Join(work, artifact.PublicationArtifactName), version, false); err != nil {
+		if err := uploadForgeMaven(ctx, resolver, repository, filepath.Join(work, artifact.PublicationArtifactName), version, false); err != nil {
 			return err
 		}
 	}

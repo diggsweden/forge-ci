@@ -79,7 +79,7 @@ func uploadReleaseAsset(t *testing.T, handler http.Handler, transport func(http.
 	p := providerForFake(srv)
 	p.HTTPClient = httpretry.NewClient(releaseCap, transport(srv.Client().Transport))
 
-	return p.UploadReleaseAsset(t.Context(), "v1.0.0", asset)
+	return p.UploadReleaseAsset(t.Context(), "owner/repo", "v1.0.0", asset)
 }
 
 // A release asset larger than the link moves within the API client's cap

@@ -342,8 +342,9 @@ func (f *Fake) UploadSARIF(_ context.Context, up provider.SARIFUpload) error {
 
 // ReleaseAssetUploadCall captures one UploadReleaseAsset invocation.
 type ReleaseAssetUploadCall struct {
-	Tag  string
-	File string
+	Repository string
+	Tag        string
+	File       string
 }
 
 // UploadReleaseAssetCalls returns the captured uploads in invocation order.
@@ -358,10 +359,10 @@ func (f *Fake) UploadReleaseAssetCalls() []ReleaseAssetUploadCall {
 }
 
 // UploadReleaseAsset implements provider.Provider.
-func (f *Fake) UploadReleaseAsset(_ context.Context, tag, file string) error {
+func (f *Fake) UploadReleaseAsset(_ context.Context, repo, tag, file string) error {
 	f.mu.Lock()
 	f.calls.UploadReleaseAsset++
-	f.uploadReleaseAssetCalls = append(f.uploadReleaseAssetCalls, ReleaseAssetUploadCall{Tag: tag, File: file})
+	f.uploadReleaseAssetCalls = append(f.uploadReleaseAssetCalls, ReleaseAssetUploadCall{Repository: repo, Tag: tag, File: file})
 	f.mu.Unlock()
 
 	return nil

@@ -31,10 +31,12 @@ type linkingForge struct {
 
 	refuse error
 	linked []string
+	repos  []string
 }
 
-func (f *linkingForge) LinkForgePackage(_ context.Context, packageType, name string) error {
+func (f *linkingForge) LinkForgePackage(_ context.Context, repo, packageType, name string) error {
 	f.linked = append(f.linked, packageType+" "+name)
+	f.repos = append(f.repos, repo)
 
 	return f.refuse
 }
@@ -82,7 +84,7 @@ func TestNPMPublish_LinksThePackageItPublished(t *testing.T) {
 
 			forge := &linkingForge{reg: provider.ForgeNPMRegistry{Registry: "https://registry.example/", Token: "synthetic"}}
 
-			err := apppublish.ForgePackagesNPMPublish(t.Context(), tc.ops, forge, io.Discard, io.Discard, apppublish.ForgePackagesNPMPublishInput{WorkingDir: dir, Tag: "release-{version}"})
+			err := apppublish.ForgePackagesNPMPublish(t.Context(), tc.ops, forge, io.Discard, io.Discard, apppublish.ForgePackagesNPMPublishInput{Repository: "owner/repo", WorkingDir: dir, Tag: "release-{version}"})
 			require.ErrorIs(t, err, tc.wantError)
 			require.Equal(t, tc.wantLinked, forge.linked)
 		})
@@ -113,7 +115,7 @@ func TestARefusedLink_IsAWarningAndThePublicationStands(t *testing.T) {
 
 			var said bytes.Buffer
 
-			err := apppublish.ForgePackagesNPMPublish(t.Context(), &npmTagProbe{response: "release-0.0.1: 0.0.1\n"}, forge, io.Discard, &said, apppublish.ForgePackagesNPMPublishInput{WorkingDir: dir, Tag: "release-{version}"})
+			err := apppublish.ForgePackagesNPMPublish(t.Context(), &npmTagProbe{response: "release-0.0.1: 0.0.1\n"}, forge, io.Discard, &said, apppublish.ForgePackagesNPMPublishInput{Repository: "owner/repo", WorkingDir: dir, Tag: "release-{version}"})
 			require.NoError(t, err)
 			require.Equal(t, "Warning: npm package @fixture/pkg is published but not linked to the repository: "+refuse.Error()+"\n", said.String())
 		})
@@ -126,12 +128,13 @@ func TestMavenPublications_AreLinkedByTheirCoordinates(t *testing.T) {
 	t.Parallel()
 
 	forge := &linkingForge{}
-	apppublish.LinkMavenPublications(t.Context(), forge, io.Discard, publicationFixture(t), "1.2.3", false)
+	apppublish.LinkMavenPublications(t.Context(), forge, io.Discard, "owner/repo", publicationFixture(t), "1.2.3", false)
 	require.Equal(t, []string{"maven org.example:demo"}, forge.linked)
+	require.Equal(t, []string{"owner/repo"}, forge.repos)
 
 	var said bytes.Buffer
 
-	apppublish.LinkMavenPublications(t.Context(), fakeNPMRegistryResolver{}, &said, t.TempDir(), "1.2.3", false)
+	apppublish.LinkMavenPublications(t.Context(), fakeNPMRegistryResolver{}, &said, "owner/repo", t.TempDir(), "1.2.3", false)
 	require.Empty(t, said.String())
 }
 
@@ -144,7 +147,7 @@ type namingForge struct {
 	linked  []string
 }
 
-func (f *namingForge) LinkForgePackage(_ context.Context, packageType, name string) error {
+func (f *namingForge) LinkForgePackage(_ context.Context, _, packageType, name string) error {
 	f.linked = append(f.linked, packageType+" "+name)
 
 	return f.answers[name]
@@ -223,7 +226,7 @@ func TestForgeMavenDeploy_LinksTheReactorProjects(t *testing.T) {
 
 			var said bytes.Buffer
 
-			require.NoError(t, apppublish.ForgeMavenDeploy(t.Context(), maven, maven, forge, io.Discard, &said, apppublish.ForgePackagesDeployInput{CLIOpts: []string{"-B"}}, false))
+			require.NoError(t, apppublish.ForgeMavenDeploy(t.Context(), maven, maven, forge, io.Discard, &said, apppublish.ForgePackagesDeployInput{Repository: "owner/repo", CLIOpts: []string{"-B"}}, false))
 			require.Equal(t, 1, maven.models)
 			require.Equal(t, "<settings/>\n", maven.settings)
 			require.True(t, maven.deployed)
@@ -265,7 +268,7 @@ func TestForgeMavenDeploy_ChecksBeforePublishing(t *testing.T) {
 
 			maven := &reactorMaven{body: tc.body, deployErr: tc.deployErr}
 
-			err := apppublish.ForgeMavenDeploy(t.Context(), maven, maven, tc.forge, io.Discard, io.Discard, apppublish.ForgePackagesDeployInput{CLIOpts: tc.opts}, tc.snapshot)
+			err := apppublish.ForgeMavenDeploy(t.Context(), maven, maven, tc.forge, io.Discard, io.Discard, apppublish.ForgePackagesDeployInput{Repository: "owner/repo", CLIOpts: tc.opts}, tc.snapshot)
 			require.ErrorIs(t, err, tc.wantErr)
 			require.Equal(t, tc.wantModels, maven.models)
 			require.Equal(t, tc.deploys, maven.deployed)

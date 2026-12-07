@@ -555,7 +555,7 @@ func TestUploadReleaseAsset_UploadsProjectFileAndLinksRelease(t *testing.T) {
 		HTTPClient:      srv.Client(),
 	}
 
-	if err := gitlabProvider.UploadReleaseAsset(context.Background(), "v1.2.3", asset); err != nil {
+	if err := gitlabProvider.UploadReleaseAsset(context.Background(), "group/project", "v1.2.3", asset); err != nil {
 		t.Fatalf("UploadReleaseAsset: %v", err)
 	}
 }
@@ -573,7 +573,7 @@ func TestUploadReleaseAsset_RejectsCIJobTokenBeforeRequest(t *testing.T) {
 		HTTPClient:      srv.Client(),
 	}
 
-	err := gitlabProvider.UploadReleaseAsset(context.Background(), "v1.2.3", "artifact.tar.gz")
+	err := gitlabProvider.UploadReleaseAsset(context.Background(), "group/project", "v1.2.3", "artifact.tar.gz")
 	if !errors.Is(err, errs.ErrPermissionDenied) || !strings.Contains(err.Error(), "GITLAB_TOKEN") {
 		t.Fatalf("err = %v, want GITLAB_TOKEN permission error", err)
 	}
@@ -614,7 +614,7 @@ func TestUploadReleaseAsset_ClobbersExistingLink(t *testing.T) {
 		HTTPClient:      srv.Client(),
 	}
 
-	if err := gitlabProvider.UploadReleaseAsset(context.Background(), "v1.2.3", asset); err != nil {
+	if err := gitlabProvider.UploadReleaseAsset(context.Background(), "group/project", "v1.2.3", asset); err != nil {
 		t.Fatalf("UploadReleaseAsset: %v", err)
 	}
 
@@ -633,12 +633,12 @@ func TestUploadReleaseAsset_ClobbersExistingLink(t *testing.T) {
 	}
 }
 
-func TestUploadReleaseAsset_RequiresProjectPath(t *testing.T) {
+func TestUploadReleaseAsset_RequiresRepository(t *testing.T) {
 	t.Parallel()
 
 	p := &gitlab.Provider{Env: envFunc(nil)}
 
-	err := p.UploadReleaseAsset(context.Background(), "v1.2.3", "asset.tar.gz")
+	err := p.UploadReleaseAsset(context.Background(), "", "v1.2.3", "asset.tar.gz")
 	if !errors.Is(err, errs.ErrUsage) {
 		t.Fatalf("UploadReleaseAsset error = %v, want ErrUsage", err)
 	}

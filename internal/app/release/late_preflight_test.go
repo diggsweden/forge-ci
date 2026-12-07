@@ -86,7 +86,7 @@ func TestAssemblyPreflight_LateInvalidInputPreservesStaging(t *testing.T) {
 
 type attachmentBindingRecorder struct{ tags, files []string }
 
-func (r *attachmentBindingRecorder) UploadReleaseAsset(_ context.Context, tag, file string) error {
+func (r *attachmentBindingRecorder) UploadReleaseAsset(_ context.Context, _, tag, file string) error {
 	r.tags = append(r.tags, tag)
 	r.files = append(r.files, filepath.Base(file))
 
@@ -102,7 +102,7 @@ func TestAttachmentBinding_NormalizesListsNamesAndTag(t *testing.T) {
 	}
 
 	r := &attachmentBindingRecorder{}
-	err := apprelease.UploadAttachments(t.Context(), r, io.Discard, output.Annotator{}, apprelease.UploadAttachmentsInput{WorkingDir: root, Tag: "  v1.2.3  ", Pattern: "app..tgz,\nother file.tgz"})
+	err := apprelease.UploadAttachments(t.Context(), r, io.Discard, output.Annotator{}, apprelease.UploadAttachmentsInput{Repository: "owner/repo", WorkingDir: root, Tag: "  v1.2.3  ", Pattern: "app..tgz,\nother file.tgz"})
 	require.NoError(t, err)
 	require.Equal(t, []string{"app..tgz", "other file.tgz"}, r.files)
 	require.Equal(t, []string{"v1.2.3", "v1.2.3"}, r.tags)

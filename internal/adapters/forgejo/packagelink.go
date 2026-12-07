@@ -23,8 +23,8 @@ import (
 // is left alone and one that another repository has is never taken from it.
 // The read also tells the two meanings of a 404 on the link apart: the
 // package is listed by then, so what is missing is the route.
-func (p *Provider) LinkForgePackage(ctx context.Context, packageType, name string) error {
-	owner, repo, err := p.repoFromEnv()
+func (p *Provider) LinkForgePackage(ctx context.Context, repository, packageType, name string) error {
+	owner, repo, err := splitRepo(repository)
 	if err != nil {
 		return err
 	}

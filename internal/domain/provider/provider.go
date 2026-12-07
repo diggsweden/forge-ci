@@ -569,10 +569,11 @@ type ReleasePublisher interface {
 	PublishRelease(ctx context.Context, repo string, spec ReleaseSpec) error
 }
 
-// ReleaseAssetUploader attaches a single file to an existing release,
-// overwriting any existing asset with the same basename.
+// ReleaseAssetUploader attaches a single file to an existing release of repo,
+// overwriting any existing asset with the same basename. The command names
+// repo; the adapter does not read it from the environment.
 type ReleaseAssetUploader interface {
-	UploadReleaseAsset(ctx context.Context, tag, file string) error
+	UploadReleaseAsset(ctx context.Context, repo, tag, file string) error
 }
 
 // ListedRelease is one release of a repository as the forge lists it, with the

@@ -124,7 +124,7 @@ func TestUploadReleaseAsset_UploadsUnderTheBasenameOnly(t *testing.T) {
 		APIBaseOverride: "https://forgejo.invalid",
 	}
 
-	if err := provider.UploadReleaseAsset(context.Background(), "v1.0.0", asset); err != nil {
+	if err := provider.UploadReleaseAsset(context.Background(), "examplescope/myapp", "v1.0.0", asset); err != nil {
 		t.Fatalf("UploadReleaseAsset: %v", err)
 	}
 
@@ -175,24 +175,27 @@ func TestUploadReleaseAsset_Refusals(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		env  map[string]string
+		repo string
 		tag  string
 		file string
 	}{
 		{
 			name: "no tag",
-			env:  map[string]string{"FORGEJO_TOKEN": "tok", "FORGEJO_REPOSITORY": "examplescope/myapp"},
+			env:  map[string]string{"FORGEJO_TOKEN": "tok"},
+			repo: "examplescope/myapp",
 			tag:  "",
 			file: asset,
 		},
 		{
-			name: "no repository in the environment",
+			name: "no repository",
 			env:  map[string]string{"FORGEJO_TOKEN": "tok"},
 			tag:  "v1.0.0",
 			file: asset,
 		},
 		{
 			name: "a repository with no owner",
-			env:  map[string]string{"FORGEJO_TOKEN": "tok", "FORGEJO_REPOSITORY": "myapp"},
+			env:  map[string]string{"FORGEJO_TOKEN": "tok"},
+			repo: "myapp",
 			tag:  "v1.0.0",
 			file: asset,
 		},
@@ -210,7 +213,7 @@ func TestUploadReleaseAsset_Refusals(t *testing.T) {
 				APIBaseOverride: "https://forgejo.invalid",
 			}
 
-			err := provider.UploadReleaseAsset(context.Background(), tc.tag, tc.file)
+			err := provider.UploadReleaseAsset(context.Background(), tc.repo, tc.tag, tc.file)
 			if !errors.Is(err, errs.ErrUsage) {
 				t.Fatalf("err = %v, want ErrUsage", err)
 			}
@@ -241,7 +244,7 @@ func TestUploadReleaseAsset_MissingFileIsNotAnUpload(t *testing.T) {
 		APIBaseOverride: "https://forgejo.invalid",
 	}
 
-	err := provider.UploadReleaseAsset(context.Background(), "v1.0.0",
+	err := provider.UploadReleaseAsset(context.Background(), "examplescope/myapp", "v1.0.0",
 		filepath.Join(t.TempDir(), "not-built.tar.gz"))
 	if err == nil {
 		t.Fatal("uploading a file that does not exist was accepted")

@@ -20,6 +20,9 @@ import (
 
 // UploadAttachmentsInput drives UploadAttachments.
 type UploadAttachmentsInput struct {
+	// Repository is the repository whose release the files attach to, as
+	// the command names it. Required.
+	Repository string
 	// Tag is the release tag/name to attach to. Required.
 	Tag string
 	// Pattern is a comma- or newline-separated list of glob patterns.
@@ -45,6 +48,10 @@ func UploadAttachments(ctx context.Context, up provider.ReleaseAssetUploader, ou
 	in.Tag = strings.TrimSpace(in.Tag)
 	if in.Tag == "" {
 		return fmt.Errorf("tag is required: %w", errs.ErrUsage)
+	}
+
+	if strings.TrimSpace(in.Repository) == "" {
+		return fmt.Errorf("repository is required: %w", errs.ErrUsage)
 	}
 
 	patterns := splitAttachPatterns(in.Pattern)
@@ -79,7 +86,7 @@ func UploadAttachments(ctx context.Context, up provider.ReleaseAssetUploader, ou
 	for _, file := range files {
 		_, _ = fmt.Fprintf(out, "Uploading %s to release...\n", file)
 
-		if err := up.UploadReleaseAsset(ctx, in.Tag, file); err != nil {
+		if err := up.UploadReleaseAsset(ctx, in.Repository, in.Tag, file); err != nil {
 			annot.Warningf("Failed to upload %s: %v", file, err)
 			failed = append(failed, file)
 

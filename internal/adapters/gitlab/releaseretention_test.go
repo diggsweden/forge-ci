@@ -132,7 +132,7 @@ func TestUploadReleaseAsset_DeletesTheReplacedUpload(t *testing.T) {
 		HTTPClient:      srv.Client(),
 	}
 
-	if err := gitlabProvider.UploadReleaseAsset(t.Context(), "v1.2.3", asset); err != nil {
+	if err := gitlabProvider.UploadReleaseAsset(t.Context(), "group/project", "v1.2.3", asset); err != nil {
 		t.Fatal(err)
 	}
 

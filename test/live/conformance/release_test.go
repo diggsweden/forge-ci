@@ -298,7 +298,7 @@ func TestRelease_UploadAssetToExistingRelease_ServesTheSameBytes(t *testing.T) {
 				t.Fatalf("read-back before upload must name the missing planned asset, got %v", err)
 			}
 
-			if err := uploader.UploadReleaseAsset(ctx, tag, path); err != nil {
+			if err := uploader.UploadReleaseAsset(ctx, livetest.RepoSlug(target, repo), tag, path); err != nil {
 				t.Fatalf("%s UploadReleaseAsset: %v", forge, err)
 			}
 
