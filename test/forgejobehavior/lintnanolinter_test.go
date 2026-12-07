@@ -215,7 +215,7 @@ func TestForgejoBehavior_LintNanolinter(t *testing.T) {
 		t.Parallel()
 
 		got, argv := run(t, "LINT_REQUIRED_LINTS=secrets", "LINT_DISABLE_CHECKS=", "LINT_OFFLINE=yes")
-		if got.status == 0 || argv != nil || !strings.Contains(got.stderr, "offline must be true or false") {
+		if got.status == 0 || argv != nil || !strings.Contains(got.stderr, `invalid value "yes" for flag -offline`) {
 			t.Fatalf("status %d argv %q stderr %q", got.status, argv, got.stderr)
 		}
 	})

@@ -29,7 +29,7 @@ to the merge base, and the nanolinter must know the flag.`,
 			&cli.StringFlag{Name: "code-quality-file", Usage: "write the invocation's other findings as a GitLab Code Quality report"},
 			&cli.StringFlag{Name: "required-lints", Value: "secrets", Usage: "typed verify mode: mandatory check IDs; explicitly empty selects no floor"},
 			&cli.StringFlag{Name: "disable-checks", Usage: "typed verify mode: check IDs excluded from this invocation"},
-			&cli.StringFlag{Name: "offline", Value: "false", Usage: "typed verify mode: exactly true or false; true uses Nanolinter's offline checks"},
+			&cli.BoolFlag{Name: "offline", Usage: "typed verify mode: use Nanolinter's offline checks"},
 		},
 		Action: func(ctx context.Context, command *cli.Command) error {
 			// On a pull or merge request the dependency-advisory checks are
@@ -58,14 +58,9 @@ to the merge base, and the nanolinter must know the flag.`,
 				return fmt.Errorf("typed Nanolinter verify flags cannot be combined with a child command: %w", errs.ErrUsage)
 			}
 
-			offline := command.String("offline")
-			if offline != "true" && offline != "false" {
-				return fmt.Errorf("offline must be true or false: %w", errs.ErrUsage)
-			}
-
 			return appenforcement.NanolinterVerify(ctx, policycommand.Runner{}, os.Stdout, os.Stderr, appenforcement.NanolinterVerifyInput{
 				RequiredLints: command.String("required-lints"), DisableChecks: command.String("disable-checks"),
-				Offline: offline == "true", Reports: files, BaselineRef: baseline,
+				Offline: command.Bool("offline"), Reports: files, BaselineRef: baseline,
 			})
 		},
 	}

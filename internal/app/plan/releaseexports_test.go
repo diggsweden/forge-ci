@@ -23,7 +23,7 @@ func TestReleaseExports_UseStrictSharedPlatformSelection(t *testing.T) {
 	require.Equal(t, []string{"linux/amd64"}, platforms)
 
 	for _, scenario := range []string{"valid", "spaced-arm-plan", "malformed-plan", "malformed-tags", "commands-not-data"} {
-		in := appplan.ReleaseExportsInput{Enabled: "true", JobImage: "registry.example/engine@sha256:" + strings.Repeat("a", 64), ARM64Tags: "[]", Commands: `["do not execute"]`}
+		in := appplan.ReleaseExportsInput{Enabled: true, JobImage: "registry.example/engine@sha256:" + strings.Repeat("a", 64), ARM64Tags: "[]", Commands: `["do not execute"]`}
 
 		switch scenario {
 		case "spaced-arm-plan":

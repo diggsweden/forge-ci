@@ -95,7 +95,7 @@ runs:
           --enforce-vulnerabilities="${LINT_ADMIN_VULNERABILITIES:?enforce-vulnerabilities is required}" \
           --required-lints "${LINT_REQUIRED_LINTS}" \
           --disable-checks "${LINT_DISABLE_CHECKS}" \
-          --offline "${LINT_OFFLINE}" || gate=$?
+          --offline="${LINT_OFFLINE}" || gate=$?
         # Reporting, never the gate: a matrix that could not be handed on is
         # a warning, and the step ends as the lint run did.
         if [ -n "$shown" ] && [ -s "$shown" ]; then cp -- "$shown" "$matrix" || :; fi

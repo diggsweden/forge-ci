@@ -5,6 +5,7 @@ package toolchain
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,8 +15,6 @@ import (
 )
 
 const (
-	setupCacheOn   = "true"
-	setupCacheOff  = "false"
 	runnerPathName = "PATH"
 	miseCacheKey   = "MISE_CACHE_DIR"
 	miseConfigKey  = "MISE_CONFIG_DIR"
@@ -37,7 +36,7 @@ func TestSetupMiseEnv_LocalRefusalHasNoEffects(t *testing.T) {
 			home := filepath.Join(root, "home")
 			t.Setenv("HOME", home)
 
-			in := SetupMiseEnvInput{Cache: setupCacheOff, BinHome: filepath.Join(root, "new", "bin"),
+			in := SetupMiseEnvInput{Cache: false, BinHome: filepath.Join(root, "new", "bin"),
 				PathFile: filepath.Join(root, runnerPathName), EnvFile: filepath.Join(root, "ENV"), RunnerTemp: filepath.Join(root, "temp")}
 			writeChangelogCanary(t, in.PathFile, "prior PATH\n", 0o640)
 			writeChangelogCanary(t, in.EnvFile, "PRIOR=raw:value\n", 0o600)
@@ -137,9 +136,9 @@ func TestSetupMiseEnv_LocalRefusalHasNoEffects(t *testing.T) {
 }
 
 func TestSetupMiseEnv_ExactExportsAndAppendOnlyReruns(t *testing.T) {
-	for _, cache := range []string{"", setupCacheOn, setupCacheOff} {
+	for _, cache := range []bool{true, false} {
 		for _, planned := range []bool{false, true} {
-			t.Run(cache+"/planned="+map[bool]string{false: setupCacheOff, true: setupCacheOn}[planned], func(t *testing.T) {
+			t.Run(fmt.Sprintf("cache=%t/planned=%t", cache, planned), func(t *testing.T) {
 				root := changelogFixtureRoot(t)
 				home := filepath.Join(root, "home space \u00e5")
 				t.Setenv("HOME", home)
@@ -164,7 +163,7 @@ func TestSetupMiseEnv_ExactExportsAndAppendOnlyReruns(t *testing.T) {
 				envLines.WriteString("MISE_CONFIG_DIR=" + config + "\n")
 
 				dirs := []string{in.BinHome, filepath.Join(home, ".local", "share", "mise"), config}
-				if cache == setupCacheOff {
+				if !cache {
 					base := filepath.Join(in.RunnerTemp, "setup-toolchain-mise-data")
 					for _, pair := range [][2]string{{miseDataKey, dataSubdir}, {miseCacheKey, cacheSubdir}, {miseStateKey, stateSubdir}} {
 						dir := filepath.Join(base, pair[1])
@@ -198,7 +197,7 @@ func TestSetupMiseEnv_ExactExportsAndAppendOnlyReruns(t *testing.T) {
 					}
 				}
 
-				if cache != setupCacheOff {
+				if cache {
 					assertChangelogAbsent(t, filepath.Join(in.RunnerTemp, "setup-toolchain-mise-data"))
 				}
 			})
@@ -234,7 +233,7 @@ func TestSetupMiseEnv_UsesCanonicalOSTempFallback(t *testing.T) {
 				}
 			}
 
-			in := SetupMiseEnvInput{Cache: setupCacheOff, PathFile: filepath.Join(root, runnerPathName), EnvFile: filepath.Join(root, "ENV")}
+			in := SetupMiseEnvInput{Cache: false, PathFile: filepath.Join(root, runnerPathName), EnvFile: filepath.Join(root, "ENV")}
 			if err := SetupMiseEnv(in); err != nil {
 				t.Fatalf("OS temp fallback setup failed: %v", err)
 			}

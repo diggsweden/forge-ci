@@ -159,8 +159,8 @@ func TestSetupPathBoundary_ExactAppendPolicyAndRefusals(t *testing.T) {
 	writeToolchainFile(t, root, "PATH", "prior\n")
 	writeToolchainFile(t, root, "ENV", "PRIOR=value\n")
 
-	in := toolchain.SetupMiseEnvInput{Cache: "true", BinHome: filepath.Join(root, "bin"), PathFile: pathFile, EnvFile: envFile, RunnerTemp: root}
-	for _, change := range []func(*toolchain.SetupMiseEnvInput){func(in *toolchain.SetupMiseEnvInput) { in.Cache = "invalid" }, func(in *toolchain.SetupMiseEnvInput) { in.PathFile = "" }, func(in *toolchain.SetupMiseEnvInput) { in.EnvFile = "" }} {
+	in := toolchain.SetupMiseEnvInput{Cache: true, BinHome: filepath.Join(root, "bin"), PathFile: pathFile, EnvFile: envFile, RunnerTemp: root}
+	for _, change := range []func(*toolchain.SetupMiseEnvInput){func(in *toolchain.SetupMiseEnvInput) { in.PathFile = "" }, func(in *toolchain.SetupMiseEnvInput) { in.EnvFile = "" }} {
 		bad := in
 		change(&bad)
 

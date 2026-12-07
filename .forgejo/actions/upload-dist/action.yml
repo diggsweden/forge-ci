@@ -44,7 +44,7 @@ runs:
         source "${GITHUB_ACTION_PATH}/../../../.engine/bin/lib-forge-ci.sh"
         FORGE_CI_PROVIDER=forgejo run_forge_ci release prepare-dist \
           --dist-dir "${UPLOAD_DIST_PATH}" \
-          --prune-dirs "${UPLOAD_DIST_PRUNE}"
+          --prune-dirs="${UPLOAD_DIST_PRUNE}"
 
     - name: Upload artifact
       shell: bash

@@ -15,7 +15,8 @@ import (
 
 // ReleaseExportsInput admits export jobs before release preparation mutates Git.
 type ReleaseExportsInput struct {
-	Enabled, JobImage, Platforms, ARM64Tags, Commands string
+	Enabled                                  bool
+	JobImage, Platforms, ARM64Tags, Commands string
 	ImagePlan                                         []byte
 }
 
@@ -42,16 +43,12 @@ func CheckReleaseExports(in ReleaseExportsInput) error {
 		}
 	}
 
-	switch in.Enabled {
-	case "false":
+	if !in.Enabled {
 		if len(commands) != 0 {
 			return fmt.Errorf("export-files is false but export commands are set: %w", errs.ErrUsage)
 		}
 
 		return nil
-	case "true":
-	default:
-		return fmt.Errorf("export-files must be true or false: %w", errs.ErrUsage)
 	}
 
 	if !domaincontainer.ValidDigestReference(in.JobImage) {

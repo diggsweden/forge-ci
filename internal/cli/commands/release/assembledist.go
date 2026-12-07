@@ -5,9 +5,7 @@ package release
 
 import (
 	"context"
-	"fmt"
 	"os"
-	"strconv"
 
 	"github.com/urfave/cli/v3"
 
@@ -16,7 +14,6 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/planfile"
-	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
 
 // planScopeAssembleDist is the plan-file scope of `release assemble-dist`
@@ -43,16 +40,11 @@ EXAMPLE:
 			&cli.StringFlag{Name: "ledger-files", Sources: planfile.Vars(planScopeAssembleDist, "ledger-files", "LEDGER_FILES"), Usage: "newline-separated ledger files or directories to merge after artifact download"},
 			&cli.IntFlag{Name: "ledger-expected-count", Sources: planfile.Vars(planScopeAssembleDist, "ledger-expected-count", "LEDGER_EXPECTED_COUNT"), Usage: "when greater than zero, require the merged release image ledger to contain exactly this many entries"},
 			&cli.StringFlag{Name: "ledger", Sources: planfile.Vars(planScopeAssembleDist, "ledger", "RELEASE_IMAGES_PATH"), Usage: "merged release image ledger path (default: <dist-dir>/release-images.json)"},
-			&cli.StringFlag{Name: "prune-dirs", Value: "false", Sources: planfile.Vars(planScopeAssembleDist, "prune-dirs", "PRUNE_DIRS"), Usage: "whether to remove top-level directories before digesting: true|false"}, //nolint:goconst // generic bool literal, not a shared identifier.
+			&cli.BoolFlag{Name: "prune-dirs", Sources: planfile.Vars(planScopeAssembleDist, "prune-dirs", "PRUNE_DIRS"), Usage: "remove top-level directories before digesting"},
 			&cli.StringFlag{Name: "run-id", Sources: planfile.Chain(planScopeAssembleDist, "run-id", cienv.RunID()), Usage: "run the artifact belongs to (default: current run)"},
 			&cli.StringFlag{Name: "repository", Sources: planfile.Chain(planScopeAssembleDist, "repository", cienv.Repository()), Usage: "owner/repo the run belongs to (default: current repo)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			pruneDirs, err := parseStrictBoolFlag(cmd.String("prune-dirs"), "prune-dirs")
-			if err != nil {
-				return err
-			}
-
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
 				dl, err := dep.RequireRunArtifactDownloader()
 				if err != nil {
@@ -66,7 +58,7 @@ EXAMPLE:
 					LedgerFiles:              cmd.String("ledger-files"),
 					LedgerExpectedCount:      cmd.Int("ledger-expected-count"),
 					ReleaseImagesPath:        cmd.String("ledger"),
-					PruneDirs:                pruneDirs,
+					PruneDirs:                cmd.Bool("prune-dirs"),
 					RunID:                    cmd.String("run-id"),
 					Repository:               cmd.String("repository"),
 				})
@@ -74,19 +66,5 @@ EXAMPLE:
 				return err
 			})
 		},
-	}
-}
-
-func parseStrictBoolFlag(raw, name string) (bool, error) {
-	switch raw {
-	case "true", "false":
-		parsed, err := strconv.ParseBool(raw)
-		if err != nil {
-			return false, err
-		}
-
-		return parsed, nil
-	default:
-		return false, fmt.Errorf("%s must be true or false: %w", name, errs.ErrUsage)
 	}
 }

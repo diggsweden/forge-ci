@@ -177,7 +177,7 @@ runs:
           --linux-x64-sha256 "${MISE_LINUX_X64_MUSL_TAR_GZ_SHA256:?}" \
           --linux-arm64-sha256 "${MISE_LINUX_ARM64_MUSL_TAR_GZ_SHA256:?}"
         run_forge_ci toolchain setup-mise-env \
-          --cache "${SETUP_CACHE}" \
+          --cache="${SETUP_CACHE:-true}" \
           --path-file "${FORGEJO_PATH:?}" \
           --env-file "${FORGEJO_ENV:-${GITHUB_ENV:-}}"
 

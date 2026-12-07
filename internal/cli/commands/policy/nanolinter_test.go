@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
@@ -88,10 +89,17 @@ func gitlabEnv(t *testing.T) func(key, value string) {
 func TestNanolinterTypedMode_RefusesAmbiguousOrMalformedInputs(t *testing.T) {
 	t.Parallel()
 
+	// --offline is a bool flag: a value that is not one is a parse error.
+	for _, args := range [][]string{{"--offline=yes"}, {"--offline=no"}} {
+		command := nanolinterCmd()
+		command.Writer, command.ErrWriter = io.Discard, io.Discard
+
+		if err := command.Run(t.Context(), append([]string{"nanolinter"}, args...)); err == nil || !strings.Contains(err.Error(), "-offline") {
+			t.Fatalf("args %q: got %v, want the --offline parse refusal", args, err)
+		}
+	}
+
 	for _, args := range [][]string{
-		{"--offline=yes"},
-		{"--offline=1"},
-		{"--offline="},
 		{"--required-lints=secrets", "--", "must-not-execute"},
 		{"--disable-checks=osv", "--", "must-not-execute"},
 	} {

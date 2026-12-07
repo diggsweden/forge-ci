@@ -204,7 +204,7 @@ func goPathBin() (string, error) {
 
 // SetupMiseEnvInput drives `toolchain setup-mise-env`.
 type SetupMiseEnvInput struct {
-	Cache      string
+	Cache      bool
 	BinHome    string
 	PathFile   string
 	EnvFile    string
@@ -221,11 +221,6 @@ type SetupMiseEnvInput struct {
 // Known local obstacles refuse before any creation or append. Later I/O failures
 // may leave created directories or earlier appends; this is not a transaction.
 func SetupMiseEnv(in SetupMiseEnvInput) error { //nolint:cyclop // plan both runner files and every directory before effects.
-	cacheEnabled, err := parseSetupCache(in.Cache)
-	if err != nil {
-		return err
-	}
-
 	if in.PathFile == "" {
 		return fmt.Errorf("setup-mise-env: path-file is required: %w", errs.ErrUsage)
 	}
@@ -269,7 +264,7 @@ func SetupMiseEnv(in SetupMiseEnvInput) error { //nolint:cyclop // plan both run
 	dirs := []string{binHome, filepath.Join(home, ".local", "share", "mise"), configDir}
 	entries := []string{"MISE_CONFIG_DIR=" + configDir}
 
-	if !cacheEnabled {
+	if !in.Cache {
 		base := filepath.Join(temp, "setup-toolchain-mise-data")
 		for _, name := range []string{"data", "cache", "state"} {
 			dirs = append(dirs, filepath.Join(base, name))
@@ -392,17 +387,6 @@ func preflightMiseLocalPaths(dirs, files []string) error { //nolint:cyclop,gocog
 	}
 
 	return nil
-}
-
-func parseSetupCache(value string) (bool, error) {
-	switch strings.TrimSpace(value) {
-	case "", "true":
-		return true, nil
-	case "false":
-		return false, nil
-	default:
-		return false, fmt.Errorf("setup-mise-env: cache must be true or false: %s: %w", value, errs.ErrUsage)
-	}
 }
 
 // defaultRunnerTemp falls back to the OS temp dir when the run context

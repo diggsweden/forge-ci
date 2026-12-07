@@ -85,7 +85,7 @@ func TestReleaseExportCheck_RefusesWhatTheJobsWouldNotCarryOut(t *testing.T) {
 		"arm64 without its runner":  {args: "true '" + pinnedBuilderImage + "' 'linux/amd64,linux/arm64' '[]'", commands: `["x"]`, refusal: "build-runner-tags-linux-arm64"},
 		"arm64 with its runner":     {args: "true '" + pinnedBuilderImage + "' 'linux/arm64' '[\"arm64\"]'", commands: `["x"]`},
 		"a runner selects nothing":  {args: "true '" + pinnedBuilderImage + "' '' '[\"arm64\"]'", commands: `["x"]`},
-		"an unknown export-files":   {args: "maybe '' '' '[]'", commands: "[]", refusal: "true or false"},
+		"an unknown export-files":   {args: "maybe '' '' '[]'", commands: "[]", refusal: `invalid value "maybe" for flag -enabled`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

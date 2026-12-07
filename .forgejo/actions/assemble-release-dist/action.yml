@@ -74,7 +74,7 @@ runs:
           --ledger-files "${LEDGER_FILES}" \
           --ledger-expected-count "${LEDGER_EXPECTED_COUNT}" \
           --ledger "${RELEASE_IMAGES_PATH}" \
-          --prune-dirs "${PRUNE_DIRS}"
+          --prune-dirs="${PRUNE_DIRS}"
 
     - name: Upload artifact
       shell: bash

@@ -74,7 +74,7 @@ func TestSetupMiseEnv_IsolatesMutableTreesWhenCacheIsOff(t *testing.T) {
 	envFile := filepath.Join(dir, "env")
 
 	if err := toolchain.SetupMiseEnv(toolchain.SetupMiseEnvInput{
-		Cache:      "false",
+		Cache:      false,
 		BinHome:    filepath.Join(dir, "bin"),
 		PathFile:   pathFile,
 		EnvFile:    envFile,
@@ -120,7 +120,7 @@ func TestSetupMiseEnv_CachedModeLeavesTheSharedTreesAlone(t *testing.T) {
 	envFile := filepath.Join(dir, "env")
 
 	if err := toolchain.SetupMiseEnv(toolchain.SetupMiseEnvInput{
-		Cache:      "true",
+		Cache:      true,
 		BinHome:    filepath.Join(dir, "bin"),
 		PathFile:   filepath.Join(dir, "path"),
 		EnvFile:    envFile,
@@ -143,7 +143,7 @@ func TestSetupMiseEnv_Refusals(t *testing.T) {
 
 	dir := canonicalSetupTempDir(t)
 	valid := toolchain.SetupMiseEnvInput{
-		Cache: "true", BinHome: filepath.Join(dir, "bin"),
+		Cache: true, BinHome: filepath.Join(dir, "bin"),
 		PathFile: filepath.Join(dir, "path"), EnvFile: filepath.Join(dir, "env"),
 		RunnerTemp: dir,
 	}
@@ -152,11 +152,6 @@ func TestSetupMiseEnv_Refusals(t *testing.T) {
 		name   string
 		mutate func(*toolchain.SetupMiseEnvInput)
 	}{
-		// Neither "" nor a recognised value: anything else is refused
-		// rather than guessed, because guessing wrong either leaks a
-		// shared cache into an isolated run or discards a wanted one.
-		{name: "unknown cache value", mutate: func(in *toolchain.SetupMiseEnvInput) { in.Cache = "False" }},
-		{name: "numeric cache value", mutate: func(in *toolchain.SetupMiseEnvInput) { in.Cache = "0" }},
 		{name: "no path file", mutate: func(in *toolchain.SetupMiseEnvInput) { in.PathFile = "" }},
 		{name: "no env file", mutate: func(in *toolchain.SetupMiseEnvInput) { in.EnvFile = "" }},
 	} {
@@ -185,7 +180,7 @@ func TestSetupMiseEnv_RefusesAJobWithoutAWritableHome(t *testing.T) {
 	dir := canonicalSetupTempDir(t)
 
 	err := toolchain.SetupMiseEnv(toolchain.SetupMiseEnvInput{
-		Cache: "true", BinHome: filepath.Join(dir, "bin"),
+		Cache: true, BinHome: filepath.Join(dir, "bin"),
 		PathFile: filepath.Join(dir, "path"), EnvFile: filepath.Join(dir, "env"),
 		RunnerTemp: dir,
 	})

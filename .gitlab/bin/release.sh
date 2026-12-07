@@ -474,7 +474,7 @@ rc_build_handoff() {
   if [ -n "${RC_ARTIFACTS_CONFIG?}" ]; then artifacts_config=(--artifacts-config "${RC_ARTIFACTS_CONFIG}"); fi
   rc_engine release files validate --unsigned "${artifacts_config[@]}" --manifest dist/release-files.json --dist-dir dist
   rc_admit_android_maven dist || return
-  rc_engine release prepare-dist --dist-dir dist --prune-dirs false
+  rc_engine release prepare-dist --dist-dir dist
   local handoff="${CI_PROJECT_DIR}/_release-build"
   rc_new_handoff "${handoff}" || return
   cp -R -- dist "${handoff}/dist"
@@ -506,7 +506,7 @@ rc_check_exports() {
   if [ -e "${RC_WORK-}/release-images-plan.json" ] || [ -L "${RC_WORK-}/release-images-plan.json" ]; then
     image_plan=(--image-plan "${RC_WORK}/release-images-plan.json")
   fi
-  rc_engine plan release-exports --enabled "$1" --job-image "$2" --release-platforms "$3" \
+  rc_engine plan release-exports --enabled="$1" --job-image "$2" --release-platforms "$3" \
     --arm64-tags "$4" "${image_plan[@]}" --commands-file -
 }
 
@@ -553,7 +553,7 @@ rc_export_handoff() {
 # rc_gather_exports lays every export job's dist/ into the build's, refusing
 # a path two of them, or the checkout, both hold.
 rc_gather_exports() {
-  rc_engine release gather-exports --enabled "$1" --allow-missing --path dist \
+  rc_engine release gather-exports --enabled="$1" --allow-missing --path dist \
     --source "${CI_PROJECT_DIR}/_release-export-amd64/dist" --source "${CI_PROJECT_DIR}/_release-export-arm64/dist"
 }
 
@@ -812,7 +812,7 @@ rc_images_publish() {
   rm -f -- "${auth_file}"
   rc_collect_release_images "${images}" || return
   rc_bundle_release_image_sboms "${images}" || return
-  rc_engine release prepare-dist --dist-dir "${DIST_DIR}" --prune-dirs false
+  rc_engine release prepare-dist --dist-dir "${DIST_DIR}"
   local handoff="${CI_PROJECT_DIR}/_release-images"
   rc_new_handoff "${handoff}" || return
   cp -R -- "${DIST_DIR}" "${handoff}/dist"

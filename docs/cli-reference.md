@@ -2606,7 +2606,7 @@ admit native export jobs or print whether an architecture is selected
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--enabled` | export-files setting, true or false; false refuses any export command | string | `"false"` | n/a |
+| `--enabled` | the release exports files (export-files); without it any export command is refused | bool | `false` | n/a |
 | `--job-image` | builder job image the export jobs run in, pinned by digest; required when enabled | string | `""` | n/a |
 | `--release-platforms` | comma-separated native platforms the exports run on; empty is linux/amd64 | string | `""` | n/a |
 | `--arm64-tags` | JSON string array of native arm64 runner tags; required when linux/arm64 is selected | string | `"[]"` | n/a |
@@ -2927,7 +2927,7 @@ to the merge base, and the nanolinter must know the flag.
 | `--code-quality-file` | write the invocation's other findings as a GitLab Code Quality report | string | `""` | n/a |
 | `--required-lints` | typed verify mode: mandatory check IDs; explicitly empty selects no floor | string | `"secrets"` | n/a |
 | `--disable-checks` | typed verify mode: check IDs excluded from this invocation | string | `""` | n/a |
-| `--offline` | typed verify mode: exactly true or false; true uses Nanolinter's offline checks | string | `"false"` | n/a |
+| `--offline` | typed verify mode: use Nanolinter's offline checks | bool | `false` | n/a |
 
 ### `forge-ci policy show`
 
@@ -3375,7 +3375,7 @@ EXAMPLE:
 | `--ledger-files` | newline-separated ledger files or directories to merge after artifact download | string | `""` | `$LEDGER_FILES` |
 | `--ledger-expected-count` | when greater than zero, require the merged release image ledger to contain exactly this many entries | int | `0` | `$LEDGER_EXPECTED_COUNT` |
 | `--ledger` | merged release image ledger path (default: <dist-dir>/release-images.json) | string | `""` | `$RELEASE_IMAGES_PATH` |
-| `--prune-dirs` | whether to remove top-level directories before digesting: true\|false | string | `"false"` | `$PRUNE_DIRS` |
+| `--prune-dirs` | remove top-level directories before digesting | bool | `false` | `$PRUNE_DIRS` |
 | `--run-id` | run the artifact belongs to (default: current run) | string | `""` | `$CI_RUN_ID`, `$FORGEJO_RUN_ID`, `$GITHUB_RUN_ID` |
 | `--repository` | owner/repo the run belongs to (default: current repo) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 
@@ -3689,7 +3689,7 @@ validate and join pre-manifest export trees without overwriting any top-level pa
 | `--source` | export tree to join (repeatable); no two trees may share a top-level path (required) | string | `""` | n/a |
 | `--path` | destination directory, created if absent; a top-level path that already exists there is refused (required) | string | `""` | n/a |
 | `--allow-missing` | skip a --source that does not exist instead of failing | bool | `false` | n/a |
-| `--enabled` | true or false; false gathers nothing and exits 0 | string | `"true"` | n/a |
+| `--enabled` | --enabled=false gathers nothing and exits 0 | bool | `true` | n/a |
 
 ### `forge-ci release gpg`
 
@@ -3772,13 +3772,13 @@ optionally prunes top-level directories, computes the canonical release dist
 digest, writes digest=<sha256> to the CI output sink, and logs the digest.
 
 EXAMPLE:
-   forge-ci release prepare-dist --dist-dir dist/ --prune-dirs false
+   forge-ci release prepare-dist --dist-dir dist/
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--dist-dir` | directory to prepare for upload | string | `"dist/"` | `$DIST_DIR`, `$UPLOAD_DIST_PATH` |
-| `--prune-dirs` | whether to remove top-level directories before digesting: true\|false | string | `"false"` | `$PRUNE_DIRS`, `$UPLOAD_DIST_PRUNE` |
+| `--prune-dirs` | remove top-level directories before digesting | bool | `false` | `$PRUNE_DIRS`, `$UPLOAD_DIST_PRUNE` |
 
 ### `forge-ci release provenance`
 
@@ -4881,7 +4881,7 @@ the "toolchain setup-mise-env" scope (flag > plan > env > default).
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--cache` | setup-toolchain cache mode: true\|false | string | `"true"` | `$SETUP_CACHE` |
+| `--cache` | setup-toolchain cache mode; false isolates the mise directories | bool | `true` | `$SETUP_CACHE` |
 | `--bin-home` | directory containing exposed tool symlinks (default: $HOME/.local/bin) | string | `""` | `$TOOLCHAIN_BIN_HOME` |
 | `--path-file` | runner path file to append PATH entries to (required) | string | `""` | `$FORGEJO_PATH`, `$GITHUB_PATH` |
 | `--env-file` | runner env file receiving MISE_* directory exports (required) | string | `""` | `$FORGEJO_ENV`, `$GITHUB_ENV` |
