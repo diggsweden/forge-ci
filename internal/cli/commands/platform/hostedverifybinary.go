@@ -20,18 +20,20 @@ func hostedVerifyBinaryCmd() *cli.Command {
 		Usage:       "check the returned macOS binary against an authorized build plan",
 		Description: "Without running the binary, check its Mach-O architecture, declared macOS deployment floor, and any independently expected SHA-256. Print a JSON receipt. This does not verify build provenance or sign a release.",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "plan", Required: true, Usage: "received JSON plan receipt"},
-			&cli.StringFlag{Name: "plan-sha256", Required: true, Usage: "authorized SHA-256 of the plan object"},
+			&cli.StringFlag{Name: flagProjectPlan, Required: true, Usage: "received JSON plan receipt"},
+			&cli.StringFlag{Name: flagProjectPlanSHA, Required: true, Usage: "authorized SHA-256 of the plan object"},
 			&cli.StringFlag{Name: "binary", Required: true, Usage: "local path of the returned Mach-O binary"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 0 {
 				return fmt.Errorf("hosted-verify-binary takes no positional arguments: %w", errs.ErrUsage)
 			}
-			receipt, err := xcode.VerifyHostedBinary(ctx, cmd.String("plan"), cmd.String("plan-sha256"), cmd.String("binary"))
+
+			receipt, err := xcode.VerifyHostedBinary(ctx, cmd.String(flagProjectPlan), cmd.String(flagProjectPlanSHA), cmd.String("binary"))
 			if err != nil {
 				return err
 			}
+
 			return json.NewEncoder(cmd.Root().Writer).Encode(receipt)
 		},
 	}

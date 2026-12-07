@@ -24,8 +24,8 @@ func hostedBuildCmd() *cli.Command {
 		Description: "Verify the authorized plan, installed toolchain and source bundle, then run the fixed recipe and verify its binary. " +
 			"Use only reviewed project source and a disposable runner with no credentials. Dependencies must already be staged. Does not sandbox source, transfer files, sign, or publish.",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "plan", Required: true, Usage: "received JSON plan receipt"},
-			&cli.StringFlag{Name: "plan-sha256", Required: true, Usage: "authorized SHA-256 of the plan object"},
+			&cli.StringFlag{Name: flagProjectPlan, Required: true, Usage: "received JSON plan receipt"},
+			&cli.StringFlag{Name: flagProjectPlanSHA, Required: true, Usage: "authorized SHA-256 of the plan object"},
 			&cli.StringFlag{Name: "bundle", Required: true, Usage: "received source tar archive"},
 			&cli.StringFlag{Name: "toolchain-lock", Required: true, Usage: "reviewed JSON toolchain lock"},
 			&cli.StringFlag{Name: "workspace", Required: true, Usage: "new private build workspace"},
@@ -37,25 +37,32 @@ func hostedBuildCmd() *cli.Command {
 			if cmd.Args().Len() != 0 {
 				return fmt.Errorf("hosted-build takes no positional arguments: %w", errs.ErrUsage)
 			}
+
 			call, cancel := context.WithTimeout(ctx, 15*time.Minute)
 			defer cancel()
-			planPath := cmd.String("plan")
-			inputs := xcode.HostedBuildInputs{PlanSHA: cmd.String("plan-sha256"), LockPath: cmd.String("toolchain-lock"), Workspace: cmd.String("workspace"),
+
+			planPath := cmd.String(flagProjectPlan)
+			inputs := xcode.HostedBuildInputs{PlanSHA: cmd.String(flagProjectPlanSHA), LockPath: cmd.String("toolchain-lock"), Workspace: cmd.String("workspace"),
 				Compiler: cmd.String("compiler"), DeveloperDir: cmd.String("developer-dir"), DependencyCache: cmd.String("dependency-cache")}
 			probe, stop := context.WithTimeout(call, time.Minute)
 			observation, err := xcode.CheckHostedMacOS(probe, planPath, inputs.PlanSHA, inputs.LockPath, inputs.Compiler, inputs.DeveloperDir)
+
 			stop()
+
 			if err != nil {
 				return err
 			}
+
 			plan, err := git.UnpackHostedSource(call, planPath, inputs.PlanSHA, cmd.String("bundle"), inputs.LockPath, inputs.Workspace)
 			if err != nil {
 				return err
 			}
+
 			receipt, err := xcode.BuildVerifiedHostedSource(call, plan, inputs)
 			if err != nil {
 				return err
 			}
+
 			return json.NewEncoder(cmd.Root().Writer).Encode(struct {
 				Binary    string                           `json:"binary_path"`
 				Toolchain build.HostedToolchainObservation `json:"toolchain"`

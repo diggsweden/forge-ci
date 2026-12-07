@@ -97,7 +97,7 @@ jobs:
           : "${LENDER_TOKEN:?Set the HOSTED_BUILD_DISPATCH_TOKEN secret}"
           out=$(mktemp -d "${RUNNER_TEMP:?}/hosted-smoke.XXXXXX")
           printf '%s' "$LENDER_TOKEN" | forge-ci platform hosted-dispatch \
-            --repository YOUR-ORG/build-lender --repository-id 123456789 \
+            --lender-repository YOUR-ORG/build-lender --lender-repository-id 123456789 \
             --target "$TARGET" --token-file - | tee "$out/dispatch.json"
           printf 'directory=%s\n' "$out" >> "${FORGEJO_OUTPUT:?}"
       - name: Wait for and verify the hosted build
@@ -300,7 +300,7 @@ printf 'HOSTED_STAGE=%s\n' "$HOSTED_STAGE"
 cp plan.json "$HOSTED_STAGE/plan.json"
 printf '%s\n' "$PLAN_SHA" > "$HOSTED_STAGE/plan.sha256"
 forge-ci platform hosted-dispatch \
-  --repository "$LENDER_REPO" --repository-id "$LENDER_ID" \
+  --lender-repository "$LENDER_REPO" --lender-repository-id "$LENDER_ID" \
   --tag "$LENDER_TAG" --commit "$LENDER_COMMIT" --target darwin/arm64 \
   --workflow-sha256 "$WORKFLOW_SHA" --project-plan-sha256 "$PLAN_SHA" \
   --token-file /private/github-dispatch-token > "$HOSTED_STAGE/dispatch.json"
@@ -318,7 +318,7 @@ set -eu
 umask 077
 stage=${HOSTED_STAGE:?Use the staging directory printed at dispatch}
 receipt=$(forge-ci platform hosted-fetch --receipt "$stage/dispatch.json" \
-  --plan "$stage/plan.json" --plan-sha256 "$(cat "$stage/plan.sha256")" \
+  --project-plan "$stage/plan.json" --project-plan-sha256 "$(cat "$stage/plan.sha256")" \
   --wait 25m \
   --token-file /private/github-read-token \
   --out "$stage/my-cli")
@@ -471,8 +471,8 @@ and point directly to the reviewed workflow commit. Then check it without
 starting a job:
 
 ```sh
-forge-ci platform hosted-dispatch --repository YOUR-ORG/build-lender \
-  --repository-id "$LENDER_ID" --tag forge-ci-smoke-v1 \
+forge-ci platform hosted-dispatch --lender-repository YOUR-ORG/build-lender \
+  --lender-repository-id "$LENDER_ID" --tag forge-ci-smoke-v1 \
   --commit "$REVIEWED_SHA" --token-file /private/github-token --check-only
 ```
 

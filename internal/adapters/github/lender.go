@@ -59,6 +59,7 @@ func (l *Lender) Name() string {
 // the orchestrating forge on its own.
 func (l *Lender) Request(ctx context.Context, req lender.Request) (lender.Dispatch, error) {
 	base := l.apiBase()
+
 	root, err := url.Parse(base + "/")
 	if err != nil || root.Scheme != "https" || root.Hostname() == "" || root.User != nil || root.RawQuery != "" || root.ForceQuery || root.Fragment != "" {
 		return lender.Dispatch{}, fmt.Errorf("lender API URL must be an absolute HTTPS URL without credentials, query or fragment: %w", errs.ErrUsage)
@@ -83,21 +84,25 @@ func (l *Lender) Request(ctx context.Context, req lender.Request) (lender.Dispat
 		// versions may not accept a request for run details.
 		event := gogithub.CreateWorkflowDispatchEventRequest{Ref: l.Ref, Inputs: inputs}
 		_, err := client.Actions.CreateWorkflowDispatchEventByFileName(ctx, l.Owner, l.Repository, lenderWorkflowFile, event)
+
 		return lender.Dispatch{}, classifyDispatchError(err, l.Owner+"/"+l.Repository, l.Ref, req.Platform)
 	}
 
 	// The SDK dispatch method does not decode the returned run details.
 	endpoint := fmt.Sprintf("repos/%s/%s/actions/workflows/%s/dispatches", url.PathEscape(l.Owner), url.PathEscape(l.Repository), lenderWorkflowFile)
+
 	request, err := client.NewRequest(http.MethodPost, endpoint, map[string]any{"ref": l.Ref, "inputs": inputs, "return_run_details": true})
 	if err != nil {
 		return lender.Dispatch{}, fmt.Errorf("build the lender dispatch request: %w", err)
 	}
+
 	var created struct {
 		RunID int64 `json:"workflow_run_id"`
 	}
 	if _, err := client.Do(ctx, request, &created); err != nil {
 		return lender.Dispatch{}, classifyDispatchError(err, l.Owner+"/"+l.Repository, l.Ref, req.Platform)
 	}
+
 	return lender.Dispatch{RunID: created.RunID}, nil
 }
 

@@ -21,8 +21,8 @@ func hostedCheckToolchainCmd() *cli.Command {
 		Usage:       "verify the installed Go or Rust driver, Xcode and SDK on a native Mac",
 		Description: "Check the reviewed build plan and toolchain lock, then compare the compiler's SHA-256 and version, native target, Xcode build, and macOS SDK. Emits a JSON observation. Does not install tools or run source code.",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "plan", Required: true, Usage: "received JSON plan receipt"},
-			&cli.StringFlag{Name: "plan-sha256", Required: true, Usage: "authorized SHA-256 of the plan object"},
+			&cli.StringFlag{Name: flagProjectPlan, Required: true, Usage: "received JSON plan receipt"},
+			&cli.StringFlag{Name: flagProjectPlanSHA, Required: true, Usage: "authorized SHA-256 of the plan object"},
 			&cli.StringFlag{Name: "toolchain-lock", Required: true, Usage: "reviewed JSON toolchain lock"},
 			&cli.StringFlag{Name: "compiler", Required: true, Usage: "absolute path to the provisioned go or real rustc executable"},
 			&cli.StringFlag{Name: "developer-dir", Required: true, Usage: "absolute path to the trusted Xcode Contents/Developer directory"},
@@ -31,12 +31,15 @@ func hostedCheckToolchainCmd() *cli.Command {
 			if cmd.Args().Len() != 0 {
 				return fmt.Errorf("hosted-check-toolchain takes no positional arguments: %w", errs.ErrUsage)
 			}
+
 			call, cancel := context.WithTimeout(ctx, time.Minute)
 			defer cancel()
-			receipt, err := xcode.CheckHostedMacOS(call, cmd.String("plan"), cmd.String("plan-sha256"), cmd.String("toolchain-lock"), cmd.String("compiler"), cmd.String("developer-dir"))
+
+			receipt, err := xcode.CheckHostedMacOS(call, cmd.String(flagProjectPlan), cmd.String(flagProjectPlanSHA), cmd.String("toolchain-lock"), cmd.String("compiler"), cmd.String("developer-dir"))
 			if err != nil {
 				return err
 			}
+
 			return json.NewEncoder(cmd.Root().Writer).Encode(receipt)
 		},
 	}

@@ -78,10 +78,13 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 	}
 
 	ctx := Context(tb)
+
 	var binary []byte
+
 	if scenario == lendingArtifact {
 		var err error
-		binary, err = os.ReadFile(runnerBinary(tb)) //nolint:gosec // Validated launcher-supplied runner binary.
+
+		binary, err = os.ReadFile(runnerBinary(tb))
 		if err != nil {
 			tb.Fatalf("local lending: cannot read the launcher-built runner binary: %v", err)
 		}
@@ -106,6 +109,7 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 	})
 	worker.register(tb, ctx, scenario)
 	worker.start(tb, ctx)
+
 	if scenario == lendingArtifact {
 		if _, err := worker.run(ctx, binary, "exec", "-i", worker.container, "/bin/sh", "-c",
 			"umask 077; cat > /tmp/worker/forge-ci && chmod 700 /tmp/worker/forge-ci"); err != nil {
@@ -142,48 +146,62 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 
 func (worker *lendingWorker) checkRepositoryScope(tb TB, ctx context.Context) {
 	tb.Helper()
+
 	const workflow = "lending-scope-check"
+
 	other := NewScratchRepo(tb, worker.target, "lending-unrelated")
 	EnableActions(tb, worker.target, other)
+
 	path, err := workflowPath(worker.target.Forge, workflow)
 	if err != nil {
 		tb.Fatalf("local lending: cannot name unrelated workflow: %v", err)
 	}
+
 	if err := commitFile(ctx, worker.target, other, path, "livetest: "+workflow, lendingJobWorkflow(worker.name)); err != nil {
 		tb.Fatalf("local lending: cannot queue unrelated workflow: %v", err)
 	}
 
 	var runID, jobID int64
+
 	observe := func() (bool, error) {
 		runs := WorkflowRuns(tb, worker.target, other)
 		if len(runs) == 0 {
 			return false, nil
 		}
+
 		if len(runs) != 1 || runs[0].ID <= 0 || runID != 0 && runs[0].ID != runID {
 			return false, fmt.Errorf("local lending: expected exactly the unrelated workflow run: %w", errLendingObservation)
 		}
+
 		jobs := RunJobs(tb, worker.target, other, runs[0].ID)
 		if len(jobs) == 0 {
 			return false, nil
 		}
+
 		if len(jobs) != 1 {
 			return false, fmt.Errorf("local lending: unrelated run has %d jobs, want one: %w", len(jobs), errLendingObservation)
 		}
+
 		job := jobs[0]
 		if job.ID <= 0 || jobID != 0 && job.ID != jobID ||
 			!slices.Equal(job.RunsOn, []string{worker.name}) || job.Started() || job.Status != runWaiting {
 			return false, fmt.Errorf("local lending: unrelated job %d must be waiting unclaimed on the exact worker label (status %q, started=%t): %w", job.ID, job.Status, job.Started(), errLendingObservation)
 		}
+
 		runID, jobID = runs[0].ID, job.ID
+
 		return true, nil
 	}
 	if err := lendingPoll(ctx, 30*time.Second, observe); err != nil {
 		tb.Fatalf("local lending: unrelated job did not queue unclaimed: %v", err)
 	}
+
 	worker.runJob(tb, false)
+
 	if ok, err := observe(); !ok || err != nil {
 		tb.Fatalf("local lending: unrelated job did not remain unclaimed after the authorized job: %v", err)
 	}
+
 	tb.Logf("runner=%d unrelated-run=%d unrelated-job=%d unclaimed=true", worker.created.ID, runID, jobID)
 }
 
@@ -397,6 +415,7 @@ jobs:
 
 func (worker *lendingWorker) runJob(tb TB, withArtifact bool) {
 	target, repo, name := worker.target, worker.repo, worker.name
+
 	workflow := lendingJobWorkflow(name)
 	if withArtifact {
 		workflow = lendingArtifactWorkflow(name)
@@ -417,6 +436,7 @@ func (worker *lendingWorker) runJob(tb TB, withArtifact bool) {
 	}
 
 	tb.Logf("runner=%d run=%d job=%d jobs=1 result=success", worker.created.ID, runs[0].ID, jobs[0].ID)
+
 	if withArtifact {
 		artifacts := RunArtifacts(tb, target, repo, runs[0].ID)
 		if len(artifacts) != 1 || artifacts[0].Name != "lending-result" || artifacts[0].Expired || artifacts[0].SizeInBytes <= 0 {

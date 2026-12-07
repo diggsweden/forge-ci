@@ -190,13 +190,16 @@ func TestLenderExampleLends_SeparatesInventoryAndRegistration(t *testing.T) {
 	if len(parsed.jobs) != 2 || !hasInventory {
 		t.Fatalf("the lender must have separate inventory and lending jobs")
 	}
+
 	if inventory.runsOn() != "ubuntu-24.04" || scalarString(mappingValue(inventory.node, "environment")) != "forgejo-lending-inventory" || len(inventory.steps()) != 1 {
 		t.Fatal("inventory must run one read-only step in its separate hosted environment")
 	}
+
 	selection := inventory.steps()[0]
 	if scalarString(mappingValue(mappingValue(selection, "env"), "INVENTORY_TOKEN")) != "${{ secrets.LENDER_INVENTORY_TOKEN }}" || scalarString(mappingValue(selection, "uses")) != "" {
 		t.Fatal("inventory must use the dedicated credential without running an action")
 	}
+
 	if anyString(inventory.node, func(v string) bool { return strings.Contains(v, "FORGEJO_RUNNER_REGISTRATION_TOKEN") }) {
 		t.Fatal("the hosted inventory must not receive the registration token")
 	}
@@ -205,19 +208,23 @@ func TestLenderExampleLends_SeparatesInventoryAndRegistration(t *testing.T) {
 		if name == "inventory" {
 			continue
 		}
+
 		if got := scalarString(mappingValue(target.node, "environment")); got != "forgejo-lending" {
 			t.Errorf("job %s must use the forgejo-lending environment, got %q", name, got)
 		}
+
 		steps := target.steps()
 		if len(steps) != 4 {
 			t.Fatalf("job %s has %d steps, want request check, reachability check, fetch and registration", name, len(steps))
 		}
+
 		probe := scalarString(mappingValue(steps[1], "run"))
 		for _, required := range []string{"/api/v1/version", "--disable", "--proto '=https'", "--noproxy '*'", "--max-time 15", "--max-filesize 4096", `test "$status" = 200`, "jq --exit-status"} {
 			if !strings.Contains(probe, required) {
 				t.Errorf("reachability check before registration lacks %q", required)
 			}
 		}
+
 		for _, step := range steps[:3] {
 			if anyString(step, func(value string) bool { return strings.Contains(value, "secrets.FORGEJO_RUNNER_REGISTRATION_TOKEN") }) {
 				t.Errorf("job %s gives the registration token to a step before registration", name)
@@ -228,6 +235,7 @@ func TestLenderExampleLends_SeparatesInventoryAndRegistration(t *testing.T) {
 		if len(selectors) != 2 || scalarString(selectors[0]) != "self-hosted" || scalarString(selectors[1]) != "${{ needs.inventory.outputs.runner-label }}" {
 			t.Errorf("job %s must require the self-hosted label and the verified unique label", name)
 		}
+
 		if scalarString(mappingValue(target.node, "needs")) != "inventory" || !strings.Contains(scalarString(mappingValue(target.node, "if")), "needs.inventory.result == 'success'") {
 			t.Errorf("job %s must require a successful inventory gate before scheduling", name)
 		}
@@ -244,6 +252,7 @@ func TestLenderExampleLends_SeparatesInventoryAndRegistration(t *testing.T) {
 			!strings.Contains(scalarString(mappingValue(steps[0], "run")), `[[ "$ACTUAL_RUNNER" != "$EXPECTED_RUNNER" ]]`) {
 			t.Errorf("job %s must recheck the selected worker name and register with the verified Forgejo labels", name)
 		}
+
 		if anyString(target.node, func(v string) bool { return strings.Contains(v, "LENDER_INVENTORY_TOKEN") }) {
 			t.Error("the lent worker must not receive the inventory credential")
 		}
@@ -281,15 +290,20 @@ func TestLenderExampleLends_SeparatesInventoryAndRegistration(t *testing.T) {
 
 func TestLenderExampleLends_InventoryRefusesUnavailableWorkers(t *testing.T) {
 	t.Parallel()
+
 	for _, tool := range []string{"bash", "jq"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Skipf("requires %s to exercise the workflow's inventory step offline", tool)
 		}
 	}
+
 	workflow := loadWorkflow(t, lenderExample)
 	step := runScript(workflow.jobs["inventory"].steps()[0])
-	const worker = `{"id":42,"name":"macos-runner","status":"online","busy":false,"labels":[{"name":"self-hosted"},{"name":"macOS"},{"name":"ARM64"},{"name":"lend-macos-42"}]}`
-	const table = `{"darwin/arm64":{"runner-id":42,"runner-name":"macos-runner","github-label":"lend-macos-42","labels":"gh-macos,arch=arm64"}}`
+
+	const (
+		worker = `{"id":42,"name":"macos-runner","status":"online","busy":false,"labels":[{"name":"self-hosted"},{"name":"macOS"},{"name":"ARM64"},{"name":"lend-macos-42"}]}`
+		table  = `{"darwin/arm64":{"runner-id":42,"runner-name":"macos-runner","github-label":"lend-macos-42","labels":"gh-macos,arch=arm64"}}`
+	)
 	for _, tc := range []struct{ name, machine, inventory, want string }{
 		{"approved", table, `{"total_count":1,"runners":[` + worker + `]}`, "runner-label=lend-macos-42\nrunner-name=macos-runner\nforgejo-labels=gh-macos,arch=arm64\n"},
 		{"missing table", "{}", `{"total_count":1,"runners":[` + worker + `]}`, ""},
@@ -306,19 +320,24 @@ func TestLenderExampleLends_InventoryRefusesUnavailableWorkers(t *testing.T) {
 			// No network or real credentials: curl is replaced before invoking the unchanged step.
 			cmd := exec.CommandContext(t.Context(), "bash", "--noprofile", "--norc", "-c", `curl() { IFS= read -r header; [[ "$header" == 'Authorization: Bearer fake_token' ]] || return 1; printf '%s\n' "$INVENTORY"; }`+"\n"+step)
 			cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "ARCH=", "PLATFORM=darwin/arm64", "GITHUB_REPOSITORY=example/lender", "GITHUB_SERVER_URL=https://github.com", "GITHUB_API_URL=https://api.github.com", "INVENTORY_TOKEN=fake_token", "GITHUB_OUTPUT=" + receipt, "MACHINE_TABLE=" + tc.machine, "INVENTORY=" + tc.inventory}
+
 			out, err := cmd.CombinedOutput()
 			if tc.want == "" {
 				if err == nil {
 					t.Fatal("an unapproved or unavailable worker was accepted")
 				}
+
 				if _, err := os.Stat(receipt); !os.IsNotExist(err) {
 					t.Fatalf("refusal must not emit a scheduling output: %v", err)
 				}
+
 				return
 			}
+
 			if err != nil {
 				t.Fatalf("approved worker rejected: %v: %s", err, out)
 			}
+
 			got, err := os.ReadFile(receipt)
 			if err != nil || string(got) != tc.want {
 				t.Fatalf("output = %q, %v; want %q", got, err, tc.want)
@@ -329,6 +348,7 @@ func TestLenderExampleLends_InventoryRefusesUnavailableWorkers(t *testing.T) {
 
 func TestLenderExampleRefusesOtherHostsBeforeInventory(t *testing.T) {
 	t.Parallel()
+
 	step := runScript(loadWorkflow(t, lenderExample).jobs["inventory"].steps()[0])
 	for _, env := range [][]string{
 		{"GITHUB_SERVER_URL=https://git.example.test", "GITHUB_API_URL=https://git.example.test/api/v3"},
@@ -336,7 +356,9 @@ func TestLenderExampleRefusesOtherHostsBeforeInventory(t *testing.T) {
 		nil,
 	} {
 		cmd := exec.CommandContext(t.Context(), "bash", "--noprofile", "--norc", "-c", `curl() { echo 'unexpected inventory request'; return 1; }`+"\n"+step)
+
 		cmd.Env = append([]string{"PATH=" + os.Getenv("PATH"), "ARCH=amd64", "PLATFORM=", "INVENTORY_TOKEN=fake_token"}, env...)
+
 		out, err := cmd.CombinedOutput()
 		if err == nil || !strings.Contains(string(out), "supports GitHub.com only") || strings.Contains(string(out), "unexpected inventory request") {
 			t.Fatalf("inventory host refusal: %v: %s", err, out)

@@ -97,12 +97,15 @@ func TestLendScript_RefusesEveryBadInputBeforeTouchingTheMachine(t *testing.T) {
 
 func TestContainerLoan_RegistersThenServesOneJobWithCleanEnvironment(t *testing.T) {
 	t.Parallel()
+
 	bash, err := exec.LookPath("bash")
 	if err != nil {
 		t.Skip("bash is not available")
 	}
+
 	scratch := t.TempDir()
 	fake := filepath.Join(scratch, "runner")
+
 	const runner = `#!/bin/sh
 set -eu
 test "$(pwd)" = "$HOME"
@@ -127,8 +130,10 @@ esac
 	if err := os.WriteFile(fake, []byte(runner), 0o700); err != nil {
 		t.Fatal(err)
 	}
+
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
+
 	cmd := exec.CommandContext(ctx, bash, "-c", `
 source ./lend-forgejo-runner.sh
 mktemp() {
@@ -140,18 +145,22 @@ mktemp() {
 }
 run_container_loan "$1"
 `, "test-container", fake)
+
 	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "TEST_SCRATCH=" + scratch, "GITHUB_TOKEN=github-canary", "RUNNER_NAME=test-loan"}
 	for key, value := range validLendEnvironment() {
 		cmd.Env = append(cmd.Env, key+"="+value)
 	}
+
 	log, err := cmd.CombinedOutput()
 	if err != nil || strings.Contains(string(log), "canary") {
 		t.Fatalf("container loan failed or disclosed a credential: %v", err)
 	}
+
 	loans, err := filepath.Glob(filepath.Join(scratch, "loan.*", "served"))
 	if err != nil || len(loans) != 1 {
 		t.Fatalf("exactly one disposable workdir must serve a job: %v, %v", loans, err)
 	}
+
 	if info, err := os.Stat(filepath.Join(filepath.Dir(loans[0]), "config.yml")); err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("configuration was not private: %v, %v", info, err)
 	}
@@ -159,6 +168,7 @@ run_container_loan "$1"
 
 func TestLendScript_RequiresTaskClaimEvenAfterCleanExit(t *testing.T) {
 	t.Parallel()
+
 	for _, tc := range []struct {
 		name, log, status, want string
 		ok                      bool
@@ -177,10 +187,12 @@ pid=$!
 sleep() { command sleep 0.02; }
 await_one_job "$pid" fixture "$1"
 `, "test", path, tc.log, tc.status)
+
 			output, err := cmd.CombinedOutput()
 			if (err == nil) != tc.ok || !strings.Contains(string(output), tc.want) {
 				t.Fatalf("await_one_job: %v; output %q, want %q (success=%t)", err, output, tc.want, tc.ok)
 			}
+
 			if !tc.ok && strings.Contains(string(output), "claimed a job and exited") {
 				t.Fatalf("unconfirmed loan reported success: %s", output)
 			}
@@ -197,6 +209,7 @@ useradd() { echo 'unexpected account creation'; return 1; }
 dscl() { echo 'unexpected account creation'; return 1; }
 ensure_lender_user
 `)
+
 	out, err := cmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(out), "refusing existing lender account or home") || strings.Contains(string(out), "unexpected account creation") {
 		t.Fatalf("existing lender refusal: %v: %s", err, out)
@@ -206,6 +219,7 @@ ensure_lender_user
 func TestVMLoan_WritesConfigAsLender(t *testing.T) {
 	t.Parallel()
 	work := t.TempDir()
+
 	cmd := exec.CommandContext(t.Context(), "bash", "-c", `
 source ./lend-forgejo-runner.sh
 as_lender() {
@@ -218,10 +232,12 @@ write_vm_runner_config "$1"
 	if out, err := cmd.CombinedOutput(); err != nil || string(out) != "as lender\n" {
 		t.Fatalf("config must be written by the unprivileged helper: %v: %s", err, out)
 	}
+
 	path := filepath.Join(work, "config.yml")
 	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("config permissions: %v, %v", info, err)
 	}
+
 	if body, err := os.ReadFile(path); err != nil || !strings.Contains(string(body), "workdir_parent: "+work+"/work") {
 		t.Fatalf("runner config = %q, err=%v", body, err)
 	}
@@ -230,10 +246,12 @@ write_vm_runner_config "$1"
 func TestVMLoan_KeepsSupervisorLogOutsideTheLentWorkdir(t *testing.T) {
 	t.Parallel()
 	base := t.TempDir()
+
 	work := filepath.Join(base, "lender")
 	if err := os.Mkdir(work, 0o700); err != nil {
 		t.Fatal(err)
 	}
+
 	cmd := exec.CommandContext(t.Context(), "bash", "-c", `
 source ./lend-forgejo-runner.sh
 test_work=$1
@@ -264,6 +282,7 @@ test "$status" = 17
 	if log, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("VM supervisor log: %v: %s", err, log)
 	}
+
 	entries, err := os.ReadDir(base)
 	if err != nil || len(entries) != 1 || entries[0].Name() != "lender" {
 		t.Fatalf("supervisor did not remove its temporary log directory: %v, %v", entries, err)

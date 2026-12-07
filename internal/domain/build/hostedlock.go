@@ -33,15 +33,19 @@ func VerifyHostedToolchainLock(body []byte, plan HostedMacOSPlan) (HostedToolcha
 	if digest != plan.Request.ToolchainLockSHA256 {
 		return HostedToolchainLock{}, fmt.Errorf("toolchain lock SHA-256 mismatch: %w", errs.ErrValidation)
 	}
+
 	var lock HostedToolchainLock
+
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
+
 	if err := decoder.Decode(&lock); err != nil || !json.Valid(body) || lock.Schema != "forge-ci.hosted-toolchain.v1" ||
 		lock.Recipe != plan.Request.Recipe || lock.Target != plan.Request.Target || lock.Version != plan.Request.ToolchainVersion ||
 		lock.XcodeBuild != plan.Request.XcodeBuild || !hostedSDKVersion.MatchString(lock.SDKVersion) || !hostedXcodeBuild.MatchString(lock.SDKBuild) ||
 		!hostedSHA256.MatchString(lock.CompilerHash) || (lock.CargoHash != "" && (lock.Recipe != "rust" || !hostedSHA256.MatchString(lock.CargoHash))) {
 		return HostedToolchainLock{}, fmt.Errorf("toolchain lock does not describe the planned compiler, Xcode and SDK: %w", errs.ErrValidation)
 	}
+
 	return lock, nil
 }
 
@@ -58,6 +62,7 @@ func CheckHostedToolchain(lock HostedToolchainLock, observed HostedToolchainObse
 	if observed.Platform != lock.Target {
 		return fmt.Errorf("runner is not native %s: %w", lock.Target, errs.ErrValidation)
 	}
+
 	if lock.Recipe == "go" {
 		if observed.Compiler != "go version go"+lock.Version+" "+lock.Target {
 			return fmt.Errorf("installed Go version or host architecture does not match the lock: %w", errs.ErrValidation)
@@ -67,28 +72,36 @@ func CheckHostedToolchain(lock HostedToolchainLock, observed HostedToolchainObse
 		if lock.Target == "darwin/amd64" {
 			triple = "x86_64-apple-darwin"
 		}
+
 		var release, host string
+
 		for line := range strings.SplitSeq(observed.Compiler, "\n") {
 			if value, ok := strings.CutPrefix(line, "release: "); ok {
 				release = value
 			}
+
 			if value, ok := strings.CutPrefix(line, "host: "); ok {
 				host = value
 			}
 		}
+
 		if release != lock.Version || host != triple {
 			return fmt.Errorf("installed Rust version or host architecture does not match the lock: %w", errs.ErrValidation)
 		}
 	}
+
 	if observed.CompilerHash != lock.CompilerHash {
 		return fmt.Errorf("installed compiler SHA-256 does not match the lock: %w", errs.ErrValidation)
 	}
+
 	xcode := strings.Split(observed.Xcode, "\n")
 	if len(xcode) != 2 || !strings.HasPrefix(xcode[0], "Xcode ") || xcode[1] != "Build version "+lock.XcodeBuild {
 		return fmt.Errorf("installed Xcode build does not match the lock: %w", errs.ErrValidation)
 	}
+
 	if observed.SDKVersion != lock.SDKVersion || observed.SDKBuild != lock.SDKBuild {
 		return fmt.Errorf("installed macOS SDK does not match the lock: %w", errs.ErrValidation)
 	}
+
 	return nil
 }

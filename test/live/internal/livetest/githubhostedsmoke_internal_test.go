@@ -25,6 +25,7 @@ func TestHostedSmokeRun_RequiresDispatchedRepositoryAndWorkflow(t *testing.T) {
 		RepositoryID: 11, WorkflowID: 22, RunID: 33,
 		Commit: strings.Repeat("a", 40), RequestID: strings.Repeat("b", 32),
 	}
+
 	run := &github.WorkflowRun{
 		ID: new(receipt.RunID), RunAttempt: new(1), Event: new("workflow_dispatch"),
 		HeadSHA: new(receipt.Commit), WorkflowID: new(receipt.WorkflowID),
@@ -34,8 +35,10 @@ func TestHostedSmokeRun_RequiresDispatchedRepositoryAndWorkflow(t *testing.T) {
 	if !matchesHostedSmokeRun(run, receipt) {
 		t.Fatal("the dispatched run did not match")
 	}
+
 	wrongRepo, wrongWorkflow := receipt, receipt
 	wrongRepo.RepositoryID++
+
 	wrongWorkflow.WorkflowID++
 	if matchesHostedSmokeRun(run, wrongRepo) || matchesHostedSmokeRun(run, wrongWorkflow) {
 		t.Fatal("matched a run from a different repository or workflow")
@@ -73,24 +76,31 @@ func TestHostedSmokeJob_RequiresRequestedRunnerLabel(t *testing.T) {
 
 func TestHostedSmokeArchive_VerifiesNativeTargetAndExactEvidence(t *testing.T) {
 	const runID = 33
+
 	commit, request := strings.Repeat("a", 40), strings.Repeat("b", 32)
+
 	for _, target := range []string{"darwin/arm64", "darwin/amd64", "linux/amd64"} {
 		t.Run(target, func(t *testing.T) {
 			platform, ok := nativeHostedTarget(target)
 			if !ok {
 				t.Fatal("target not admitted")
 			}
+
 			version := "15.7.1"
+
 			wrong := nativeSmokeHeader(t, hostedTarget{cpu: macho.CpuArm64, kernel: "Darwin"})
 			if platform.cpu == macho.CpuArm64 {
 				wrong = nativeSmokeHeader(t, hostedTarget{cpu: macho.CpuAmd64, kernel: "Darwin"})
 			}
+
 			if platform.kernel == "Linux" {
 				version = "24.04"
 			}
+
 			evidence := fmt.Sprintf("request=%s\nrun=%d\nattempt=1\ncommit=%s\nhosting=github-hosted\narch=%s\nkernel=%s\nversion=%s\n",
 				request, runID, commit, platform.arch, platform.kernel, version)
 			valid := nativeSmokeHeader(t, platform)
+
 			const payload = "forge-ci hosted artifact smoke\n"
 			for _, tc := range []struct {
 				name, evidence, payload string
@@ -105,23 +115,28 @@ func TestHostedSmokeArchive_VerifiesNativeTargetAndExactEvidence(t *testing.T) {
 			} {
 				t.Run(tc.name, func(t *testing.T) {
 					var buf bytes.Buffer
+
 					w := zip.NewWriter(&buf)
 					for name, data := range map[string][]byte{"runner.txt": []byte(tc.evidence), "payload.txt": []byte(tc.payload), "smoke": tc.executable} {
 						file, err := w.Create(name)
 						if err != nil {
 							t.Fatal(err)
 						}
+
 						if _, err := file.Write(data); err != nil {
 							t.Fatal(err)
 						}
 					}
+
 					if err := w.Close(); err != nil {
 						t.Fatal(err)
 					}
+
 					digest, err := verifyHostedSmokeArchive(buf.Bytes(), runID, commit, request, platform)
 					if (err == nil) != tc.wantOK {
 						t.Fatalf("verification: %v, want success=%v", err, tc.wantOK)
 					}
+
 					if tc.wantOK && digest != fmt.Sprintf("%x", sha256.Sum256(tc.executable)) || !tc.wantOK && digest != "" {
 						t.Fatalf("unexpected executable SHA-256 %q", digest)
 					}
@@ -129,6 +144,7 @@ func TestHostedSmokeArchive_VerifiesNativeTargetAndExactEvidence(t *testing.T) {
 			}
 		})
 	}
+
 	if _, ok := nativeHostedTarget("self-hosted"); ok {
 		t.Fatal("raw runner label was accepted as a build target")
 	}
@@ -136,16 +152,21 @@ func TestHostedSmokeArchive_VerifiesNativeTargetAndExactEvidence(t *testing.T) {
 
 func nativeSmokeHeader(t *testing.T, platform hostedTarget) []byte {
 	t.Helper()
-	var buf bytes.Buffer
-	var header any = [8]uint32{macho.Magic64, uint32(platform.cpu), 0, uint32(macho.TypeExec)}
+
+	var (
+		buf    bytes.Buffer
+		header any = [8]uint32{macho.Magic64, uint32(platform.cpu), 0, uint32(macho.TypeExec)}
+	)
 	if platform.kernel == "Linux" {
 		header = elf.Header64{
 			Ident: [elf.EI_NIDENT]byte{0x7f, 'E', 'L', 'F', byte(elf.ELFCLASS64), byte(elf.ELFDATA2LSB), byte(elf.EV_CURRENT)},
 			Type:  uint16(elf.ET_DYN), Machine: uint16(elf.EM_X86_64), Version: uint32(elf.EV_CURRENT), Entry: 0x1000, Ehsize: 64,
 		}
 	}
+
 	if err := binary.Write(&buf, binary.LittleEndian, header); err != nil {
 		t.Fatal(err)
 	}
+
 	return buf.Bytes()
 }

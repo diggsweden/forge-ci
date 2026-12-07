@@ -32,6 +32,7 @@ func (transport lenderTransport) RoundTrip(req *http.Request) (*http.Response, e
 
 func TestLender_ReturnsTheCloudDispatchRunID(t *testing.T) {
 	t.Parallel()
+
 	for _, tc := range []struct {
 		name string
 		code int
@@ -51,11 +52,14 @@ func TestLender_ReturnsTheCloudDispatchRunID(t *testing.T) {
 				if err := json.NewDecoder(req.Body).Decode(&dispatch); err != nil {
 					t.Fatal(err)
 				}
+
 				if req.Method != http.MethodPost || req.URL.String() != "https://api.github.com/repos/acme/lender/actions/workflows/lend-runner.yml/dispatches" || dispatch.Ref != "main" || !dispatch.ReturnDetails {
 					t.Fatalf("unexpected dispatch: %s %s %+v", req.Method, req.URL, dispatch)
 				}
+
 				return &http.Response{StatusCode: tc.code, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(tc.body)), Request: req}, nil
 			})}
+
 			got, err := lend.Request(t.Context(), lender.Request{Platform: lender.LinuxAMD64, TTL: 20 * time.Minute})
 			if err != nil || got.RunID != tc.want {
 				t.Fatalf("dispatch = %+v, %v; want run ID %d", got, err, tc.want)
@@ -92,9 +96,11 @@ func lenderServer(t *testing.T, status int, calls *[]dispatchCall) *httptest.Ser
 
 func TestLender_RejectsUnsafeAPIRootBeforeTransport(t *testing.T) {
 	t.Parallel()
+
 	for _, base := range []string{"http://git.example.test/api/v3", "http://127.0.0.1/api/v3", "https://user@git.example.test/api/v3", "https://git.example.test/api/v3?other=1", "https://git.example.test/api/v3#fragment"} {
 		lend := &github.Lender{APIBase: base, Token: runcontext.OperatorCredential("lender-canary"), HTTPClient: &http.Client{Transport: lenderTransport(func(*http.Request) (*http.Response, error) {
 			t.Fatal("an unsafe API root reached the transport")
+
 			return nil, nil
 		})}}
 		if _, err := lend.Request(t.Context(), lender.Request{Platform: lender.LinuxAMD64, TTL: 20 * time.Minute}); !errors.Is(err, errs.ErrUsage) {

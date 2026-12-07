@@ -34,7 +34,7 @@ script_dir=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 repo_root=$(CDPATH='' cd -- "$script_dir/../.." && pwd -P)
 go_bin=${GO:-go}
 # docs/: the binary embeds the user-facing pages (forge-ci docs, package docs).
-build_inputs=(cmd docs internal go.mod go.sum)
+build_inputs=(cmd docs examples/hosted-build/github-actions internal go.mod go.sum)
 architectures=(amd64 arm64)
 # What `forge-ci --version` of the layer's binary answers. The sha256 is
 # its identity; setup-forge-ci prints both.

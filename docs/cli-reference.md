@@ -2708,8 +2708,8 @@ Verify the authorized plan, installed toolchain and source bundle, then run the 
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | received JSON plan receipt (required) | string | `""` | n/a |
-| `--plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
+| `--project-plan` | received JSON plan receipt (required) | string | `""` | n/a |
+| `--project-plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
 | `--bundle` | received source tar archive (required) | string | `""` | n/a |
 | `--toolchain-lock` | reviewed JSON toolchain lock (required) | string | `""` | n/a |
 | `--workspace` | new private build workspace (required) | string | `""` | n/a |
@@ -2727,8 +2727,8 @@ Check the reviewed build plan and toolchain lock, then compare the compiler's SH
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | received JSON plan receipt (required) | string | `""` | n/a |
-| `--plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
+| `--project-plan` | received JSON plan receipt (required) | string | `""` | n/a |
+| `--project-plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
 | `--toolchain-lock` | reviewed JSON toolchain lock (required) | string | `""` | n/a |
 | `--compiler` | absolute path to the provisioned go or real rustc executable (required) | string | `""` | n/a |
 | `--developer-dir` | absolute path to the trusted Xcode Contents/Developer directory (required) | string | `""` | n/a |
@@ -2743,8 +2743,8 @@ Verify the lender's immutable repository ID and exact workflow from platform hos
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--repository` | GitHub OWNER/REPO of the lender (required) | string | `""` | n/a |
-| `--repository-id` | immutable GitHub repository ID (required) | int | `0` | n/a |
+| `--lender-repository` | GitHub OWNER/REPO of the lender (required) | string | `""` | n/a |
+| `--lender-repository-id` | immutable GitHub repository ID (required) | int | `0` | n/a |
 | `--commit` | full SHA that the chosen workflow ref must match; required with --tag | string | `""` | n/a |
 | `--tag` | operator-protected lightweight lender tag instead of the default branch | string | `""` | n/a |
 | `--project-plan-sha256` | authorized project build plan object digest; enables project mode with --workflow-sha256 | string | `""` | n/a |
@@ -2765,8 +2765,8 @@ Read the original hosted-dispatch receipt. Save a verified smoke ZIP, or stage a
 |------|-------------|------|---------|----------|
 | `--receipt` | local JSON receipt from hosted-dispatch (required) | string | `""` | n/a |
 | `--out` | new output file (smoke ZIP or unsigned project binary) (required) | string | `""` | n/a |
-| `--plan` | local build plan receipt for a project run | string | `""` | n/a |
-| `--plan-sha256` | independently authorized project plan object digest | string | `""` | n/a |
+| `--project-plan` | local build plan receipt for a project run | string | `""` | n/a |
+| `--project-plan-sha256` | independently authorized project plan object digest | string | `""` | n/a |
 | `--token-file` | explicit GitHub Actions read credential file, or - for stdin (required) | string | `""` | n/a |
 | `--wait` | wait for this exact run to complete, up to 30m (default: do not wait) | duration | `0s` | n/a |
 
@@ -2845,8 +2845,8 @@ Require the expected plan SHA-256 from the authorized request, not from the rece
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | received JSON plan receipt (required) | string | `""` | n/a |
-| `--plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
+| `--project-plan` | received JSON plan receipt (required) | string | `""` | n/a |
+| `--project-plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
 | `--bundle` | received source tar archive (required) | string | `""` | n/a |
 | `--toolchain-lock` | received toolchain lock file (required) | string | `""` | n/a |
 | `--destination` | new private directory to hold the verified source (required) | string | `""` | n/a |
@@ -2861,8 +2861,8 @@ Without running the binary, check its Mach-O architecture, declared macOS deploy
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | received JSON plan receipt (required) | string | `""` | n/a |
-| `--plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
+| `--project-plan` | received JSON plan receipt (required) | string | `""` | n/a |
+| `--project-plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
 | `--binary` | local path of the returned Mach-O binary (required) | string | `""` | n/a |
 
 ### `forge-ci platform request-runner`

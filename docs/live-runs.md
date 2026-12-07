@@ -719,7 +719,7 @@ Actions and Contents read suffice for the check;
 dispatch needs Actions write on the lender repo.
 
 ```text
-forge-ci platform hosted-dispatch --repository OWNER/REPO --repository-id ID \
+forge-ci platform hosted-dispatch --lender-repository OWNER/REPO --lender-repository-id ID \
   --token-file /private/github-token --target darwin/arm64 --check-only
 ```
 
@@ -803,8 +803,8 @@ Once the plan, bundle and lock have been transferred, the receiver can verify
 and unpack them locally:
 
 ```text
-forge-ci platform hosted-unpack --plan build-plan.json \
-  --plan-sha256 "$AUTHORIZED_PLAN_SHA256" --bundle source.tar \
+forge-ci platform hosted-unpack --project-plan build-plan.json \
+  --project-plan-sha256 "$AUTHORIZED_PLAN_SHA256" --bundle source.tar \
   --toolchain-lock toolchain.lock --destination /private/jobs/new-build
 ```
 
@@ -814,7 +814,7 @@ digests and the Git archive commit marker, and extracts only validated files
 into a new private directory. It does not install tools or run the build.
 
 On the provisioned Mac, use `platform hosted-check-toolchain` with the same
-`--plan`, `--plan-sha256`, and `--toolchain-lock`, and pass trusted absolute
+`--project-plan`, `--project-plan-sha256`, and `--toolchain-lock`, and pass trusted absolute
 `--compiler` and `--developer-dir` paths. This checks the selected executable
 against `compiler_sha256` before running its version probe, then checks the
 native architecture, Xcode build, and macOS SDK version and build. For Go,
@@ -849,8 +849,8 @@ After retrieving a binary from the exact run, check it locally without
 executing it:
 
 ```text
-forge-ci platform hosted-verify-binary --plan build-plan.json \
-  --plan-sha256 "$AUTHORIZED_PLAN_SHA256" --binary ./returned-binary
+forge-ci platform hosted-verify-binary --project-plan build-plan.json \
+  --project-plan-sha256 "$AUTHORIZED_PLAN_SHA256" --binary ./returned-binary
 ```
 
 This verifies the thin Mach-O architecture, the declared macOS deployment

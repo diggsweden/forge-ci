@@ -306,6 +306,7 @@ func describeDependencies(deps []Dependency) []resourceDescriptor {
 			URI: d.URI, Digest: map[string]string{d.DigestType: d.Digest}, Annotations: d.Annotations,
 		})
 	}
+
 	return result
 }
 

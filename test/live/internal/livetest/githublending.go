@@ -37,10 +37,12 @@ func ReadGitHubLendingReceipt(getenv func(string) string) (GitHubLendingReceipt,
 	if err != nil || runID <= 0 {
 		return GitHubLendingReceipt{}, fmt.Errorf("%s must be the positive workflow run ID from the pilot dispatch", GitHubLendingRunEnv)
 	}
+
 	workerID, err := strconv.ParseInt(getenv(GitHubLendingWorkerEnv), 10, 64)
 	if err != nil || workerID <= 0 {
 		return GitHubLendingReceipt{}, fmt.Errorf("%s must be the positive GitHub Actions ID of the disposable worker", GitHubLendingWorkerEnv)
 	}
+
 	commit := getenv(GitHubLendingCommitEnv)
 	if !githubLendingSHA.MatchString(commit) {
 		return GitHubLendingReceipt{}, fmt.Errorf("%s must be the full reviewed pilot workflow commit SHA", GitHubLendingCommitEnv)
@@ -61,9 +63,11 @@ func ReadGitHubLendingReceipt(getenv func(string) string) (GitHubLendingReceipt,
 func (trial *GitHubTrial) CheckGitHubLendingRun(receipt GitHubLendingReceipt) {
 	tb := trial.tb
 	tb.Helper()
+
 	if !strings.EqualFold(trial.org, githubLendingOwner) {
 		tb.Fatalf("lending evidence requires a hosted context for %s", githubLendingOwner)
 	}
+
 	ctx, cancel := context.WithTimeout(Context(tb), timeoutAPI)
 	defer cancel()
 
@@ -71,17 +75,22 @@ func (trial *GitHubTrial) CheckGitHubLendingRun(receipt GitHubLendingReceipt) {
 	if err != nil {
 		tb.Fatalf("read GitHub lending run %d: %v", receipt.runID, err)
 	}
+
 	if !receipt.matchesRun(run) {
 		tb.Fatalf("GitHub lending run %d is not the successful first dispatch of the reviewed pilot workflow (status=%s conclusion=%s)", receipt.runID, run.GetStatus(), run.GetConclusion())
 	}
+
 	jobs, response, err := trial.api.Actions.ListWorkflowJobsAttempt(ctx, githubLendingOwner, receipt.repo, receipt.runID, 1, &github.ListOptions{PerPage: 100})
 	if err != nil {
 		tb.Fatalf("read GitHub lending jobs for run %d: %v", receipt.runID, err)
 	}
+
 	if response == nil || response.NextPage != 0 || jobs == nil || jobs.GetTotalCount() != 2 || len(jobs.Jobs) != 2 {
 		tb.Fatalf("GitHub lending run %d did not report exactly the inventory and loan jobs", receipt.runID)
 	}
+
 	var inventory, loan *github.WorkflowJob
+
 	for _, job := range jobs.Jobs {
 		switch job.GetName() {
 		case "Verify approved runner availability":
@@ -90,9 +99,11 @@ func (trial *GitHubTrial) CheckGitHubLendingRun(receipt GitHubLendingReceipt) {
 			loan = job
 		}
 	}
+
 	if !receipt.matchesInventory(inventory) || !receipt.matchesJob(loan) || inventory.GetID() == loan.GetID() {
 		tb.Fatalf("GitHub lending run %d did not report a successful inventory gate and Linux loan on the expected worker", receipt.runID)
 	}
+
 	tb.Logf("GitHub run=%d attempt=1 inventory-job=%d loan-job=%d worker=%d result=success; Forgejo job and retirement evidence are separate", receipt.runID, inventory.GetID(), loan.GetID(), receipt.workerID)
 }
 
@@ -106,13 +117,16 @@ func (receipt GitHubLendingReceipt) matchesJob(job *github.WorkflowJob) bool {
 		job.GetName() != githubLendingLinuxJob || job.GetStatus() != "completed" || job.GetConclusion() != "success" {
 		return false
 	}
+
 	steps := []string{"Check the request", "Check Forgejo reachability without a registration token", "Fetch the lending script", "Lend this VM for one job"}
+
 	next := 0
 	for _, step := range job.Steps {
 		if next < len(steps) && step.GetName() == steps[next] && step.GetStatus() == "completed" && step.GetConclusion() == "success" {
 			next++
 		}
 	}
+
 	return next == len(steps)
 }
 
@@ -121,10 +135,12 @@ func (receipt GitHubLendingReceipt) matchesInventory(job *github.WorkflowJob) bo
 		job.GetName() != "Verify approved runner availability" || job.GetStatus() != "completed" || job.GetConclusion() != "success" {
 		return false
 	}
+
 	for _, step := range job.Steps {
 		if step.GetName() == "Require an online and idle approved runner" && step.GetStatus() == "completed" && step.GetConclusion() == "success" {
 			return true
 		}
 	}
+
 	return false
 }

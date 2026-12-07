@@ -29,9 +29,11 @@ func TestPackSourceBundle_PinsCommitAndOmitsWorktree(t *testing.T) {
 		cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir, "-c", "user.name=Test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false"}, args...)...)
 		body, err := cmd.CombinedOutput()
 		require.NoError(t, err, string(body))
+
 		return strings.TrimSpace(string(body))
 	}
 	fixtureGit("init", "-q")
+
 	write := func(name, text string) {
 		t.Helper()
 		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600))
@@ -42,10 +44,12 @@ func TestPackSourceBundle_PinsCommitAndOmitsWorktree(t *testing.T) {
 	fixtureGit("add", ".")
 	fixtureGit("commit", "-qm", "reviewed")
 	reviewed := fixtureGit("rev-parse", "HEAD")
+
 	write("build.txt", "a later commit")
 	fixtureGit("commit", "-qam", "later")
 	write("build.txt", "dirty worktree")
 	write("local-secret", "not tracked")
+
 	repo := &git.Repo{Dir: dir}
 	first := filepath.Join(out, "one.tar")
 	receipt, err := repo.PackSourceBundle(t.Context(), reviewed, first)
@@ -55,24 +59,32 @@ func TestPackSourceBundle_PinsCommitAndOmitsWorktree(t *testing.T) {
 	require.Equal(t, reviewed, receipt.Commit)
 	require.Equal(t, fmt.Sprintf("%x", sha256.Sum256(archive)), receipt.SHA256)
 	require.Equal(t, int64(len(archive)), receipt.Bytes)
+
 	st, err := os.Stat(first)
 	require.NoError(t, err)
 	require.Equal(t, os.FileMode(0o600), st.Mode().Perm())
+
 	reader := tar.NewReader(bytes.NewReader(archive))
 	files := map[string]string{}
+
 	for {
 		hdr, err := reader.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
+
 		require.NoError(t, err)
+
 		if hdr.Typeflag != tar.TypeReg {
 			continue
 		}
+
 		data, err := io.ReadAll(reader)
 		require.NoError(t, err)
+
 		files[hdr.Name] = string(data)
 	}
+
 	require.Equal(t, map[string]string{"source/.gitattributes": "ignored.txt export-ignore\n", "source/build.txt": "reviewed source"}, files)
 	checkHostedSourceIntake(t, out, receipt, archive)
 	second, err := repo.PackSourceBundle(t.Context(), reviewed, filepath.Join(out, "two.tar"))
@@ -85,6 +97,7 @@ func TestPackSourceBundle_PinsCommitAndOmitsWorktree(t *testing.T) {
 	// Gitlinks must be refused rather than silently exported as empty directories.
 	fixtureGit("update-index", "--add", "--cacheinfo", "160000,"+reviewed+",third-party")
 	fixtureGit("commit", "-qm", "gitlink")
+
 	missing := filepath.Join(out, "refused.tar")
 	_, err = repo.PackSourceBundle(t.Context(), fixtureGit("rev-parse", "HEAD"), missing)
 	require.ErrorContains(t, err, "links and submodules")
@@ -93,11 +106,14 @@ func TestPackSourceBundle_PinsCommitAndOmitsWorktree(t *testing.T) {
 
 func checkHostedSourceIntake(t *testing.T, dir string, bundle git.SourceBundleReceipt, archive []byte) {
 	t.Helper()
+
 	lock := []byte("reviewed toolchain lock\n")
 	store := func(name string, body []byte) string {
 		t.Helper()
+
 		path := filepath.Join(dir, name)
 		require.NoError(t, os.WriteFile(path, body, 0o600))
+
 		return path
 	}
 	lockPath := store("lock", lock)
@@ -105,10 +121,12 @@ func checkHostedSourceIntake(t *testing.T, dir string, bundle git.SourceBundleRe
 		ToolchainVersion: "1.27.4", ToolchainLockSHA256: fmt.Sprintf("%x", sha256.Sum256(lock)), XcodeBuild: "17B100", MacOSMinimum: "13.0", Binary: "example"}
 	writePlan := func(input build.HostedMacOSRequest) (string, string, []byte) {
 		t.Helper()
+
 		plan, err := build.PlanHostedMacOS(input)
 		require.NoError(t, err)
 		body, err := json.Marshal(plan)
 		require.NoError(t, err)
+
 		return store("plan-"+plan.SHA256+".json", body), plan.SHA256, body
 	}
 	planPath, planSHA, planBytes := writePlan(request)
@@ -116,11 +134,13 @@ func checkHostedSourceIntake(t *testing.T, dir string, bundle git.SourceBundleRe
 	plan, err := git.UnpackHostedSource(t.Context(), planPath, planSHA, bundle.Path, lockPath, destination)
 	require.NoError(t, err)
 	require.Equal(t, bundle.Commit, plan.Request.SourceCommit)
+
 	content, err := os.ReadFile(filepath.Join(destination, "source", "build.txt"))
 	require.NoError(t, err)
 	require.Equal(t, "reviewed source", string(content))
 	_, err = git.UnpackHostedSource(t.Context(), planPath, planSHA, bundle.Path, lockPath, destination)
 	require.ErrorContains(t, err, "create new source destination")
+
 	for _, tc := range []struct{ name, plan, sha, archive, lock, expected string }{
 		{"wrong-plan-digest", planPath, strings.Repeat("0", 64), bundle.Path, lockPath, "authorized SHA-256"},
 		{"changed-command", store("altered.json", bytes.Replace(planBytes, []byte(`"go","build"`), []byte(`"sh","build"`), 1)), planSHA, bundle.Path, lockPath, "canonical recipe"},
@@ -132,13 +152,16 @@ func checkHostedSourceIntake(t *testing.T, dir string, bundle git.SourceBundleRe
 		require.ErrorContains(t, err, tc.expected)
 		require.NoDirExists(t, dest)
 	}
+
 	for _, member := range []string{"source/../outside", "source/.GIT/config", "source/.forge-ci-build/build"} {
 		var bad bytes.Buffer
+
 		w := tar.NewWriter(&bad)
 		require.NoError(t, w.WriteHeader(&tar.Header{Typeflag: tar.TypeXGlobalHeader, PAXRecords: map[string]string{"comment": bundle.Commit}}))
 		require.NoError(t, w.WriteHeader(&tar.Header{Name: "source/", Typeflag: tar.TypeDir, Mode: 0o755}))
 		require.NoError(t, w.WriteHeader(&tar.Header{Name: member, Typeflag: tar.TypeReg, Mode: 0o644}))
 		require.NoError(t, w.Close())
+
 		request.BundleSHA256 = fmt.Sprintf("%x", sha256.Sum256(bad.Bytes()))
 		maliciousPlan, digest, _ := writePlan(request)
 		dest := filepath.Join(dir, "refused-source")

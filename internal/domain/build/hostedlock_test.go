@@ -23,20 +23,25 @@ func TestHostedToolchain_RequiresExactLockAndObservedTools(t *testing.T) {
 				XcodeBuild: "17B100", SDKVersion: "26.1", SDKBuild: "25B100", CompilerHash: strings.Repeat("a", 64)}
 			body, err := json.Marshal(lock)
 			require.NoError(t, err)
+
 			plan := HostedMacOSPlan{Request: HostedMacOSRequest{Recipe: tc.recipe, Target: tc.target, ToolchainVersion: tc.version,
 				XcodeBuild: lock.XcodeBuild, ToolchainLockSHA256: fmt.Sprintf("%x", sha256.Sum256(body))}}
 			got, err := VerifyHostedToolchainLock(body, plan)
 			require.NoError(t, err)
 			require.Equal(t, lock, got)
+
 			_, err = VerifyHostedToolchainLock(append(body, '\n'), plan)
 			require.ErrorContains(t, err, "SHA-256 mismatch")
+
 			changed := plan
 			changed.Request.ToolchainVersion = "0.1.0"
 			_, err = VerifyHostedToolchainLock(body, changed)
 			require.ErrorContains(t, err, "does not describe")
+
 			observed := HostedToolchainObservation{Platform: tc.target, Compiler: tc.compiler, CompilerHash: lock.CompilerHash,
 				Xcode: "Xcode 26.1\nBuild version 17B100", SDKVersion: lock.SDKVersion, SDKBuild: lock.SDKBuild}
 			require.NoError(t, CheckHostedToolchain(got, observed))
+
 			for _, edit := range []func(*HostedToolchainObservation){
 				func(o *HostedToolchainObservation) { o.Platform = "linux/amd64" },
 				func(o *HostedToolchainObservation) { o.Compiler = strings.ReplaceAll(o.Compiler, tc.version, "0.1.0") },

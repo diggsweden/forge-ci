@@ -19,14 +19,20 @@ import (
 )
 
 func TestTransfer_ExactBytesAndRedactedFailures(t *testing.T) {
-	const body = "approved source bundle"
-	const credential = "url-secret-canary"
+	const (
+		body       = "approved source bundle"
+		credential = "url-secret-canary"
+	)
+
 	var requests atomic.Int32
+
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
+
 		if r.URL.Query().Get("signature") != credential || r.Header.Get("Authorization") != "" {
 			t.Error("signed request did not use only its URL credential")
 		}
+
 		switch r.URL.Path {
 		case "/redirect":
 			w.Header().Set("Location", "/blob?signature="+credential)
@@ -40,6 +46,7 @@ func TestTransfer_ExactBytesAndRedactedFailures(t *testing.T) {
 				if err != nil || string(data) != body {
 					t.Error("unexpected upload body")
 				}
+
 				w.WriteHeader(http.StatusCreated)
 			case http.MethodGet:
 				_, _ = io.WriteString(w, body)
@@ -51,6 +58,7 @@ func TestTransfer_ExactBytesAndRedactedFailures(t *testing.T) {
 		}
 	}))
 	defer server.Close()
+
 	dir := t.TempDir()
 	file := filepath.Join(dir, "bundle")
 	urlFile := filepath.Join(dir, "url")
@@ -69,19 +77,24 @@ func TestTransfer_ExactBytesAndRedactedFailures(t *testing.T) {
 	_, err = transfer(t.Context(), server.Client(), wrong)
 	require.ErrorContains(t, err, "expected SHA-256")
 	require.EqualValues(t, 1, requests.Load())
+
 	in.Direction, in.File = "download", filepath.Join(dir, "download")
 	receipt, err = transfer(t.Context(), server.Client(), in)
 	require.NoError(t, err)
 	require.Equal(t, "download", receipt.Direction)
+
 	data, err := os.ReadFile(in.File)
 	require.NoError(t, err)
 	require.Equal(t, body, string(data))
+
 	info, err := os.Stat(in.File)
 	require.NoError(t, err)
 	require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
 	_, err = transfer(t.Context(), server.Client(), in)
 	require.ErrorContains(t, err, "new file")
+
 	in.File = filepath.Join(dir, "refused")
+
 	setURL(server.URL, "/redirect")
 	_, err = transfer(t.Context(), server.Client(), in)
 	require.ErrorContains(t, err, "307")
@@ -92,6 +105,7 @@ func TestTransfer_ExactBytesAndRedactedFailures(t *testing.T) {
 	require.ErrorContains(t, err, "did not match")
 	require.NoFileExists(t, in.File)
 	setURL("https://other.invalid", "/blob")
+
 	_, err = transfer(t.Context(), server.Client(), in)
 	require.ErrorContains(t, err, "approved storage origin")
 	require.NotContains(t, err.Error(), credential)

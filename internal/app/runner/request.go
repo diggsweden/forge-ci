@@ -56,6 +56,7 @@ func Request(ctx context.Context, lend lender.Lender, out io.Writer, in RequestI
 	}
 
 	req := lender.Request{Platform: platform, TTL: ttlMinutes * time.Minute}
+
 	dispatch, err := lend.Request(ctx, req)
 	if err != nil {
 		return fmt.Errorf("request a %s runner from %s: %w", platform, in.LenderName, err)

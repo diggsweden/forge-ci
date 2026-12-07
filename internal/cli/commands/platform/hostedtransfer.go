@@ -30,11 +30,13 @@ func hostedTransferCmd() *cli.Command {
 			if cmd.Args().Len() != 0 {
 				return fmt.Errorf("hosted-transfer takes no positional arguments: %w", errs.ErrUsage)
 			}
+
 			receipt, err := hostedblob.Transfer(ctx, hostedblob.Request{Direction: cmd.String("direction"), Origin: cmd.String("origin"),
 				URLFile: cmd.String("url-file"), File: cmd.String("file"), SHA256: cmd.String("sha256")})
 			if err != nil {
 				return err
 			}
+
 			return json.NewEncoder(cmd.Root().Writer).Encode(receipt)
 		},
 	}

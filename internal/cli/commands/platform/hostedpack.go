@@ -28,11 +28,14 @@ func hostedPackCmd() *cli.Command {
 			if cmd.Args().Len() != 0 {
 				return fmt.Errorf("hosted-pack takes no positional arguments: %w", errs.ErrUsage)
 			}
+
 			repo := &git.Repo{Dir: cmd.String("repo-root")}
+
 			receipt, err := repo.PackSourceBundle(ctx, cmd.String("commit"), cmd.String("out"))
 			if err != nil {
 				return err
 			}
+
 			return json.NewEncoder(cmd.Root().Writer).Encode(receipt)
 		},
 	}

@@ -15,6 +15,11 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
 
+const (
+	flagProjectPlan    = "project-plan"
+	flagProjectPlanSHA = "project-plan-sha256"
+)
+
 func hostedDispatchCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "hosted-dispatch",
@@ -22,11 +27,11 @@ func hostedDispatchCmd() *cli.Command {
 		Description: "Verify the lender's immutable repository ID and exact workflow from platform hosted-init. Resolve the default branch, or require a reviewed tag and commit. " +
 			"For a project build, provide both SHA-256 pins and a protected tag in a private lender. Print a JSON receipt. With --check-only, make read-only API calls. Otherwise dispatch once and return the run ID.",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "repository", Required: true, Usage: "GitHub OWNER/REPO of the lender"},
-			&cli.Int64Flag{Name: "repository-id", Required: true, Usage: "immutable GitHub repository ID"},
+			&cli.StringFlag{Name: "lender-repository", Required: true, Usage: "GitHub OWNER/REPO of the lender"},
+			&cli.Int64Flag{Name: "lender-repository-id", Required: true, Usage: "immutable GitHub repository ID"},
 			&cli.StringFlag{Name: "commit", Usage: "full SHA that the chosen workflow ref must match; required with --tag"},
 			&cli.StringFlag{Name: "tag", Usage: "operator-protected lightweight lender tag instead of the default branch"},
-			&cli.StringFlag{Name: "project-plan-sha256", Usage: "authorized project build plan object digest; enables project mode with --workflow-sha256"},
+			&cli.StringFlag{Name: flagProjectPlanSHA, Usage: "authorized project build plan object digest; enables project mode with --workflow-sha256"},
 			&cli.StringFlag{Name: "workflow-sha256", Usage: "SHA-256 of the reviewed forge-ci-hosted-project.yml bytes"},
 			&cli.StringFlag{Name: "target", Value: "darwin/arm64", Usage: "darwin/arm64, darwin/amd64 or linux/amd64"},
 			&cli.BoolFlag{Name: "check-only", Usage: "verify the installation without starting a job"},
@@ -36,29 +41,36 @@ func hostedDispatchCmd() *cli.Command {
 			if cmd.Args().Len() != 0 {
 				return fmt.Errorf("hosted-dispatch takes no positional arguments: %w", errs.ErrUsage)
 			}
-			request := github.HostedSmokeRequest{Repository: cmd.String("repository"), RepositoryID: cmd.Int64("repository-id"),
+
+			request := github.HostedSmokeRequest{Repository: cmd.String("lender-repository"), RepositoryID: cmd.Int64("lender-repository-id"),
 				Commit: cmd.String("commit"), Target: cmd.String("target"), Tag: cmd.String("tag"), CheckOnly: cmd.Bool("check-only"),
-				PlanSHA256: cmd.String("project-plan-sha256"), WorkflowSHA256: cmd.String("workflow-sha256")}
+				PlanSHA256: cmd.String(flagProjectPlanSHA), WorkflowSHA256: cmd.String("workflow-sha256")}
 			if err := request.Validate(); err != nil {
 				return err
 			}
+
 			if err := ctx.Err(); err != nil {
 				return err
 			}
+
 			token, err := clitoken.Resolve(cmd)
 			if err != nil {
 				return err
 			}
+
 			receipt, err := github.DispatchHostedSmoke(ctx, request, token)
 			if err != nil {
 				return err
 			}
+
 			if err := json.NewEncoder(cmd.Root().Writer).Encode(receipt); err != nil {
 				if receipt.RunID > 0 {
 					return fmt.Errorf("write receipt for run %d (request %s); reconcile this run before retrying: %w", receipt.RunID, receipt.RequestID, err)
 				}
+
 				return err
 			}
+
 			return nil
 		},
 	}

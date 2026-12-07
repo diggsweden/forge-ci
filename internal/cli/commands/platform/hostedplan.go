@@ -37,9 +37,11 @@ func hostedPlanCmd() *cli.Command {
 			if cmd.Args().Len() != 0 {
 				return fmt.Errorf("hosted-plan takes no positional arguments: %w", errs.ErrUsage)
 			}
+
 			if err := ctx.Err(); err != nil {
 				return err
 			}
+
 			receipt, err := build.PlanHostedMacOS(build.HostedMacOSRequest{
 				Recipe: cmd.String("recipe"), Target: cmd.String("target"), SourceCommit: cmd.String("commit"), BundleSHA256: cmd.String("bundle-sha256"),
 				ToolchainVersion: cmd.String("toolchain-version"), ToolchainLockSHA256: cmd.String("toolchain-lock-sha256"),
@@ -49,6 +51,7 @@ func hostedPlanCmd() *cli.Command {
 			if err != nil {
 				return err
 			}
+
 			return json.NewEncoder(cmd.Root().Writer).Encode(receipt)
 		},
 	}

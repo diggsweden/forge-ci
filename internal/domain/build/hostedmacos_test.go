@@ -19,9 +19,11 @@ func TestPlanHostedMacOS_FixedCommandsAndBoundInputs(t *testing.T) {
 	require.Equal(t, []string{"go", "build", "-trimpath", "-buildvcs=false", "-mod=readonly", "-o", ".forge-ci-build/example", "."}, goPlan.Plan.Command)
 	require.Contains(t, goPlan.Plan.Environment, "GOTOOLCHAIN=local")
 	require.Contains(t, goPlan.Plan.Environment, "CGO_ENABLED=0")
+
 	again, err := PlanHostedMacOS(request)
 	require.NoError(t, err)
 	require.Equal(t, goPlan, again)
+
 	for _, edit := range []func(*HostedMacOSRequest){
 		func(r *HostedMacOSRequest) { r.ToolchainVersion = "1.27.5" },
 		func(r *HostedMacOSRequest) { r.XcodeBuild = "17B101" },
@@ -36,6 +38,7 @@ func TestPlanHostedMacOS_FixedCommandsAndBoundInputs(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEqual(t, goPlan.SHA256, plan.SHA256)
 	}
+
 	request.Recipe, request.Target, request.ToolchainVersion = "rust", "darwin/amd64", "1.91.1"
 	rustPlan, err := PlanHostedMacOS(request)
 	require.NoError(t, err)

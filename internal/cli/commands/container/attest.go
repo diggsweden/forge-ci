@@ -77,6 +77,7 @@ func attestCmd() *cli.Command {
 			}
 
 			prov.Flavor = cmd.String(flagFlavor)
+
 			prov.BaseInputID = cmd.String(flagBaseInputID)
 			if cmd.IsSet(flagRunnerPluginImage) {
 				if err := recordRunnerPlugin(&prov, cmd.String(flagRunnerPluginImage), cmd.String("type"), cmd.String("predicate")); err != nil {
@@ -111,14 +112,17 @@ func recordRunnerPlugin(prov *provenance.Input, image, predicateType, predicateP
 	if predicateType != string(domaincontainer.PredicateTypeSLSAProvenance1) || predicatePath != "" {
 		return fmt.Errorf("container attest: --runner-plugin-image requires generated --type slsaprovenance1 (no --predicate): %w", errs.ErrUsage)
 	}
+
 	ref, digest, pinned := strings.Cut(image, "@sha256:")
 	if !pinned || !domaincontainer.ValidSHA256Hex(digest) || !domaincontainer.ValidDigestPinnedRef(image) {
 		return fmt.Errorf("container attest: --runner-plugin-image must be a tag-free digest-pinned OCI reference: %w", errs.ErrUsage)
 	}
+
 	prov.BuilderDeps = append(prov.BuilderDeps, provenance.Dependency{
 		URI: "oci://" + ref, DigestType: "sha256", Digest: digest,
 		Annotations: map[string]string{"role": "runner-plugin"},
 	})
+
 	return nil
 }
 

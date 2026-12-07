@@ -22,6 +22,7 @@ func TestHostedBuildInvocationBindsProvisionedTools(t *testing.T) {
 	require.Equal(t, goPath, tool)
 	require.Equal(t, []string{"build", "-mod=readonly"}, args)
 	require.Contains(t, env, "GOPROXY=off")
+
 	compiler := filepath.Join(tools, "rustc")
 	cargo := filepath.Join(tools, "cargo")
 	body := []byte("pinned Cargo fixture bytes")
@@ -34,6 +35,7 @@ func TestHostedBuildInvocationBindsProvisionedTools(t *testing.T) {
 	require.Equal(t, []string{"build", "--offline", "--release", "--locked", "--target", "aarch64-apple-darwin"}, args)
 	require.Contains(t, env, "RUSTC="+compiler)
 	require.NoError(t, os.WriteFile(cargo, []byte("replaced"), 0o700))
+
 	_, _, _, err = hostedBuildInvocation(plan, lock, compiler, cache, home)
 	require.ErrorContains(t, err, "Cargo SHA-256 does not match")
 	require.NoError(t, os.WriteFile(filepath.Join(cache, "config.toml"), []byte("unreviewed settings"), 0o600))
