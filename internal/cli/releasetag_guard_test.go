@@ -19,8 +19,7 @@ import (
 
 // refNameTagCommands are the commands whose --tag keeps the ref-name
 // fallback of runcontext.Tag(): they check the run's own tag (validate tag *,
-// validate prerequisites, report status prerequisites), or plan the release
-// before prepare made one (plan release).
+// validate prerequisites, report status prerequisites).
 //
 // Every other command acts on the release prepare created: it checks, signs,
 // promotes or publishes it. A release job runs for the release request, so
@@ -30,7 +29,6 @@ import (
 // TestNoFlag_CarriesAPartialRunContextChain.
 func refNameTagCommands() []string {
 	return []string{
-		"forge-ci plan release",
 		"forge-ci report status prerequisites",
 		"forge-ci validate prerequisites",
 		"forge-ci validate tag commit",

@@ -102,7 +102,7 @@ func TestReleaseCmd_UsesConfigPlanAndEmitsTypedPlans(t *testing.T) {
 	}
 
 	env.Setenv("CONFIG_PLAN_JSON", mustConfigPlanJSON(t, pipeline.NewConfigPlan(cfg)))
-	env.Setenv("GITHUB_REF_NAME", "v1.2.3")
+	env.Setenv("RELEASE_TAG", "v1.2.3")
 	env.Setenv("BRANCH", "main")
 	env.Setenv("RELEASE_PUBLISHER", "github-cli")
 	env.Setenv("RELEASE_SBOMS", "all")
