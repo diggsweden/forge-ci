@@ -50,8 +50,8 @@ const (
 func coordinateWorkflows() map[string]coordinateContract {
 	return map[string]coordinateContract{
 		".forgejo/workflows/base-image-lifecycle.yml":          {"forge-ci-sha", 6, false},
-		".forgejo/workflows/prepare-release.yml":               {"forge-ci-sha", 4, false},
-		".forgejo/workflows/sign-and-publish-release.yml":      {"forge-ci-sha", 5, false},
+		".forgejo/workflows/prepare-release.yml":               {"forge-ci-sha", 5, false},
+		".forgejo/workflows/sign-and-publish-release.yml":      {"forge-ci-sha", 6, false},
 		".forgejo/workflows/sign-container-images.yml":         {"forge-ci-sha", 1, false},
 		".forgejo/workflows/promote-base-container-images.yml": {"forge-ci-sha", 1, false},
 		".forgejo/workflows/verify-base-container-images.yml":  {"forge-ci-sha", 1, false},

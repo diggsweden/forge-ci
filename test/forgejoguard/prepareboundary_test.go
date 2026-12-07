@@ -153,3 +153,47 @@ func TestPrepareReleaseGoesOn_WithoutAVersionBump(t *testing.T) {
 		t.Error("the signing job must verify the plan's bump whether or not it has a family")
 	}
 }
+
+// The release settings a consumer used to check in jobs of its own are
+// prepare's: the release API token reaches the forge in a job of its own,
+// which holds no other secret and no checkout of the caller, and the signing
+// job, which holds the SSH key, waits for it without naming the token's
+// value. The release images are planned by the engine verb release-images.yml
+// runs, from the same runner and registry inputs, in the secret-free plan job.
+func TestPrepareRelease_ChecksTheReleaseSettingsBeforeTheTag(t *testing.T) {
+	t.Parallel()
+
+	parsed := loadWorkflow(t, ".forgejo/workflows/prepare-release.yml")
+	if !waitsFor(parsed, "prepare", "token") {
+		t.Fatal("the signing job must wait for the release API token check")
+	}
+
+	token := parsed.jobs["token"]
+	anyString(token.node, func(value string) bool {
+		if secretReference.MatchString(value) && value != "${{ secrets.RELEASE_TOKEN }}" {
+			t.Errorf("the token job references another secret: %s", value)
+		}
+
+		return false
+	})
+
+	if !mentions(token.node, "./.forge-ci-helpers/.forgejo/actions/verify-forgejo-token") || mentions(token.node, "platform checkout") {
+		t.Error("the token job must verify the token with the layer's action and check out no caller code")
+	}
+
+	if mentions(parsed.jobs["prepare"].node, "secrets.RELEASE_TOKEN }}") {
+		t.Error("the release API token's value must not enter the job that holds the SSH signing key")
+	}
+
+	plan := parsed.jobs["plan"]
+	for _, want := range []string{
+		"container release-images plan",
+		"build-runs-on-linux-amd64=${BUILD_RUNS_ON_LINUX_AMD64}",
+		"build-runs-on-linux-arm64=${BUILD_RUNS_ON_LINUX_ARM64}",
+		"${{ vars.RELEASE_REGISTRY_USER }}",
+	} {
+		if !mentions(plan.node, want) {
+			t.Errorf("the plan job does not plan the release images as release-images.yml does: missing %q", want)
+		}
+	}
+}

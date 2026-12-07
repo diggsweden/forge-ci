@@ -54,7 +54,7 @@
 # The build job is a Go build with forge-ci's build-go action; build-cargo
 # is its Cargo sibling (examples/cargo-app/forgejo/), and any other build
 # works as long as it ends with the same hand-off. Something of your own that must pass before a release (a
-# token check with verify-forgejo-token, a full test run) is a job of yours
+# full test run; prepare verifies the release token itself) is a job of yours
 # that prepare `needs:`; the prepare job itself is the reusable workflow.
 #
 # Containers: this template builds none — the image ledger is simply absent,

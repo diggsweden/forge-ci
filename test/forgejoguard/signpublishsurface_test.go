@@ -44,6 +44,7 @@ func signPublishInputs() map[string]inputContract {
 		"forge-ci-repository":      {value: ""},
 		"artifacts-config":         {value: ""},
 		"artifact-name":            {value: "build-dist"},
+		"release-images-artifact":  {value: ""},
 		"artifact-path":            {value: "dist/"},
 		"release-images-path":      {value: ""},
 		"base-repository":          {value: ""},
@@ -134,10 +135,13 @@ func TestForgejoGuard_SignPublishJobLadder(t *testing.T) {
 
 	wantNeeds := map[string][]string{
 		"coordinates": nil,
-		"sign":        {"coordinates"},
-		"promote":     {"coordinates", "sign"},
-		"publish":     {"coordinates", "sign", "promote"},
-		"cleanup":     {"coordinates", "publish"},
+		// The secret-free hand-off: the jobs that verify dist/ take its
+		// digest, so each needs it directly.
+		"handoff": {"coordinates"},
+		"sign":    {"coordinates", "handoff"},
+		"promote": {"coordinates", "handoff", "sign"},
+		"publish": {"coordinates", "sign", "promote"},
+		"cleanup": {"coordinates", "handoff", "publish"},
 		// After the release is published: a package is public only for a
 		// release that is.
 		"packages": {"coordinates", "sign", "publish"},
@@ -814,5 +818,46 @@ func TestDistroPackages_AreAdmittedBeforeTheReleaseIsPublic(t *testing.T) {
 		scalarString(mappingValue(mappingValue(first, "env"), "SECRET_RELEASE_REGISTRY_TOKEN")) != "${{ secrets.RELEASE_REGISTRY_TOKEN != '' }}" ||
 		!strings.Contains(check, `[ "${SECRET_RELEASE_REGISTRY_TOKEN}" != true ]`) || !strings.Contains(check, "exit 1") {
 		t.Error("the first step of the prepare job must refuse a declared distro-packages block without the package token")
+	}
+}
+
+// The hand-off is joined secret-free and its digest crosses as a job output:
+// the handoff job verifies the caller's release files against the caller's
+// dist-digest before it joins the release images to them, and every job
+// that downloads the unsigned dist/ verifies it against the handoff job's
+// digest, never the caller's, which no longer covers the joined tree.
+func TestForgejoGuard_SignPublishJoinsTheHandOffSecretFree(t *testing.T) {
+	t.Parallel()
+
+	parsed := loadWorkflow(t, signPublishWorkflow)
+
+	handoff := parsed.jobs["handoff"]
+	if anyString(handoff.node, secretReference.MatchString) || mentions(handoff.node, "platform checkout") {
+		t.Error("the handoff job must hold no secret and check out no caller code")
+	}
+
+	assemble, ok := handoff.stepByID("assemble")
+	if !ok {
+		t.Fatal("the handoff job has no assemble step")
+	}
+
+	if got := scalarString(mappingValue(mappingValue(assemble, "env"), "EXPECTED_DIGEST")); got != "${{ inputs['dist-digest'] }}" {
+		t.Errorf("the handoff job verifies the release files against %q, want the caller's dist-digest", got)
+	}
+
+	run := scalarString(mappingValue(assemble, "run"))
+	if validate, join := strings.Index(run, "validate dist"), strings.Index(run, "release assemble-dist"); validate < 0 || join < 0 || validate > join {
+		t.Error("the handoff job must verify the release files before it joins the release images")
+	}
+
+	for _, name := range []string{"sign", "promote", "cleanup"} {
+		job := parsed.jobs[name]
+		if mentions(job.node, "inputs['dist-digest']") || mentions(job.node, "inputs['artifact-name']") {
+			t.Errorf("job %s takes the caller's artifact or digest; it verifies the joined hand-off", name)
+		}
+
+		if !mentions(job.node, "needs.handoff.outputs.dist_digest") || !mentions(job.node, "${UNSIGNED_DIST_ARTIFACT:?}") {
+			t.Errorf("job %s must download the joined hand-off and verify it against the handoff job's digest", name)
+		}
 	}
 }

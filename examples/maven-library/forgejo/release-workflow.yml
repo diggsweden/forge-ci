@@ -70,7 +70,7 @@
 # uploads the POM and the JARs as the run artifact maven-build-artifacts, and
 # publish-package publishes those bytes once the release is published: Maven
 # does not run again. Something of your own that must pass before a release (a
-# token check with verify-forgejo-token, a full test run) is a job of yours
+# full test run; prepare verifies the release token itself) is a job of yours
 # that prepare `needs:`; the prepare job itself is the reusable workflow.
 #
 # Containers: this template builds none — the image ledger is simply absent,

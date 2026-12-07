@@ -64,7 +64,7 @@
 # beside this file).
 #
 #   prepare -> build-backend, build-frontend -> build -> release-images
-#           -> handoff -> sign-and-publish -> publish-package
+#           -> sign-and-publish -> publish-package
 #
 # The layer has no plan-driven fan-out: this file is the plan, one build job
 # per project, each in the image of its toolchain. prepare bumps what the
@@ -77,8 +77,8 @@
 # registry tokens, over the release checkout with the image-context artifact
 # laid on top: the jar where the backend's Containerfile copies it from, and
 # the frontend's package unpacked at the root. It scans and stages each image
-# in a separate job. The hand-off job joins the image ledger with the release
-# files before the signer sees them.
+# in a separate job. sign-and-publish joins its artifact with the verified
+# release files in a secret-free job of its own before anything is signed.
 #
 # Buildah needs user namespaces, which a shared runner pool may deny. An
 # installation whose pool denies them sets CI_RUNNER_LABEL_CONTAINER to the
@@ -132,6 +132,12 @@ jobs:
       # registry token before it pushes anything.
       sign-distro-packages: "false"
       publish-containers: "true"
+      # The images as the release-images job below plans them, planned here
+      # before the tag: give each input the value that call takes.
+      release-images: "true"
+      release-platforms: ${{ vars.RELEASE_PLATFORMS || 'linux/amd64' }}
+      build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL }}
+      build-runs-on-linux-arm64: ${{ vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64 }}
     secrets:
       # Hand every contract secret over, configured or not. The workflow
       # checks by name, before any checkout, the ones the enabled features
@@ -269,6 +275,7 @@ jobs:
   build:
     outputs:
       context-digest: ${{ steps.context.outputs.digest }}
+      dist-digest: ${{ steps.dist.outputs.digest }}
     name: "Build: release files"
     needs: [prepare, build-backend, build-frontend]
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
@@ -346,30 +353,13 @@ jobs:
       release-platforms: ${{ vars.RELEASE_PLATFORMS || 'linux/amd64' }}
     secrets:
       RELEASE_REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-  handoff:
-    name: "Build: release hand-off"
-    needs: [build, release-images]
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
-    timeout-minutes: 15
-    outputs:
-      dist-digest: ${{ steps.dist.outputs.digest }}
-    steps:
-      - name: Assemble the unsigned hand-off
-        id: dist
-        uses: https://codefloe.com/itiquette/forge-ci/.forgejo/actions/assemble-release-dist@2f4e845cee96973d1082bf00a5a18689c1482148
-        with:
-          artifact-names: |
-            release-files
-            release-images
-          artifact-name: build-dist
-          path: dist/
   # ===========================================================================
   # JOB: sign-and-publish, the signing secret boundary. The secrets block is
   # the complete, enumerated signing hand-off (never `secrets: inherit`).
   # ===========================================================================
   sign-and-publish:
     name: "Publish: signed release"
-    needs: [prepare, handoff]
+    needs: [prepare, build, release-images]
     uses: itiquette/forge-ci/.forgejo/workflows/sign-and-publish-release.yml@2f4e845cee96973d1082bf00a5a18689c1482148
     with:
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
@@ -381,8 +371,12 @@ jobs:
       # binds the release commit to it, so do not route this through a job
       # output: a value that travels with the release is not evidence about it.
       release-request-sha: ${{ forgejo.sha }}
-      dist-digest: ${{ needs.handoff.outputs.dist-digest }}
-      artifact-name: build-dist
+      # The release files and the digest the build job uploaded them with;
+      # the signer verifies them against it, joins the release-images
+      # artifact, and digests the joined hand-off in a secret-free job.
+      dist-digest: ${{ needs.build.outputs.dist-digest }}
+      artifact-name: release-files
+      release-images-artifact: release-images
       artifact-path: dist/
       release-images-path: dist/release-images.json
       caller-workflow: release-workflow.yml
@@ -456,7 +450,6 @@ jobs:
       - build-frontend
       - build
       - release-images
-      - handoff
       - sign-and-publish
       - publish-package
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
@@ -475,7 +468,6 @@ jobs:
           FRONTEND_RESULT: ${{ needs.build-frontend.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           IMAGES_RESULT: ${{ needs.release-images.result }}
-          HANDOFF_RESULT: ${{ needs.handoff.result }}
           PUBLISH_RESULT: ${{ needs.sign-and-publish.result }}
           PACKAGE_RESULT: ${{ needs.publish-package.result }}
         run: |
@@ -485,6 +477,5 @@ jobs:
             --job "Build: frontend=${FRONTEND_RESULT}" \
             --job "Build: release files=${BUILD_RESULT}" \
             --job "Images: build=${IMAGES_RESULT}" \
-            --job "Build: release hand-off=${HANDOFF_RESULT}" \
             --job "Publish: signed release=${PUBLISH_RESULT}" \
             --job "Publish: package=${PACKAGE_RESULT}"

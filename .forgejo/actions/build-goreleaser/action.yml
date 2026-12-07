@@ -24,6 +24,13 @@ inputs:
   dist-directory:
     description: Must match the dist directory in the GoReleaser configuration.
     default: dist
+  image-context-build:
+    description: >-
+      Id of the GoReleaser build whose Linux binaries the release images copy. Set, each of its Linux binaries is staged as dist/linux-<arch>/<binary>-linux-<arch>, the path a Containerfile picks by TARGETARCH, and uploaded as image-context-artifact, with its digest as the image-context-digest output: pass both to release-images.yml as context-artifact and context-digest. GoReleaser's artifacts.json names each file; artifacts.yml does not say which build an image copies, so this names it. Empty stages nothing.
+    default: ''
+  image-context-artifact:
+    description: Artifact name the image build context is uploaded as.
+    default: image-context
 outputs:
   version:
     description: The version the files carry, the release tag or the snapshot version with a leading v.
@@ -31,6 +38,12 @@ outputs:
   manifest:
     description: Unsigned manifest path, relative to the caller's workspace.
     value: ${{ inputs.dist-directory }}/release-files.json
+  image-context-digest:
+    description: The uploaded image build context's digest, for release-images.yml's context-digest; empty without image-context-build.
+    value: ${{ steps.context.outputs.digest }}
+  image-context-dir:
+    description: The staged image build context, for a check of the binaries before the hand-off; empty without image-context-build.
+    value: ${{ steps.context.outputs.dir }}
 runs:
   using: composite
   steps:
@@ -94,3 +107,27 @@ runs:
         FORGE_CI_PROVIDER=forgejo run_forge_ci release files import-goreleaser \
           --dist-dir "$DIST_DIRECTORY" --manifest "$DIST_DIRECTORY/release-files.json" \
           --version "${VERSION:?}"
+    # The context the release images copy, bound to the release-images
+    # hand-off by its digest: each image builder verifies it before use.
+    - name: Stage and upload the image build context
+      id: context
+      shell: bash
+      env:
+        IMAGE_CONTEXT_BUILD: ${{ inputs.image-context-build }}
+        IMAGE_CONTEXT_ARTIFACT: ${{ inputs.image-context-artifact }}
+        DIST_DIRECTORY: ${{ inputs.dist-directory }}
+      run: |
+        set -euo pipefail
+        if [ -z "${IMAGE_CONTEXT_BUILD}" ]; then
+          exit 0
+        fi
+        context="${RUNNER_TEMP:?}/image-context"
+        rm -rf -- "${context}"
+        # shellcheck source=.engine/bin/lib-forge-ci.sh
+        source "${GITHUB_ACTION_PATH}/../../../.engine/bin/lib-forge-ci.sh"
+        run_forge_ci release image-context --goreleaser-build "${IMAGE_CONTEXT_BUILD}" \
+          --dist-dir "${DIST_DIRECTORY:?}" --output-dir "${context}"
+        digest=$(run_forge_ci release dist-digest --dist-dir "${context}" --manifest-root .)
+        FORGE_CI_PROVIDER=forgejo run_forge_ci artifact upload --name "${IMAGE_CONTEXT_ARTIFACT:?}" \
+          --dir "${context}" --include-hidden --retention-days 1 --if-no-files error
+        printf 'digest=%s\ndir=%s\n' "${digest}" "${context}" >>"${FORGEJO_OUTPUT:?}"

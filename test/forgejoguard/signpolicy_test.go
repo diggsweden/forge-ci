@@ -67,6 +67,7 @@ func TestSignPublishJobSecret_Sets(t *testing.T) {
 
 	want := map[string][]string{
 		"coordinates": nil,
+		"handoff":     nil,
 		"sign": {
 			"RELEASE_COSIGN_PASSPHRASE", "RELEASE_COSIGN_PRIVATE_KEY", "RELEASE_GPG_FINGERPRINT",
 			"RELEASE_GPG_PASSPHRASE", "RELEASE_GPG_PRIVATE_KEY", "RELEASE_REGISTRY_TOKEN",

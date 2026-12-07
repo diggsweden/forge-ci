@@ -112,6 +112,37 @@ on:
         type: string
         required: false
         default: "true"
+      release-images:
+        description: >-
+          "true" when the release calls release-images.yml. The plan job then plans its images as that call will, from the image inputs below, before the release commit and tag exist: a registry user another registry needs, or an image build runner a planned platform needs, that the release lacks stops it there instead of after the final tag. Give each input below the value the release-images.yml call takes.
+        type: string
+        required: false
+        default: "false"
+      release-images-artifacts-config:
+        description: The artifacts-config the release-images.yml call takes. Empty reads this workflow's artifacts-config.
+        type: string
+        required: false
+        default: ''
+      image-repository:
+        description: The image-repository the release-images.yml call takes. Empty is this forge's own registry.
+        type: string
+        required: false
+        default: ''
+      release-platforms:
+        description: The release-platforms the release-images.yml call takes.
+        type: string
+        required: false
+        default: ''
+      build-runs-on-linux-amd64:
+        description: The build-runs-on-linux-amd64 the release-images.yml call takes.
+        type: string
+        required: false
+        default: ''
+      build-runs-on-linux-arm64:
+        description: The build-runs-on-linux-arm64 the release-images.yml call takes.
+        type: string
+        required: false
+        default: ''
       release-branch:
         description: Branch the release lands on. The release request must be its head, and the signed release commit is pushed to it. Empty takes the repository's default branch.
         type: string
@@ -480,6 +511,108 @@ jobs:
           source ./.forge-ci-helpers/.engine/bin/lib-forge-ci.sh
           run_forge_ci plan release-file-signing "${file[@]}"
 
+      # The release images planned as the release-images.yml call will plan
+      # them, by the same engine verb, before the release commit and tag
+      # exist: another registry without a registry user, or a planned
+      # platform without its image build runner, stops the release here. The
+      # plan is read as data and written nowhere. The final tag is the
+      # request's; the render job's guard validates it.
+      - name: Plan the release images
+        env:
+          RELEASE_IMAGES: ${{ inputs['release-images'] }}
+          ARTIFACTS_CONFIG: ${{ inputs['release-images-artifacts-config'] || needs.coordinates.outputs.artifacts_config }}
+          IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
+          # The user release-images.yml logs in as unless its call names
+          # another: the RELEASE_REGISTRY_USER variable.
+          REGISTRY_USER: ${{ vars.RELEASE_REGISTRY_USER }}
+          RELEASE_PLATFORMS: ${{ inputs['release-platforms'] }}
+          RELEASE_REQUEST: ${{ forgejo.ref_name }}
+          RUNS_ON: ${{ inputs['runs-on'] }}
+          BUILD_RUNS_ON_LINUX_AMD64: ${{ inputs['build-runs-on-linux-amd64'] }}
+          BUILD_RUNS_ON_LINUX_ARM64: ${{ inputs['build-runs-on-linux-arm64'] }}
+          SERVER_URL: ${{ forgejo.server_url }}
+          REPOSITORY: ${{ forgejo.repository }}
+          # The runner inputs are read as this forge's.
+          FORGE_CI_PROVIDER: forgejo
+        run: |
+          set -euo pipefail
+          case "${RELEASE_IMAGES}" in
+            false) echo "The release builds no images through release-images.yml."; exit 0 ;;
+            true) ;;
+            *) echo "ERROR: release-images must be true or false" >&2; exit 1 ;;
+          esac
+          file=()
+          if [ -n "${ARTIFACTS_CONFIG:-}" ]; then file=(--file "${ARTIFACTS_CONFIG}"); fi
+          # shellcheck source=/dev/null
+          source ./.forge-ci-helpers/.engine/bin/lib-forge-ci.sh
+          run_forge_ci container release-images plan "${file[@]}" \
+            --release-tag "${RELEASE_REQUEST#release-request/}" \
+            --release-platforms "${RELEASE_PLATFORMS}" \
+            --runner-input "runs-on=${RUNS_ON}" \
+            --runner-input "build-runs-on-linux-amd64=${BUILD_RUNS_ON_LINUX_AMD64}" \
+            --runner-input "build-runs-on-linux-arm64=${BUILD_RUNS_ON_LINUX_ARM64}" \
+            --server-url "${SERVER_URL:?}" \
+            --repository "${REPOSITORY:?}" >/dev/null
+
+  # The release API token reaches the forge before anything is pushed: a
+  # missing, rejected or mis-scoped RELEASE_TOKEN stops the release here
+  # instead of at publication. A job of its own, with neither a checkout of
+  # the caller nor any other secret: no token may enter the job that holds
+  # the SSH signing key, and the plan job names no secret.
+  token:
+    name: "Check: release API token"
+    needs: coordinates
+    if: ${{ needs.coordinates.result == 'success' }}
+    runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    timeout-minutes: 5
+    steps:
+      - name: Checkout layer helpers at the caller's pin
+        env:
+          EXPECTED_HELPERS_SHA: ${{ inputs['forge-ci-sha'] }}
+          FORGE_CI_REPOSITORY_URL: ${{ needs.coordinates.outputs.helpers_repository }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${EXPECTED_HELPERS_SHA}" =~ ^([0123456789abcdef]{40}|[0123456789abcdef]{64})$ ]]; then
+            echo "ERROR: forge-ci-sha must be a 40- or 64-character lowercase commit hex digest" >&2
+            exit 1
+          fi
+          helpers_dir=.forge-ci-helpers
+          object_format=sha1; if [[ ${#EXPECTED_HELPERS_SHA} == 64 ]]; then object_format=sha256; fi
+          git init --quiet --object-format="${object_format}" "${helpers_dir}"
+          git -C "${helpers_dir}" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
+          # Direct unadvertised SHA fetches can be refused.
+          # Retry advertised branches/tags without assuming a default branch.
+          helpers_fetch_log=$(mktemp)
+          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers_dir}" -c protocol.version=2 fetch --quiet --no-tags --depth=1 --no-recurse-submodules origin "${EXPECTED_HELPERS_SHA}" 2>"${helpers_fetch_log}"; then
+            if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers_dir}" -c protocol.version=2 fetch --quiet --no-recurse-submodules origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*' 2>>"${helpers_fetch_log}"; then
+              echo "ERROR: cannot fetch layer helpers ${EXPECTED_HELPERS_SHA} from $(git -C "${helpers_dir}" remote get-url origin)" >&2
+              cat -- "${helpers_fetch_log}" >&2
+              rm -f -- "${helpers_fetch_log}"
+              exit 1
+            fi
+          fi
+          rm -f -- "${helpers_fetch_log}"
+          git -C "${helpers_dir}" checkout --quiet --detach "${EXPECTED_HELPERS_SHA}"
+          actual_sha=$(git -C "${helpers_dir}" rev-parse HEAD)
+          if [ "${actual_sha}" != "${EXPECTED_HELPERS_SHA}" ]; then
+            echo "ERROR: helper checkout resolved to unexpected commit ${actual_sha}" >&2
+            exit 1
+          fi
+
+      - name: Fetch engine binary
+        env:
+          FORGE_CI_REPOSITORY_URL: ${{ needs.coordinates.outputs.helpers_repository }}
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          source ./.forge-ci-helpers/.engine/bin/lib-forge-ci.sh
+          fetch_forge_ci
+
+      - name: Verify the release API token
+        uses: ./.forge-ci-helpers/.forgejo/actions/verify-forgejo-token
+        with:
+          token: ${{ secrets.RELEASE_TOKEN }}
+
   render:
     name: "Prepare: changelog"
     needs: [coordinates, plan]
@@ -810,8 +943,8 @@ jobs:
     # successful is the whole requirement. It is stated, not left to the
     # forge's default: Forgejo 17 does not apply that default inside a
     # called workflow, and this job pushes the release commit and tag.
-    needs: [coordinates, plan, render, version]
-    if: ${{ needs.coordinates.result == 'success' && needs.plan.result == 'success' && needs.render.result == 'success' && needs.version.result == 'success' }}
+    needs: [coordinates, plan, render, version, token]
+    if: ${{ needs.coordinates.result == 'success' && needs.plan.result == 'success' && needs.render.result == 'success' && needs.version.result == 'success' && needs.token.result == 'success' }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     # The job signs with gpg or ssh-keygen and reads JSON with jq. The
     # caller's prepare-image brings them, on a pool whose default

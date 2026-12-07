@@ -37,7 +37,10 @@ const (
 	// GitHub was 66 rows before the work: one promotion call and one
 	// changelog call took off 8.
 	githubReleaseRowCeiling  = 58
-	forgejoReleaseJobCeiling = 21
+	// Forgejo: the release API token check is prepare-release's own job,
+	// since the token may not enter the job that holds the SSH key, and the
+	// hand-off is joined in sign-and-publish instead of a job of the caller's.
+	forgejoReleaseJobCeiling = 22
 	// GitLab creates the on_failure "Summary: release failed" on every run
 	// and shows it skipped when the release passed.
 	gitlabReleaseJobCeiling = 21

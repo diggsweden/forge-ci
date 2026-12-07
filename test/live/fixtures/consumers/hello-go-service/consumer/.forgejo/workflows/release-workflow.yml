@@ -5,7 +5,7 @@
 # and its checksum-bound engine package on your Forgejo instance before use.
 #
 # Isolated release flow for a Go service: binaries, then native image builds
-# through release-images.yml, then one unsigned hand-off to the signer.
+# through release-images.yml; the signer joins both into its hand-off.
 # Copy artifacts-forgejo.yml to .forge-ci/images.yml, forgejo/Containerfile.example
 # to Containerfile.forgejo and ../artifacts.yml to .forge-ci/artifacts.yml: it
 # declares the service container-first, which the sbom-go step writes the build
@@ -47,22 +47,25 @@
 #      receives it before the signer signs and promotes the staged image.
 #
 # Requires Forgejo v16+ (reusable-workflow job expansion, forgejo#8780).
-# The build, image and hand-off jobs sit between preparation and signing.
+# The build and image jobs sit between preparation and signing.
 # Your code never runs in a trust-boundary job, and signing keys never
 # enter your job. Enforced at PR time by check-l3-isolation (see
 # pullrequest-workflow.yml beside this file).
 #
-#   prepare -> build -> release-images -> handoff -> sign-and-publish
+#   prepare -> build -> release-images -> sign-and-publish
 #
 # The build job is a Go build with forge-ci's build-go action; build-cargo
 # is its Cargo sibling, and any other build works as long as it ends with the
-# same hand-off. Something of your own that must pass before a release (a
-# token check with verify-forgejo-token, a full test run) is a job of yours
-# that prepare `needs:`; the prepare job itself is the reusable workflow.
+# same hand-off. prepare checks the release settings itself before it pushes
+# anything: the RELEASE_TOKEN against the forge, and, with release-images
+# "true", the images planned from the same inputs release-images takes, so a
+# missing registry user or image runner stops the release before its tag.
+# Something else of your own that must pass first (a full test run) is a job
+# of yours that prepare `needs:`.
 #
 # The image workflow builds each architecture natively without registry tokens,
-# then scans and stages images in a separate job. The hand-off job joins its
-# ledger with the binary release files before the signer sees them.
+# then scans and stages images in a separate job. sign-and-publish joins its
+# artifact with the verified release files in a secret-free job of its own.
 #
 # Buildah needs user namespaces, which a shared runner pool may deny. An
 # installation whose pool denies them sets CI_RUNNER_LABEL_CONTAINER to the
@@ -111,6 +114,13 @@ jobs:
       # registry token before it pushes anything.
       sign-distro-packages: "false"
       publish-containers: "true"
+      # The images as the release-images job below plans them, planned here
+      # before the tag: give each input the value that call takes.
+      release-images: "true"
+      release-images-artifacts-config: .forge-ci/images.yml
+      release-platforms: ${{ vars.RELEASE_PLATFORMS || 'linux/amd64' }}
+      build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL }}
+      build-runs-on-linux-arm64: ${{ vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64 }}
     secrets:
       # Hand every contract secret over, configured or not. The workflow
       # checks by name, before any checkout, the ones the enabled features
@@ -138,6 +148,7 @@ jobs:
   build:
     outputs:
       context-digest: ${{ steps.context.outputs.digest }}
+      dist-digest: ${{ steps.dist.outputs.digest }}
     name: "Build: release files"
     needs: prepare
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
@@ -258,30 +269,13 @@ jobs:
       release-platforms: ${{ vars.RELEASE_PLATFORMS || 'linux/amd64' }}
     secrets:
       RELEASE_REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-  handoff:
-    name: "Build: release hand-off"
-    needs: [build, release-images]
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
-    timeout-minutes: 15
-    outputs:
-      dist-digest: ${{ steps.dist.outputs.digest }}
-    steps:
-      - name: Assemble the unsigned hand-off
-        id: dist
-        uses: https://codefloe.com/itiquette/forge-ci/.forgejo/actions/assemble-release-dist@2f4e845cee96973d1082bf00a5a18689c1482148
-        with:
-          artifact-names: |
-            release-files
-            release-images
-          artifact-name: build-dist
-          path: dist/
   # ===========================================================================
   # JOB: sign-and-publish, the signing secret boundary. The secrets block is
   # the complete, enumerated signing hand-off (never `secrets: inherit`).
   # ===========================================================================
   sign-and-publish:
     name: "Publish: signed release"
-    needs: [prepare, handoff]
+    needs: [prepare, build, release-images]
     uses: itiquette/forge-ci/.forgejo/workflows/sign-and-publish-release.yml@2f4e845cee96973d1082bf00a5a18689c1482148
     with:
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
@@ -293,8 +287,12 @@ jobs:
       # binds the release commit to it, so do not route this through a job
       # output: a value that travels with the release is not evidence about it.
       release-request-sha: ${{ forgejo.sha }}
-      dist-digest: ${{ needs.handoff.outputs.dist-digest }}
-      artifact-name: build-dist
+      # The release files and the digest the build job uploaded them with;
+      # the signer verifies them against it, joins the release-images
+      # artifact, and digests the joined hand-off in a secret-free job.
+      dist-digest: ${{ needs.build.outputs.dist-digest }}
+      artifact-name: release-files
+      release-images-artifact: release-images
       artifact-path: dist/
       release-images-path: dist/release-images.json
       caller-workflow: release-workflow.yml
@@ -331,7 +329,7 @@ jobs:
   summary:
     name: "Summary: release"
     if: ${{ always() && startsWith(forgejo.ref, 'refs/tags/') }}
-    needs: [prepare, build, release-images, handoff, sign-and-publish]
+    needs: [prepare, build, release-images, sign-and-publish]
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
     timeout-minutes: 5
     steps:
@@ -346,12 +344,10 @@ jobs:
           PREPARE_RESULT: ${{ needs.prepare.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           IMAGES_RESULT: ${{ needs.release-images.result }}
-          HANDOFF_RESULT: ${{ needs.handoff.result }}
           PUBLISH_RESULT: ${{ needs.sign-and-publish.result }}
         run: |
           forge-ci report release \
             --job "Prepare: release=${PREPARE_RESULT}" \
             --job "Build: release files=${BUILD_RESULT}" \
             --job "Images: build=${IMAGES_RESULT}" \
-            --job "Build: release hand-off=${HANDOFF_RESULT}" \
             --job "Publish: signed release=${PUBLISH_RESULT}"

@@ -185,6 +185,16 @@
         "type": "",
         "default": "dist"
       },
+      "image-context-artifact": {
+        "required": false,
+        "type": "",
+        "default": "image-context"
+      },
+      "image-context-build": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
       "release-notes": {
         "required": false,
         "type": "",
@@ -209,6 +219,8 @@
     "secrets": [],
     "required_secrets": [],
     "outputs": {
+      "image-context-digest": "${{ steps.context.outputs.digest }}",
+      "image-context-dir": "${{ steps.context.outputs.dir }}",
       "manifest": "${{ inputs.dist-directory }}/release-files.json",
       "version": "${{ steps.build.outputs.version }}"
     }
@@ -1153,6 +1165,16 @@
         "required": true,
         "type": "string"
       },
+      "build-runs-on-linux-amd64": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "build-runs-on-linux-arm64": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
       "changelog-config": {
         "required": false,
         "type": "string",
@@ -1177,6 +1199,11 @@
         "required": true,
         "type": "string"
       },
+      "image-repository": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
       "prepare-image": {
         "required": false,
         "type": "string",
@@ -1197,6 +1224,21 @@
         "type": "string"
       },
       "release-git-url": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "release-images": {
+        "required": false,
+        "type": "string",
+        "default": "false"
+      },
+      "release-images-artifacts-config": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "release-platforms": {
         "required": false,
         "type": "string",
         "default": ""
@@ -1590,6 +1632,11 @@
         "required": false,
         "type": "string",
         "default": "false"
+      },
+      "release-images-artifact": {
+        "required": false,
+        "type": "string",
+        "default": ""
       },
       "release-images-path": {
         "required": false,

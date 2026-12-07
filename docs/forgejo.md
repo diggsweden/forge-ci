@@ -355,7 +355,7 @@ alone. Each `action.yml` documents its own inputs and outputs.
 | `registry-login`, `setup-buildah` | Registry login and Buildah preparation for native image jobs. Shared `container release-images publish` admits retained layouts, scans them and writes the pinned image ledger. |
 | `setup-image-builder` | Prepares Buildah, or checks the kaniko job image, before an image build. The calling workflow selects the job container; setup does not launch one. |
 | `prune-base-images` | Base-image maintenance on a schedule: deletes promoted base images that no supported release image's attestation names. A dry run unless told otherwise. |
-| `verify-forgejo-token` | Checks a release token before it is needed. |
+| `verify-forgejo-token` | Checks a release token before it is needed; `prepare-release.yml` runs it on `RELEASE_TOKEN` itself. |
 
 The `lint-nanolinter` action takes `enforce-lint` and `enforce-vulnerabilities`,
 `check-restricted-profile` takes `enforce-restricted-profile`,
@@ -851,6 +851,17 @@ examples has, so a private repository clones too: without the tags the base is `
 is the caller beside that release; it keeps the unsigned files as
 a run artifact for 7 days and signs and publishes nothing.
 
+When the release images copy GoReleaser's binaries, `image-context-build`
+names the GoReleaser build they copy (its `id`): the action stages each Linux
+binary of that build, as GoReleaser's `artifacts.json` names its file, at
+`dist/linux-<arch>/<binary>-linux-<arch>` in an image build context, the path
+a Containerfile picks by `TARGETARCH`, and uploads it as
+`image-context-artifact` (default `image-context`). Its
+`image-context-digest` output is `release-images.yml`'s `context-digest`, and
+`image-context-dir` is the staged tree, for a check of the binaries before
+the hand-off. `artifacts.yml` does not say which build an image copies, so
+the input names it. `forge-ci release image-context` is the engine verb.
+
 Other ecosystems keep their own build tools and end their build job with
 `release files declare` and `upload-dist`. The declare step needs
 `RELEASE_TAG` in its environment when it passes `--sbom`: the SBOM bundle is
@@ -1114,11 +1125,15 @@ Containerfile's steps in the job container's own filesystem, so a `RUN` step
 that changes the directory the runner mounts the workspace at, such as
 `/workspace` on some runners, fails there.
 
-When files and images come from separate jobs, `assemble-release-dist` with
-`artifact-names` listing `release-files` and `release-images` downloads both,
-merges the ledger and uploads `dist/`; its `digest` output feeds the signer
-as `upload-dist`'s does. See
+When files and images come from separate jobs, the signer joins them: pass
+`sign-and-publish-release.yml` the release files as `artifact-name` with
+the digest `upload-dist` reported as `dist-digest`, and the artifact
+`release-images.yml` uploaded as `release-images-artifact`. Its secret-free
+`handoff` job verifies the release files against `dist-digest`, joins the
+images artifact to them, digests the joined tree and uploads it; every job
+that holds a key verifies that tree against the `handoff` job's digest. See
 [`examples/go-service/forgejo/release-workflow.yml`](../examples/go-service/forgejo/release-workflow.yml).
+`assemble-release-dist` remains for a hand-off joined from other parts.
 [Checked multi-architecture images](multiarch-images.md) covers images whose
 job graph you write yourself.
 
@@ -1711,21 +1726,34 @@ and the release images' repository.
 ### The prepare job
 
 Call `prepare-release.yml`; do not compose the prepare job from its actions.
-What a consumer needs beside it is a job of its own that `prepare` waits for:
+It checks the release settings itself before it pushes anything:
+
+- every secret the enabled features need is configured, by name;
+- `RELEASE_TOKEN` is accepted by the forge and reads the repository, in a
+  job of its own that holds no other secret and no checkout of the caller,
+  so the token never enters the job that holds the SSH signing key;
+- with `release-images: "true"`, the release images are planned by the
+  engine verb `release-images.yml` runs, `container release-images plan`,
+  from the inputs that call takes: `release-images-artifacts-config` (when
+  it is not `artifacts-config`), `image-repository`, `release-platforms` and
+  `build-runs-on-linux-amd64`/`-arm64`; the registry user is the
+  `RELEASE_REGISTRY_USER` variable, as for `release-images.yml`. A registry user another registry
+  needs, or a native image build runner a planned platform needs, that the
+  release lacks stops it before the final tag.
 
 ```yaml
-jobs:
-  preflight:            # yours: a token check, a full test run
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
-    steps:
-      - uses: https://FORGE_HOST/OWNER/forge-ci/.forgejo/actions/verify-forgejo-token@PIN_FORGE_CI_SHA
-        with:
-          token: ${{ secrets.RELEASE_TOKEN }}
-
   prepare:
-    needs: preflight
     uses: OWNER/forge-ci/.forgejo/workflows/prepare-release.yml@PIN_FORGE_CI_SHA
+    with:
+      # ...
+      release-images: "true"
+      image-repository: ghcr.io/OWNER/APP
+      build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL }}
+      build-runs-on-linux-arm64: ${{ vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64 }}
 ```
+
+Something else of your own that must pass first, such as a full test run, is
+a job of yours that `prepare` `needs:`.
 
 The changelog renderer is `changelog-creator`, `git-cliff` by default or
 `git-chglog`, reading the consumer's `changelog-config` and `commit-body-config`,

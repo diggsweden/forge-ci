@@ -12,6 +12,10 @@
 #
 #   coordinates [NONE] Validates the public helper repository and signer image
 #                      coordinates before any secret-bearing container starts.
+#   handoff  [NONE]   Verifies the caller's release files against dist-digest,
+#                     joins the release-images artifact when one is named,
+#                     and uploads the unsigned hand-off with its own digest,
+#                     which every later job verifies.
 #   sign     [COSIGN, GPG, REGISTRY]  Signs checksums, release files and
 #                                     the provenance statement with the
 #                                     Cosign key, or with the GPG key (.asc)
@@ -114,14 +118,21 @@ on:
         type: string
         required: true
       dist-digest:
-        description: Cross-job digest of the dist/ directory contents.
+        description: >-
+          Digest of the artifact-name artifact, as the job that uploaded it reported it (upload-dist's digest output). The secret-free handoff job verifies the artifact against it before it joins anything to it.
         type: string
         required: true
       artifact-name:
-        description: Name of the current-run artifact containing the unsigned dist/ tree.
+        description: Name of the current-run artifact containing the unsigned release files, the dist/ tree dist-digest covers.
         type: string
         required: false
         default: build-dist
+      release-images-artifact:
+        description: >-
+          Name of the current-run artifact release-images.yml uploaded (its artifact-name, release-images by default), when the release has images. The secret-free handoff job joins it into the verified release files and digests the joined tree, which the signing jobs verify. Empty joins nothing.
+        type: string
+        required: false
+        default: ''
       artifact-path:
         description: Path under the consumer checkout where the artifact should be extracted.
         type: string
@@ -194,6 +205,8 @@ env:
   FORGEJO_SERVER: ${{ forgejo.server_url }}
   FORGEJO_REPO: ${{ forgejo.repository }}
   SIGNED_DIST_ARTIFACT: signed-dist
+  # The unsigned hand-off the handoff job assembles and the signing jobs take.
+  UNSIGNED_DIST_ARTIFACT: unsigned-dist
 
 jobs:
   coordinates:
@@ -286,10 +299,96 @@ jobs:
             printf 'transparency_log=%s\n' "${transparency_log}"
           } >>"${FORGEJO_OUTPUT}"
 
-  sign:
-    name: "Sign: files and images"
+  # The one job that joins the hand-off, secret-free: it checks the caller's
+  # release files against the digest of the job that uploaded them, joins the
+  # release-images artifact when one is named, and digests the joined tree.
+  # No signing secret, token or caller code is here, and the digest crosses
+  # to the signing jobs as this job's output, which they verify.
+  handoff:
+    name: "Build: release hand-off"
     needs: coordinates
     if: ${{ needs.coordinates.result == 'success' }}
+    runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    timeout-minutes: 15
+    outputs:
+      dist_digest: ${{ steps.assemble.outputs.digest }}
+    steps:
+      - name: Checkout layer helpers
+        env:
+          EXPECTED_HELPERS_SHA: ${{ inputs['forge-ci-sha'] }}
+          FORGE_CI_REPOSITORY_URL: ${{ needs.coordinates.outputs.helpers_repository }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${EXPECTED_HELPERS_SHA}" =~ ^([0123456789abcdef]{40}|[0123456789abcdef]{64})$ ]]; then
+            echo "ERROR: forge-ci-sha must be a 40- or 64-character lowercase commit hex digest" >&2
+            exit 1
+          fi
+          helpers_dir="${RUNNER_TEMP:?}/forge-ci-helpers"
+          echo "HELPERS_DIR=${helpers_dir}" >>"${FORGEJO_ENV}"
+          object_format=sha1; if [[ ${#EXPECTED_HELPERS_SHA} == 64 ]]; then object_format=sha256; fi
+          git init --quiet --object-format="${object_format}" "${helpers_dir}"
+          git -C "${helpers_dir}" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
+          # Direct unadvertised SHA fetches can be refused.
+          # Retry advertised branches/tags without assuming a default branch.
+          helpers_fetch_log=$(mktemp)
+          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers_dir}" -c protocol.version=2 fetch --quiet --no-tags --depth=1 --no-recurse-submodules origin "${EXPECTED_HELPERS_SHA}" 2>"${helpers_fetch_log}"; then
+            if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers_dir}" -c protocol.version=2 fetch --quiet --no-recurse-submodules origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*' 2>>"${helpers_fetch_log}"; then
+              echo "ERROR: cannot fetch layer helpers ${EXPECTED_HELPERS_SHA} from $(git -C "${helpers_dir}" remote get-url origin)" >&2
+              cat -- "${helpers_fetch_log}" >&2
+              rm -f -- "${helpers_fetch_log}"
+              exit 1
+            fi
+          fi
+          rm -f -- "${helpers_fetch_log}"
+          git -C "${helpers_dir}" checkout --quiet --detach "${EXPECTED_HELPERS_SHA}"
+          actual_sha=$(git -C "${helpers_dir}" rev-parse HEAD)
+          if [ "${actual_sha}" != "${EXPECTED_HELPERS_SHA}" ]; then
+            echo "ERROR: helper checkout resolved to unexpected commit ${actual_sha}" >&2
+            exit 1
+          fi
+          # shellcheck source=.engine/bin/lib-forge-ci.sh
+          source "${helpers_dir}/.engine/bin/lib-forge-ci.sh"
+          fetch_forge_ci
+
+      # The release files first, verified whole against the digest of the
+      # job that uploaded them; the release-images artifact is joined only
+      # to that verified tree, and the joined tree is digested once.
+      - name: Verify the release files and join the release images
+        id: assemble
+        env:
+          ARTIFACT_NAME: ${{ inputs['artifact-name'] }}
+          ARTIFACT_PATH: ${{ inputs['artifact-path'] }}
+          EXPECTED_DIGEST: ${{ inputs['dist-digest'] }}
+          RELEASE_IMAGES_ARTIFACT: ${{ inputs['release-images-artifact'] }}
+          FORGE_CI_PROVIDER: forgejo
+        run: |
+          set -euo pipefail
+          # shellcheck source=.engine/bin/lib-forge-ci.sh
+          source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
+          run_forge_ci artifact download --name "${ARTIFACT_NAME:?}" --dir "${ARTIFACT_PATH:?}"
+          run_forge_ci validate dist --dist-dir "${ARTIFACT_PATH}" --expected-digest "${EXPECTED_DIGEST:?}"
+          if [ -n "${RELEASE_IMAGES_ARTIFACT}" ]; then
+            run_forge_ci release assemble-dist --artifact-names "${RELEASE_IMAGES_ARTIFACT}" \
+              --dist-dir "${ARTIFACT_PATH}" --prune-dirs=false
+          else
+            run_forge_ci release prepare-dist --dist-dir "${ARTIFACT_PATH}" --prune-dirs=false
+          fi
+
+      - name: Upload the unsigned hand-off
+        env:
+          ARTIFACT_PATH: ${{ inputs['artifact-path'] }}
+          FORGE_CI_PROVIDER: forgejo
+        run: |
+          set -euo pipefail
+          # shellcheck source=.engine/bin/lib-forge-ci.sh
+          source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
+          run_forge_ci artifact upload --name "${UNSIGNED_DIST_ARTIFACT:?}" --dir "${ARTIFACT_PATH:?}" \
+            --retention-days 1 --if-no-files error --include-hidden
+
+  sign:
+    name: "Sign: files and images"
+    needs: [coordinates, handoff]
+    if: ${{ needs.coordinates.result == 'success' && needs.handoff.result == 'success' }}
     runs-on: ${{ fromJSON(inputs['signer-runs-on']) }}
     container:
       image: ${{ needs.coordinates.outputs.signer_image }}
@@ -419,7 +518,6 @@ jobs:
 
       - name: Download dist artifact
         env:
-          ARTIFACT_NAME: ${{ inputs['artifact-name'] }}
           ARTIFACT_PATH: ${{ inputs['artifact-path'] }}
         run: |
           set -euo pipefail
@@ -427,7 +525,7 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           FORGE_CI_PROVIDER=forgejo run_forge_ci artifact download \
-            --name "${ARTIFACT_NAME}" \
+            --name "${UNSIGNED_DIST_ARTIFACT:?}" \
             --dir "${ARTIFACT_PATH}"
 
       - name: Export sign-and-publish context
@@ -471,7 +569,7 @@ jobs:
 
       - name: Verify dist integrity
         env:
-          EXPECTED_DIGEST: ${{ inputs['dist-digest'] }}
+          EXPECTED_DIGEST: ${{ needs.handoff.outputs.dist_digest }}
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"
@@ -805,8 +903,8 @@ jobs:
 
   promote:
     name: "Promote: images"
-    needs: [coordinates, sign]
-    if: ${{ needs.coordinates.result == 'success' && needs.sign.result == 'success' }}
+    needs: [coordinates, handoff, sign]
+    if: ${{ needs.coordinates.result == 'success' && needs.handoff.result == 'success' && needs.sign.result == 'success' }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     container:
       image: ${{ needs.coordinates.outputs.signer_image }}
@@ -897,7 +995,6 @@ jobs:
 
       - name: Download dist artifact
         env:
-          ARTIFACT_NAME: ${{ inputs['artifact-name'] }}
           ARTIFACT_PATH: ${{ inputs['artifact-path'] }}
         run: |
           set -euo pipefail
@@ -905,7 +1002,7 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           FORGE_CI_PROVIDER=forgejo run_forge_ci artifact download \
-            --name "${ARTIFACT_NAME}" \
+            --name "${UNSIGNED_DIST_ARTIFACT:?}" \
             --dir "${ARTIFACT_PATH}"
 
       - name: Export sign-and-publish context
@@ -949,7 +1046,7 @@ jobs:
 
       - name: Verify dist integrity
         env:
-          EXPECTED_DIGEST: ${{ inputs['dist-digest'] }}
+          EXPECTED_DIGEST: ${{ needs.handoff.outputs.dist_digest }}
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"
@@ -1020,8 +1117,8 @@ jobs:
 
   cleanup:
     name: "Publish: tidy up"
-    needs: [coordinates, publish]
-    if: ${{ needs.coordinates.result == 'success' && needs.publish.result == 'success' }}
+    needs: [coordinates, handoff, publish]
+    if: ${{ needs.coordinates.result == 'success' && needs.handoff.result == 'success' && needs.publish.result == 'success' }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     container:
       image: ${{ needs.coordinates.outputs.signer_image }}
@@ -1100,7 +1197,6 @@ jobs:
 
       - name: Download dist artifact
         env:
-          ARTIFACT_NAME: ${{ inputs['artifact-name'] }}
           ARTIFACT_PATH: ${{ inputs['artifact-path'] }}
         run: |
           set -euo pipefail
@@ -1108,7 +1204,7 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           FORGE_CI_PROVIDER=forgejo run_forge_ci artifact download \
-            --name "${ARTIFACT_NAME}" \
+            --name "${UNSIGNED_DIST_ARTIFACT:?}" \
             --dir "${ARTIFACT_PATH}"
 
       - name: Export sign-and-publish context
@@ -1128,7 +1224,7 @@ jobs:
 
       - name: Verify dist integrity before candidate cleanup
         env:
-          EXPECTED_DIGEST: ${{ inputs['dist-digest'] }}
+          EXPECTED_DIGEST: ${{ needs.handoff.outputs.dist_digest }}
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"

@@ -374,39 +374,46 @@ func TestGoReleaserExample_BuildsSignsAndDeclaresDistroPackages(t *testing.T) {
 	}
 }
 
-func TestServiceReleaseFanIn_UsesTheExistingAssembler(t *testing.T) {
+func TestServiceReleaseFanIn_LeavesTheJoinToTheSigner(t *testing.T) {
 	t.Parallel()
 
 	workflow := loadWorkflow(t, "examples/go-service/forgejo/release-workflow.yml")
-	handoff := workflow.jobs["handoff"]
-	steps := handoff.steps()
-
-	if len(steps) != 1 {
-		t.Fatalf("handoff has %d steps, want one existing assembler action", len(steps))
+	if _, found := workflow.jobs["handoff"]; found {
+		t.Error("the example joins its hand-off itself; sign-and-publish joins it")
 	}
 
-	step := steps[0]
-	if got := scalarString(mappingValue(step, "uses")); got != "https://FORGE_HOST/OWNER/forge-ci/.forgejo/actions/assemble-release-dist@PIN_FORGE_CI_SHA" {
-		t.Fatalf("handoff calls %q, want the pinned shared assembler", got)
+	sign := workflow.jobs["sign-and-publish"]
+	with := mappingValue(sign.node, "with")
+
+	for input, want := range map[string]string{
+		"artifact-name":           "release-files",
+		"dist-digest":             "${{ needs.build.outputs.dist-digest }}",
+		"release-images-artifact": "release-images",
+	} {
+		if got := scalarString(mappingValue(with, input)); got != want {
+			t.Errorf("sign-and-publish %s = %q, want %q", input, got, want)
+		}
 	}
 
-	with := mappingValue(step, "with")
-
-	names, ok := mappingValue(with, "artifact-names").(*ast.LiteralNode)
-	if !ok {
-		t.Fatal("handoff must enumerate its artifact names as a literal block")
+	if got := scalarString(mappingValue(mappingValue(workflow.jobs["build"].node, "outputs"), "dist-digest")); got != "${{ steps.dist.outputs.digest }}" {
+		t.Errorf("build digest output = %q, want upload-dist's digest", got)
 	}
 
-	if got := strings.Fields(names.Value.Value); strings.Join(got, ",") != "release-files,release-images" {
-		t.Errorf("handoff artifact set = %q, want release files and image evidence", got)
+	prepare := mappingValue(workflow.jobs["prepare"].node, "with")
+	release := mappingValue(workflow.jobs["release-images"].node, "with")
+
+	if got := scalarString(mappingValue(prepare, "release-images")); got != "true" {
+		t.Errorf("prepare release-images = %q, want \"true\": the images are planned before the tag", got)
 	}
 
-	if got := scalarString(mappingValue(mappingValue(handoff.node, "outputs"), "dist-digest")); got != "${{ steps.dist.outputs.digest }}" {
-		t.Errorf("handoff digest output = %q, want the assembler digest", got)
+	for _, input := range []string{"release-platforms", "build-runs-on-linux-amd64", "build-runs-on-linux-arm64"} {
+		if got, want := scalarString(mappingValue(prepare, input)), scalarString(mappingValue(release, input)); got != want {
+			t.Errorf("prepare %s = %q, release-images takes %q: prepare plans what that call plans", input, got, want)
+		}
 	}
 
-	if anyString(handoff.node, secretReference.MatchString) {
-		t.Error("release assembly must not receive signing or publication secrets")
+	if got, want := scalarString(mappingValue(prepare, "release-images-artifacts-config")), scalarString(mappingValue(release, "artifacts-config")); got != want {
+		t.Errorf("prepare release-images-artifacts-config = %q, release-images takes %q", got, want)
 	}
 }
 
