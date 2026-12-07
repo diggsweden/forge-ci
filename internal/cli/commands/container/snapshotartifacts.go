@@ -43,24 +43,31 @@ func selfBuildArgs(ctx context.Context, in appsnapshot.ArtifactBuildRequest) []s
 }
 
 func snapshotBuildArtifactCmd() *cli.Command {
-	return &cli.Command{Name: "build-artifact", Usage: "build one frozen artifact with the existing ecosystem CLI", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: flagName, Required: true, Usage: "planned artifact name"}, &cli.StringFlag{Name: flagOutputDir, Value: snapshotimage.DefaultProducerDir, Usage: "producer root the artifact's output directory is written under"}}, Action: func(ctx context.Context, cmd *cli.Command) error {
-		p, err := appsnapshot.ReadPlan(cmd.String(flagPlan))
-		if err != nil {
-			return err
-		}
-
-		return appsnapshot.BuildArtifact(ctx, gitadapter.New(), snapshotSelfBuild{}, p, appsnapshot.BuildArtifactInput{Name: cmd.String(flagName), OutputDir: cmd.String(flagOutputDir), Environment: os.Environ()})
-	}}
+	return snapshotBuildCmd("build-artifact", "build one frozen artifact with the existing ecosystem CLI", "planned artifact name",
+		snapshotimage.DefaultProducerDir, "producer root the artifact's output directory is written under",
+		func(ctx context.Context, p snapshotimage.Plan, name, outputDir string) error {
+			return appsnapshot.BuildArtifact(ctx, gitadapter.New(), snapshotSelfBuild{}, p, appsnapshot.BuildArtifactInput{Name: name, OutputDir: outputDir, Environment: os.Environ()})
+		})
 }
 
 func snapshotBuildFilesCmd() *cli.Command {
-	return &cli.Command{Name: "build-files", Usage: "build one planned file output with the existing ecosystem CLI and write its unsigned bundle, the built files and their receipt; no uploads", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: flagName, Required: true, Usage: "planned file output name"}, &cli.StringFlag{Name: flagOutputDir, Value: snapshotimage.DefaultFilesDir, Usage: "directory the bundle is written to"}}, Action: func(ctx context.Context, cmd *cli.Command) error {
+	return snapshotBuildCmd("build-files", "build one planned file output with the existing ecosystem CLI and write its unsigned bundle, the built files and their receipt; no uploads", "planned file output name",
+		snapshotimage.DefaultFilesDir, "directory the bundle is written to",
+		func(ctx context.Context, p snapshotimage.Plan, name, outputDir string) error {
+			return appsnapshot.BuildFiles(ctx, gitadapter.New(), snapshotSelfBuild{}, p, appsnapshot.BuildFilesInput{Name: name, OutputDir: outputDir, Environment: os.Environ()})
+		})
+}
+
+// snapshotBuildCmd is a verb that builds one named output of the plan into
+// an output directory.
+func snapshotBuildCmd(name, usage, nameUsage, outputDir, outputDirUsage string, build func(ctx context.Context, p snapshotimage.Plan, name, outputDir string) error) *cli.Command {
+	return &cli.Command{Name: name, Usage: usage, Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: flagName, Required: true, Usage: nameUsage}, &cli.StringFlag{Name: flagOutputDir, Value: outputDir, Usage: outputDirUsage}}, Action: func(ctx context.Context, cmd *cli.Command) error {
 		p, err := appsnapshot.ReadPlan(cmd.String(flagPlan))
 		if err != nil {
 			return err
 		}
 
-		return appsnapshot.BuildFiles(ctx, gitadapter.New(), snapshotSelfBuild{}, p, appsnapshot.BuildFilesInput{Name: cmd.String(flagName), OutputDir: cmd.String(flagOutputDir), Environment: os.Environ()})
+		return build(ctx, p, cmd.String(flagName), cmd.String(flagOutputDir))
 	}}
 }
 
