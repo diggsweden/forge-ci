@@ -119,9 +119,7 @@ func TestKeyValueSliceFlags_PreserveCommas(t *testing.T) {
 	walk = func(cmd *cli.Command, path string) {
 		for _, flag := range cmd.Flags {
 			slice, ok := flag.(*cli.StringSliceFlag)
-			// A validated pair flag, such as --enforce NAME=true|false, admits
-			// only closed values, none of which holds a comma.
-			if !ok || !strings.Contains(slice.Usage, "=") || slice.Validator != nil {
+			if !ok || !strings.Contains(slice.Usage, "=") {
 				continue
 			}
 

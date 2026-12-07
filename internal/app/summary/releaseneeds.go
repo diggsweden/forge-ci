@@ -31,15 +31,22 @@ const (
 	ReleaseJobCreateRelease = "create-release"
 )
 
-// ReleaseJobOutputs names, per job id, the outputs the release summary reads:
-// the ones ApplyJobResults reads, recorded by running its reader.
+// ReleaseJobOutputs names every job id the release summary reads, with the
+// outputs it reads of each (none for a job read only for its result): the
+// reads of ApplyJobResults, recorded by running its reader.
 func ReleaseJobOutputs() map[string][]string {
 	read := map[string][]string{}
 
 	var in ReleaseSummaryInput
 
 	_ = in.applyNeeds(
-		func(string) string { return "" },
+		func(job string) string {
+			if _, seen := read[job]; !seen {
+				read[job] = nil
+			}
+
+			return ""
+		},
 		func(job, name string) string {
 			read[job] = append(read[job], name)
 
@@ -47,14 +54,6 @@ func ReleaseJobOutputs() map[string][]string {
 		})
 
 	return read
-}
-
-// ReleaseJobIDs lists every job id the release summary reads.
-func ReleaseJobIDs() []string {
-	return []string{
-		ReleaseJobSetup, ReleaseJobPlan, ReleaseJobRequest, ReleaseJobPrepare, ReleaseJobReleaseTag,
-		ReleaseJobBuild, ReleaseJobPublish, ReleaseJobSignImages, ReleaseJobPromote, ReleaseJobCreateRelease,
-	}
 }
 
 // ApplyJobResults fills the job results, stage plans and stage results from
@@ -78,7 +77,7 @@ func (in *ReleaseSummaryInput) ApplyJobResults(raw string) error {
 
 // applyNeeds fills the summary from a job's result and its named outputs.
 // It is the one list of what the summary reads: ReleaseJobOutputs records
-// the outputs by running it.
+// the jobs and outputs by running it.
 func (in *ReleaseSummaryInput) applyNeeds(result func(job string) string, output func(job, name string) string) error {
 	in.SetupResult = result(ReleaseJobSetup)
 	in.PlanResult = result(ReleaseJobPlan)

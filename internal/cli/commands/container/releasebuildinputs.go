@@ -65,7 +65,7 @@ func releaseImagesFetchBuildInputsCmd() *cli.Command {
 each into <inputs-dir>/<name>-arch-<arch>, the directory release-images build
 --inputs-dir reads. A fetch directory must not exist yet; its missing parents
 are created. A plan with no registry inputs on --arch fetches nothing.`,
-		Flags: append(append(releaseBuildInputFlags(), registryPullFlags()...), parentBaseProjectionFlag(false),
+		Flags: append(append(releaseBuildInputFlags(), registryPullFlags()...), parentBaseProjectionFlag(),
 			&cli.StringFlag{Name: flagPlan, Usage: "plan file release-images plan --output wrote, instead of --build-json; requires --arch, --image-repository and --release-tag"},
 			&cli.StringFlag{Name: flagArch, Usage: "with --image-plan, the architecture whose builds are fetched"},
 			&cli.StringFlag{Name: flagImageRepository, Usage: "with --image-plan, the one repository the plan publishes to; the plan is checked against it"},

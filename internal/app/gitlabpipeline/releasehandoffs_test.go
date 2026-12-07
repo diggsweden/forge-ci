@@ -85,7 +85,8 @@ func TestReleaseFamilies_GatherHandoffsHoldsThemToThePlan(t *testing.T) {
 }
 
 // The release commit takes the patches of the planned version jobs that
-// handed one on, in the plan's order, and refuses one of another family.
+// handed one on, in the plan's order, and refuses one of another family, or
+// a link or a file in a hand-off's place.
 func TestReleaseFamilies_VersionHandoffsAreThePlans(t *testing.T) {
 	t.Parallel()
 
@@ -96,10 +97,15 @@ func TestReleaseFamilies_VersionHandoffsAreThePlans(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{filepath.Join(root, "_release-bump-java"), filepath.Join(root, "_release-bump-rust")}, dirs)
 
-	linked := handoffRoot(t, "_release-bump-node@")
-	dirs, err = families.VersionHandoffs(linked)
-	require.NoError(t, err)
-	require.Equal(t, []string{filepath.Join(linked, "_release-bump-node")}, dirs, "a link is handed on, for the digest check to refuse")
+	_, err = families.VersionHandoffs(handoffRoot(t, "_release-bump-node@"))
+	require.ErrorIs(t, err, errs.ErrValidation)
+	require.ErrorContains(t, err, "not a directory of its own", "a link is refused, as GatherHandoffs refuses one")
+
+	file := handoffRoot(t)
+	require.NoError(t, os.WriteFile(filepath.Join(file, "_release-bump-java"), nil, 0o600))
+	_, err = families.VersionHandoffs(file)
+	require.ErrorIs(t, err, errs.ErrValidation)
+	require.ErrorContains(t, err, "not a directory of its own")
 
 	_, err = families.VersionHandoffs(handoffRoot(t, "_release-bump-java", "_release-bump-go"))
 	require.ErrorIs(t, err, errs.ErrValidation)

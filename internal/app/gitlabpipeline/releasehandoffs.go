@@ -87,7 +87,8 @@ func (f ReleaseFamilies) GatherHandoffs(root string) ([]ReleaseHandoff, error) {
 
 // VersionHandoffs are the hand-off directories under root of the plan's
 // version jobs that handed one on, in the plan's family order; a hand-off
-// of a family the plan bumps nothing of is refused. The release commit's
+// of a family the plan bumps nothing of, or one that is a link or a file as
+// GatherHandoffs refuses them, is refused. The release commit's
 // version bump holds each patch to its job's digest and to the plan.
 func (f ReleaseFamilies) VersionHandoffs(root string) ([]string, error) {
 	entries, err := os.ReadDir(root)
@@ -105,10 +106,16 @@ func (f ReleaseFamilies) VersionHandoffs(root string) ([]string, error) {
 
 	for _, family := range f.Version {
 		dir := filepath.Join(root, handoffVersion+family)
-		if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+
+		info, err := os.Lstat(dir)
+		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		} else if err != nil {
 			return nil, err
+		}
+
+		if !info.IsDir() {
+			return nil, fmt.Errorf("%q handed on %s, which is not a directory of its own: %w", versionJobName(family), dir, errs.ErrValidation)
 		}
 
 		dirs = append(dirs, dir)

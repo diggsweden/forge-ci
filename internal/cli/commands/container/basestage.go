@@ -76,8 +76,8 @@ func parentBaseStageFlag(required bool) cli.Flag {
 		"given, the stage is a child stage of it, left out, a root stage; an empty value is refused"}
 }
 
-func parentBaseProjectionFlag(required bool) cli.Flag {
-	return &cli.StringFlag{Name: flagParentBaseJSON, Required: required, Usage: "explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}; not producer authentication"}
+func parentBaseProjectionFlag() cli.Flag {
+	return &cli.StringFlag{Name: flagParentBaseJSON, Usage: "explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}; not producer authentication"}
 }
 
 // requireStageFlavors refuses a plan whose flavors are not exactly the ones
@@ -142,14 +142,22 @@ func childBaseParent(cmd *cli.Command) (appbaseimages.BaseImageParent, error) {
 // readBaseStagePlanFile reads the plan file and admits it as a root stage or
 // as a child stage of the caller's parent, whichever the caller asserted.
 func readBaseStagePlanFile(cmd *cli.Command) (pipeline.ReleaseImagesPlan, error) {
+	plan, _, _, err := readBaseStage(cmd)
+
+	return plan, err
+}
+
+// readBaseStage admits the stage plan against the caller's parent assertion
+// and returns both, so a verb that also acts on the parent parses it once.
+func readBaseStage(cmd *cli.Command) (pipeline.ReleaseImagesPlan, appbaseimages.BaseImageParent, bool, error) {
 	parent, child, err := baseStageParent(cmd)
 	if err != nil {
-		return pipeline.ReleaseImagesPlan{}, err
+		return pipeline.ReleaseImagesPlan{}, parent, child, err
 	}
 
 	body, err := cliio.ReadRegularFile(cmd.String(flagPlan))
 	if err != nil {
-		return pipeline.ReleaseImagesPlan{}, err
+		return pipeline.ReleaseImagesPlan{}, parent, child, err
 	}
 
 	// A base stage has no release: its tags are content-addressed, as
@@ -159,14 +167,14 @@ func readBaseStagePlanFile(cmd *cli.Command) (pipeline.ReleaseImagesPlan, error)
 	if json.Unmarshal(body, &kinds) == nil {
 		for _, image := range kinds.Images {
 			if image.ImageKind != string(imageledger.ImageKindBase) {
-				return pipeline.ReleaseImagesPlan{}, fmt.Errorf("a base stage plan holds base images only, not %q: %w", image.Name, errs.ErrInvalidConfig)
+				return pipeline.ReleaseImagesPlan{}, parent, child, fmt.Errorf("a base stage plan holds base images only, not %q: %w", image.Name, errs.ErrInvalidConfig)
 			}
 		}
 	}
 
 	plan, err := pipeline.ReadImageBuildPlan(string(body), cmd.String(flagImageRepository), "")
 	if err != nil {
-		return pipeline.ReleaseImagesPlan{}, err
+		return pipeline.ReleaseImagesPlan{}, parent, child, err
 	}
 
 	if child {
@@ -176,10 +184,10 @@ func readBaseStagePlanFile(cmd *cli.Command) (pipeline.ReleaseImagesPlan, error)
 	}
 
 	if err != nil {
-		return plan, err
+		return plan, parent, child, err
 	}
 
-	return plan, requireStageFlavors(plan, cmd.String(flagStageFlavors))
+	return plan, parent, child, requireStageFlavors(plan, cmd.String(flagStageFlavors))
 }
 
 func baseStagePlanCmd() *cli.Command {
@@ -340,12 +348,7 @@ final tags or signatures are produced here.`,
 		DisableSliceFlagSeparator: true,
 		Flags:                     baseStagePublishFlags(),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			plan, err := readBaseStagePlanFile(cmd)
-			if err != nil {
-				return err
-			}
-
-			parent, child, err := baseStageParent(cmd)
+			plan, parent, child, err := readBaseStage(cmd)
 			if err != nil {
 				return err
 			}

@@ -70,9 +70,9 @@ func TestReleaseSummary_JobResultsMatchOrchestrator(t *testing.T) {
 
 	want := map[string]domainsummary.JobNeed{}
 
-	for _, id := range appsummary.ReleaseJobIDs() {
+	for id, names := range outputs {
 		need := domainsummary.JobNeed{Result: id + "/result", Outputs: map[string]string{}}
-		for _, name := range outputs[id] {
+		for _, name := range names {
 			need.Outputs[name] = id + "/outputs." + name
 		}
 
@@ -81,10 +81,9 @@ func TestReleaseSummary_JobResultsMatchOrchestrator(t *testing.T) {
 
 	require.Equal(t, want, parsed)
 
-	for _, id := range appsummary.ReleaseJobIDs() {
+	for id, names := range outputs {
 		require.Contains(t, needs, id, "release-summary must need %s", id)
 
-		names := outputs[id]
 		if len(names) == 0 {
 			continue
 		}
