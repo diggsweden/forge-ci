@@ -58,40 +58,36 @@ func TestBinary_Doctor_Requirements(t *testing.T) {
 				t.Error("text report exposed an inline credential")
 			}
 
-			for _, format := range []string{"--format=json"} {
-				t.Run(format, func(t *testing.T) {
-					jsonArgs := append([]string{format}, args...)
-					stdout, stderr, code := runBinary(t, bin, append(jsonArgs, "--requirements")...)
-					if code != baselineCode || stderr != "" {
-						t.Fatalf("JSON: exit=%d, stderr=%q\n%s", code, stderr, stdout)
-					}
+			jsonArgs := append([]string{"--format=json"}, args...)
+			stdout, stderr, code = runBinary(t, bin, append(jsonArgs, "--requirements")...)
+			if code != baselineCode || stderr != "" {
+				t.Fatalf("JSON: exit=%d, stderr=%q\n%s", code, stderr, stdout)
+			}
 
-					var report struct {
-						Failures     int `json:"failures"`
-						Requirements struct {
-							Complete bool `json:"complete"`
-							Calls    []struct {
-								Forge string `json:"forge"`
-							} `json:"calls"`
-							Unknowns []string `json:"unknowns"`
-						} `json:"requirements"`
-					}
-					if err := json.Unmarshal([]byte(stdout), &report); err != nil {
-						t.Fatalf("stdout is not one JSON document: %v\n%s", err, stdout)
-					}
+			var report struct {
+				Failures     int `json:"failures"`
+				Requirements struct {
+					Complete bool `json:"complete"`
+					Calls    []struct {
+						Forge string `json:"forge"`
+					} `json:"calls"`
+					Unknowns []string `json:"unknowns"`
+				} `json:"requirements"`
+			}
+			if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+				t.Fatalf("stdout is not one JSON document: %v\n%s", err, stdout)
+			}
 
-					if report.Failures != 0 || report.Requirements.Complete || len(report.Requirements.Unknowns) == 0 || len(report.Requirements.Calls) != 1 || report.Requirements.Calls[0].Forge != forge {
-						t.Fatalf("wrong coverage or checks: %+v", report)
-					}
+			if report.Failures != 0 || report.Requirements.Complete || len(report.Requirements.Unknowns) == 0 || len(report.Requirements.Calls) != 1 || report.Requirements.Calls[0].Forge != forge {
+				t.Fatalf("wrong coverage or checks: %+v", report)
+			}
 
-					if forge != "gitlab" && !strings.Contains(stdout, "secrets.MY_RELEASE_TOKEN") {
-						t.Error("renamed caller secret mapping missing")
-					}
+			if forge != "gitlab" && !strings.Contains(stdout, "secrets.MY_RELEASE_TOKEN") {
+				t.Error("renamed caller secret mapping missing")
+			}
 
-					if strings.Contains(stdout, "inline-credential-must-not-appear") {
-						t.Error("JSON report exposed an inline credential")
-					}
-				})
+			if strings.Contains(stdout, "inline-credential-must-not-appear") {
+				t.Error("JSON report exposed an inline credential")
 			}
 		})
 	}

@@ -252,7 +252,7 @@ func (p *checkoutCommandProbe) command(t *testing.T, ctx context.Context, worksp
 func checkoutCommandEnv(t *testing.T) {
 	t.Helper()
 
-	keys := []string{"CHECKOUT_OBJECT_FORMAT", "CHECKOUT_FETCH_BASE", "CHECKOUT_FETCH_TAGS", "CHECKOUT_FETCH_ALL_REFS", "CHECKOUT_FETCH_DEPTH", "CHECKOUT_SPARSE", "CHECKOUT_PATH", "OUTPUT_KEY"}
+	keys := []string{"CHECKOUT_OBJECT_FORMAT", "CHECKOUT_FETCH_BASE", "CHECKOUT_FETCH_TAGS", "CHECKOUT_FETCH_ALL_REFS", "CHECKOUT_FETCH_DEPTH", "CHECKOUT_SPARSE", "CHECKOUT_PATH"}
 	for _, variable := range []runcontext.Var{runcontext.Repository(), runcontext.ServerURL(), runcontext.CheckoutRef(), runcontext.Workspace()} {
 		keys = append(keys, variable.Keys()...)
 	}

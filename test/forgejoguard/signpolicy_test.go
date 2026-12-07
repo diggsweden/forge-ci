@@ -38,6 +38,9 @@ func allStrings(node ast.Node) []string {
 	return values
 }
 
+// signKey matches the SIGN_KEY variable and not COSIGN_KEY, which ends in it.
+var signKey = regexp.MustCompile(`\bSIGN_KEY\b`)
+
 // secretName matches both the dot and the quoted-bracket spelling.
 var secretName = regexp.MustCompile(`secrets(?:\.([A-Za-z0-9_]+)|\[\s*['"]([A-Za-z0-9_]+)['"]\s*\])`)
 
@@ -187,7 +190,7 @@ func TestCosignSigning_BindsKeyToTrustAnchor(t *testing.T) {
 
 		// No --key: the binding checks the engine's default, env://COSIGN_KEY,
 		// the variable the step sets from the key secret.
-		if strings.Contains(runs[0], "--key ") || strings.Contains(runs[0], "SIGN_KEY") {
+		if strings.Contains(runs[0], "--key ") || signKey.MatchString(runs[0]) {
 			t.Errorf("%s: %q binds a key other than the key secret", path, stepName)
 		}
 
