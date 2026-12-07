@@ -87,7 +87,8 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | GitLab | `request-allowed-signers` | `release-request-allowed-signers` |
 | GitLab | `request-tag` (`publish-maven-central`) | `release-request-tag` |
 | CLI | `--forge-ci-binary-ref`, `FORGE_CI_BINARY_REF` | `--forge-ci-sha`, `FORGE_CI_SHA` |
-| CLI | `--release-version` (`release notes`, `report release`), `--release-tag` (`container release-images`, `container prepare-kaniko-action`), `--version` (`release sbom-bundle`, `release assemble`, `release resolve metadata`, `release files {declare,import-goreleaser,manifest}`, `publish forge-packages android-release`, `sbom assemble --artifacts-config`); `RELEASE_VERSION`, `TAG_NAME`, and `VERSION` of those commands | `--tag`, `RELEASE_TAG` |
+| CLI | `--release-version` (`release notes`, `report release`), `--release-tag` (`container release-images`), `--version` (`release sbom-bundle`, `release assemble`, `release resolve metadata`, `release files {declare,import-goreleaser,manifest}`, `publish forge-packages android-release`, `sbom assemble --artifacts-config`); `RELEASE_VERSION`, `TAG_NAME`, and `VERSION` of those commands | `--tag`, `RELEASE_TAG` |
+| CLI | `--release-tag` (`container prepare-kaniko-action --release-images`) | pass `--tag` explicitly; this command does not read `RELEASE_TAG` |
 | CLI | `--release-commit`, `RELEASE_COMMIT` | `--release-sha`, `RELEASE_SHA` |
 | CLI | `--release-repository`, `RELEASE_REPOSITORY` (`plan snapshot-release`, `report snapshot-release`) | the global `--repository` |
 | CLI | `--plan` (container, snapshot-images and `plan gitlab-snapshot-pipeline` verbs) | `--image-plan` |
