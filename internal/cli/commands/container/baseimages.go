@@ -429,7 +429,7 @@ func baseImagePackageRegistry(cmd *cli.Command, common baseImagesCommon, capabil
 		return externalBaseImageRegistry{baseImageLocalRegistry: local, deleter: deleter}, nil
 	}
 
-	forge, err := deps.ProviderWith(cmd, deps.ProviderConfig{ServerURL: common.ServerURL})
+	forge, err := deps.ProviderWith(cmd, "")
 	if err != nil {
 		return nil, err
 	}

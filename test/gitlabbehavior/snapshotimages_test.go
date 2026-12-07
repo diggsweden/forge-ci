@@ -468,7 +468,6 @@ snapshot_checkout refs/heads/development
 			cmd := exec.CommandContext(t.Context(), componentBash(t), "--noprofile", "--norc", "-c", program, "snapshot", reporoot.Path(t))
 			cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "FORGE_CI_PROVIDER=gitlab", "REFUSE=" + refuse,
 				"ALLOWED_EVENTS=pull_request,trigger,pipeline", "GITHUB_EVENT_NAME=push",
-				"SNAPSHOT_REPOSITORY=org/app",
 				"SNAPSHOT_ADMIN_APPLICATION_TESTS=false", "SNAPSHOT_ADMIN_VULNERABILITIES=true"}
 
 			out, err := cmd.CombinedOutput()

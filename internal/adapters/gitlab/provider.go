@@ -18,6 +18,7 @@
 package gitlab
 
 import (
+	"cmp"
 	"net/http"
 	"net/url"
 	"os"
@@ -42,9 +43,11 @@ type Provider struct {
 	// httptest-backed client; production leaves it nil.
 	HTTPClient *http.Client
 
-	// APIBaseOverride overrides the default https://gitlab.com.
-	// Production reads CI_SERVER_URL via Env. Tests set this directly.
-	APIBaseOverride string
+	// ServerURL is the GitLab base URL the adapter calls. deps sets it from
+	// the run's one resolution (the global --server-url, else the runner's
+	// own $CI_SERVER_URL); empty reads $CI_SERVER_URL, then gitlab.com.
+	// Tests point it at an httptest URL.
+	ServerURL string
 }
 
 // headerPrivateToken is the GitLab API auth header this adapter sets.
@@ -86,8 +89,7 @@ var (
 )
 
 // apiContext resolves the API root and auth headers every GitLab call needs:
-// an explicit override (tests, and the live tier's lab instance) wins, then
-// $CI_SERVER_URL, then gitlab.com. A $GITLAB_TOKEN/PAT uses PRIVATE-TOKEN;
+// ServerURL, then $CI_SERVER_URL, then gitlab.com. A $GITLAB_TOKEN/PAT uses PRIVATE-TOKEN;
 // the pipeline-scoped $CI_JOB_TOKEN fallback uses JOB-TOKEN. Single-sourced
 // because six call sites had
 // grown their own identical copy, and a divergence here is an adapter that
@@ -95,14 +97,7 @@ var (
 func (p *Provider) apiContext() (string, map[string]string) {
 	get := p.envFunc()
 
-	apiBase := p.APIBaseOverride
-	if apiBase == "" {
-		apiBase = get("CI_SERVER_URL")
-	}
-
-	if apiBase == "" {
-		apiBase = defaultAPIBase
-	}
+	apiBase := cmp.Or(p.ServerURL, get("CI_SERVER_URL"), defaultAPIBase)
 
 	token := get("GITLAB_TOKEN")
 	if token != "" {

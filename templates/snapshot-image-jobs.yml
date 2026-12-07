@@ -74,7 +74,6 @@ spec:
       # The administrator's settings, which every engine call passes as flags.
       readonly SNAPSHOT_ADMIN_APPLICATION_TESTS='$[[ inputs.enforce-application-tests ]]' \
         SNAPSHOT_ADMIN_VULNERABILITIES='$[[ inputs.enforce-vulnerabilities ]]'
-      export SNAPSHOT_REPOSITORY=${CI_PROJECT_PATH:?}
       export FORGE_CI_REPOSITORY_URL="${RC_SERVER_URL}/${SNAPSHOT_LAYER_PROJECT}.git"
       export SNAPSHOT_HELPERS="${CI_PROJECT_DIR:?}/snapshot-engine"
       if [ -n "${CI_SERVER_TLS_CA_FILE:-}" ]; then

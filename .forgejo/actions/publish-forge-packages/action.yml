@@ -77,8 +77,6 @@ runs:
         PUBLISH_PROFILE: ${{ inputs.profile }}
         PUBLISH_MAVEN_CLI_OPTS: ${{ inputs.maven-cli-opts }}
         PUBLISH_TOKEN_INPUT: ${{ inputs.token }}
-        PUBLISH_SERVER: ${{ github.server_url }}
-        PUBLISH_REPOSITORY: ${{ github.repository }}
       run: |
         set -euo pipefail
         # The token leaves the environment before any command runs, and is
@@ -132,10 +130,8 @@ runs:
           deploy+=(--release-manifest "${PUBLISH_RELEASE_MANIFEST}" --dist-dir "${PUBLISH_RELEASE_DIST}")
         fi
         FORGEJO_TOKEN="${package_token}" \
-          FORGEJO_SERVER_URL="${PUBLISH_SERVER:?}" \
-          FORGEJO_REPOSITORY="${PUBLISH_REPOSITORY:?}" \
           FORGE_CI_PROVIDER=forgejo \
           run_forge_ci "${deploy[@]}"
         cd -- "${workspace}"
         FORGE_CI_PROVIDER=forgejo run_forge_ci report publish forge-packages \
-          --repository "${PUBLISH_REPOSITORY}" --package-type "${project_type}"
+          --package-type "${project_type}"

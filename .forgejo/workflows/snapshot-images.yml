@@ -86,7 +86,6 @@ on:
         value: ${{ jobs.collect.outputs.container-images-json }}
 env:
   FORGE_CI_PROVIDER: forgejo
-  SNAPSHOT_REPOSITORY: ${{ forgejo.repository }}
   SNAPSHOT_ENGINE_SHA: ${{ inputs['forge-ci-sha'] }}
   SNAPSHOT_NAMESPACE: ${{ inputs['artifact-name'] }}
 jobs:

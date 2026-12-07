@@ -269,7 +269,6 @@ jobs:
         env:
           ARTIFACT_TRANSFER_PLAN_JSON: ${{ inputs['artifact-transfer-plan-json'] }}
           GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
         # Source checkout is metadata/explicit-attachment input only. Never
         # merge producer downloads with checkout-resident output/cache trees.
         run: forge-ci release download-artifacts --isolated
@@ -277,7 +276,6 @@ jobs:
         id: release-metadata
         env:
           VERSION: ${{ inputs['release-name'] }}
-          REPOSITORY: ${{ github.repository }}
         run: forge-ci release resolve metadata
       - name: Generate CISA-layer SBOMs
         if: &if_has_sboms ${{ inputs.sboms != 'none' }}
@@ -648,7 +646,6 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           TAG_NAME: ${{ inputs['release-name'] }}
           RELEASE_NAME: ${{ inputs['release-name'] }}
-          REPOSITORY: ${{ github.repository }}
           DRAFT: ${{ inputs.draft }}
           MAKE_LATEST: ${{ inputs['make-latest'] }}
           RELEASE_ASSEMBLY: .forge-ci/release-assembly.json
@@ -658,7 +655,6 @@ jobs:
         if: ${{ inputs['release-asset-retention'] != '' }}
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          REPOSITORY: ${{ github.repository }}
           KEEP_RELEASES: ${{ inputs['release-asset-retention'] }}
         run: forge-ci release asset-retention --keep "$KEEP_RELEASES" --dry-run=false
       - name: Read the published release back
@@ -670,7 +666,6 @@ jobs:
         env:
           GH_TOKEN: ${{ inputs.draft && secrets.RELEASE_TOKEN || github.token }}
           TAG_NAME: ${{ inputs['release-name'] }}
-          REPOSITORY: ${{ github.repository }}
           DRAFT: ${{ inputs.draft }}
           RELEASE_ASSEMBLY: .forge-ci/release-assembly.json
         run: forge-ci validate published

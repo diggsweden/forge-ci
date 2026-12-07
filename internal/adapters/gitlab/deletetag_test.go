@@ -22,9 +22,9 @@ const (
 
 func newDeleteTagProvider(srv *fakegitserver.Server) *gitlab.Provider {
 	return &gitlab.Provider{
-		APIBaseOverride: srv.URL(),
-		HTTPClient:      srv.Client(),
-		Env:             envFunc(map[string]string{"GITLAB_TOKEN": "t"}),
+		ServerURL:  srv.URL(),
+		HTTPClient: srv.Client(),
+		Env:        envFunc(map[string]string{"GITLAB_TOKEN": "t"}),
 	}
 }
 

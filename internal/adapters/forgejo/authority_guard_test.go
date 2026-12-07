@@ -46,7 +46,7 @@ func TestReleaseLocalPreflight_StopsBeforeForgejoRequests(t *testing.T) {
 	require.NoError(t, os.WriteFile(good, []byte("asset"), 0o600))
 
 	calls := 0
-	forgejoProvider := &forgejo.Provider{APIBaseOverride: "https://forgejo.invalid", Env: envMap(nil), HTTPClient: &http.Client{Transport: releaseAssetTransport(func(*http.Request) (*http.Response, error) {
+	forgejoProvider := &forgejo.Provider{ServerURL: "https://forgejo.invalid", Env: envMap(nil), HTTPClient: &http.Client{Transport: releaseAssetTransport(func(*http.Request) (*http.Response, error) {
 		calls++
 
 		return nil, errs.ErrDependencyUnavailable

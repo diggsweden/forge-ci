@@ -23,9 +23,11 @@ import (
 
 // TestCredentialAuthority_EveryRoleSendsOnlyATokenIssuedForItsServer runs
 // every token-bearing role of the adapter in three complete runner and target
-// contexts. A GitHub job token must not reach a Forgejo host; a Forgejo
-// runner's job token reaches its own server and is used there by every role;
-// and the same job token must not follow a target moved to another server.
+// contexts. A GitHub job token must not reach a Forgejo host the target names;
+// a Forgejo runner's job token reaches its own server and is used there by
+// every role; and the same job token must not follow a target moved to
+// another server. The target is the adapter's ServerURL, as deps sets it from
+// the global --server-url: on a runner no other forge's variable names one.
 // The transport refuses every request, so each role's first request is the
 // one inspected, and every header of every request is searched for the job
 // token, not only Authorization.
@@ -37,6 +39,7 @@ func TestCredentialAuthority_EveryRoleSendsOnlyATokenIssuedForItsServer(t *testi
 	tests := []struct {
 		name     string
 		env      map[string]string
+		target   string
 		host     string
 		wantSent bool
 	}{
@@ -44,9 +47,9 @@ func TestCredentialAuthority_EveryRoleSendsOnlyATokenIssuedForItsServer(t *testi
 			name: "github runner job token, third-party forgejo",
 			env: map[string]string{
 				"GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://github.com", "GITHUB_TOKEN": jobToken,
-				"FORGEJO_SERVER_URL": "https://forgejo.invalid",
 			},
-			host: "forgejo.invalid",
+			target: "https://forgejo.invalid",
+			host:   "forgejo.invalid",
 		},
 		{
 			name: "forgejo runner job token, its own server",
@@ -61,9 +64,10 @@ func TestCredentialAuthority_EveryRoleSendsOnlyATokenIssuedForItsServer(t *testi
 			name: "forgejo runner job token, target moved to another server",
 			env: map[string]string{
 				"GITHUB_ACTIONS": "true", "FORGEJO_ACTIONS": "true", "FORGEJO_TOKEN": jobToken,
-				"FORGEJO_SERVER_URL": "https://forgejo.invalid", "CI_SERVER_URL": "https://other.invalid",
+				"FORGEJO_SERVER_URL": "https://forgejo.invalid",
 			},
-			host: "other.invalid",
+			target: "https://other.invalid",
+			host:   "other.invalid",
 		},
 	}
 
@@ -111,7 +115,7 @@ func TestCredentialAuthority_EveryRoleSendsOnlyATokenIssuedForItsServer(t *testi
 					requests []*http.Request
 				)
 
-				forgejoProvider := &forgejo.Provider{Env: envMap(env), HTTPClient: &http.Client{Transport: releaseAssetTransport(func(req *http.Request) (*http.Response, error) {
+				forgejoProvider := &forgejo.Provider{Env: envMap(env), ServerURL: tc.target, Repository: "owner/repo", HTTPClient: &http.Client{Transport: releaseAssetTransport(func(req *http.Request) (*http.Response, error) {
 					mu.Lock()
 
 					requests = append(requests, req)
@@ -140,7 +144,7 @@ func TestCredentialAuthority_EveryRoleSendsOnlyATokenIssuedForItsServer(t *testi
 				}
 			}
 
-			forgejoProvider := &forgejo.Provider{Env: envMap(env)}
+			forgejoProvider := &forgejo.Provider{Env: envMap(env), ServerURL: tc.target, Repository: "owner/repo"}
 			maven, err := forgejoProvider.ResolveForgeMavenRegistry()
 			require.NoError(t, err)
 

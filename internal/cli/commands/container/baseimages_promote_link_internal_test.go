@@ -129,9 +129,13 @@ func TestBaseImagesPackageForge_LinksWithTheForgesOwnTokenOnly(t *testing.T) {
 			serverURL, err := url.Parse(server.URL)
 			require.NoError(t, err)
 
+			// Off a runner the target is the environment's.
+			t.Setenv("FORGEJO_SERVER_URL", server.URL)
+			t.Setenv("FORGEJO_REPOSITORY", "owner/app")
+
 			common := baseImagesCommon{Registry: serverURL.Host, Repository: "owner/app", ServerURL: server.URL}
 
-			forge, err := baseImagesPackageForge(&cli.Command{}, common)
+			forge, err := baseImagesPackageForge(&cli.Command{})
 			require.NoError(t, err)
 
 			var stderr bytes.Buffer

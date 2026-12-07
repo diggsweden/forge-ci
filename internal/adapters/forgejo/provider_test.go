@@ -130,9 +130,9 @@ func TestCapabilities_AdvertisesReleaseAssetsButNotSARIF(t *testing.T) {
 // adapter sent.
 func newProvider(handler http.Handler) *forgejo.Provider {
 	return &forgejo.Provider{
-		Env:             envMap(map[string]string{"FORGEJO_TOKEN": "tok", "FORGEJO_REPOSITORY": "examplescope/repo"}),
-		HTTPClient:      inMemoryClient(handler),
-		APIBaseOverride: "https://forgejo.invalid",
+		Env:        envMap(map[string]string{"FORGEJO_TOKEN": "tok", "FORGEJO_REPOSITORY": "examplescope/repo"}),
+		HTTPClient: inMemoryClient(handler),
+		ServerURL:  "https://forgejo.invalid",
 	}
 }
 

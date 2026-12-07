@@ -37,7 +37,7 @@ func TestBranchHead_UsesAuthenticatedSDKAndAcceptsFullObjectIDs(t *testing.T) {
 			}))
 			defer server.Close()
 
-			adapter := &Provider{APIBaseOverride: server.URL, HTTPClient: server.Client(), Env: func(name string) string {
+			adapter := &Provider{ServerURL: server.URL, HTTPClient: server.Client(), Env: func(name string) string {
 				if name == "FORGEJO_TOKEN" {
 					return "fixture-token"
 				}
@@ -67,7 +67,7 @@ func TestBranchHead_RefusesForeignSourceAndMalformedReplies(t *testing.T) {
 			}))
 			defer server.Close()
 
-			adapter := &Provider{APIBaseOverride: server.URL, HTTPClient: server.Client(), Env: func(string) string { return "" }}
+			adapter := &Provider{ServerURL: server.URL, HTTPClient: server.Client(), Env: func(string) string { return "" }}
 			_, err := adapter.BranchHead(t.Context(), "https://another.example", "acme/widget", "main")
 			require.Error(t, err)
 			require.Zero(t, calls.Load())
@@ -90,7 +90,7 @@ func TestBranchHead_CannotRedirectItsCredentialToAnotherAuthority(t *testing.T) 
 	}))
 	defer server.Close()
 
-	adapter := &Provider{APIBaseOverride: server.URL, HTTPClient: server.Client(), Env: func(name string) string {
+	adapter := &Provider{ServerURL: server.URL, HTTPClient: server.Client(), Env: func(name string) string {
 		if name == "FORGEJO_TOKEN" {
 			return "fixture-token"
 		}

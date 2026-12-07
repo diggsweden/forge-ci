@@ -26,30 +26,25 @@ type packageRegistry struct {
 // resolveRegistry resolves the run context a package registry URL is built
 // from. kind names the ecosystem for the error message ("packages", "npm").
 //
-// Names and precedence come from runcontext, the same source the CLI flags bind
-// to, so a workflow that exports the forge-neutral $REPOSITORY or $CI_SERVER_URL
-// is understood here exactly as it is everywhere else. An inline list in this
-// adapter would drift from the names `release publish` honours.
+// The server and owner are the adapter's run target, the same values every
+// other role of the command uses, so the registry and a package link built
+// from the global --repository cannot name two different owners.
 func (p *Provider) resolveRegistry(kind string) (packageRegistry, error) {
-	env := p.envFunc()
-
-	server := strings.TrimRight(runcontext.ServerURL().Resolve(env), "/")
-	if server == "" {
-		return packageRegistry{}, fmt.Errorf(
-			"a server url is required for Forgejo %s deploy (set one of %s): %w",
-			kind, runcontext.ServerURL(), errs.ErrUsage)
+	server, err := p.serverURL()
+	if err != nil {
+		return packageRegistry{}, err
 	}
 
 	// The URL needs only the owner, but a repository without a name is as
 	// malformed here as in every other Forgejo role, so it is refused alike.
-	owner, _, err := splitRepo(runcontext.Repository().Resolve(env))
+	owner, _, err := splitRepo(p.repository())
 	if err != nil {
 		return packageRegistry{}, fmt.Errorf(
 			"a repository (owner/repo) is required for Forgejo %s deploy (set one of %s): %w",
 			kind, runcontext.Repository(), errs.ErrUsage)
 	}
 
-	return packageRegistry{server: server, owner: owner, token: runcontext.Token().Resolve(env).For(server)}, nil
+	return packageRegistry{server: server, owner: owner, token: p.credential().For(server)}, nil
 }
 
 // url builds the registry URL for an ecosystem's path suffix.

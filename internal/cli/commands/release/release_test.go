@@ -59,7 +59,7 @@ func TestGPGImportCmd_RefusesTheKeyWithItsExitClass(t *testing.T) {
 func TestResolveMetadataCmd_WritesOutputsFromEnv(t *testing.T) {
 	env := ghaenv.Setup(t)
 	env.Setenv("VERSION", "v1.2.3")
-	env.Setenv("REPOSITORY", "diggsweden/forge-ci")
+	env.Setenv("GITHUB_REPOSITORY", "diggsweden/forge-ci")
 	env.Setenv("ARTIFACT_NAME", "artifact-name")
 
 	cmd := releasecmd.New()

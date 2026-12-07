@@ -217,7 +217,6 @@ jobs:
         env:
           ARTIFACT_TRANSFER_PLAN_JSON: ${{ inputs['artifact-transfer-plan-json'] }}
           GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
         run: forge-ci release download-artifacts
       - name: Resolve artifact SBOM layers
         id: artifact-sbom-layers

@@ -32,7 +32,6 @@ func TestForgejoBehavior_RegistryLogin(t *testing.T) {
 		"REGISTRY_LOGIN_REGISTRY=registry.invalid", "REGISTRY_LOGIN_TOOL=buildah",
 		"REGISTRY_LOGIN_AUTHFILE="+authFile, "REGISTRY_LOGIN_CREATE_AUTHFILE=true",
 		"REGISTRY_LOGIN_EXPORT_ENV=true", "REGISTRY_LOGIN_SERVER=https://forgejo.invalid",
-		"REGISTRY_LOGIN_REPOSITORY=fixture-owner/fixture-repo",
 		"FORGEJO_ENV="+envFile,
 	)
 
@@ -42,8 +41,7 @@ func TestForgejoBehavior_RegistryLogin(t *testing.T) {
 	}
 
 	wantArgv := []string{
-		"container", "login", "--registry", "registry.invalid", "--server-url", "https://forgejo.invalid",
-		"--repository", "fixture-owner/fixture-repo",
+		"container", "login", "--registry", "registry.invalid",
 		"--registry-username", "fixture-user", "--registry-password-file", "-", "--auth-file", authFile,
 		"--create-auth-file=true", "--export-env=true", "--env-file", envFile,
 	}
@@ -82,7 +80,7 @@ func TestForgejoBehavior_RegistryLoginDefaultsToTheForgesHost(t *testing.T) {
 	env := append(installRecordingFakes(box),
 		"REGISTRY_LOGIN_TOKEN=token", "REGISTRY_LOGIN_REGISTRY=", "REGISTRY_LOGIN_TOOL=buildah", "REGISTRY_LOGIN_USERNAME=", "REGISTRY_LOGIN_AUTHFILE=",
 		"REGISTRY_LOGIN_CREATE_AUTHFILE=false", "REGISTRY_LOGIN_EXPORT_ENV=false",
-		"REGISTRY_LOGIN_SERVER=https://forgejo.invalid:8443/", "REGISTRY_LOGIN_REPOSITORY=fixture-owner/fixture-repo",
+		"REGISTRY_LOGIN_SERVER=https://forgejo.invalid:8443/",
 	)
 
 	got := box.run(script, env...)
@@ -129,7 +127,6 @@ func TestRegistryLogin_DefaultsToAnIsolatedAuthFile(t *testing.T) {
 			got := box.run(script, append(env, "GITHUB_ACTIONS=true",
 				"REGISTRY_LOGIN_USERNAME=fixture-user", "REGISTRY_LOGIN_TOKEN=fixture-token",
 				"REGISTRY_LOGIN_REGISTRY=registry.invalid", "REGISTRY_LOGIN_SERVER=https://forgejo.invalid",
-				"REGISTRY_LOGIN_REPOSITORY=fixture-owner/fixture-repo",
 				"REGISTRY_LOGIN_TOOL="+fmt.Sprint(action.Inputs["tool"].Default),
 				"REGISTRY_LOGIN_AUTHFILE="+explicit,
 				"REGISTRY_LOGIN_CREATE_AUTHFILE="+fmt.Sprint(action.Inputs["create-auth-file"].Default),

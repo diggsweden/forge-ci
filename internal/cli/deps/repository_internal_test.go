@@ -31,7 +31,7 @@ func TestRepositoryParsers_PreserveSourceIdentityWithoutEnvironment(t *testing.T
 				t.Fatalf("pure repository parsing read environment %q", key)
 
 				return ""
-			})
+			}, target{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -90,10 +90,10 @@ func TestRepositoryAPIs_RetainCaseAndEscapeOnlyAtTransportBoundary(t *testing.T)
 			return &github.Provider{APIBaseOverride: base, Env: func(string) string { return "" }}
 		}},
 		{"forgejo", "MixedOrg/.github", "/api/v1/repos/MixedOrg/.github", func(base string) provider.RepoMetadataFetcher {
-			return &forgejo.Provider{APIBaseOverride: base, Env: func(string) string { return "" }}
+			return &forgejo.Provider{ServerURL: base, Env: func(string) string { return "" }}
 		}},
 		{"gitlab", "Group/Sub-Group/My_Repo.v2", "/api/v4/projects/Group%2FSub-Group%2FMy_Repo.v2", func(base string) provider.RepoMetadataFetcher {
-			return &gitlab.Provider{APIBaseOverride: base, Env: func(string) string { return "" }}
+			return &gitlab.Provider{ServerURL: base, Env: func(string) string { return "" }}
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

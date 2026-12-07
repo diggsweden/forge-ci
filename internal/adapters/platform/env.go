@@ -43,11 +43,16 @@ const (
 // same process detects.
 //
 // Order matters: Forgejo masquerades as GitHub (it sets
-// GITHUB_ACTIONS=true), so the Forgejo/Gitea signal is probed BEFORE the
-// GitHub branch. A valid override wins over all auto-detection.
+// GITHUB_ACTIONS=true), so the Forgejo/Gitea runner signal is probed BEFORE
+// the GitHub branch. A valid override wins over all auto-detection.
+//
+// Detected, the forge API is the runner's own: a job's $FORGEJO_SERVER_URL
+// names no other forge, as it names no other server (runcontext). A job that
+// acts on another forge says so with --provider, --server-url and
+// --repository.
 //
 //	override (or FORGE_CI_PROVIDER) valid → that platform
-//	Forgejo/Gitea signal present          → Forgejo
+//	Forgejo/Gitea runner                  → Forgejo
 //	GITHUB_ACTIONS=true                   → GitHub
 //	GITLAB_CI=true                        → GitLab
 //	else                                  → Local
@@ -57,7 +62,7 @@ func Detect(override string) provider.ForgeAPI {
 	}
 
 	switch {
-	case isForgejoTarget():
+	case isForgejoRunner():
 		return provider.ForgeForgejo
 	case ciFlag("GITHUB_ACTIONS"):
 		return provider.ForgeGitHub
@@ -110,32 +115,13 @@ func stated(override, envName string) string {
 	return strings.ToLower(strings.TrimSpace(override))
 }
 
-// isForgejoTarget reports whether the FORGE API to talk to is Forgejo/Gitea.
-//
-// This is a question about the destination, so naming one is enough:
-// $FORGEJO_SERVER_URL or $FORGEJO_REPOSITORY set on ANY runner means "talk
-// to Forgejo", which is exactly how a GitHub-hosted repo publishes to a
-// Forgejo instance.
-func isForgejoTarget() bool {
-	if isForgejoRunner() {
-		return true
-	}
-
-	if !ciFlag("GITHUB_ACTIONS") {
-		return false
-	}
-
-	return os.Getenv("FORGEJO_SERVER_URL") != "" || os.Getenv("FORGEJO_REPOSITORY") != ""
-}
-
 // isForgejoRunner reports whether we are EXECUTING on a Forgejo/Gitea runner.
 //
-// Split from isForgejoTarget because the two questions have different answers.
-// $FORGEJO_SERVER_URL is why: a Forgejo runner sets it, but so does a workflow
-// on ANY runner that publishes to Forgejo. Read as identity it makes a GitHub
-// runner claim to be Forgejo, suppressing the GitHub annotations the run should
-// emit (RunnerKind picks the output dialect) and making $GITHUB_TOKEN look like
-// a Forgejo credential.
+// It reads the runner's markers, never $FORGEJO_SERVER_URL: a workflow on any
+// runner can set that, and read as identity it would make a GitHub runner
+// claim to be Forgejo, suppressing the GitHub annotations the run should emit
+// (RunnerKind picks the output dialect) and making $GITHUB_TOKEN look like a
+// Forgejo credential.
 //
 // runcontext owns the marker names and the rule; this just binds it to the
 // process environment.

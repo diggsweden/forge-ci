@@ -34,6 +34,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/adapters/manifest"
 	"github.com/diggsweden/forge-ci/internal/adapters/platform"
 	"github.com/diggsweden/forge-ci/internal/adapters/stepsummary"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/domain/ci"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/output"
@@ -149,7 +150,7 @@ func (d *Deps) RequireForgeDistroRegistryResolver() (provider.ForgeDistroRegistr
 // SigningIdentityForDetected: false for local, so `container login` keeps its
 // explicit-credentials behaviour.
 func RegistryAuthForDetected(cmd *cli.Command) (provider.RegistryAuthResolver, bool) {
-	p, err := providerFor(Forge(cmd))
+	p, err := providerAt(Forge(cmd), targetOf(cmd), "")
 	if err != nil {
 		return nil, false
 	}
@@ -212,8 +213,9 @@ func unsupportedRoleError(p provider.ForgeAPI, capability string) error {
 }
 
 // localForgeHint says how to reach a forge from outside a CI job, where
-// detection finds no forge: name it, and set the variables its adapter reads,
-// taken from providerEnvKeysFor so the advice is what the adapters do.
+// detection finds no forge: name it, its token variables (taken from
+// providerEnvKeysFor so the advice is what the adapters do) and, for a
+// self-hosted forge, its server.
 func localForgeHint() string {
 	forges := []provider.ForgeAPI{provider.ForgeGitHub, provider.ForgeForgejo, provider.ForgeGitLab}
 	parts := make([]string, 0, len(forges))
@@ -223,7 +225,7 @@ func localForgeHint() string {
 		part := fmt.Sprintf("--provider %s with %s", forge, strings.Join(keys.ownTokens, " or "))
 
 		if forge != provider.ForgeGitHub {
-			part += " and " + keys.serverURL.name
+			part += " and --server-url"
 		}
 
 		parts = append(parts, part)
@@ -318,15 +320,44 @@ func FromCmd(ctx context.Context, cmd *cli.Command, fn func(*Deps) error) error 
 	return withFormat(ctx, overrideOf(cmd), format, cmd.Writer, cmd.ErrWriter, fn)
 }
 
-// override is the platform one invocation states: the root
-// --provider and --runner values. The zero value states none, and detection
-// then reads FORGE_CI_PROVIDER / FORGE_CI_RUNNER itself.
-type override struct{ provider, runner string }
+// override is what one invocation states: the root --provider and --runner
+// values, and the target its global --server-url / --repository resolve to.
+// The zero value states none: detection then reads FORGE_CI_PROVIDER /
+// FORGE_CI_RUNNER itself, and the target is resolved from the environment.
+type override struct {
+	provider, runner string
+	target           target
+}
 
 func overrideOf(cmd *cli.Command) override {
 	root := cmd.Root()
 
-	return override{provider: root.String("provider"), runner: root.String("runner")}
+	return override{provider: root.String("provider"), runner: root.String("runner"), target: targetOf(cmd)}
+}
+
+// target is where a command acts: the forge base URL and the repository. It
+// is the run's ONE resolution of both, and every adapter deps builds is
+// handed it, so no adapter resolves another value from its own variables.
+type target struct{ server, repository string }
+
+// targetOf resolves the target of cmd: its global --server-url and
+// --repository, which take the flag, else the run's own (runcontext: on a
+// runner only the names it injects). A command without the global flags
+// (Build, a test's bare command) resolves the same chains without a flag.
+func targetOf(cmd *cli.Command) target {
+	to := target{
+		server:     runcontext.ServerURL().Resolve(os.Getenv),
+		repository: runcontext.Repository().Resolve(os.Getenv),
+	}
+
+	if cmd == nil {
+		return to
+	}
+
+	return target{
+		server:     cmp.Or(cienv.ServerURLOf(cmd), to.server),
+		repository: cmp.Or(cienv.RepositoryOf(cmd), to.repository),
+	}
 }
 
 // Forge returns the forge API this invocation talks to: the root --provider
@@ -352,9 +383,17 @@ func buildInternal(_ context.Context, stated override, summaryLog io.Writer) (*D
 	runner := platform.DetectRunner(stated.runner)
 	d := &Deps{Platform: forge}
 
-	if err := wireProvider(d, forge); err != nil {
+	to := stated.target
+	if to == (target{}) {
+		to = targetOf(nil)
+	}
+
+	p, err := providerAt(forge, to, "")
+	if err != nil {
 		return nil, err
 	}
+
+	d.Provider = p
 
 	if err := wireSinks(d, runner, summaryLog); err != nil {
 		return nil, err
@@ -367,53 +406,41 @@ func buildInternal(_ context.Context, stated override, summaryLog io.Writer) (*D
 	return d, nil
 }
 
-// wireProvider selects the forge-API adapter for the detected platform.
-func wireProvider(d *Deps, forge provider.ForgeAPI) error {
-	p, err := providerFor(forge)
-	if err != nil {
-		return err
+// providerAt builds forge's adapter acting on to. This is the one way deps
+// builds an adapter for a run (FromCmd, ProviderWith and every *ForDetected
+// helper), so all of them act on the same server and repository.
+//
+// token, when non-empty, is the adapter's API token in place of every token
+// variable it could read: an operator's explicit token, sent to to.server.
+// A token the runner injected stays visible to the adapter only when
+// to.server is the runner's own server (runcontext.CredentialVar.WithheldFrom),
+// so a --server-url elsewhere never carries the runner's job token there.
+// The process environment is not changed: the values exist only in the
+// returned adapter, so a credential passed here is not visible to a child
+// process or to another adapter.
+func providerAt(forge provider.ForgeAPI, to target, token string) (provider.Provider, error) {
+	overlay := make(map[string]string)
+
+	for _, name := range runcontext.Token().WithheldFrom(to.server, os.Getenv) {
+		overlay[name] = ""
 	}
 
-	d.Provider = p
+	if keys := providerEnvKeysFor(forge).token; token != "" && keys.name != "" {
+		for _, name := range keys.chain {
+			overlay[name] = ""
+		}
 
-	return nil
-}
-
-// providerFor returns the forge-API adapter for a platform. This is the
-// single provider-construction switch in the codebase; app/domain code
-// asks the returned provider (via the Describer / Capabilities / role
-// interfaces) rather than branching on the platform enum itself.
-func providerFor(forge provider.ForgeAPI) (provider.Provider, error) {
-	switch forge {
-	case provider.ForgeGitHub:
-		return github.New(), nil
-	case provider.ForgeGitLab:
-		return gitlab.New(), nil
-	case provider.ForgeForgejo:
-		return forgejo.New(), nil
-	case provider.ForgeLocal:
-		return local.New(), nil
-	default:
-		return nil, fmt.Errorf("unsupported platform: %q: %w", forge, errs.ErrValidation)
+		overlay[keys.name] = token
 	}
-}
 
-// ProviderConfig is what a verb states about the forge on its own command
-// line. An empty field leaves that value to the environment.
-type ProviderConfig struct {
-	// Token authenticates the forge API calls.
-	Token string
-	// ServerURL is the forge base URL.
-	ServerURL string
-	// Repository is "owner/repo".
-	Repository string
+	return providerForWithEnv(forge, providerEnvironment(overlay), to)
 }
 
 // ParseRepository performs the detected forge's pure path preflight before
 // token resolution or Build (which wires output sinks). Adapter construction
 // only stores environment getters; ParseRepository never invokes them.
 func ParseRepository(cmd *cli.Command, raw string) (repository.Path, error) {
-	p, err := providerFor(Forge(cmd))
+	p, err := providerForWithEnv(Forge(cmd), os.Getenv, target{})
 	if err != nil {
 		return repository.Path{}, err
 	}
@@ -426,22 +453,21 @@ func ParseRepository(cmd *cli.Command, raw string) (repository.Path, error) {
 	return parser.ParseRepository(raw)
 }
 
-// providerEnvKey names the variables one adapter reads one ProviderConfig value
-// from.
+// providerEnvKey names the variables one adapter reads its API token from.
 type providerEnvKey struct {
-	// name is the variable an explicit value is answered under.
+	// name is the variable an explicit token is answered under.
 	name string
-	// chain is every variable the adapter can read the value from, where that
-	// is more than name. Beside an explicit value the rest of the chain reads
-	// as empty, so the explicit value wins wherever name stands in the
+	// chain is every variable the adapter can read the token from, where that
+	// is more than name. Beside an explicit token the rest of the chain reads
+	// as empty, so the explicit token wins wherever name stands in the
 	// adapter's own order.
 	chain []string
 }
 
-// providerEnvKeys names the variables one adapter reads the ProviderConfig
-// values from. Platforms with no such variables (local) have none.
+// providerEnvKeys names the token variables one adapter reads. Platforms with
+// none (local) have none.
 type providerEnvKeys struct {
-	token, serverURL, repository providerEnvKey
+	token providerEnvKey
 	// ownTokens are the token variables that belong to this forge alone, in
 	// the adapter's order. See ProviderTokenEnv.
 	ownTokens []string
@@ -450,35 +476,26 @@ type providerEnvKeys struct {
 func providerEnvKeysFor(forge provider.ForgeAPI) providerEnvKeys {
 	switch forge {
 	case provider.ForgeGitHub:
-		// The release client reads GH_TOKEN ahead of GITHUB_TOKEN, and the
-		// package registries read the repository from the shared chain.
-		// serverURL moves what the adapter describes, not where it calls: the
-		// REST client takes its base from GITHUB_API_URL. No verb that passes
-		// ProviderConfig.ServerURL asks GitHub for a role today, so nothing
-		// reaches that gap; a GitHub role added behind ProviderWith must
-		// overlay the API base too.
+		// The release client reads GH_TOKEN ahead of GITHUB_TOKEN.
 		tokens := []string{"GH_TOKEN", "GITHUB_TOKEN"}
 
 		return providerEnvKeys{
-			token:      providerEnvKey{name: "GITHUB_TOKEN", chain: tokens},
-			serverURL:  providerEnvKey{name: "GITHUB_SERVER_URL"},
-			repository: providerEnvKey{name: "GITHUB_REPOSITORY", chain: runcontext.Repository().Keys()},
-			ownTokens:  tokens,
+			token:     providerEnvKey{name: "GITHUB_TOKEN", chain: tokens},
+			ownTokens: tokens,
 		}
 	case provider.ForgeGitLab:
 		return providerEnvKeys{
-			token:      providerEnvKey{name: "GITLAB_TOKEN"},
-			serverURL:  providerEnvKey{name: "CI_SERVER_URL"},
-			repository: providerEnvKey{name: "CI_PROJECT_PATH"},
-			ownTokens:  []string{"GITLAB_TOKEN"},
+			token:     providerEnvKey{name: "GITLAB_TOKEN"},
+			ownTokens: []string{"GITLAB_TOKEN"},
 		}
 	case provider.ForgeForgejo:
-		// The adapter resolves all three through these runcontext chains, so
-		// the names are taken from the chains rather than repeated here.
+		// The adapter resolves its token through the runcontext chain, so the
+		// names are taken from the chain rather than repeated here. An
+		// explicit token goes under CI_TOKEN, the name for a token set on
+		// purpose: under FORGEJO_TOKEN a Forgejo runner's adapter would bind
+		// it to the runner's own server and withhold it from the target.
 		return providerEnvKeys{
-			token:      providerEnvKey{name: "FORGEJO_TOKEN", chain: runcontext.Token().Keys()},
-			serverURL:  providerEnvKey{name: "FORGEJO_SERVER_URL", chain: runcontext.ServerURL().Keys()},
-			repository: providerEnvKey{name: "FORGEJO_REPOSITORY", chain: runcontext.Repository().Keys()},
+			token: providerEnvKey{name: "CI_TOKEN", chain: runcontext.Token().Keys()},
 			// Not the whole chain: CI_TOKEN is the cross-forge name, and
 			// GITHUB_TOKEN is GitHub's own token off a Forgejo runner.
 			ownTokens: []string{"FORGEJO_TOKEN", "GITEA_TOKEN"},
@@ -495,56 +512,17 @@ func providerEnvKeysFor(forge provider.ForgeAPI) providerEnvKeys {
 //
 // It is for a verb that falls back from its own token source to the forge's:
 // reading only these names keeps one forge's token from being handed, as an
-// explicit ProviderConfig.Token, to another forge's server.
+// explicit ProviderWith token, to another forge's server.
 func ProviderTokenEnv(cmd *cli.Command) []string {
 	return providerEnvKeysFor(Forge(cmd)).ownTokens
 }
 
-// ProviderWith builds the adapter for the detected forge with cfg overlaid on
-// the environment the adapter reads. The process environment is not changed:
-// the values exist only in the returned adapter, so a credential passed here
-// is not visible to a child process or to another adapter.
-//
-// It exists so a verb that takes --server-url, --repository or a token file
-// stays forge-agnostic: the forge is detected from the environment rather than
-// constructed for one adapter, and every adapter already resolves these values
-// through its Env seam, so answering for the adapter's own variable names is
-// the whole mechanism. A zero cfg is the ordinary env-detected provider.
-//
-// A non-empty cfg value is the one the adapter uses: the other variables it
-// could read that value from are answered as empty, so a job variable earlier
-// in the adapter's order (CI_TOKEN or CI_SERVER_URL on Forgejo) cannot replace
-// it. They are emptied rather than given the value because the adapters also
-// decide from the name which server a token may be sent to.
-func ProviderWith(cmd *cli.Command, cfg ProviderConfig) (provider.Provider, error) {
-	forge := Forge(cmd)
-	keys := providerEnvKeysFor(forge)
-	overlay := make(map[string]string)
-
-	for _, field := range []struct {
-		key   providerEnvKey
-		value string
-	}{
-		{keys.token, cfg.Token},
-		{keys.serverURL, cfg.ServerURL},
-		{keys.repository, cfg.Repository},
-	} {
-		if field.key.name == "" || field.value == "" {
-			continue
-		}
-
-		for _, name := range field.key.chain {
-			overlay[name] = ""
-		}
-
-		overlay[field.key.name] = field.value
-	}
-
-	if len(overlay) == 0 {
-		return providerFor(forge)
-	}
-
-	return providerForWithEnv(forge, providerEnvironment(overlay))
+// ProviderWith builds the detected forge's adapter for cmd's target, as
+// FromCmd does, with token, when non-empty, as its API token: for a verb that
+// reads a token file of its own and stays forge-agnostic. An empty token is
+// the adapter FromCmd wires.
+func ProviderWith(cmd *cli.Command, token string) (provider.Provider, error) {
+	return providerAt(Forge(cmd), targetOf(cmd), token)
 }
 
 // providerEnvironment overlays one adapter's inputs without changing the process
@@ -559,17 +537,19 @@ func providerEnvironment(overlay map[string]string) func(string) string {
 	}
 }
 
-// providerForWithEnv is providerFor with the adapter's environment source
-// replaced. Every adapter carries the same Env seam, so this stays a single
-// switch rather than per-forge construction at each call site.
-func providerForWithEnv(forge provider.ForgeAPI, env func(string) string) (provider.Provider, error) {
+// providerForWithEnv returns the forge-API adapter for a platform, reading env
+// and acting on to. This is the single provider-construction switch in the
+// codebase; app/domain code asks the returned provider (via the Describer /
+// Capabilities / role interfaces) rather than branching on the platform enum
+// itself.
+func providerForWithEnv(forge provider.ForgeAPI, env func(string) string, to target) (provider.Provider, error) {
 	switch forge {
 	case provider.ForgeGitHub:
-		return &github.Provider{Env: env}, nil
+		return &github.Provider{Env: env, ServerURL: to.server, Repository: to.repository}, nil
 	case provider.ForgeGitLab:
-		return &gitlab.Provider{Env: env}, nil
+		return &gitlab.Provider{Env: env, ServerURL: to.server}, nil
 	case provider.ForgeForgejo:
-		return &forgejo.Provider{Env: env}, nil
+		return &forgejo.Provider{Env: env, ServerURL: to.server, Repository: to.repository}, nil
 	case provider.ForgeLocal:
 		return &local.Provider{Env: env}, nil
 	default:
@@ -599,7 +579,7 @@ func RoleFrom[R any](p provider.Provider, capability string) (R, error) {
 // platform→provider mapping. Every adapter implements Describer, so the
 // type assertion always succeeds; the local fallback is defensive.
 func DescriberForDetected(cmd *cli.Command) provider.Describer {
-	p, err := providerFor(Forge(cmd))
+	p, err := providerAt(Forge(cmd), targetOf(cmd), "")
 	if err != nil {
 		return local.New()
 	}
@@ -630,7 +610,7 @@ func SigningIdentityForDetected(cmd *cli.Command) (provider.SigningIdentityResol
 		return nil, false
 	}
 
-	p, err := providerFor(forge)
+	p, err := providerForWithEnv(forge, os.Getenv, target{})
 	if err != nil {
 		return nil, false
 	}
@@ -645,7 +625,7 @@ func SigningIdentityForDetected(cmd *cli.Command) (provider.SigningIdentityResol
 // behaviours degrade on the active forge. Every adapter implements
 // CapabilityReporter; the empty set is the defensive fallback.
 func CapabilitiesForDetected(cmd *cli.Command) provider.Capabilities {
-	p, err := providerFor(Forge(cmd))
+	p, err := providerAt(Forge(cmd), targetOf(cmd), "")
 	if err != nil {
 		return provider.Capabilities{}
 	}

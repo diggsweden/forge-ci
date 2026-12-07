@@ -5,6 +5,7 @@ package github
 
 import (
 	"archive/zip"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -547,13 +548,8 @@ func writeZipFile(root *os.Root, f *zip.File, dest string, maxBytes int64) (int6
 	return written, nil
 }
 
-// resolveOwnerRepo splits "owner/repo" or falls back to GITHUB_REPOSITORY
-// via the Provider's env function.
+// resolveOwnerRepo splits "owner/repo", the adapter's target repository
+// when fromInput is empty.
 func resolveOwnerRepo(p *Provider, fromInput string) (string, string, error) {
-	repo := fromInput
-	if repo == "" {
-		repo = p.envFunc()("GITHUB_REPOSITORY")
-	}
-
-	return splitRepo(repo)
+	return splitRepo(cmp.Or(fromInput, p.repository()))
 }

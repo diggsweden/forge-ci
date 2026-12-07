@@ -30,12 +30,14 @@
 //  3. the GitHub-native GITHUB_* name (runner-provided).
 //
 // The concepts that name WHERE a command acts — Repository,
-// RepositoryOwner and ServerURL — demote the bare names on a runner: the
-// value the runner injects for its own forge wins over them, and they apply
-// only when it injects none (a command run by hand). A stray $REPOSITORY in
-// a job's environment must not move a release or a deletion to another
-// repository; a command that acts for another one says so with the global
-// --repository / --server-url flags.
+// RepositoryOwner and ServerURL — read only the names the runner injects
+// for its own run when a command runs on one: FORGEJO_* (and the GITHUB_*
+// aliases) on Forgejo, GITHUB_* on GitHub, CI_* on GitLab. The bare names
+// and another forge's names do not count there; they apply only off a runner
+// (a command run by hand). A stray $REPOSITORY or $CI_SERVER_URL in a job's
+// environment must not move a release, a deletion or a token to another
+// repository or host; a command that acts for another one says so with the
+// global --repository / --server-url flags.
 //
 // Set-but-EMPTY counts as ABSENT throughout: a forge-neutral var blanked by a
 // workflow expression that falls back to an empty string must continue to a
@@ -68,9 +70,6 @@ type Name struct {
 	// name ITSELF. False means the value, if present, was computed by the
 	// orchestration layer — convenient, and not a thing to anchor trust on.
 	injected func(env func(string) string) bool
-
-	// orchestrated marks a name no runner injects (see orchestrated).
-	orchestrated bool
 }
 
 // orchestrated marks a name the forge-ci workflows set deliberately
@@ -79,7 +78,7 @@ type Name struct {
 // orchestration layer is, a trust anchor must not depend on a computation
 // upstream of it.
 func orchestrated(key string) Name {
-	return Name{Key: key, injected: func(func(string) string) bool { return false }, orchestrated: true}
+	return Name{Key: key, injected: func(func(string) string) bool { return false }}
 }
 
 // forgejoInjected marks a name a Forgejo/Gitea runner sets about its own run.
@@ -121,37 +120,31 @@ type Var struct {
 	// Names is the precedence order, most-preferred first. Never empty.
 	Names []Name
 
-	// runnerWins makes the value the runner injects for its own forge win
-	// over every other name. It is set on the concepts that name where a
-	// command acts; see runnerWins.
-	runnerWins bool
+	// runnerOwn limits v, on a runner, to the names that runner injects.
+	// It is set on the concepts that name where a command acts; see
+	// runnerOwn.
+	runnerOwn bool
 }
 
-// runnerWins marks v as a concept that names where a command acts. On a
-// runner, the name the runner injects for its own run wins over the
-// orchestrated names (REPOSITORY, CI_REPO, ...), which apply only when no
-// runner value is present. Another forge's native name (CI_SERVER_URL on a
-// Forgejo runner, FORGEJO_SERVER_URL on a GitHub one) still names a
-// cross-forge target: no runner sets it by accident, and Credential keeps
-// the runner's token off that target.
-func runnerWins(v Var) Var {
-	v.runnerWins = true
+// runnerOwn marks v as a concept that names where a command acts. On a
+// runner only the names it injects for its own run count; every other name
+// (the bare REPOSITORY, another forge's CI_SERVER_URL, ...) is skipped, so
+// nothing in a job's environment but the runner itself names the target.
+// Off a runner the whole chain applies. Acting for another repository or
+// server, another forge included, takes the global --repository and
+// --server-url flags.
+func runnerOwn(v Var) Var {
+	v.runnerOwn = true
 
 	return v
 }
 
-// Shadowed reports whether name is skipped for v in env: v lets the runner
-// win, name is orchestrated, and this runner injected a value for v.
+// Shadowed reports whether name is skipped for v in env: v names where a
+// command acts, env is a runner's, and that runner does not inject name.
 // Resolve and cienv's flag sources both consult it, so the two bindings of a
 // concept agree on which name wins.
 func (v Var) Shadowed(name Name, env func(string) string) bool {
-	if !v.runnerWins || !name.orchestrated {
-		return false
-	}
-
-	_, attested := v.ResolveAttested(env)
-
-	return attested
+	return v.runnerOwn && OnRunner(env) && !name.injected(env)
 }
 
 // Keys returns the variable names in precedence order.
@@ -229,9 +222,9 @@ func JoinAttested(sep string, parts ...Attested) Attested {
 // returns that, and asking afterwards "was the winner injected?" would
 // answer no while $GITHUB_REF_NAME sat right behind it, unused. One chain,
 // two orderings — "most deliberate wins" for describing, "least forgeable
-// wins" for trusting. Repository, RepositoryOwner and ServerURL skip the
-// bare names when the runner names the concept, yet another forge's native
-// name can still name a cross-forge target there, so trust reads this.
+// wins" for trusting. On a runner, Repository, RepositoryOwner and
+// ServerURL resolve to the same value either way; off one they do not, and
+// trust still reads this.
 func (v Var) ResolveAttested(env func(string) string) (Attested, bool) {
 	for _, name := range v.Names {
 		if !name.injected(env) {
@@ -271,10 +264,10 @@ func (v Var) String() string {
 // FORGEJO_REPO is the forgejo-ci workflows' explicitly-set alias for the
 // runner's FORGEJO_REPOSITORY (same value, `forgejo.repository`).
 //
-// The runner's own name wins on a runner (see runnerWins): REPOSITORY,
-// CI_REPO and FORGEJO_REPO name the repository only when no runner does.
+// On a runner only its own name counts (see runnerOwn): REPOSITORY,
+// CI_REPO and FORGEJO_REPO name the repository only off a runner.
 func Repository() Var {
-	return runnerWins(Var{
+	return runnerOwn(Var{
 		Concept: "repository",
 		Names: []Name{
 			orchestrated("REPOSITORY"),
@@ -288,9 +281,9 @@ func Repository() Var {
 }
 
 // RepositoryOwner resolves the owning namespace, including GitLab subgroups.
-// The runner's own name wins on a runner, as for Repository.
+// On a runner only its own name counts, as for Repository.
 func RepositoryOwner() Var {
-	return runnerWins(Var{
+	return runnerOwn(Var{
 		Concept: "repository owner",
 		Names: []Name{
 			orchestrated("REPOSITORY_OWNER"),
@@ -425,10 +418,9 @@ func Actor() Var {
 // FORGEJO_SERVER is the forgejo-ci workflows' explicitly-set alias for the
 // runner's FORGEJO_SERVER_URL (same value, `forgejo.server_url`).
 //
-// The runner's own name wins over $FORGEJO_SERVER on a runner, as for
-// Repository.
+// On a runner only its own name counts, as for Repository.
 func ServerURL() Var {
-	return runnerWins(Var{
+	return runnerOwn(Var{
 		Concept: "server url",
 		Names: []Name{
 			gitlabInjected("CI_SERVER_URL"),
@@ -600,6 +592,30 @@ func (c CredentialVar) Resolve(env func(string) string) Credential {
 	}
 
 	return Credential{}
+}
+
+// WithheldFrom names the variables of c this runner injects when destination
+// is not the runner's own server: the tokens Resolve would bind to that
+// server, and so may not be sent to destination. None when destination is the
+// runner's own server, or off a runner.
+//
+// It is for a caller that hands an adapter its environment rather than a
+// Credential, such as one whose adapter reads $GITHUB_TOKEN by name: blanking
+// these keeps the runner's token off a target the operator moved elsewhere.
+func (c CredentialVar) WithheldFrom(destination string, env func(string) string) []string {
+	if own, ok := ServerURL().ResolveAttested(env); ok && sameOrigin(own.String(), destination) {
+		return nil
+	}
+
+	var withheld []string
+
+	for _, name := range c.v.Names {
+		if name.injected(env) {
+			withheld = append(withheld, name.Key)
+		}
+	}
+
+	return withheld
 }
 
 // OperatorCredential wraps a secret an operator supplied explicitly, such as
@@ -812,6 +828,13 @@ func ForgejoRunner(env func(string) string) bool {
 		env("FORGEJO_OUTPUT") != ""
 }
 
+// OnRunner reports a command running on a CI runner: GitHub's, Forgejo's
+// act_runner (which sets the same marker) or GitLab's. Markers are matched
+// exactly, as ForgejoRunner does.
+func OnRunner(env func(string) string) bool {
+	return env("GITHUB_ACTIONS") == valueTrue || env("GITLAB_CI") == valueTrue
+}
+
 // GitHubActionsCompatible reports a runner that acts on `::command::` lines
 // of the job log: GitHub's, and Forgejo's act_runner, which sets the same
 // marker.
@@ -870,8 +893,8 @@ func truthy(v string) bool {
 // orchestration layer computes beats the runner's own $GITHUB_REF_NAME,
 // because a value someone set on purpose is the one they meant. That is the
 // right order for describing a run — what to build, where to put scratch.
-// (Repository, RepositoryOwner and ServerURL let the runner win over the
-// bare names, but still accept another forge's native name as a target.)
+// (Repository, RepositoryOwner and ServerURL read only the runner's own
+// names on a runner; see runnerOwn.)
 //
 // It is the WRONG order for deciding what to trust. A verification anchor
 // must sort by "least forgeable wins": the value injected by the runner,

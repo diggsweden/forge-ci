@@ -75,8 +75,10 @@ func TestDistroPackagesCmd_AdmitsBeforeTheReleaseIsPublic(t *testing.T) { //noli
 	require.NoError(t, os.WriteFile("dist/checksums.txt", []byte("checked by the signing job, not by admission\n"), 0o600))
 
 	// With the release's files the forge's registry is known: one that is
-	// not HTTPS is refused here, before the files are read.
+	// not HTTPS is refused here, before the files are read. On a Forgejo
+	// runner its own variables name it.
 	t.Setenv("FORGE_CI_PROVIDER", "forgejo")
+	t.Setenv("FORGEJO_ACTIONS", "true")
 	t.Setenv("FORGEJO_REPOSITORY", "owner/repository")
 	t.Setenv("FORGEJO_SERVER_URL", "http://forge.example")
 	require.ErrorIs(t, admit(declared, "--manifest", "dist/release-files.json", "--dist-dir", "dist"), errs.ErrInvalidConfig)

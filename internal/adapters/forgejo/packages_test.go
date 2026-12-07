@@ -35,9 +35,9 @@ func TestListContainerPackageVersions_FiltersContainerPackageVersions(t *testing
 	})
 
 	provider := &forgejo.Provider{
-		Env:             envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
-		HTTPClient:      inMemoryClient(handler),
-		APIBaseOverride: "https://forgejo.invalid",
+		Env:        envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
+		HTTPClient: inMemoryClient(handler),
+		ServerURL:  "https://forgejo.invalid",
 	}
 
 	got, err := provider.ListContainerPackageVersions(context.Background(), "examplescope", "myapp-base")

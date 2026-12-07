@@ -39,7 +39,7 @@ func TestReleasePolicy_UnsupportedFlagsRefuseBeforeRequests(t *testing.T) {
 
 				return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header), Request: req}, nil
 			})}
-			adapter := &gitlab.Provider{HTTPClient: client, APIBaseOverride: "https://gitlab.invalid", Env: envFunc(nil)}
+			adapter := &gitlab.Provider{HTTPClient: client, ServerURL: "https://gitlab.invalid", Env: envFunc(nil)}
 
 			publish := adapter.CreateRelease
 			if operation == "publish" {

@@ -14,8 +14,7 @@ import (
 
 const defaultServerURL = "https://github.com"
 
-func requirePublicGitHubRegistries(env func(string) string) error {
-	server := strings.TrimRight(strings.TrimSpace(env("GITHUB_SERVER_URL")), "/")
+func requirePublicGitHubRegistries(server string) error {
 	if server == defaultServerURL {
 		return nil
 	}
@@ -33,16 +32,16 @@ func requirePublicGitHubRegistries(env func(string) string) error {
 // GitHub Packages: https://maven.pkg.github.com/<owner>/<repo>, authenticated
 // with a username/password <server> ($GITHUB_ACTOR / $GITHUB_TOKEN).
 //
-// The repository comes from the shared chain, so a workflow exporting the
-// forge-neutral $REPOSITORY is understood here as it is at every flag. The
-// TOKEN deliberately does not: see the note on the Token field below.
+// The repository is the adapter's run target, the one every other role of the
+// command uses. The TOKEN deliberately is not resolved through a shared chain:
+// see the note on the Token field below.
 func (p *Provider) ResolveForgeMavenRegistry() (provider.ForgeMavenRegistry, error) {
 	env := p.envFunc()
-	if err := requirePublicGitHubRegistries(env); err != nil {
+	if err := requirePublicGitHubRegistries(p.serverURL()); err != nil {
 		return provider.ForgeMavenRegistry{}, err
 	}
 
-	repo := runcontext.Repository().Resolve(env)
+	repo := p.repository()
 	if repo == "" {
 		return provider.ForgeMavenRegistry{}, fmt.Errorf(
 			"a repository (owner/repo) is required for GitHub Packages deploy (set one of %s): %w",
@@ -80,19 +79,18 @@ func (p *Provider) ResolveForgeMavenRegistry() (provider.ForgeMavenRegistry, err
 // host-scoped _authToken from $GITHUB_TOKEN.
 func (p *Provider) ResolveForgeNPMRegistry() (provider.ForgeNPMRegistry, error) {
 	env := p.envFunc()
-	if err := requirePublicGitHubRegistries(env); err != nil {
+	if err := requirePublicGitHubRegistries(p.serverURL()); err != nil {
 		return provider.ForgeNPMRegistry{}, err
 	}
 
-	repo := runcontext.Repository().Resolve(env)
-	if repo != "" {
+	// The owner is the target repository's; the owner chain stands in only
+	// when no repository is known.
+	owner := runcontext.RepositoryOwner().Resolve(env)
+	if repo := p.repository(); repo != "" {
 		if _, _, err := splitRepo(repo); err != nil {
 			return provider.ForgeNPMRegistry{}, err
 		}
-	}
 
-	owner := runcontext.RepositoryOwner().Resolve(env)
-	if owner == "" {
 		owner, _, _ = strings.Cut(repo, "/")
 	}
 

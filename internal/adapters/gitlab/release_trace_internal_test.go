@@ -41,7 +41,7 @@ type scriptedGitLab struct {
 
 func (api *scriptedGitLab) provider() *Provider {
 	return &Provider{
-		APIBaseOverride: "https://gitlab.invalid",
+		ServerURL: "https://gitlab.invalid",
 		Env: func(key string) string {
 			return map[string]string{"GITLAB_TOKEN": "synthetic", "CI_PROJECT_PATH": "owner/repo"}[key]
 		},

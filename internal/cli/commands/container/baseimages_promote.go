@@ -92,7 +92,7 @@ never used. A refused link is a warning; the images stay promoted.`,
 				return err
 			}
 
-			forge, err := baseImagesPackageForge(cmd, common)
+			forge, err := baseImagesPackageForge(cmd)
 			if err != nil {
 				return err
 			}
@@ -121,22 +121,18 @@ never used. A refused link is a warning; the images stay promoted.`,
 	}
 }
 
-// baseImagesPackageForge returns the detected forge, configured with the
-// package-API token and the --server-url and --repository of this
-// invocation, as release-images cleanup configures its own. On a forge that
+// baseImagesPackageForge returns the detected forge for this invocation's
+// target, configured with the package-API token, as release-images cleanup
+// configures its own. On a forge that
 // links packages but with no such token, the link is refused rather than
 // sent with another token the adapter would find, such as $CI_TOKEN.
-func baseImagesPackageForge(cmd *cli.Command, common baseImagesCommon) (any, error) {
+func baseImagesPackageForge(cmd *cli.Command) (any, error) {
 	token, err := packageAPIToken(cmd, "")
 	if err != nil {
 		return nil, err
 	}
 
-	forge, err := deps.ProviderWith(cmd, deps.ProviderConfig{
-		Token:      token,
-		ServerURL:  common.ServerURL,
-		Repository: common.Repository,
-	})
+	forge, err := deps.ProviderWith(cmd, token)
 	if err != nil {
 		return nil, err
 	}

@@ -16,7 +16,7 @@ import (
 // managed registry secret.
 func (p *Provider) ResolveRegistryAuth() (provider.RegistryAuth, error) {
 	env := p.envFunc()
-	if err := requirePublicGitHubRegistries(env); err != nil {
+	if err := requirePublicGitHubRegistries(p.serverURL()); err != nil {
 		return provider.RegistryAuth{}, err
 	}
 

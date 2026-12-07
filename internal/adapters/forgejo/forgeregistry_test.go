@@ -63,7 +63,8 @@ func TestResolveForgeMavenRegistry_ForgeNeutralNames(t *testing.T) {
 
 // TestResolveForgeMavenRegistry_CrossForgeTokenNotLeaked pins the fix for a
 // PROVEN disclosure: a GitHub-hosted repo publishing to a third-party
-// Forgejo instance, with FORGEJO_TOKEN empty because the secret is unset (it
+// Forgejo instance (named by the global --server-url and --repository, which
+// deps hands the adapter as its target), with FORGEJO_TOKEN empty because the secret is unset (it
 // interpolates to "", and empty means absent, so the chain fell through).
 //
 // The old chain ended in GITHUB_TOKEN, so it handed the GitHub job token to
@@ -73,15 +74,18 @@ func TestResolveForgeMavenRegistry_ForgeNeutralNames(t *testing.T) {
 func TestResolveForgeMavenRegistry_CrossForgeTokenNotLeaked(t *testing.T) {
 	t.Parallel()
 
-	forgejoProvider := &forgejo.Provider{Env: func(key string) string {
-		return map[string]string{
-			"GITHUB_ACTIONS":     "true", // executing on a GitHub runner
-			"FORGEJO_SERVER_URL": "https://third-party.example",
-			"FORGEJO_REPOSITORY": "owner/repo",
-			"FORGEJO_TOKEN":      "",
-			"GITHUB_TOKEN":       "ghs_REAL_GITHUB_JOB_TOKEN",
-		}[key]
-	}}
+	forgejoProvider := &forgejo.Provider{
+		ServerURL:  "https://third-party.example",
+		Repository: "owner/repo",
+		Env: func(key string) string {
+			return map[string]string{
+				"GITHUB_ACTIONS":    "true", // executing on a GitHub runner
+				"GITHUB_SERVER_URL": "https://github.com",
+				"FORGEJO_TOKEN":     "",
+				"GITHUB_TOKEN":      "ghs_REAL_GITHUB_JOB_TOKEN",
+			}[key]
+		},
+	}
 
 	reg, err := forgejoProvider.ResolveForgeMavenRegistry()
 	if err != nil {

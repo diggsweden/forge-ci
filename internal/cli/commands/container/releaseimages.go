@@ -672,10 +672,10 @@ func packageAPIToken(cmd *cli.Command, file string) (string, error) {
 }
 
 // releaseImagesTagDeleter returns the deleter for the registry the images are
-// on: the detected forge's, configured with the provider token and the
-// --server-url and --repository of this invocation, for the forge's own
-// registry, and that registry's own for another one. The values go to the
-// adapter, not to the process environment.
+// on: the detected forge's, for this invocation's target and configured with
+// the provider token, for the forge's own registry, and that registry's own
+// for another one. The token goes to the adapter, not to the process
+// environment.
 func releaseImagesTagDeleter(cmd *cli.Command, common releaseImagesCommon, authFile string) (imageledger.TagDeleter, error) {
 	// Images on another registry, such as GHCR, are deleted through that
 	// registry, which may not delete tags at all; the forge's package API only
@@ -694,11 +694,7 @@ func releaseImagesTagDeleter(cmd *cli.Command, common releaseImagesCommon, authF
 		return nil, err
 	}
 
-	forge, err := deps.ProviderWith(cmd, deps.ProviderConfig{
-		Token:      token,
-		ServerURL:  common.ServerURL,
-		Repository: common.Repository,
-	})
+	forge, err := deps.ProviderWith(cmd, token)
 	if err != nil {
 		return nil, err
 	}

@@ -22,7 +22,7 @@ func TestRegistryPageBoundary_FindsExactSecondPageForListAndDelete(t *testing.T)
 	for _, deleting := range []bool{false, true} {
 		var calls []string
 
-		gitlabProvider := &Provider{APIBaseOverride: "https://gitlab.invalid/api/v4", Env: func(string) string { return "" }, HTTPClient: &http.Client{Transport: guardTransport(func(req *http.Request) (*http.Response, error) {
+		gitlabProvider := &Provider{ServerURL: "https://gitlab.invalid/api/v4", Env: func(string) string { return "" }, HTTPClient: &http.Client{Transport: guardTransport(func(req *http.Request) (*http.Response, error) {
 			calls = append(calls, req.Method+" "+req.URL.RequestURI())
 			body := `[]`
 

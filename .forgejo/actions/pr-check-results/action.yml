@@ -42,10 +42,6 @@ runs:
         CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_number }}
         # Only this step holds the token, and it runs no project code.
         RESULT_COMMENT_TOKEN: ${{ github.token }}
-        # The run's own repository and server, from the runner's context: a
-        # REPOSITORY or CI_* name in the job's env must not move the target.
-        RUN_REPOSITORY: ${{ github.repository }}
-        RUN_SERVER_URL: ${{ github.server_url }}
       run: |
         set -euo pipefail
         if [ "${RESULT_COMMENT}" != true ] && [ "${RESULT_COMMENT}" != false ]; then
@@ -93,7 +89,7 @@ runs:
           summary="${work}/summary.md"
           export FORGEJO_STEP_SUMMARY="$summary"
         fi
-        run_forge_ci report pr --server-url "${RUN_SERVER_URL:?}" --repository "${RUN_REPOSITORY:?}" "${jobs[@]}"
+        run_forge_ci report pr "${jobs[@]}"
 
         if [ "${RESULT_COMMENT}" != true ] || [ -z "${PR_NUMBER}" ]; then exit 0; fi
         if [ ! -s "$summary" ]; then
@@ -108,13 +104,13 @@ runs:
         # the forge and are the authority, the per-check results are a
         # report. An oversized one is left out.
         cp -- "$summary" "${work}/comment.md"
-        if run_forge_ci artifact download --server-url "${RUN_SERVER_URL:?}" --repository "${RUN_REPOSITORY:?}" --name forge-ci-pr-lint-results --dir "${work}/lint" >/dev/null 2>&1; then
+        if run_forge_ci artifact download --name forge-ci-pr-lint-results --dir "${work}/lint" >/dev/null 2>&1; then
           matrix="${work}/lint/nanolinter-matrix.md"
           if [ -f "$matrix" ] && [ ! -L "$matrix" ] && [ -s "$matrix" ] && [ "$(wc -c <"$matrix")" -le 262144 ]; then
             { printf '\n'; cat -- "$matrix"; } >>"${work}/comment.md"
           fi
         fi
-        printf '%s' "$comment_token" | run_forge_ci report pr-comment --server-url "${RUN_SERVER_URL:?}" --repository "${RUN_REPOSITORY:?}" --token-file - \
+        printf '%s' "$comment_token" | run_forge_ci report pr-comment --token-file - \
           --pr-number "${PR_NUMBER}" --file "${work}/comment.md" ||
           echo "::warning::PR check results were not posted as a comment; they are in this run's summary."
 

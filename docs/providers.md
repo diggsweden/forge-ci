@@ -40,11 +40,11 @@ job log where it does not.
 3. `$GITLAB_CI=true` → **gitlab**
 4. otherwise → **local**
 
-**Forge API auto-detection** uses those same signals, plus a target rule:
-`GITHUB_ACTIONS=true` with a nonempty `FORGEJO_SERVER_URL` or
-`FORGEJO_REPOSITORY` selects the Forgejo API. Those target variables do not
-change runner identity. A GitHub job publishing to Forgejo therefore retains
-GitHub annotations and summary routing.
+**Forge API auto-detection** uses those same signals: the forge API is the
+runner's own. A variable that names another forge, such as
+`FORGEJO_SERVER_URL` on a GitHub runner, selects nothing. A GitHub job that
+publishes to Forgejo says so with `--provider forgejo`, `--server-url` and
+`--repository`, and keeps GitHub annotations and summary routing.
 
 Auto-detection is only a default. Both axes have explicit overrides, which is useful
 when a runner masquerades as another forge or is misconfigured:
@@ -116,13 +116,24 @@ controls that shape independently of the runner. Local mode accepts nested
 paths without assuming a forge.
 
 On GitLab, `CI_PROJECT_PATH` supplies the repository and `CI_PROJECT_NAMESPACE`
-supplies its complete namespace. On every runner, the repository, owner and
-server URL the runner names for its own run win over the bare `REPOSITORY`,
-`CI_REPO`, `FORGEJO_REPO`, `REPOSITORY_OWNER` and `FORGEJO_SERVER` variables,
-which apply only when a command runs outside CI. A command that acts for
-another repository or server says so with the global `--repository` or
-`--server-url`. Source identity used for provenance still comes from
-runner-attested context.
+supplies its complete namespace. Every command resolves the repository, owner
+and server URL once, and every forge API call of the command uses that one
+result:
+
+1. The global `--repository` or `--server-url`, when given.
+2. On a runner, only the names that runner injects for its own run:
+   `FORGEJO_*` (and its `GITHUB_*` aliases) on Forgejo, `GITHUB_*` on GitHub,
+   `CI_*` on GitLab. The bare `REPOSITORY`, `CI_REPO`, `FORGEJO_REPO`,
+   `REPOSITORY_OWNER` and `FORGEJO_SERVER` variables and another forge's names
+   do not count there.
+3. Off a runner, such as on a laptop, the whole chain: the bare names first,
+   then each forge's names.
+
+A command that acts for another repository or server, on another forge
+included, says so with the global flags. A token the runner injected is sent
+only to the runner's own server; an explicit token, such as `--token-file`,
+goes to the resolved server. Source identity used for provenance still comes
+from runner-attested context.
 
 Names are never silently changed. Source spelling is kept, and a name with
 empty or relative segments, URL escapes or control characters is refused.
@@ -353,11 +364,11 @@ that issued it.
 
 Releases and asset uploads use the Gitea `/api/v1` API. The token comes from
 `$CI_TOKEN`, `$FORGEJO_TOKEN`, `$GITEA_TOKEN`, `$GITHUB_TOKEN` or
-`$CI_JOB_TOKEN`, the first set; the server from `$CI_SERVER_URL`,
-`$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER` or `$GITHUB_SERVER_URL`. A run that
-names no server is refused. A token the runner injected goes only to that
-runner's own server, so on a GitHub runner publishing to Forgejo,
-`$GITHUB_TOKEN` is withheld. A token you set yourself, such as `$FORGEJO_TOKEN`
+`$CI_JOB_TOKEN`, the first set; the server is the resolved one (see
+[Repository and image names](#repository-and-image-names)). A run that names
+no server is refused. A token the runner injected goes only to that runner's
+own server, so on a GitHub runner publishing to Forgejo with
+`--provider forgejo --server-url`, `$GITHUB_TOKEN` is withheld. A token you set yourself, such as `$FORGEJO_TOKEN`
 on GitHub or `$RELEASE_TOKEN`, is used as given.
 No SARIF ([forgejo#3669](https://codeberg.org/forgejo/forgejo/issues/3669)).
 Public Fulcio does not trust a Forgejo issuer, so keyless signing works only

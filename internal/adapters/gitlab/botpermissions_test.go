@@ -47,7 +47,7 @@ func TestValidateBotPermissions_RefusalsAreMissingAndOutagesFail(t *testing.T) {
 				})
 			}
 
-			p := &gitlab.Provider{Env: envFunc(map[string]string{"GITLAB_TOKEN": "glpat_test"}), APIBaseOverride: srv.URL(), HTTPClient: srv.Client()}
+			p := &gitlab.Provider{Env: envFunc(map[string]string{"GITLAB_TOKEN": "glpat_test"}), ServerURL: srv.URL(), HTTPClient: srv.Client()}
 
 			got, err := p.ValidateBotPermissions(context.Background(), "group/project")
 			if tc.wantErr != nil {
@@ -92,7 +92,7 @@ func TestValidateBotPermissions_ReadsPushAccess(t *testing.T) {
 				})
 			}
 
-			p := &gitlab.Provider{Env: envFunc(map[string]string{"GITLAB_TOKEN": "glpat_test"}), APIBaseOverride: srv.URL(), HTTPClient: srv.Client()}
+			p := &gitlab.Provider{Env: envFunc(map[string]string{"GITLAB_TOKEN": "glpat_test"}), ServerURL: srv.URL(), HTTPClient: srv.Client()}
 
 			got, err := p.ValidateBotPermissions(context.Background(), "group/project")
 			if err != nil || got == nil || got.Push != tc.want || !got.RepoAccessible {

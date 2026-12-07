@@ -202,6 +202,5 @@ jobs:
         run: forge-ci release attachments upload --tag "v${VERSION#v}"
       - name: Generate publish summary
         env:
-          REPOSITORY: ${{ github.repository }}
           PACKAGE_TYPE: ${{ inputs['package-type'] }}
         run: forge-ci report publish forge-packages

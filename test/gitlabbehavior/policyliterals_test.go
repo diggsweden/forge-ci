@@ -321,7 +321,6 @@ var derivedPolicyNames = map[string]string{
 	"RC_FORGE_CI_REPOSITORY":     "the lint components' held variable",
 	"SNAPSHOT_HELPERS":           "the snapshot start's checkout of the engine",
 	"RC_REGISTRY_IMAGE":          "the release start, from registry and consumer-project, as GitLab derives CI_REGISTRY_IMAGE",
-	"SNAPSHOT_REPOSITORY":        "the snapshot start, from CI_PROJECT_PATH",
 	"SNAPSHOT_REGISTRY_USER":     "a credential of the snapshot/registry environment",
 	"SNAPSHOT_REGISTRY_PASSWORD": "a credential of the snapshot/registry environment",
 }

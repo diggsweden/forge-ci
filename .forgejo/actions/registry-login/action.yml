@@ -62,9 +62,6 @@ runs:
         REGISTRY_LOGIN_CREATE_AUTHFILE: ${{ inputs.create-auth-file }}
         REGISTRY_LOGIN_EXPORT_ENV: ${{ inputs.export-env }}
         REGISTRY_LOGIN_SERVER: ${{ github.server_url }}
-        # The runner's own repository: a job's env may hold a REPOSITORY of
-        # its own (an image reference, say), which must not name the user.
-        REGISTRY_LOGIN_REPOSITORY: ${{ github.repository }}
       run: |
         set -euo pipefail
         case "${REGISTRY_LOGIN_TOOL}" in
@@ -88,8 +85,6 @@ runs:
         source "${GITHUB_ACTION_PATH}/../../../.engine/bin/lib-forge-ci.sh"
         printf '%s' "${registry_login_token}" | FORGE_CI_PROVIDER=forgejo run_forge_ci container login \
           --registry "${registry_login_registry}" \
-          --server-url "${REGISTRY_LOGIN_SERVER}" \
-          --repository "${REGISTRY_LOGIN_REPOSITORY}" \
           --registry-username "${REGISTRY_LOGIN_USERNAME}" \
           --registry-password-file - \
           --auth-file "${REGISTRY_LOGIN_AUTHFILE}" \

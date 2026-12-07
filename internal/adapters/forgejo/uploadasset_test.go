@@ -120,8 +120,8 @@ func TestUploadReleaseAsset_UploadsUnderTheBasenameOnly(t *testing.T) {
 			"FORGEJO_TOKEN":      "tok",
 			"FORGEJO_REPOSITORY": "examplescope/myapp",
 		}),
-		HTTPClient:      client,
-		APIBaseOverride: "https://forgejo.invalid",
+		HTTPClient: client,
+		ServerURL:  "https://forgejo.invalid",
 	}
 
 	if err := provider.UploadReleaseAsset(context.Background(), "examplescope/myapp", "v1.0.0", asset); err != nil {
@@ -208,9 +208,9 @@ func TestUploadReleaseAsset_Refusals(t *testing.T) {
 			client := newAssetUploadClient(t, &rec)
 
 			provider := &forgejo.Provider{
-				Env:             envMap(tc.env),
-				HTTPClient:      client,
-				APIBaseOverride: "https://forgejo.invalid",
+				Env:        envMap(tc.env),
+				HTTPClient: client,
+				ServerURL:  "https://forgejo.invalid",
 			}
 
 			err := provider.UploadReleaseAsset(context.Background(), tc.repo, tc.tag, tc.file)
@@ -240,8 +240,8 @@ func TestUploadReleaseAsset_MissingFileIsNotAnUpload(t *testing.T) {
 			"FORGEJO_TOKEN":      "tok",
 			"FORGEJO_REPOSITORY": "examplescope/myapp",
 		}),
-		HTTPClient:      client,
-		APIBaseOverride: "https://forgejo.invalid",
+		HTTPClient: client,
+		ServerURL:  "https://forgejo.invalid",
 	}
 
 	err := provider.UploadReleaseAsset(context.Background(), "examplescope/myapp", "v1.0.0",

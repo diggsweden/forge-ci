@@ -32,9 +32,9 @@ func TestDeleteTag_DeletesContainerPackageVersion(t *testing.T) {
 	})
 
 	provider := &forgejo.Provider{
-		Env:             envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
-		HTTPClient:      inMemoryClient(handler),
-		APIBaseOverride: "https://forgejo.invalid",
+		Env:        envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
+		HTTPClient: inMemoryClient(handler),
+		ServerURL:  "https://forgejo.invalid",
 	}
 
 	// A fully-qualified ref on the server's registry; the package API targets
@@ -63,9 +63,9 @@ func TestDeleteTag_TreatsMissingPackageVersionAsAlreadyAbsent(t *testing.T) {
 	})
 
 	provider := &forgejo.Provider{
-		Env:             envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
-		HTTPClient:      inMemoryClient(handler),
-		APIBaseOverride: "https://forgejo.invalid",
+		Env:        envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
+		HTTPClient: inMemoryClient(handler),
+		ServerURL:  "https://forgejo.invalid",
 	}
 
 	if err := provider.DeleteTag(context.Background(), "forgejo.invalid/examplescope/myapp:staging-v1.2.3"); err != nil {
@@ -83,9 +83,9 @@ func TestDeleteTag_ReportsARefusedDelete(t *testing.T) {
 	})
 
 	provider := &forgejo.Provider{
-		Env:             envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
-		HTTPClient:      inMemoryClient(handler),
-		APIBaseOverride: "https://forgejo.invalid",
+		Env:        envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
+		HTTPClient: inMemoryClient(handler),
+		ServerURL:  "https://forgejo.invalid",
 	}
 
 	err := provider.DeleteTag(t.Context(), "forgejo.invalid/examplescope/myapp:staging-v1.2.3")
@@ -116,8 +116,8 @@ func TestDeleteTag_RefusesARedirectThatLeavesTheServer(t *testing.T) {
 
 			requests := 0
 			provider := &forgejo.Provider{
-				Env:             envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
-				APIBaseOverride: "https://forgejo.invalid",
+				Env:       envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
+				ServerURL: "https://forgejo.invalid",
 				HTTPClient: &http.Client{Transport: releaseAssetTransport(func(req *http.Request) (*http.Response, error) {
 					requests++
 
@@ -158,8 +158,8 @@ func TestDeleteTag_RefusesAnImageOnAnotherRegistry(t *testing.T) {
 
 	requests := 0
 	provider := &forgejo.Provider{
-		Env:             envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
-		APIBaseOverride: "https://forgejo.invalid",
+		Env:       envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
+		ServerURL: "https://forgejo.invalid",
 		HTTPClient: inMemoryClient(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			requests++
 

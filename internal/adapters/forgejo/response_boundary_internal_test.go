@@ -30,7 +30,7 @@ func TestForgejoResponseBoundary_RejectsMalformedJSONAndIDs(t *testing.T) {
 		require.NoError(t, os.WriteFile(file, []byte("owned"), 0o600))
 
 		calls := 0
-		forgejoProvider := &Provider{APIBaseOverride: "https://forgejo.invalid", Env: func(key string) string {
+		forgejoProvider := &Provider{ServerURL: "https://forgejo.invalid", Env: func(key string) string {
 			if key == "FORGEJO_REPOSITORY" {
 				return "o/r"
 			}
@@ -72,7 +72,7 @@ func TestForgejoPreflight_MissingFilesAndMalformedPatterns(t *testing.T) {
 
 	calls := 0
 	env := map[string]string{"FORGEJO_REPOSITORY": "o/r", "FORGEJO_RUN_ID": "1", "ACTIONS_RUNTIME_URL": "https://runtime.invalid", "ACTIONS_RUNTIME_TOKEN": "synthetic"}
-	forgejoProvider := &Provider{APIBaseOverride: "https://forgejo.invalid", Env: func(key string) string { return env[key] }, HTTPClient: &http.Client{Transport: responseBoundaryTransport(func(req *http.Request) (*http.Response, error) {
+	forgejoProvider := &Provider{ServerURL: "https://forgejo.invalid", Env: func(key string) string { return env[key] }, HTTPClient: &http.Client{Transport: responseBoundaryTransport(func(req *http.Request) (*http.Response, error) {
 		calls++
 
 		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"value":[]}`)), Request: req}, nil

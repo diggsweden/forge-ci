@@ -14,14 +14,17 @@
 package github
 
 import (
+	"cmp"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
 	gogithub "github.com/google/go-github/v76/github"
 
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
+	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
 // Well-known GitHub REST API constants. Internal to this adapter —
@@ -53,9 +56,16 @@ type Provider struct {
 	// httptest-backed client; production leaves it nil.
 	HTTPClient *http.Client
 
-	// APIBaseOverride overrides the default https://api.github.com.
-	// Production normally reads $GITHUB_API_URL via Env. Tests set this
-	// directly.
+	// ServerURL and Repository are the run target: the GitHub server the
+	// adapter acts on and the "owner/repo" its registries belong to. deps
+	// sets both from the run's one resolution (the global --server-url /
+	// --repository, else the runner's own); empty reads $GITHUB_SERVER_URL
+	// and the runcontext repository chain.
+	ServerURL  string
+	Repository string
+
+	// APIBaseOverride replaces the REST API root, which is otherwise the API
+	// of ServerURL (see apiBase). Tests point it at an httptest URL.
 	APIBaseOverride string
 
 	// sarifRetryDelay replaces sarifUploadDelay when positive; the package's
@@ -88,6 +98,33 @@ func (p *Provider) envFunc() func(string) string {
 	}
 
 	return os.Getenv
+}
+
+// serverURL is the target GitHub server: ServerURL, else
+// $GITHUB_SERVER_URL, without a trailing slash.
+func (p *Provider) serverURL() string {
+	return strings.TrimRight(strings.TrimSpace(cmp.Or(p.ServerURL, p.envFunc()("GITHUB_SERVER_URL"))), "/")
+}
+
+// repository is the target "owner/repo": Repository, else the runcontext
+// repository chain.
+func (p *Provider) repository() string {
+	return cmp.Or(p.Repository, runcontext.Repository().Resolve(p.envFunc()))
+}
+
+// apiBase is the REST API root: APIBaseOverride, else the API of ServerURL
+// (the runner's $GITHUB_API_URL when it is the runner's own server), else
+// $GITHUB_API_URL, else api.github.com.
+func (p *Provider) apiBase() string {
+	if p.APIBaseOverride != "" {
+		return p.APIBaseOverride
+	}
+
+	if p.ServerURL != "" {
+		return RepositoryAPIBase(p.ServerURL, p.envFunc())
+	}
+
+	return cmp.Or(p.envFunc()("GITHUB_API_URL"), defaultAPIBase)
 }
 
 // Compile-time conformance checks. github.Provider implements every

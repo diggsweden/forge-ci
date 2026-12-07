@@ -512,7 +512,7 @@ jobs:
           # Tags too: validate release-tag reads the release tag's local object.
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci platform checkout --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" --ref "${CHECKOUT_REF}" --fetch-tags
+            run_forge_ci platform checkout --ref "${CHECKOUT_REF}" --fetch-tags
 
       - name: Download dist artifact
         env:
@@ -658,14 +658,12 @@ jobs:
             FORGEJO_REPOSITORY="${FORGEJO_REPO:?}" \
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci publish forge-packages distro-packages --admit "${file[@]}" \
-              --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" \
               --token-configured "${PACKAGE_TOKEN_CONFIGURED:?}" \
               --manifest "${RELEASE_FILES_MANIFEST:?}" \
               --dist-dir "${DIST_DIR:?}"
 
           FORGE_CI_PROVIDER=forgejo \
             run_forge_ci publish forge-packages android-release --admit "${file[@]}" \
-              --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" \
               --token-configured "${PACKAGE_TOKEN_CONFIGURED:?}" \
               --manifest "${RELEASE_FILES_MANIFEST:?}" \
               --dist-dir "${DIST_DIR:?}" --version "${RELEASE_TAG:?}"
@@ -990,7 +988,7 @@ jobs:
           # Tags too: validate release-tag reads the release tag's local object.
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci platform checkout --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" --ref "${CHECKOUT_REF}" --fetch-tags
+            run_forge_ci platform checkout --ref "${CHECKOUT_REF}" --fetch-tags
 
       - name: Download dist artifact
         env:
@@ -1361,7 +1359,7 @@ jobs:
           # Tags too: validate release-tag reads the release tag's local object.
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci platform checkout --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" --ref "${CHECKOUT_REF}" --fetch-tags
+            run_forge_ci platform checkout --ref "${CHECKOUT_REF}" --fetch-tags
 
       - name: Download signed dist artifact
         env:
@@ -1445,7 +1443,7 @@ jobs:
             FORGEJO_SERVER_URL="${FORGEJO_SERVER:?}" \
             FORGEJO_REPOSITORY="${FORGEJO_REPO:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci release publish --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" \
+            run_forge_ci release publish \
               --tag "${RELEASE_TAG:?}" \
               --release-name-from-repository \
               --release-notes-file "${DIST_DIR:?}/release-notes.md" \
@@ -1471,7 +1469,7 @@ jobs:
             FORGEJO_SERVER_URL="${FORGEJO_SERVER:?}" \
             FORGEJO_REPOSITORY="${FORGEJO_REPO:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci release asset-retention --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" \
+            run_forge_ci release asset-retention \
               --keep "${KEEP_RELEASES:?}" \
               --dry-run=false
 
@@ -1496,7 +1494,7 @@ jobs:
             FORGEJO_SERVER_URL="${FORGEJO_SERVER:?}" \
             FORGEJO_REPOSITORY="${FORGEJO_REPO:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci validate published --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" \
+            run_forge_ci validate published \
               --tag "${RELEASE_TAG:?}" \
               --draft="${RELEASE_DRAFT:-true}" \
               --manifest "${RELEASE_FILES_MANIFEST:?}" \
@@ -1623,7 +1621,7 @@ jobs:
           # Tags too: validate release-tag reads the release tag's local object.
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci platform checkout --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" --ref "${CHECKOUT_REF}" --fetch-tags
+            run_forge_ci platform checkout --ref "${CHECKOUT_REF}" --fetch-tags
 
       - name: Download signed dist artifact
         env:
@@ -1715,7 +1713,7 @@ jobs:
             FORGEJO_SERVER_URL="${FORGEJO_SERVER:?}" \
             FORGEJO_REPOSITORY="${FORGEJO_REPO:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci publish forge-packages distro-packages --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" "${file[@]}" \
+            run_forge_ci publish forge-packages distro-packages "${file[@]}" \
               --manifest "${RELEASE_FILES_MANIFEST:?}" \
               --dist-dir "${DIST_DIR:?}"
 
@@ -1723,7 +1721,7 @@ jobs:
             FORGEJO_SERVER_URL="${FORGEJO_SERVER:?}" \
             FORGEJO_REPOSITORY="${FORGEJO_REPO:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci publish forge-packages android-release --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" "${file[@]}" \
+            run_forge_ci publish forge-packages android-release "${file[@]}" \
               --manifest "${RELEASE_FILES_MANIFEST:?}" \
               --dist-dir "${DIST_DIR:?}" --version "${RELEASE_TAG:?}"
 

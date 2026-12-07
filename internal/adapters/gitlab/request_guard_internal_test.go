@@ -134,7 +134,7 @@ func TestReleaseLocalPreflight_StopsBeforeGitLabRequests(t *testing.T) {
 	require.NoError(t, os.Symlink(good, linked))
 
 	calls := 0
-	gitlabProvider := &Provider{APIBaseOverride: "https://gitlab.invalid", HTTPClient: &http.Client{Transport: guardTransport(func(*http.Request) (*http.Response, error) {
+	gitlabProvider := &Provider{ServerURL: "https://gitlab.invalid", HTTPClient: &http.Client{Transport: guardTransport(func(*http.Request) (*http.Response, error) {
 		calls++
 
 		return nil, errs.ErrDependencyUnavailable

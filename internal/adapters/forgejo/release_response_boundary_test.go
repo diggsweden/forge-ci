@@ -53,7 +53,7 @@ func TestReleaseResponseBoundary_CreatedIDBeforeUpload(t *testing.T) {
 
 			return response, nil
 		})}
-		p := &forgejo.Provider{HTTPClient: client, APIBaseOverride: "https://forgejo.invalid", Env: envMap(nil)}
+		p := &forgejo.Provider{HTTPClient: client, ServerURL: "https://forgejo.invalid", Env: envMap(nil)}
 		err := p.CreateRelease(t.Context(), "owner/repo", provider.ReleaseSpec{Tag: "v1.2.3", Assets: []string{asset}})
 		want := []string{"GET /api/v1/repos/owner/repo/releases/tags/v1.2.3", "POST /api/v1/repos/owner/repo/releases"}
 
@@ -105,7 +105,7 @@ func TestReleaseResponseBoundary_StaleListBeforeAnyDelete(t *testing.T) {
 
 			return response, nil
 		})}
-		p := &forgejo.Provider{HTTPClient: client, APIBaseOverride: "https://forgejo.invalid", Env: envMap(nil)}
+		p := &forgejo.Provider{HTTPClient: client, ServerURL: "https://forgejo.invalid", Env: envMap(nil)}
 
 		err := p.PublishRelease(t.Context(), "owner/repo", provider.ReleaseSpec{Tag: "v1.2.3"})
 		if item == `{"id":8,"name":"second"}` {

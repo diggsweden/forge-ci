@@ -277,10 +277,6 @@ func TestReleaseImagesTagDeleter_IsConfiguredFromTheCommandLineOnEveryForge(t *t
 					require.True(t, ok)
 					require.Equal(t, tc.forge, forge.Name())
 
-					event, err := forge.ResolveContext(ctx)
-					require.NoError(t, err)
-					require.Equal(t, "owner/app", event.Repo)
-
 					err = deleter.DeleteTag(ctx, common.Registry+imagePath)
 
 					require.Equal(t, before, os.Environ(), "environment while the deleter is in use")
@@ -327,8 +323,10 @@ func TestReleaseImagesTagDeleter_RefusesAMissingTokenAndAForgeWithoutTheRole(t *
 		},
 		{name: "github-style runner that selects forgejo", forge: "forgejo", token: "t", env: githubStyleRunner},
 		{
-			name: "github-style runner that names its forgejo server", token: "t",
-			env: map[string]string{"GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://github.com", "FORGEJO_SERVER_URL": "https://forge.example"},
+			// A Forgejo variable in the job's environment selects no forge.
+			name: "github-style runner whose job names a forgejo server", token: "t",
+			env:  map[string]string{"GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://github.com", "FORGEJO_SERVER_URL": "https://forge.example"},
+			want: errs.ErrUnsupported, wantMessage: `container tag deletion is not supported on platform "github"`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

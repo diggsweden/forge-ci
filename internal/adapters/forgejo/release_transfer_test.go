@@ -55,9 +55,9 @@ func uploadAsset(t *testing.T, srv *httptest.Server, transport http.RoundTripper
 	}
 
 	p := &forgejo.Provider{
-		Env:             envMap(map[string]string{"FORGEJO_TOKEN": "tok", "FORGEJO_REPOSITORY": "examplescope/repo"}),
-		HTTPClient:      httpretry.NewClient(transferCap, transport),
-		APIBaseOverride: srv.URL,
+		Env:        envMap(map[string]string{"FORGEJO_TOKEN": "tok", "FORGEJO_REPOSITORY": "examplescope/repo"}),
+		HTTPClient: httpretry.NewClient(transferCap, transport),
+		ServerURL:  srv.URL,
 	}
 
 	return p.UploadReleaseAsset(t.Context(), "examplescope/repo", "v1.2.3", asset)
@@ -140,7 +140,7 @@ func verifyPublished(t *testing.T, srv *httptest.Server) error {
 		t.Fatal(err)
 	}
 
-	p := &forgejo.Provider{APIBaseOverride: srv.URL, HTTPClient: httpretry.NewClient(transferCap, srv.Client().Transport), Env: func(string) string { return "" }}
+	p := &forgejo.Provider{ServerURL: srv.URL, HTTPClient: httpretry.NewClient(transferCap, srv.Client().Transport), Env: func(string) string { return "" }}
 
 	return p.PublishRelease(t.Context(), "owner/repo", provider.ReleaseSpec{Immutable: true, Tag: "v1.0.0", Name: "One", Assets: []string{asset}})
 }

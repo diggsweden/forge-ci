@@ -46,10 +46,11 @@ func TestNonEmptyEnvSource_FirstNonEmptyWins(t *testing.T) {
 	}
 }
 
-// TestRepositoryAndServer_RunnerValueWinsOnARunner: the flag binding agrees
-// with runcontext.Var.Resolve. On a Forgejo runner a stray $REPOSITORY,
-// $CI_REPO or $FORGEJO_SERVER in the job's environment names no target.
-func TestRepositoryAndServer_RunnerValueWinsOnARunner(t *testing.T) {
+// TestRepositoryAndServer_OnlyTheRunnersOwnNamesCount: the flag binding
+// agrees with runcontext.Var.Resolve. On a Forgejo runner a stray
+// $REPOSITORY, $CI_REPO, $FORGEJO_SERVER or GitLab's $CI_PROJECT_PATH and
+// $CI_SERVER_URL in the job's environment names no target.
+func TestRepositoryAndServer_OnlyTheRunnersOwnNamesCount(t *testing.T) {
 	testenv.New(t)
 	t.Setenv("GITHUB_ACTIONS", "true")
 	t.Setenv("FORGEJO_ACTIONS", "true")
@@ -58,6 +59,8 @@ func TestRepositoryAndServer_RunnerValueWinsOnARunner(t *testing.T) {
 	t.Setenv("REPOSITORY", "evil/repo")
 	t.Setenv("CI_REPO", "evil/repo")
 	t.Setenv("FORGEJO_SERVER", "https://evil.example")
+	t.Setenv("CI_PROJECT_PATH", "evil/repo")
+	t.Setenv("CI_SERVER_URL", "https://evil.example")
 
 	repository, server := cienv.Repository(), cienv.ServerURL()
 

@@ -4,7 +4,11 @@
 package deps
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -13,19 +17,15 @@ import (
 	"github.com/diggsweden/forge-ci/internal/adapters/forgejo"
 	"github.com/diggsweden/forge-ci/internal/adapters/github"
 	"github.com/diggsweden/forge-ci/internal/adapters/gitlab"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
-	"github.com/diggsweden/forge-ci/internal/runcontext"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 )
 
-const (
-	givenToken      = "given-token"
-	givenServer     = "https://given.example"
-	givenRepository = "given/repo"
-)
+const givenToken = "given-token"
 
-// chainNames is every variable the adapter can read the value from.
+// chainNames is every variable the adapter can read the token from.
 func chainNames(k providerEnvKey) []string {
 	if slices.Contains(k.chain, k.name) {
 		return k.chain
@@ -35,135 +35,240 @@ func chainNames(k providerEnvKey) []string {
 }
 
 // adapterEnv returns the environment the adapter built by ProviderWith reads.
-func adapterEnv(t *testing.T, cfg ProviderConfig) (provider.Provider, func(string) string) {
+func adapterEnv(t *testing.T, token string) func(string) string {
 	t.Helper()
 
-	built, err := ProviderWith(&cli.Command{}, cfg)
+	built, err := ProviderWith(&cli.Command{}, token)
 	require.NoError(t, err)
 
 	switch adapter := built.(type) {
 	case *forgejo.Provider:
-		return built, adapter.Env
+		return adapter.Env
 	case *gitlab.Provider:
-		return built, adapter.Env
+		return adapter.Env
 	case *github.Provider:
-		return built, adapter.Env
+		return adapter.Env
 	default:
 		require.Failf(t, "no Env seam", "%T", built)
 
-		return nil, nil
+		return nil
 	}
 }
 
-// A value in ProviderConfig is the one the adapter uses, with every variable
-// the adapter could read it from set to another value in the job environment.
-// An empty field leaves all of them to the environment.
-func TestProviderWith_AnExplicitValueWinsOverEveryVariableOfItsChain(t *testing.T) {
+// An explicit token is the one the adapter uses, with every variable the
+// adapter could read a token from set to another value in the job
+// environment. An empty token leaves all of them to the environment.
+func TestProviderWith_AnExplicitTokenWinsOverEveryVariableOfItsChain(t *testing.T) {
 	for _, forge := range []provider.ForgeAPI{provider.ForgeForgejo, provider.ForgeGitLab, provider.ForgeGitHub} {
 		t.Run(string(forge), func(t *testing.T) {
 			testenv.New(t)
 			t.Setenv("FORGE_CI_PROVIDER", string(forge))
 
-			keys := providerEnvKeysFor(forge)
-			ambient := map[string]string{}
+			key := providerEnvKeysFor(forge).token
+			require.NotEmpty(t, key.name)
 
-			for _, key := range []providerEnvKey{keys.token, keys.serverURL, keys.repository} {
-				require.NotEmpty(t, key.name)
-
-				for _, name := range chainNames(key) {
-					ambient[name] = "ambient-" + name
-					t.Setenv(name, ambient[name])
-				}
+			for _, name := range chainNames(key) {
+				t.Setenv(name, "ambient-"+name)
 			}
 
-			for _, tc := range []struct {
-				name string
-				cfg  ProviderConfig
-			}{
-				{name: "nothing explicit", cfg: ProviderConfig{}},
-				{name: "server only", cfg: ProviderConfig{ServerURL: givenServer}},
-				{name: "all explicit", cfg: ProviderConfig{Token: givenToken, ServerURL: givenServer, Repository: givenRepository}},
-			} {
-				t.Run(tc.name, func(t *testing.T) {
-					_, env := adapterEnv(t, tc.cfg)
+			env := adapterEnv(t, "")
+			for _, name := range chainNames(key) {
+				require.Equal(t, "ambient-"+name, env(name), name)
+			}
 
-					for _, field := range []struct {
-						key   providerEnvKey
-						given string
-					}{
-						{keys.token, tc.cfg.Token},
-						{keys.serverURL, tc.cfg.ServerURL},
-						{keys.repository, tc.cfg.Repository},
-					} {
-						for _, name := range chainNames(field.key) {
-							switch {
-							case field.given == "":
-								require.Equal(t, ambient[name], env(name), name)
-							case name == field.key.name:
-								require.Equal(t, field.given, env(name), name)
-							default:
-								require.Empty(t, env(name), name)
-							}
-						}
-					}
-				})
+			env = adapterEnv(t, givenToken)
+			for _, name := range chainNames(key) {
+				want := ""
+				if name == key.name {
+					want = givenToken
+				}
+
+				require.Equal(t, want, env(name), name)
 			}
 		})
 	}
 }
 
-// The Forgejo adapter resolves its token, server and repository through the
-// runcontext chains, which read CI_TOKEN, CI_SERVER_URL and REPOSITORY ahead of
-// the FORGEJO_* names. The explicit values are what those chains resolve, off a
-// Forgejo runner and on one, where the token is bound to the runner's server.
-func TestProviderWith_ForgejoChainsResolveTheExplicitValues(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		runner map[string]string
-	}{
-		{name: "off a Forgejo runner"},
-		{name: "on a Forgejo runner", runner: map[string]string{"GITHUB_ACTIONS": "true", "FORGEJO_ACTIONS": "true"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			testenv.New(t)
-			t.Setenv("FORGE_CI_PROVIDER", string(provider.ForgeForgejo))
+// forgeHost records the requests one fake forge receives.
+type forgeHost struct {
+	server *httptest.Server
+	mu     sync.Mutex
+	seen   []string // "<path> <credential header>"
+}
 
-			for name, value := range tc.runner {
+func newForgeHost(t *testing.T) *forgeHost {
+	t.Helper()
+
+	host := &forgeHost{}
+	host.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host.mu.Lock()
+		host.seen = append(host.seen, r.URL.Path+" "+r.Header.Get("Authorization")+r.Header.Get("PRIVATE-TOKEN")+r.Header.Get("JOB-TOKEN"))
+		host.mu.Unlock()
+
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	t.Cleanup(host.server.Close)
+
+	return host
+}
+
+func (h *forgeHost) requests() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return slices.Clone(h.seen)
+}
+
+// runTarget runs a command whose action fetches repository metadata for the
+// global --repository through the adapter fetch builds.
+func runTarget(t *testing.T, fetch func(context.Context, *cli.Command) (provider.RepoMetadataFetcher, error), args ...string) {
+	t.Helper()
+
+	root := &cli.Command{
+		Name:  "forge-ci",
+		Flags: cienv.GlobalFlags(),
+		Commands: []*cli.Command{{Name: "leaf", Action: func(ctx context.Context, cmd *cli.Command) error {
+			fetcher, err := fetch(ctx, cmd)
+			if err != nil {
+				return err
+			}
+
+			_, err = fetcher.FetchRepoMetadata(ctx, cienv.RepositoryOf(cmd))
+
+			return err
+		}}},
+	}
+
+	require.NoError(t, root.Run(t.Context(), append([]string{"forge-ci"}, args...)))
+}
+
+// fromCmd fetches through the adapter FromCmd wires, as every role does.
+func fromCmd(ctx context.Context, cmd *cli.Command) (provider.RepoMetadataFetcher, error) {
+	var fetcher provider.RepoMetadataFetcher
+
+	err := FromCmd(ctx, cmd, func(d *Deps) error {
+		fetcher = d.RepoMetadataFetcher()
+
+		return nil
+	})
+
+	return fetcher, err
+}
+
+// Every forge's adapter acts on the run's one target. On a runner that is the
+// runner's own server and repository, whatever another forge's names in the
+// job environment say; the global --server-url and --repository move it, and
+// the runner's job token stays off the host they name. Nothing reaches the
+// stray host in either case.
+func TestFromCmd_EveryAdapterActsOnTheRunsOneTarget(t *testing.T) {
+	const jobToken = "synthetic-job-token"
+
+	for _, tc := range []struct {
+		forge provider.ForgeAPI
+		// runner sets the runner's own names for server, repository, token.
+		runner func(server string) map[string]string
+		// stray sets other names for server and repository.
+		stray      func(server string) map[string]string
+		ownPath    string
+		movedPath  string
+		sentHeader string
+	}{
+		{
+			forge: provider.ForgeForgejo,
+			runner: func(server string) map[string]string {
+				return map[string]string{
+					"GITHUB_ACTIONS": "true", "FORGEJO_ACTIONS": "true", "FORGEJO_SERVER_URL": server,
+					"FORGEJO_REPOSITORY": "own/repo", "FORGEJO_TOKEN": jobToken,
+				}
+			},
+			stray: func(server string) map[string]string {
+				return map[string]string{"CI_SERVER_URL": server, "CI_PROJECT_PATH": "stray/repo", "REPOSITORY": "stray/repo"}
+			},
+			ownPath: "/api/v1/repos/own/repo", movedPath: "/api/v1/repos/moved/repo", sentHeader: "token " + jobToken,
+		},
+		{
+			forge: provider.ForgeGitHub,
+			runner: func(server string) map[string]string {
+				return map[string]string{
+					"GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": server, "GITHUB_API_URL": server,
+					"GITHUB_REPOSITORY": "own/repo", "GITHUB_TOKEN": jobToken,
+				}
+			},
+			stray: func(server string) map[string]string {
+				return map[string]string{
+					"FORGEJO_SERVER_URL": server, "FORGEJO_REPOSITORY": "stray/repo",
+					"CI_SERVER_URL": server, "CI_PROJECT_PATH": "stray/repo",
+				}
+			},
+			ownPath: "/repos/own/repo", movedPath: "/api/v3/repos/moved/repo", sentHeader: "Bearer " + jobToken,
+		},
+		{
+			forge: provider.ForgeGitLab,
+			runner: func(server string) map[string]string {
+				return map[string]string{
+					"GITLAB_CI": "true", "CI_SERVER_URL": server, "CI_PROJECT_PATH": "own/repo", "CI_JOB_TOKEN": jobToken,
+				}
+			},
+			stray: func(server string) map[string]string {
+				return map[string]string{"FORGEJO_SERVER_URL": server, "GITHUB_SERVER_URL": server, "REPOSITORY": "stray/repo"}
+			},
+			ownPath: "/api/v4/projects/own/repo", movedPath: "/api/v4/projects/moved/repo", sentHeader: jobToken,
+		},
+	} {
+		t.Run(string(tc.forge), func(t *testing.T) {
+			testenv.New(t)
+
+			own, stray, moved := newForgeHost(t), newForgeHost(t), newForgeHost(t)
+
+			t.Setenv("FORGE_CI_PROVIDER", string(tc.forge))
+
+			for name, value := range tc.stray(stray.server.URL) {
 				t.Setenv(name, value)
 			}
 
-			for _, name := range runcontext.Token().Keys() {
-				t.Setenv(name, "ambient-token")
+			for name, value := range tc.runner(own.server.URL) {
+				t.Setenv(name, value)
 			}
 
-			for _, name := range runcontext.ServerURL().Keys() {
-				t.Setenv(name, "https://ambient.example")
-			}
+			runTarget(t, fromCmd, "leaf")
+			require.Equal(t, []string{tc.ownPath + " " + tc.sentHeader}, own.requests())
 
-			for _, name := range runcontext.Repository().Keys() {
-				t.Setenv(name, "ambient/other")
-			}
+			runTarget(t, fromCmd, "--server-url", moved.server.URL, "--repository", "moved/repo", "leaf")
+			require.Equal(t, []string{tc.movedPath + " "}, moved.requests(), "the runner's job token must not follow the target")
 
-			built, env := adapterEnv(t, ProviderConfig{Token: givenToken, ServerURL: givenServer, Repository: givenRepository})
-
-			require.Equal(t, givenServer, runcontext.ServerURL().Resolve(env))
-			require.Equal(t, givenRepository, runcontext.Repository().Resolve(env))
-			require.Equal(t, givenToken, runcontext.Token().Resolve(env).For(givenServer))
-
-			event, err := built.ResolveContext(t.Context())
-			require.NoError(t, err)
-			require.Equal(t, givenRepository, event.Repo)
-			require.Equal(t, givenServer+"/"+givenRepository, event.RepoURL)
-
-			// Only the server is explicit: the job's own token is still read,
-			// and the server is the given one.
-			_, env = adapterEnv(t, ProviderConfig{ServerURL: givenServer})
-
-			require.Equal(t, givenServer, runcontext.ServerURL().Resolve(env))
-			require.Equal(t, "ambient/other", runcontext.Repository().Resolve(env))
-			require.True(t, runcontext.Token().Resolve(env).Present())
+			require.Empty(t, stray.requests())
+			require.Len(t, own.requests(), 1)
 		})
 	}
+}
+
+// An explicit token goes to the target the global flags name, even on a
+// Forgejo runner whose own server that is not.
+func TestProviderWith_AnExplicitTokenGoesToTheTarget(t *testing.T) {
+	testenv.New(t)
+
+	own, moved := newForgeHost(t), newForgeHost(t)
+
+	for name, value := range map[string]string{
+		"FORGE_CI_PROVIDER": "forgejo", "GITHUB_ACTIONS": "true", "FORGEJO_ACTIONS": "true",
+		"FORGEJO_SERVER_URL": own.server.URL, "FORGEJO_REPOSITORY": "own/repo", "FORGEJO_TOKEN": "job-token",
+	} {
+		t.Setenv(name, value)
+	}
+
+	withToken := func(_ context.Context, cmd *cli.Command) (provider.RepoMetadataFetcher, error) {
+		forge, err := ProviderWith(cmd, givenToken)
+		if err != nil {
+			return nil, err
+		}
+
+		return RoleFrom[provider.RepoMetadataFetcher](forge, "repository metadata")
+	}
+
+	runTarget(t, withToken, "--server-url", moved.server.URL, "--repository", "moved/repo", "leaf")
+	require.Equal(t, []string{"/api/v1/repos/moved/repo token " + givenToken}, moved.requests())
+	require.Empty(t, own.requests())
 }
 
 // A forge's own token variables are ones its adapter reads, and no two forges
@@ -197,7 +302,11 @@ func TestLocalUnsupportedError_SaysHowToReachAForge(t *testing.T) {
 	err := unsupportedRoleError(provider.ForgeLocal, "release asset retention")
 	require.ErrorIs(t, err, errs.ErrUnsupported)
 
-	for _, want := range []string{"--provider github with GH_TOKEN or GITHUB_TOKEN", "FORGEJO_SERVER_URL", "--provider gitlab with GITLAB_TOKEN"} {
+	for _, want := range []string{
+		"--provider github with GH_TOKEN or GITHUB_TOKEN",
+		"--provider forgejo with FORGEJO_TOKEN or GITEA_TOKEN and --server-url",
+		"--provider gitlab with GITLAB_TOKEN",
+	} {
 		require.ErrorContains(t, err, want)
 	}
 

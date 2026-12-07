@@ -140,7 +140,7 @@ func TestForgejoBehavior_PublishRelease(t *testing.T) {
 	}
 
 	wantArgv := []string{
-		"release", "publish", "--server-url", "https://forgejo.invalid", "--repository", "fixture-user/example", "--tag", "v0.0.1",
+		"release", "publish", "--tag", "v0.0.1",
 		"--release-name-from-repository", "--release-notes-file", "dist/release-notes.md",
 		"--draft=false", "--manifest", "dist/release-files.json", "--dist-dir", "dist",
 	}
@@ -234,7 +234,7 @@ func TestForgejoBehavior_ReadPublishedReleaseBack(t *testing.T) {
 	}
 
 	wantArgv := []string{
-		"validate", "published", "--server-url", "https://forgejo.invalid", "--repository", "fixture-user/example", "--tag", "v0.0.1",
+		"validate", "published", "--tag", "v0.0.1",
 		"--draft=false", "--manifest", "dist/release-files.json", "--dist-dir", "dist",
 	}
 	if !slices.Equal(box.argv(), wantArgv) {

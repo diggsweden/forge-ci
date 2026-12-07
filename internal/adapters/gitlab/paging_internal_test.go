@@ -41,7 +41,7 @@ func TestListings_RefuseAServerThatIgnoresThePageParameter(t *testing.T) {
 	serve := func(pages map[string]string, ignorePage bool) (*Provider, *int) {
 		requests := 0
 
-		return &Provider{APIBaseOverride: "https://gl.invalid", HTTPClient: &http.Client{Transport: pagingTransport(func(request *http.Request) (*http.Response, error) {
+		return &Provider{ServerURL: "https://gl.invalid", HTTPClient: &http.Client{Transport: pagingTransport(func(request *http.Request) (*http.Response, error) {
 			requests++
 			// A listing that never stops is cut off here, not by the test's timeout.
 			if requests > 5 {

@@ -247,8 +247,8 @@ func TestFetchRepoMetadata_HappyPath(t *testing.T) {
 			"GITLAB_TOKEN": "glpat_test",
 			"CI_JOB_TOKEN": "must-not-win",
 		}),
-		APIBaseOverride: srv.URL(),
-		HTTPClient:      srv.Client(),
+		ServerURL:  srv.URL(),
+		HTTPClient: srv.Client(),
 	}
 
 	md, err := gitlabProvider.FetchRepoMetadata(context.Background(), "group/sub/project")
@@ -292,8 +292,8 @@ func TestFetchRepoMetadata_FallsBackToCIJobToken(t *testing.T) {
 		Env: envFunc(map[string]string{
 			"CI_JOB_TOKEN": "ci-job-token-abc",
 		}),
-		APIBaseOverride: srv.URL(),
-		HTTPClient:      srv.Client(),
+		ServerURL:  srv.URL(),
+		HTTPClient: srv.Client(),
 	}
 	if _, err := gitlabProvider.FetchRepoMetadata(context.Background(), "group/project"); err != nil {
 		t.Fatal(err)
@@ -303,7 +303,7 @@ func TestFetchRepoMetadata_FallsBackToCIJobToken(t *testing.T) {
 func TestFetchRepoMetadata_EmptyRepoNoCall(t *testing.T) {
 	t.Parallel()
 	srv := fakegitserver.NewGitLab(t)
-	p := &gitlab.Provider{Env: envFunc(nil), APIBaseOverride: srv.URL(), HTTPClient: srv.Client()}
+	p := &gitlab.Provider{Env: envFunc(nil), ServerURL: srv.URL(), HTTPClient: srv.Client()}
 
 	md, err := p.FetchRepoMetadata(context.Background(), "")
 	if err != nil {
@@ -325,7 +325,7 @@ func TestFetchRepoMetadata_HTTPErrorPropagates(t *testing.T) {
 	srv.OnGet("/api/v4/projects/group%2Fproject", func(_ fakegitserver.Request) fakegitserver.Response {
 		return fakegitserver.Response{Status: 401, Body: `{"message":"401 Unauthorized"}`}
 	})
-	p := &gitlab.Provider{Env: envFunc(nil), APIBaseOverride: srv.URL(), HTTPClient: srv.Client()}
+	p := &gitlab.Provider{Env: envFunc(nil), ServerURL: srv.URL(), HTTPClient: srv.Client()}
 
 	_, err := p.FetchRepoMetadata(context.Background(), "group/project")
 	if !errors.Is(err, errs.ErrPermissionDenied) {
@@ -344,7 +344,7 @@ func TestValidateToken_HappyPath(t *testing.T) {
 		return fakegitserver.Response{Body: `{}`}
 	})
 
-	p := &gitlab.Provider{Env: envFunc(nil), APIBaseOverride: srv.URL(), HTTPClient: srv.Client()}
+	p := &gitlab.Provider{Env: envFunc(nil), ServerURL: srv.URL(), HTTPClient: srv.Client()}
 	if err := p.ValidateToken(context.Background(), "glpat_test", "group/project"); err != nil {
 		t.Fatalf("ValidateToken: %v", err)
 	}
@@ -362,7 +362,7 @@ func TestValidateToken_StatusKeepsItsExitClass(t *testing.T) {
 			return fakegitserver.Response{Status: status, Body: `{"message":"refused"}`}
 		})
 
-		p := &gitlab.Provider{Env: envFunc(nil), APIBaseOverride: srv.URL(), HTTPClient: srv.Client()}
+		p := &gitlab.Provider{Env: envFunc(nil), ServerURL: srv.URL(), HTTPClient: srv.Client()}
 
 		err := p.ValidateToken(context.Background(), "glpat_test", "group/project")
 		if got := errs.ExitCodeFromError(err); got != want {
@@ -407,9 +407,9 @@ func TestValidateBotPermissions_AllProbesPass(t *testing.T) {
 	}
 
 	gitlabProvider := &gitlab.Provider{
-		Env:             envFunc(map[string]string{"GITLAB_TOKEN": "glpat_test"}),
-		APIBaseOverride: srv.URL(),
-		HTTPClient:      srv.Client(),
+		Env:        envFunc(map[string]string{"GITLAB_TOKEN": "glpat_test"}),
+		ServerURL:  srv.URL(),
+		HTTPClient: srv.Client(),
 	}
 
 	bp, err := gitlabProvider.ValidateBotPermissions(context.Background(), "group/project")
@@ -427,9 +427,9 @@ func TestValidateBotPermissions_RequiresGitLabTokenForUserAPI(t *testing.T) {
 	srv := fakegitserver.NewGitLab(t)
 
 	gitlabProvider := &gitlab.Provider{
-		Env:             envFunc(map[string]string{"CI_JOB_TOKEN": "ci-job-tok"}),
-		APIBaseOverride: srv.URL(),
-		HTTPClient:      srv.Client(),
+		Env:        envFunc(map[string]string{"CI_JOB_TOKEN": "ci-job-tok"}),
+		ServerURL:  srv.URL(),
+		HTTPClient: srv.Client(),
 	}
 
 	_, err := gitlabProvider.ValidateBotPermissions(context.Background(), "g/p")
@@ -489,9 +489,9 @@ func TestCreateRelease_PostsRelease(t *testing.T) {
 		return fakegitserver.Response{Status: 201, Body: `{}`}
 	})
 	gitlabProvider := &gitlab.Provider{
-		Env:             envFunc(map[string]string{"GITLAB_TOKEN": "glpat_test"}),
-		APIBaseOverride: srv.URL(),
-		HTTPClient:      srv.Client(),
+		Env:        envFunc(map[string]string{"GITLAB_TOKEN": "glpat_test"}),
+		ServerURL:  srv.URL(),
+		HTTPClient: srv.Client(),
 	}
 
 	err := gitlabProvider.CreateRelease(context.Background(), "group/project", provider.ReleaseSpec{
@@ -551,8 +551,8 @@ func TestUploadReleaseAsset_UploadsProjectFileAndLinksRelease(t *testing.T) {
 			"CI_JOB_TOKEN":    "must-not-win",
 			"CI_PROJECT_PATH": "group/project",
 		}),
-		APIBaseOverride: srv.URL(),
-		HTTPClient:      srv.Client(),
+		ServerURL:  srv.URL(),
+		HTTPClient: srv.Client(),
 	}
 
 	if err := gitlabProvider.UploadReleaseAsset(context.Background(), "group/project", "v1.2.3", asset); err != nil {
@@ -569,8 +569,8 @@ func TestUploadReleaseAsset_RejectsCIJobTokenBeforeRequest(t *testing.T) {
 			"CI_JOB_TOKEN":    "ci-job-token",
 			"CI_PROJECT_PATH": "group/project",
 		}),
-		APIBaseOverride: srv.URL(),
-		HTTPClient:      srv.Client(),
+		ServerURL:  srv.URL(),
+		HTTPClient: srv.Client(),
 	}
 
 	err := gitlabProvider.UploadReleaseAsset(context.Background(), "group/project", "v1.2.3", "artifact.tar.gz")
@@ -610,8 +610,8 @@ func TestUploadReleaseAsset_ClobbersExistingLink(t *testing.T) {
 			"GITLAB_TOKEN":    "glpat_test",
 			"CI_PROJECT_PATH": "group/project",
 		}),
-		APIBaseOverride: srv.URL(),
-		HTTPClient:      srv.Client(),
+		ServerURL:  srv.URL(),
+		HTTPClient: srv.Client(),
 	}
 
 	if err := gitlabProvider.UploadReleaseAsset(context.Background(), "group/project", "v1.2.3", asset); err != nil {
@@ -661,7 +661,7 @@ func TestCreateRelease_HTTP500Propagates(t *testing.T) {
 	srv.OnPost("/api/v4/projects/group%2Fproject/releases", func(_ fakegitserver.Request) fakegitserver.Response {
 		return fakegitserver.Response{Status: 500, Body: `{"message":"boom"}`}
 	})
-	p := &gitlab.Provider{Env: envFunc(nil), APIBaseOverride: srv.URL(), HTTPClient: srv.Client()}
+	p := &gitlab.Provider{Env: envFunc(nil), ServerURL: srv.URL(), HTTPClient: srv.Client()}
 
 	err := p.CreateRelease(context.Background(), "group/project", provider.ReleaseSpec{Tag: "v1.0.0"})
 	if !errors.Is(err, errs.ErrDependencyUnavailable) {
@@ -675,7 +675,7 @@ func TestFetchRepoMetadata_ReadsCIServerURL(t *testing.T) {
 	srv.OnGet("/api/v4/projects/group%2Fproject", func(_ fakegitserver.Request) fakegitserver.Response {
 		return fakegitserver.Response{Body: `{}`}
 	})
-	// No APIBaseOverride — must read CI_SERVER_URL.
+	// No ServerURL — must read CI_SERVER_URL.
 	p := &gitlab.Provider{Env: envFunc(map[string]string{"CI_SERVER_URL": srv.URL()}), HTTPClient: srv.Client()}
 	if _, err := p.FetchRepoMetadata(context.Background(), "group/project"); err != nil {
 		t.Fatal(err)

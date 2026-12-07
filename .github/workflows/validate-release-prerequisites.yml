@@ -215,7 +215,6 @@ jobs:
           REF: ${{ github.ref }}
           BRANCH: ${{ inputs.branch }}
           RELEASE_POLICY: ${{ inputs['release-policy'] }}
-          REPOSITORY: ${{ github.repository }}
           REQUIRE_ALLOWLISTED_SIGNER: ${{ inputs['require-allowlisted-signer'] }}
           SIGN_ARTIFACTS: ${{ inputs['sign-artifacts'] }}
           REQUIRES_GPG_SIGNING: ${{ (inputs['sign-artifacts'] && fromJSON(inputs['config-plan-json']).sign.imports_gpg_key) || fromJSON(inputs['config-plan-json']).git_signing.imports_gpg_key }}

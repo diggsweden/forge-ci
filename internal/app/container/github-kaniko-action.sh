@@ -35,14 +35,12 @@ snapshot)
   unset FORGE_CI_PLAN
   exec forge-ci container snapshot-images build --image-builder kaniko \
     --image-plan /kaniko/tools/plan.json --dependencies-file snapshot-dependencies.json \
-    --name "$IMAGE_NAME" --arch "$IMAGE_ARCH" --metadata-dir "$output" \
-    --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY"
+    --name "$IMAGE_NAME" --arch "$IMAGE_ARCH" --metadata-dir "$output"
   ;;
 base)
   base_args=(--image-plan /kaniko/tools/plan.json --stage-flavors "${STAGE_FLAVORS:?}"
     --image-repository "${IMAGE_REPOSITORY:?}"
-    --release-sha "${RELEASE_SHA:?}" --server-url "$GITHUB_SERVER_URL"
-    --repository "$GITHUB_REPOSITORY" --image "${IMAGE_NAME:?}" --arch "${IMAGE_ARCH:?}"
+    --release-sha "${RELEASE_SHA:?}" --image "${IMAGE_NAME:?}" --arch "${IMAGE_ARCH:?}"
     --created "${IMAGE_CREATED:?}" --source-dir source --metadata-dir "$output" --image-builder kaniko)
   # A parent makes the stage a child stage, built from its prepared inputs.
   if [[ -n "${PARENT_BASE_JSON:-}" ]]; then

@@ -119,7 +119,7 @@ func TestUploadReleaseAsset_ReplacementPreservesOldBytesUntilUpload(t *testing.T
 			}
 
 			client, state := replacementClient(t, tc.mode)
-			adapter := &forgejo.Provider{HTTPClient: client, APIBaseOverride: "https://forgejo.invalid", Env: envMap(map[string]string{"FORGEJO_REPOSITORY": "fixture/repo"})}
+			adapter := &forgejo.Provider{HTTPClient: client, ServerURL: "https://forgejo.invalid", Env: envMap(map[string]string{"FORGEJO_REPOSITORY": "fixture/repo"})}
 
 			err := adapter.UploadReleaseAsset(t.Context(), "fixture/repo", "v1.2.3", file)
 			if !errors.Is(err, tc.want) {

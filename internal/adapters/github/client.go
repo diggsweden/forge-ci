@@ -74,10 +74,7 @@ func (p *Provider) releaseClient(_ context.Context) (*gogithub.Client, error) {
 			c = c.WithAuthToken(token)
 		}
 
-		base := strings.TrimSpace(p.APIBaseOverride)
-		if base == "" {
-			base = strings.TrimSpace(get("GITHUB_API_URL"))
-		}
+		base := strings.TrimSpace(p.apiBase())
 
 		// Either cloud root spelling must keep the SDK's separate upload host.
 		if base != "" && strings.TrimRight(base, "/") != defaultAPIBase {
@@ -109,12 +106,9 @@ func githubUploadURL(apiURL *url.URL) *url.URL {
 	return upload
 }
 
-// restURL joins path onto the REST API root: APIBaseOverride, then
-// $GITHUB_API_URL, then api.github.com.
+// restURL joins path onto the REST API root (see apiBase).
 func (p *Provider) restURL(path string) string {
-	base := cmp.Or(p.APIBaseOverride, p.envFunc()("GITHUB_API_URL"), defaultAPIBase)
-
-	return strings.TrimRight(base, "/") + path
+	return strings.TrimRight(p.apiBase(), "/") + path
 }
 
 // bearerHeader returns "Bearer <token>" or "" when token is empty.

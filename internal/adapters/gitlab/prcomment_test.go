@@ -29,7 +29,7 @@ func prComment() provider.PRComment {
 // The comment job's provider has no token in its environment: the one it
 // uses is the one passed in.
 func newPRCommentProvider(srv *fakegitserver.Server) *gitlab.Provider {
-	return &gitlab.Provider{APIBaseOverride: srv.URL(), HTTPClient: srv.Client(), Env: envFunc(nil)}
+	return &gitlab.Provider{ServerURL: srv.URL(), HTTPClient: srv.Client(), Env: envFunc(nil)}
 }
 
 func serveSelf(srv *fakegitserver.Server) {

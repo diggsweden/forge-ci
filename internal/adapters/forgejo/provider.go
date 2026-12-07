@@ -23,6 +23,7 @@
 package forgejo
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -56,10 +57,17 @@ type Provider struct {
 	// httptest-backed client; production leaves it nil.
 	HTTPClient *http.Client
 
-	// APIBaseOverride overrides the resolved server base URL. The Gitea
-	// SDK appends /api/v1 itself. Production reads $FORGEJO_SERVER_URL /
-	// $GITHUB_SERVER_URL via Env; tests set this to an httptest URL.
-	APIBaseOverride string
+	// ServerURL and Repository are the run target: the forge base URL the
+	// adapter calls (the Gitea SDK appends /api/v1 itself) and the
+	// "owner/repo" its registries belong to. deps sets both from the run's
+	// one resolution (the global --server-url / --repository, else the
+	// runner's own); empty resolves them from Env through runcontext. Tests
+	// point ServerURL at an httptest URL.
+	//
+	// A target is not a credential's audience: a token the runner injected
+	// is still sent only to the runner's own server (runcontext.Credential).
+	ServerURL  string
+	Repository string
 }
 
 // New returns a Provider that reads from os.Getenv.
@@ -92,22 +100,24 @@ func (p *Provider) envFunc() func(string) string {
 	return os.Getenv
 }
 
-// serverURL resolves the Forgejo server base URL (no trailing slash).
-// Precedence: explicit override → runcontext.ServerURL. Unlike GitHub/GitLab,
-// Forgejo is self-hosted with no canonical host, so there is no safe default
-// to fall back to: when none is set, resolution fails rather than silently
-// targeting a specific instance.
+// serverURL resolves the Forgejo server base URL (no trailing slash):
+// ServerURL, else runcontext.ServerURL. Unlike GitHub/GitLab, Forgejo is
+// self-hosted with no canonical host, so there is no safe default to fall
+// back to: when none is set, resolution fails rather than silently targeting
+// a specific instance.
 func (p *Provider) serverURL() (string, error) {
-	if p.APIBaseOverride != "" {
-		return strings.TrimRight(p.APIBaseOverride, "/"), nil
-	}
-
-	if v := runcontext.ServerURL().Resolve(p.envFunc()); v != "" {
+	if v := cmp.Or(p.ServerURL, runcontext.ServerURL().Resolve(p.envFunc())); v != "" {
 		return strings.TrimRight(v, "/"), nil
 	}
 
 	return "", fmt.Errorf("forgejo: server URL is required (set one of %s): %w",
 		runcontext.ServerURL(), errs.ErrUsage)
+}
+
+// repository resolves the target "owner/repo": Repository, else
+// runcontext.Repository.
+func (p *Provider) repository() string {
+	return cmp.Or(p.Repository, runcontext.Repository().Resolve(p.envFunc()))
 }
 
 // credential resolves the token this run may use at THIS Forgejo server.

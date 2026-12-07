@@ -17,9 +17,9 @@ const glUploadHash = "0123456789abcdef0123456789abcdef"
 
 func retentionProvider(srv *fakegitserver.Server) *gitlab.Provider {
 	return &gitlab.Provider{
-		APIBaseOverride: srv.URL(),
-		HTTPClient:      srv.Client(),
-		Env:             envFunc(map[string]string{"GITLAB_TOKEN": "t"}),
+		ServerURL:  srv.URL(),
+		HTTPClient: srv.Client(),
+		Env:        envFunc(map[string]string{"GITLAB_TOKEN": "t"}),
 	}
 }
 
@@ -127,9 +127,9 @@ func TestUploadReleaseAsset_DeletesTheReplacedUpload(t *testing.T) {
 	})
 
 	gitlabProvider := &gitlab.Provider{
-		Env:             envFunc(map[string]string{"GITLAB_TOKEN": "glpat_test", "CI_PROJECT_PATH": "group/project"}),
-		APIBaseOverride: srv.URL(),
-		HTTPClient:      srv.Client(),
+		Env:        envFunc(map[string]string{"GITLAB_TOKEN": "glpat_test", "CI_PROJECT_PATH": "group/project"}),
+		ServerURL:  srv.URL(),
+		HTTPClient: srv.Client(),
 	}
 
 	if err := gitlabProvider.UploadReleaseAsset(t.Context(), "group/project", "v1.2.3", asset); err != nil {

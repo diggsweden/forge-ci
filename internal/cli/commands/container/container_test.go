@@ -26,8 +26,8 @@ import (
 func TestRefResolveCmd_WritesOutput(t *testing.T) {
 	env := ghaenv.Setup(t)
 	env.Setenv("CONTAINER_REGISTRY", "ghcr.io")
-	env.Setenv("REPOSITORY", "owner/repo")
-	env.Setenv("REPOSITORY_OWNER", "owner")
+	env.Setenv("GITHUB_REPOSITORY", "owner/repo")
+	env.Setenv("GITHUB_REPOSITORY_OWNER", "owner")
 
 	cmd := containercmd.New()
 	if err := cliroot.Run(context.Background(), cmd, []string{"container", "ref", "resolve"}); err != nil {

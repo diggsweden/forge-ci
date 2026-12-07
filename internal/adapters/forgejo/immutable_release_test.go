@@ -56,7 +56,7 @@ func TestNumberedPrereleaseRetry_VerifiesBytesWithoutMutation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	forgejoProvider := &forgejo.Provider{APIBaseOverride: server.URL, HTTPClient: server.Client(), Env: func(string) string { return "" }}
+	forgejoProvider := &forgejo.Provider{ServerURL: server.URL, HTTPClient: server.Client(), Env: func(string) string { return "" }}
 
 	spec := provider.ReleaseSpec{Immutable: true, Tag: "v1.0.0-beta.2", Name: "Beta", NotesFile: notes, Prerelease: true, Assets: []string{asset}}
 	if err := forgejoProvider.PublishRelease(t.Context(), "owner/repo", spec); err != nil {
@@ -99,7 +99,7 @@ func TestForgejo_ImmutableReleaseCannotDeleteAPublicationSeenOnSecondLookup(t *t
 	}))
 	defer server.Close()
 
-	forgejoProvider := &forgejo.Provider{APIBaseOverride: server.URL, HTTPClient: server.Client(), Env: func(string) string { return "" }}
+	forgejoProvider := &forgejo.Provider{ServerURL: server.URL, HTTPClient: server.Client(), Env: func(string) string { return "" }}
 
 	err := forgejoProvider.CreateRelease(t.Context(), "owner/repo", provider.ReleaseSpec{Immutable: true, Tag: "v1.0.0-beta.2", Name: "Beta", Prerelease: true})
 	if !errors.Is(err, errs.ErrValidation) || mutations != 0 {

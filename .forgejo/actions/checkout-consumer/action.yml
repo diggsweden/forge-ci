@@ -25,10 +25,6 @@ runs:
     - name: Checkout consumer repository (git, no node)
       shell: bash
       env:
-        # The run's own repository and server, from the runner's context: a
-        # REPOSITORY or CI_* name in the job's env must not move the target.
-        RUN_REPOSITORY: ${{ github.repository }}
-        RUN_SERVER_URL: ${{ github.server_url }}
         FORGEJO_TOKEN: ${{ github.token }}
         CHECKOUT_REF: ${{ inputs.ref }}
         CHECKOUT_FETCH_BASE: ${{ inputs.fetch-base }}
@@ -37,7 +33,7 @@ runs:
         set -euo pipefail
         # shellcheck source=.engine/bin/lib-forge-ci.sh
         source "${GITHUB_ACTION_PATH}/../../../.engine/bin/lib-forge-ci.sh"
-        FORGE_CI_PROVIDER=forgejo run_forge_ci platform checkout --server-url "${RUN_SERVER_URL:?}" --repository "${RUN_REPOSITORY:?}" \
+        FORGE_CI_PROVIDER=forgejo run_forge_ci platform checkout \
           --ref "${CHECKOUT_REF}" \
           --fetch-base "${CHECKOUT_FETCH_BASE}" \
           --object-format "${CHECKOUT_OBJECT_FORMAT}"

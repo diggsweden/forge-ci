@@ -488,7 +488,6 @@ jobs:
         id: image-repository
         env:
           CONTAINER_REGISTRY: ghcr.io
-          REPOSITORY: ${{ github.repository }}
         run: forge-ci container ref resolve
       - name: Checkout caller repository
         env:
@@ -677,7 +676,6 @@ jobs:
       - name: Validate final tag signature
         env:
           TAG_NAME: ${{ needs.parse-config.outputs.release-tag }}
-          REPOSITORY: ${{ github.repository }}
           RELEASE_GPG_PUBLIC_KEY: ${{ secrets.RELEASE_GPG_PUBLIC_KEY }}
           REQUIRE_VALID_SIGNATURE: "true"
         run: forge-ci validate tag signature

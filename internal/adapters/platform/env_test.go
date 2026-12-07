@@ -51,19 +51,16 @@ func TestDetect_GitHubWinsOverGitLab(t *testing.T) {
 	}
 }
 
-// TestDetect_Forgejo_WinsOverGitHubMasquerade covers the FORGE axis: any
-// Forgejo signal means "talk to Forgejo, not api.github.com". Naming the
-// target is enough, which is why $FORGEJO_SERVER_URL alone counts here.
+// TestDetect_Forgejo_WinsOverGitHubMasquerade covers the FORGE axis: a
+// Forgejo runner marker means "talk to Forgejo, not api.github.com".
 //
 // Forgejo's act_runner sets GITHUB_ACTIONS=true, so the Forgejo signal must
 // be probed before the GitHub branch.
 func TestDetect_Forgejo_WinsOverGitHubMasquerade(t *testing.T) {
 	cases := map[string]string{
-		"FORGEJO_ACTIONS":    "true",
-		"GITEA_ACTIONS":      "true",
-		"FORGEJO_SERVER_URL": "https://forge.example",
-		"FORGEJO_REPOSITORY": "examplescope/repo",
-		"FORGEJO_OUTPUT":     "/tmp/out",
+		"FORGEJO_ACTIONS": "true",
+		"GITEA_ACTIONS":   "true",
+		"FORGEJO_OUTPUT":  "/tmp/out",
 	}
 	for signal, value := range cases {
 		t.Run(signal, func(t *testing.T) {
@@ -109,8 +106,8 @@ func TestDetectRunner_IdentityIsNotTarget(t *testing.T) {
 		})
 	}
 
-	// A GitHub-hosted repo publishing to a Forgejo instance sets these. It
-	// is still running on GitHub, and must still get GitHub's dialect.
+	// A stray Forgejo target variable on a GitHub runner names neither the
+	// runner nor the forge: the run keeps GitHub's dialect and API.
 	targetOnly := map[string]string{
 		"FORGEJO_SERVER_URL": "https://third-party.example",
 		"FORGEJO_REPOSITORY": "owner/repo",
@@ -127,9 +124,8 @@ func TestDetectRunner_IdentityIsNotTarget(t *testing.T) {
 					" not the runner we execute on", got, signal)
 			}
 
-			// ...while the forge axis still correctly targets Forgejo.
-			if got := platform.Detect(""); got != provider.ForgeForgejo {
-				t.Errorf("Detect() = %q, want Forgejo with %s set", got, signal)
+			if got := platform.Detect(""); got != provider.ForgeGitHub {
+				t.Errorf("Detect() = %q, want GitHub with %s set", got, signal)
 			}
 		})
 	}
@@ -192,19 +188,17 @@ func TestDetectRunner_Override(t *testing.T) {
 	}
 }
 
-// TestDetect_ForgejoTargetNeedsAGitHubStyleRunner pins which runners a
-// Forgejo target variable can redirect. $FORGEJO_SERVER_URL on a runner that
-// sets GITHUB_ACTIONS=true means "a GitHub-hosted workflow publishing to
-// Forgejo"; on GitLab or a laptop the same variable is inert, so a stray
-// export cannot point a GitLab job at another forge. docs/forgejo.md and
-// docs/providers.md state this rule.
-func TestDetect_ForgejoTargetNeedsAGitHubStyleRunner(t *testing.T) {
+// TestDetect_ForgejoTargetVariablesNameNoForge pins that a Forgejo target
+// variable redirects no runner: the detected forge is the runner's own, and a
+// job acting on Forgejo from another runner says so with --provider.
+// docs/providers.md states this rule.
+func TestDetect_ForgejoTargetVariablesNameNoForge(t *testing.T) {
 	for _, testCase := range []struct {
 		name           string
 		github, gitlab string
 		want           provider.ForgeAPI
 	}{
-		{"github runner", "true", "", provider.ForgeForgejo},
+		{"github runner", "true", "", provider.ForgeGitHub},
 		{"gitlab runner", "", "true", provider.ForgeGitLab},
 		{"no runner", "", "", provider.ForgeLocal},
 	} {

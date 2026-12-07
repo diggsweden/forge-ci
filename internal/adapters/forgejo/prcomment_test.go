@@ -96,9 +96,9 @@ func (f *prCommentForge) sent(method string) []prCommentRequest {
 
 func newPRCommentProvider(forge *prCommentForge) *forgejo.Provider {
 	return &forgejo.Provider{
-		Env:             envMap(map[string]string{"FORGEJO_TOKEN": "release-token"}),
-		HTTPClient:      inMemoryClient(forge),
-		APIBaseOverride: "https://forgejo.invalid",
+		Env:        envMap(map[string]string{"FORGEJO_TOKEN": "release-token"}),
+		HTTPClient: inMemoryClient(forge),
+		ServerURL:  "https://forgejo.invalid",
 	}
 }
 

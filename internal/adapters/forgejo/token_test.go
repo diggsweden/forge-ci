@@ -102,9 +102,9 @@ func TestValidateBotPermissions_ReportsEachProbeIndependently(t *testing.T) {
 			handler := permissionServer(tc.user, tc.repo, tc.branches)
 
 			forgejoProvider := &forgejo.Provider{
-				Env:             envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
-				HTTPClient:      inMemoryClient(handler),
-				APIBaseOverride: "https://forgejo.invalid",
+				Env:        envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
+				HTTPClient: inMemoryClient(handler),
+				ServerURL:  "https://forgejo.invalid",
 			}
 
 			got, err := forgejoProvider.ValidateBotPermissions(context.Background(), "owner/repo")
@@ -150,9 +150,9 @@ func TestValidateBotPermissions_RefusesAnUnusableRepo(t *testing.T) {
 	handler := permissionServer(http.StatusOK, http.StatusOK, http.StatusOK)
 
 	forgejoProvider := &forgejo.Provider{
-		Env:             envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
-		HTTPClient:      inMemoryClient(handler),
-		APIBaseOverride: "https://forgejo.invalid",
+		Env:        envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
+		HTTPClient: inMemoryClient(handler),
+		ServerURL:  "https://forgejo.invalid",
 	}
 
 	if _, err := forgejoProvider.ValidateBotPermissions(context.Background(), ""); !errors.Is(err, errs.ErrUsage) {
@@ -198,9 +198,9 @@ func TestValidateBotPermissions_ReadsPushAccess(t *testing.T) {
 			})
 
 			forgejoProvider := &forgejo.Provider{
-				Env:             envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
-				HTTPClient:      inMemoryClient(handler),
-				APIBaseOverride: "https://forgejo.invalid",
+				Env:        envMap(map[string]string{"FORGEJO_TOKEN": "tok"}),
+				HTTPClient: inMemoryClient(handler),
+				ServerURL:  "https://forgejo.invalid",
 			}
 
 			got, err := forgejoProvider.ValidateBotPermissions(context.Background(), "owner/repo")

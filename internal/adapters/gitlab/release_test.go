@@ -52,9 +52,9 @@ func TestPublishRelease_CreatesWhenMissing(t *testing.T) {
 	})
 
 	gitlabProvider := &gitlab.Provider{
-		APIBaseOverride: srv.URL(),
-		HTTPClient:      srv.Client(),
-		Env:             envFunc(map[string]string{"GITLAB_TOKEN": "t"}),
+		ServerURL:  srv.URL(),
+		HTTPClient: srv.Client(),
+		Env:        envFunc(map[string]string{"GITLAB_TOKEN": "t"}),
 	}
 
 	if err := gitlabProvider.PublishRelease(context.Background(), "examplescope/repo", provider.ReleaseSpec{
@@ -114,9 +114,9 @@ func TestPublishRelease_UpdatesInPlaceAndReconcilesAssets(t *testing.T) {
 	}
 
 	gitlabProvider := &gitlab.Provider{
-		APIBaseOverride: srv.URL(),
-		HTTPClient:      srv.Client(),
-		Env:             envFunc(map[string]string{"GITLAB_TOKEN": "t"}),
+		ServerURL:  srv.URL(),
+		HTTPClient: srv.Client(),
+		Env:        envFunc(map[string]string{"GITLAB_TOKEN": "t"}),
 	}
 
 	if err := gitlabProvider.PublishRelease(context.Background(), "examplescope/repo", provider.ReleaseSpec{
@@ -173,8 +173,8 @@ func TestPublishRelease_AssetUploadRequiresGitLabTokenBeforeMutation(t *testing.
 
 	calls := 0
 	gitlabProvider := &gitlab.Provider{
-		APIBaseOverride: "https://gitlab.invalid",
-		Env:             envFunc(map[string]string{"CI_JOB_TOKEN": "ci-job-token"}),
+		ServerURL: "https://gitlab.invalid",
+		Env:       envFunc(map[string]string{"CI_JOB_TOKEN": "ci-job-token"}),
 		HTTPClient: &http.Client{Transport: releasePolicyTransport(func(*http.Request) (*http.Response, error) {
 			calls++
 
@@ -204,9 +204,9 @@ func TestPublishRelease_UnreadableNotesFileFailsBeforeAnyRequest(t *testing.T) {
 	srv := fakegitserver.NewGitLab(t)
 
 	gitlabProvider := &gitlab.Provider{
-		APIBaseOverride: srv.URL(),
-		HTTPClient:      srv.Client(),
-		Env:             envFunc(map[string]string{"GITLAB_TOKEN": "t"}),
+		ServerURL:  srv.URL(),
+		HTTPClient: srv.Client(),
+		Env:        envFunc(map[string]string{"GITLAB_TOKEN": "t"}),
 	}
 
 	spec := provider.ReleaseSpec{Tag: glTag, Name: "v1.0.0", NotesFile: filepath.Join(t.TempDir(), "missing-notes.md")}

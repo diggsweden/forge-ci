@@ -95,7 +95,7 @@ func TestNumberedPrereleasePublishesCompleteSetAndRetries_ReadOnly(t *testing.T)
 		t.Fatal(err)
 	}
 
-	gitlabProvider := &gitlab.Provider{APIBaseOverride: server.URL, HTTPClient: server.Client(), Env: envFunc(map[string]string{"GITLAB_TOKEN": "fixture-token"})}
+	gitlabProvider := &gitlab.Provider{ServerURL: server.URL, HTTPClient: server.Client(), Env: envFunc(map[string]string{"GITLAB_TOKEN": "fixture-token"})}
 
 	spec := provider.ReleaseSpec{Immutable: true, Tag: "v1.0.0-beta.2", Name: "Beta", NotesFile: notes, Prerelease: true, Assets: []string{asset}}
 	if err := gitlabProvider.PublishRelease(t.Context(), "owner/repo", spec); err != nil {

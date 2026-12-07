@@ -31,8 +31,7 @@ snapshot_validate_event() {
 snapshot_checkout() {
   local ref=$1
   snapshot_validate_event
-  snapshot_engine platform checkout --repository "${SNAPSHOT_REPOSITORY:?}" \
-    --ref "${ref}" \
+  snapshot_engine platform checkout --ref "${ref}" \
     --fetch-tags --path snapshot-source
 }
 
@@ -203,7 +202,7 @@ snapshot_build() {
     unset RELEASE_COSIGN_PRIVATE_KEY RELEASE_COSIGN_PASSPHRASE COSIGN_KEY COSIGN_PASSWORD FORGE_CI_BUILD_SECRETS_JSON CI_DEPLOY_PASSWORD CI_DEPENDENCY_PROXY_PASSWORD
     snapshot_engine container snapshot-images build --image-plan ../snapshot-plan.json \
       --name "${name}" --arch "${arch}" --metadata-dir snapshot-layouts \
-      --image-builder "${builder}" --repository "${SNAPSHOT_REPOSITORY}"
+      --image-builder "${builder}"
   )
 }
 
@@ -232,7 +231,6 @@ snapshot_publish() {
   printf '%s' "${password}" | snapshot_engine container snapshot-images publish \
     --image-plan snapshot-plan.json --name "${name}" --metadata-dir "${layouts}" \
     --registry-username "${SNAPSHOT_REGISTRY_USER:?}" --registry-password-file - \
-    --repository "${SNAPSHOT_REPOSITORY}" \
     --output "snapshot-receipts/${name}.json" --evidence-dir "snapshot-evidence/${name}"
 }
 

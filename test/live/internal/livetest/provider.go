@@ -14,7 +14,7 @@ import (
 // CLI wires in production, so a scenario exercises the true adapter rather than
 // a stand-in.
 //
-// Both adapters expose Env and APIBaseOverride as injection seams, so the
+// Both adapters expose Env and ServerURL as injection seams, so the
 // target is supplied *through* them rather than by mutating the process
 // environment. That matters more than convenience: scenarios for two forges run
 // in the same process, and a suite that reached them via os.Setenv could not
@@ -37,9 +37,9 @@ func Provider(tb TB, target Target, repo string) provider.Provider {
 
 	switch target.Forge {
 	case provider.ForgeForgejo:
-		return &forgejo.Provider{Env: env, APIBaseOverride: target.BaseURL(), HTTPClient: client}
+		return &forgejo.Provider{Env: env, ServerURL: target.BaseURL(), Repository: repo, HTTPClient: client}
 	case provider.ForgeGitLab:
-		return &gitlab.Provider{Env: env, APIBaseOverride: target.BaseURL(), HTTPClient: client}
+		return &gitlab.Provider{Env: env, ServerURL: target.BaseURL(), HTTPClient: client}
 	case provider.ForgeGitHub, provider.ForgeLocal:
 		tb.Fatalf("livetest: platform %q is not a live-forge target in this tier", target.Forge)
 	default:
