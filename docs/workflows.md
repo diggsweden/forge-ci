@@ -74,6 +74,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | Forgejo | output `all-found` (`true`) of `verify-base-container-images.yml` | `found`: `all`, `none` or `some` |
 | GitHub | `project-type` of `pullrequest-orchestrator.yml` | none: delete it; `nanolinter-image` names the flavour |
 | GitHub | `project-type` of `release-snapshot-orchestrator.yml` (also the `--project-type` flag of `plan snapshot-release`) | none: delete it; the plan reads it from `artifacts.yml` |
+| GitHub | secret `CODE_SCANNING_TOKEN` of `validate-release-prerequisites.yml` | none: delete it; nothing there reads it |
 | GitHub | `slsa-attestor.yml`, the experimental KMS provenance attestor | none: removed; it had no caller |
 | GitHub | `publish-container.yml`, `promote-stage.yml` (and `container release-images direct-plan`) | none: call `release-orchestrator.yml`, which builds, signs and promotes the images |
 | GitLab | `request-allowed-signers` | `release-request-allowed-signers` |

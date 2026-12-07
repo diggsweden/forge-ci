@@ -16,8 +16,6 @@ env:
   FORGE_CI_COMMIT_SHA: PIN_FORGE_CI_SHA
   KANIKO_JOB_IMAGE: KANIKO_JOB_IMAGE
   CUSTOM_RECIPE_SHA: ${{ forgejo.sha }}
-  FORGEJO_SERVER: ${{ forgejo.server_url }}
-  FORGEJO_REPO: ${{ forgejo.repository }}
   FORGE_CI_PROVIDER: forgejo
   # Empty is both. scripts/ci/custom-images.sh checks it; the build matrix reads
   # the same variable.

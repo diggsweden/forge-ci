@@ -16,7 +16,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
 )
 
-func TestCargoContractCollaborator_IsExposedOnlyAfterChecksumVerification(t *testing.T) {
+func TestCargoContractCollaborator_PassesOnlyAMatchingChecksum(t *testing.T) {
 	t.Parallel()
 	step := jobStep(t, ".github/workflows/build-cargo.yml", "build-cargo", "Verify the native test engine collaborator")
 
@@ -47,13 +47,9 @@ func TestCargoContractCollaborator_IsExposedOnlyAfterChecksumVerification(t *tes
 
 			box.write(".forge-ci-contract-engine/.engine/bin/forge-ci-linux-"+runtime.GOARCH+".sha256", checksum, 0o600)
 
-			got := box.run(step.Run, "FORGE_CI_BIN="+binary, "SIGNER_STRICT="+step.Env["SIGNER_STRICT"], "GITHUB_OUTPUT="+box.outputs)
-			if mode == "matching" {
-				if got.status != 0 || box.output() != "binary-path="+binary+"\n" {
-					t.Fatalf("verified engine not exposed: status=%d outputs=%s stderr=%s", got.status, box.output(), got.stderr)
-				}
-			} else if got.status == 0 || box.output() != "" {
-				t.Fatalf("unverified engine exposed: status=%d outputs=%s stderr=%s", got.status, box.output(), got.stderr)
+			got := box.run(step.Run, "FORGE_CI_BIN="+binary, "SIGNER_STRICT="+step.Env["SIGNER_STRICT"])
+			if (got.status == 0) != (mode == "matching") {
+				t.Fatalf("%s: verification exited %d, stderr=%s", mode, got.status, got.stderr)
 			}
 
 			if _, err := os.Stat(starts); !errors.Is(err, os.ErrNotExist) {

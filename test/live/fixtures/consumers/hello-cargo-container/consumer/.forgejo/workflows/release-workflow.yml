@@ -179,7 +179,6 @@ jobs:
       - name: Export ${{ matrix.arch }} binary
         working-directory: source
         env:
-          PLATFORM: linux/${{ matrix.arch }}
           ARCH: ${{ matrix.arch }}
           RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}
           RELEASE_SHA: ${{ needs.prepare.outputs.release-sha }}

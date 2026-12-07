@@ -128,7 +128,7 @@ func signerTagEnv(t *testing.T, box *sandbox, request, release, config string) [
 	return []string{
 		"CONSUMER_WORKSPACE=" + box.root, "HELPERS_DIR=" + filepath.Join(box.root, "helpers"),
 		"FORGE_CI_ENGINE=" + forgeCIEngine(t), "RUNNER_TEMP=" + t.TempDir(),
-		"FORGEJO_SERVER=" + filepath.Join(box.root, "server"), "FORGEJO_REPO=origin",
+		"FORGEJO_SERVER_URL=" + filepath.Join(box.root, "server"), "FORGEJO_REPOSITORY=origin",
 		"RELEASE_TAG=v0.2.0", "RELEASE_SHA=" + release, "RELEASE_REQUEST_SHA=" + request, "ARTIFACTS_CONFIG=" + config,
 	}
 }

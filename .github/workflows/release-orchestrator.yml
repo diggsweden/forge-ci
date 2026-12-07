@@ -585,7 +585,6 @@ jobs:
       RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
       RELEASE_GPG_PUBLIC_KEY: ${{ secrets.RELEASE_GPG_PUBLIC_KEY }}
       RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-      CODE_SCANNING_TOKEN: ${{ secrets.CODE_SCANNING_TOKEN }}
     uses: ./.github/workflows/validate-release-prerequisites.yml
     with:
       enforce-reproducible-builds: ${{ inputs['enforce-reproducible-builds'] }}

@@ -28,7 +28,7 @@ if [ "${1:?}" = archs ]; then
 fi
 source .engine/bin/lib-forge-ci.sh
 jq -n --arg kind "${CUSTOM_IMAGE_KIND:?}" --arg repo "${CUSTOM_IMAGE_REPOSITORY:-}" \
-  --arg server "${FORGEJO_SERVER:?}" --arg source_repository "${CUSTOM_SOURCE_REPOSITORY:?}" \
+  --arg server "${FORGEJO_SERVER_URL:?}" --arg source_repository "${CUSTOM_SOURCE_REPOSITORY:?}" \
   --arg source "${FORGE_CI_COMMIT_SHA:?}" --arg checkout "$(git rev-parse HEAD)" \
   --arg recipe "${CUSTOM_RECIPE_SHA:?}" --argjson archs "$archs" \
   '{kind:$kind,repository:$repo,"server-url":$server,"source-repository":$source_repository,"source-sha":$source,"checked-out-sha":$checkout,"recipe-sha":$recipe,architectures:$archs}' >.git/custom-policy.json

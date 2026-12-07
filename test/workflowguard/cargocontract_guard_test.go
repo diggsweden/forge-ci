@@ -49,11 +49,9 @@ func TestSelectedCargoContracts_ReceiveOnlyTheVerifiedEnginePath(t *testing.T) {
 			require.Equal(t, "${{ inputs['test-selection-json'] != '' }}", step.If)
 			require.Equal(t, "/usr/local/bin/forge-ci", step.Env["FORGE_CI_BIN"])
 			require.Equal(t, "1", step.Env["SIGNER_STRICT"])
-			require.Equal(t, "set -euo pipefail\nsource .forge-ci-contract-engine/.engine/bin/lib-forge-ci.sh\nverify_forge_ci\nprintf 'binary-path=%s\\n' \"$HELPERS_ENGINE_VERIFIED\" >>\"$GITHUB_OUTPUT\"\n", step.Run)
+			require.Equal(t, "set -euo pipefail\nsource .forge-ci-contract-engine/.engine/bin/lib-forge-ci.sh\nverify_forge_ci\n", step.Run)
 		case step.Name == "Build Cargo project":
 			build = index
-
-			require.Equal(t, "${{ steps.contract-engine.outputs.binary-path }}", step.Env["FORGE_CI_CONTRACT_BIN"])
 		}
 	}
 

@@ -99,8 +99,6 @@ concurrency:
   group: signer-image-${{ forgejo.repository }}-${{ forgejo.ref }}
   cancel-in-progress: false
 env:
-  FORGEJO_SERVER: ${{ forgejo.server_url }}
-  FORGEJO_REPO: ${{ forgejo.repository }}
   # This repository supplies the recipe identity in the tag prefix. It is
   # not the source revision of the engine checkout used to build the image.
   SIGNER_RECIPE_COMMIT_SHA: ${{ forgejo.sha }}

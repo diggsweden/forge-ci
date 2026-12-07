@@ -128,7 +128,6 @@ func declaredJobSecretReferences() map[string]map[string][]string {
 			"resolve-bootstrap": nil,
 			"validate": {
 				"github.token",
-				"secrets.CODE_SCANNING_TOKEN",
 				"secrets.MAVEN_CENTRAL_PASSWORD",
 				"secrets.MAVEN_CENTRAL_USERNAME",
 				"secrets.NPM_TOKEN",

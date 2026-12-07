@@ -161,7 +161,6 @@ jobs:
           set -euo pipefail
           source .forge-ci-contract-engine/.engine/bin/lib-forge-ci.sh
           verify_forge_ci
-          printf 'binary-path=%s\n' "$HELPERS_ENGINE_VERIFIED" >>"$GITHUB_OUTPUT"
       - name: Build Cargo project
         # One step owns the whole build sequence (metadata → fetch → test → SBOM
         # → compile → status); the binary threads metadata internally and the
@@ -174,7 +173,6 @@ jobs:
         env:
           ADMIN_APPLICATION_TESTS: ${{ inputs['enforce-application-tests'] }}
           ADMIN_TEST_SELECTION_JSON: ${{ inputs['test-selection-json'] }}
-          FORGE_CI_CONTRACT_BIN: ${{ steps.contract-engine.outputs.binary-path }}
           WORKING_DIRECTORY: ${{ inputs['working-directory'] }}
           ARTIFACT_NAME: ${{ inputs['artifact-name'] }}
           BINARY_NAME: ${{ inputs['binary-name'] }}

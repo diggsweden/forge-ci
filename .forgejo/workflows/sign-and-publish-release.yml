@@ -195,8 +195,6 @@ concurrency:
   cancel-in-progress: false
 env:
   RELEASE_POLICY: ${{ inputs['release-policy'] }}
-  FORGEJO_SERVER: ${{ forgejo.server_url }}
-  FORGEJO_REPO: ${{ forgejo.repository }}
   SIGNED_DIST_ARTIFACT: signed-dist
   # The unsigned hand-off the handoff job assembles and the signing jobs take.
   UNSIGNED_DIST_ARTIFACT: unsigned-dist
@@ -555,7 +553,7 @@ jobs:
             --tag "${RELEASE_TAG:?}" \
             --expected-parent "${RELEASE_REQUEST_SHA:?}" \
             --changelog-only --prepare-plan-file "${plan}" \
-            --repo-url "${FORGEJO_SERVER:?}/${FORGEJO_REPO:?}.git"
+            --repo-url "${FORGEJO_SERVER_URL:?}/${FORGEJO_REPOSITORY:?}.git"
 
       - name: Verify dist integrity
         env:
@@ -1031,7 +1029,7 @@ jobs:
             --tag "${RELEASE_TAG:?}" \
             --expected-parent "${RELEASE_REQUEST_SHA:?}" \
             --changelog-only --prepare-plan-file "${plan}" \
-            --repo-url "${FORGEJO_SERVER:?}/${FORGEJO_REPO:?}.git"
+            --repo-url "${FORGEJO_SERVER_URL:?}/${FORGEJO_REPOSITORY:?}.git"
 
       - name: Verify dist integrity
         env:
@@ -1414,7 +1412,7 @@ jobs:
             --tag "${RELEASE_TAG:?}" \
             --expected-parent "${RELEASE_REQUEST_SHA:?}" \
             --changelog-only --prepare-plan-file "${plan}" \
-            --repo-url "${FORGEJO_SERVER:?}/${FORGEJO_REPO:?}.git"
+            --repo-url "${FORGEJO_SERVER_URL:?}/${FORGEJO_REPOSITORY:?}.git"
 
       - name: Publish release assets and signatures
         env:
@@ -1670,7 +1668,7 @@ jobs:
             --tag "${RELEASE_TAG:?}" \
             --expected-parent "${RELEASE_REQUEST_SHA:?}" \
             --changelog-only --prepare-plan-file "${plan}" \
-            --repo-url "${FORGEJO_SERVER:?}/${FORGEJO_REPO:?}.git"
+            --repo-url "${FORGEJO_SERVER_URL:?}/${FORGEJO_REPOSITORY:?}.git"
 
       - name: Publish distro packages to the package registries
         # The signed release's .deb, .rpm and .apk files, as the hand-off
