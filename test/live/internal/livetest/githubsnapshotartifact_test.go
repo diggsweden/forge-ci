@@ -116,8 +116,6 @@ jobs:
       actions: read
     uses: ENGINE_REPOSITORY/.github/workflows/canonical-cli-bootstrap.yml@ENGINE_SHA
     with:
-      engine-repository: ENGINE_REPOSITORY
-      engine-commit: ENGINE_SHA
       runtime-image: GO_IMAGE
       receive-runtime-image: BASE_IMAGE
   snapshot:
@@ -128,13 +126,8 @@ jobs:
       runtime-image: BASE_IMAGE
       runtime-image-full: FULL_IMAGE
       runtime-image-go: GO_IMAGE
-      canonical-artifact-id: ${{ needs.canonical-cli.outputs.artifact-id }}
-      canonical-artifact-name: ${{ needs.canonical-cli.outputs.artifact-name }}
-      canonical-producer-run-id: ${{ needs.canonical-cli.outputs.producer-run-id }}
-      canonical-producer-run-attempt: ${{ needs.canonical-cli.outputs.producer-run-attempt }}
-      canonical-producer-engine-repository: ${{ needs.canonical-cli.outputs.engine-repository }}
-      canonical-producer-engine-commit: ${{ needs.canonical-cli.outputs.engine-commit }}
-      canonical-producer-result: ${{ needs.canonical-cli.result }}
+      canonical-delivery-json: >-
+        {"artifact-id":${{ toJSON(needs.canonical-cli.outputs.artifact-id) }},"artifact-name":${{ toJSON(needs.canonical-cli.outputs.artifact-name) }},"producer-run-id":${{ toJSON(needs.canonical-cli.outputs.producer-run-id) }},"producer-run-attempt":${{ toJSON(needs.canonical-cli.outputs.producer-run-attempt) }},"engine-repository":${{ toJSON(needs.canonical-cli.outputs.engine-repository) }},"engine-commit":${{ toJSON(needs.canonical-cli.outputs.engine-commit) }},"result":${{ toJSON(needs.canonical-cli.result) }}}
 `)
 	minimalWrite(t, dir, ".github/workflows/snapshot-smoke.yml", workflow)
 	trial.git(dir, "init", "--quiet", "--object-format=sha1", "--initial-branch=main")

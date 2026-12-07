@@ -739,8 +739,6 @@ jobs:
       actions: read
     uses: diggsweden/forge-ci/.github/workflows/canonical-cli-bootstrap.yml@PIN_FORGE_CI_SHA # v0.90.0
     with:
-      engine-repository: diggsweden/forge-ci
-      engine-commit: <full-engine-commit> # the commit the pinned forge-ci tag points at
       runtime-image: <go-builder-image>@sha256:<digest>
       receive-runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:<digest>
   publish-container:

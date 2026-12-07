@@ -5,13 +5,7 @@ name: Release Prepare Stage
 on:
   workflow_call: # yamllint disable-line rule:truthy
     inputs:
-      canonical-artifact-id: {type: string, required: false, default: ""}
-      canonical-artifact-name: {type: string, required: false, default: ""}
-      canonical-producer-run-id: {type: string, required: false, default: ""}
-      canonical-producer-run-attempt: {type: string, required: false, default: ""}
-      canonical-producer-engine-repository: {type: string, required: false, default: ""}
-      canonical-producer-engine-commit: {type: string, required: false, default: ""}
-      canonical-producer-result: {type: string, required: false, default: ""}
+      canonical-delivery-json: {type: string, required: false, default: ""}
       release-policy:
         description: "Accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N"
         type: string
@@ -147,8 +141,7 @@ jobs:
           engine-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
-          canonical-delivery-json: >-
-            {"artifact-id":${{ toJSON(inputs['canonical-artifact-id']) }},"artifact-name":${{ toJSON(inputs['canonical-artifact-name']) }},"producer-run-id":${{ toJSON(inputs['canonical-producer-run-id']) }},"producer-run-attempt":${{ toJSON(inputs['canonical-producer-run-attempt']) }},"engine-repository":${{ toJSON(inputs['canonical-producer-engine-repository']) }},"engine-commit":${{ toJSON(inputs['canonical-producer-engine-commit']) }},"result":${{ toJSON(inputs['canonical-producer-result']) }}}
+          canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           # The one key-free job whose CLI runs the product's own version tools
           # (mvn, npm, cargo) from the hosted runner's toolchain directories.
           # Those tools are unqualified by design; the privileged version-bump
@@ -211,8 +204,7 @@ jobs:
           engine-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
-          canonical-delivery-json: >-
-            {"artifact-id":${{ toJSON(inputs['canonical-artifact-id']) }},"artifact-name":${{ toJSON(inputs['canonical-artifact-name']) }},"producer-run-id":${{ toJSON(inputs['canonical-producer-run-id']) }},"producer-run-attempt":${{ toJSON(inputs['canonical-producer-run-attempt']) }},"engine-repository":${{ toJSON(inputs['canonical-producer-engine-repository']) }},"engine-commit":${{ toJSON(inputs['canonical-producer-engine-commit']) }},"result":${{ toJSON(inputs['canonical-producer-result']) }}}
+          canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           tool-profile: host # Signing keys in scope: root-owned system tools only.
       - name: Checkout immutable authorized source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -350,8 +342,7 @@ jobs:
           engine-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
-          canonical-delivery-json: >-
-            {"artifact-id":${{ toJSON(inputs['canonical-artifact-id']) }},"artifact-name":${{ toJSON(inputs['canonical-artifact-name']) }},"producer-run-id":${{ toJSON(inputs['canonical-producer-run-id']) }},"producer-run-attempt":${{ toJSON(inputs['canonical-producer-run-attempt']) }},"engine-repository":${{ toJSON(inputs['canonical-producer-engine-repository']) }},"engine-commit":${{ toJSON(inputs['canonical-producer-engine-commit']) }},"result":${{ toJSON(inputs['canonical-producer-result']) }}}
+          canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           tool-profile: runtime # The job container is the approved image.
       - name: Normalize prepare stage result
         id: summary

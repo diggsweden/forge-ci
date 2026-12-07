@@ -88,8 +88,8 @@ func TestGitHubContainerJobs_RunAsTheRunnersUser(t *testing.T) {
 // TestContainerUser_IsAdmittedBeforeAnyContainerStarts: the job container's
 // --user comes from a repository variable, which the options interpolate
 // unquoted. The resolver, which every container job of a reusable workflow
-// needs (TestEveryContainerImage_IsAdmittedByTheResolver), and canonical
-// delivery's own admission read the same expression and refuse anything but
+// needs (TestEveryContainerImage_IsAdmittedByTheResolver), reads the same
+// expression and refuses anything but
 // a non-root UID in group 0, the arbitrary-UID, GID-0 model a restricted pool
 // runs (docs/admin-policy.md, R1).
 func TestContainerUser_IsAdmittedBeforeAnyContainerStarts(t *testing.T) {
@@ -99,7 +99,6 @@ func TestContainerUser_IsAdmittedBeforeAnyContainerStarts(t *testing.T) {
 
 	for _, gate := range []struct{ workflow, job, step string }{
 		{"resolve-forge-ci-bootstrap.yml", "resolve", "Admit the runtime images and the container user"},
-		{"canonical-cli-bootstrap.yml", "canonical-admit", "Require explicit administrator selections before starting an image"},
 	} {
 		var workflow struct {
 			Jobs map[string]struct {

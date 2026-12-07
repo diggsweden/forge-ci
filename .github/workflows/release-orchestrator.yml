@@ -413,8 +413,6 @@ jobs:
     # the consumer action/script used by each receiving job.
     uses: ./.github/workflows/canonical-cli-bootstrap.yml
     with:
-      engine-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-      engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
       runtime-image: ${{ inputs['canonical-builder-image'] }}
       receive-runtime-image: ${{ inputs['runtime-image'] }}
   parse-config:
@@ -472,7 +470,7 @@ jobs:
           engine-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
-          canonical-delivery-json: >-
+          canonical-delivery-json: &canonical-delivery >-
             {"artifact-id":${{ toJSON(needs.canonical-cli.outputs.artifact-id) }},"artifact-name":${{ toJSON(needs.canonical-cli.outputs.artifact-name) }},"producer-run-id":${{ toJSON(needs.canonical-cli.outputs.producer-run-id) }},"producer-run-attempt":${{ toJSON(needs.canonical-cli.outputs.producer-run-attempt) }},"engine-repository":${{ toJSON(needs.canonical-cli.outputs.engine-repository) }},"engine-commit":${{ toJSON(needs.canonical-cli.outputs.engine-commit) }},"result":${{ toJSON(needs.canonical-cli.result) }}}
           tool-profile: runtime # The job container is the approved image.
       - name: Validate release workflow provider
@@ -629,13 +627,7 @@ jobs:
     uses: ./.github/workflows/release-prepare-stage.yml
     with:
       runs-on: ${{ inputs['runs-on'] }}
-      canonical-artifact-id: ${{ needs.canonical-cli.outputs.artifact-id }}
-      canonical-artifact-name: ${{ needs.canonical-cli.outputs.artifact-name }}
-      canonical-producer-run-id: ${{ needs.canonical-cli.outputs.producer-run-id }}
-      canonical-producer-run-attempt: ${{ needs.canonical-cli.outputs.producer-run-attempt }}
-      canonical-producer-engine-repository: ${{ needs.canonical-cli.outputs.engine-repository }}
-      canonical-producer-engine-commit: ${{ needs.canonical-cli.outputs.engine-commit }}
-      canonical-producer-result: ${{ needs.canonical-cli.result }}
+      canonical-delivery-json: *canonical-delivery
       release-policy: ${{ inputs['release-policy'] }}
       branch: ${{ inputs.branch }}
       authorized-source-sha: ${{ github.sha }}
@@ -770,13 +762,7 @@ jobs:
       release-sha: ${{ needs.execute-prepare-stage.outputs.release-sha }}
       source-date-epoch: ${{ needs.execute-prepare-stage.outputs.source-date-epoch }}
       publish-stage-plan-json: ${{ needs.parse-config.outputs.publish-stage-plan-json }}
-      canonical-artifact-id: ${{ needs.canonical-cli.outputs.artifact-id }}
-      canonical-artifact-name: ${{ needs.canonical-cli.outputs.artifact-name }}
-      canonical-producer-run-id: ${{ needs.canonical-cli.outputs.producer-run-id }}
-      canonical-producer-run-attempt: ${{ needs.canonical-cli.outputs.producer-run-attempt }}
-      canonical-producer-engine-repository: ${{ needs.canonical-cli.outputs.engine-repository }}
-      canonical-producer-engine-commit: ${{ needs.canonical-cli.outputs.engine-commit }}
-      canonical-producer-result: ${{ needs.canonical-cli.result }}
+      canonical-delivery-json: *canonical-delivery
       runtime-image: ${{ inputs['runtime-image'] }}
       runtime-image-full: ${{ inputs['runtime-image-full'] }}
       runtime-image-java: ${{ inputs['runtime-image-java'] }}
@@ -805,8 +791,7 @@ jobs:
       RELEASE_COSIGN_PRIVATE_KEY: ${{ secrets.RELEASE_COSIGN_PRIVATE_KEY }}
       RELEASE_COSIGN_PASSPHRASE: ${{ secrets.RELEASE_COSIGN_PASSPHRASE }}
     with:
-      canonical-delivery-json: &release-canonical-delivery >-
-        {"artifact-id":${{ toJSON(needs.canonical-cli.outputs.artifact-id) }},"artifact-name":${{ toJSON(needs.canonical-cli.outputs.artifact-name) }},"producer-run-id":${{ toJSON(needs.canonical-cli.outputs.producer-run-id) }},"producer-run-attempt":${{ toJSON(needs.canonical-cli.outputs.producer-run-attempt) }},"engine-repository":${{ toJSON(needs.canonical-cli.outputs.engine-repository) }},"engine-commit":${{ toJSON(needs.canonical-cli.outputs.engine-commit) }},"result":${{ toJSON(needs.canonical-cli.result) }}}
+      canonical-delivery-json: *canonical-delivery
       runtime-image: ${{ inputs['runtime-image'] }}
       release-sha: ${{ needs.execute-prepare-stage.outputs.release-sha }}
       release-tag: ${{ needs.parse-config.outputs.release-tag }}
@@ -838,7 +823,7 @@ jobs:
       packages: write
     uses: ./.github/workflows/release-images-promote.yml
     with:
-      canonical-delivery-json: *release-canonical-delivery
+      canonical-delivery-json: *canonical-delivery
       runtime-image: ${{ inputs['runtime-image'] }}
       checkpoint-artifact: ${{ needs.sign-images.outputs.artifact-name }}
       checkpoint-digest: ${{ needs.sign-images.outputs.digest }}
@@ -884,13 +869,7 @@ jobs:
       image-repository: ${{ needs.parse-config.outputs.image-repository }}
       publish-release: ${{ fromJSON(needs.parse-config.outputs['release-plan-json']).policy.create_release }}
       runs-on: ${{ inputs['runs-on'] }}
-      canonical-artifact-id: ${{ needs.canonical-cli.outputs.artifact-id }}
-      canonical-artifact-name: ${{ needs.canonical-cli.outputs.artifact-name }}
-      canonical-producer-run-id: ${{ needs.canonical-cli.outputs.producer-run-id }}
-      canonical-producer-run-attempt: ${{ needs.canonical-cli.outputs.producer-run-attempt }}
-      canonical-producer-engine-repository: ${{ needs.canonical-cli.outputs.engine-repository }}
-      canonical-producer-engine-commit: ${{ needs.canonical-cli.outputs.engine-commit }}
-      canonical-producer-result: ${{ needs.canonical-cli.result }}
+      canonical-delivery-json: *canonical-delivery
       authorized-source-sha: ${{ github.sha }}
       request-is-release: ${{ !fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
       require-allowlisted-signer: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.require_allowlisted_signer }}

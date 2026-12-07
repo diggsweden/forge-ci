@@ -214,7 +214,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 
 	for _, caller := range []string{"execute-prepare-stage", "execute-publish-stage", "create-release"} {
 		require.Contains(t, root.Jobs[caller].Needs, "canonical-cli")
-		require.Equal(t, "${{ needs.canonical-cli.result }}", root.Jobs[caller].With["canonical-producer-result"])
+		require.Contains(t, root.Jobs[caller].With["canonical-delivery-json"], `"result":${{ toJSON(needs.canonical-cli.result) }}`)
 	}
 
 	for _, input := range []string{"runtime-image", "canonical-builder-image"} {
@@ -226,8 +226,8 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 	// the image workflow, whose host build legs receive it.
 	snapshot := readCanonicalConsumerWorkflow(t, "release-snapshot-orchestrator.yml")
 	require.Contains(t, snapshot.Jobs["execute-snapshot-images"].Needs, "canonical-cli")
-	require.Equal(t, "${{ needs.canonical-cli.result }}", snapshot.Jobs["execute-snapshot-images"].With["canonical-producer-result"])
-	require.Equal(t, "${{ needs.canonical-cli.outputs.artifact-id }}", snapshot.Jobs["execute-snapshot-images"].With["canonical-artifact-id"])
+	require.Contains(t, snapshot.Jobs["execute-snapshot-images"].With["canonical-delivery-json"], `"result":${{ toJSON(needs.canonical-cli.result) }}`)
+	require.Contains(t, snapshot.Jobs["execute-snapshot-images"].With["canonical-delivery-json"], "${{ toJSON(needs.canonical-cli.outputs.artifact-id) }}")
 
 	for _, input := range []string{"runtime-image", "canonical-builder-image"} {
 		spec, _ := snapshot.On.Call.Inputs[input].(map[string]any)
@@ -238,8 +238,8 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 	// the delivery to the lint jobs, which run on the runner and receive it.
 	pr := readCanonicalConsumerWorkflow(t, "pullrequest-orchestrator.yml")
 	require.Contains(t, pr.Jobs["execute-quality-stage"].Needs, "canonical-cli")
-	require.Equal(t, "${{ needs.canonical-cli.result }}", pr.Jobs["execute-quality-stage"].With["canonical-producer-result"])
-	require.Equal(t, "${{ needs.canonical-cli.outputs.artifact-id }}", pr.Jobs["execute-quality-stage"].With["canonical-artifact-id"])
+	require.Contains(t, pr.Jobs["execute-quality-stage"].With["canonical-delivery-json"], `"result":${{ toJSON(needs.canonical-cli.result) }}`)
+	require.Contains(t, pr.Jobs["execute-quality-stage"].With["canonical-delivery-json"], "${{ toJSON(needs.canonical-cli.outputs.artifact-id) }}")
 
 	for _, input := range []string{"runtime-image"} {
 		spec, _ := pr.On.Call.Inputs[input].(map[string]any)
@@ -289,8 +289,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 
 	quality := readCanonicalConsumerWorkflow(t, "pullrequest-quality-stage.yml")
 	for _, lint := range []string{"nanolinter", "megalinter"} {
-		require.Equal(t, "${{ inputs['canonical-producer-result'] }}", quality.Jobs[lint].With["canonical-producer-result"], lint)
-		require.Equal(t, "${{ inputs['canonical-artifact-id'] }}", quality.Jobs[lint].With["canonical-artifact-id"], lint)
+		require.Equal(t, "${{ inputs['canonical-delivery-json'] }}", quality.Jobs[lint].With["canonical-delivery-json"], lint)
 		require.Equal(t, "${{ inputs['runtime-image'] }}", quality.Jobs[lint].With["runtime-image"], lint)
 	}
 }

@@ -358,7 +358,7 @@ func TestCI_CanonicalDeliveryWorkflowOrdering(t *testing.T) {
 
 	last := -1
 
-	for _, boundary := range []string{"needs: canonical-build", "Separate approved engine checkout", "canonical-cli-delivery.sh\" prepare", "gh api --hostname", "canonical-cli-delivery.sh\" admit", "actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c", "artifact-ids: ${{ needs.canonical-build.outputs.artifact-id }}", "canonical-cli-delivery.sh\" receive"} {
+	for _, boundary := range []string{"needs: [resolve-bootstrap, canonical-build]", "Separate approved engine checkout", "canonical-cli-delivery.sh\" prepare", "gh api --hostname", "canonical-cli-delivery.sh\" admit", "actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c", "artifact-ids: ${{ needs.canonical-build.outputs.artifact-id }}", "canonical-cli-delivery.sh\" receive"} {
 		n := strings.Index(receiver, boundary)
 		if n <= last {
 			t.Fatalf("missing/out-of-order boundary: %s", boundary)

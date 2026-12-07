@@ -17,14 +17,6 @@ import (
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
 )
 
-// admissionExempt are the workflows whose container jobs are admitted
-// elsewhere, with the reason.
-var admissionExempt = map[string]string{
-	// It is the canonical admission: canonical-admit refuses a builder or
-	// receive image that is not a digest before either container starts.
-	"canonical-cli-bootstrap.yml": "admits its own images in canonical-admit",
-}
-
 var containerImageInput = regexp.MustCompile(`inputs(?:\['([a-z0-9-]+)'\]|\.([a-z0-9-]+))`)
 
 // statusOverride matches the status functions that run a job although one
@@ -97,7 +89,7 @@ func TestEveryContainerImage_IsAdmittedByTheResolver(t *testing.T) {
 			}
 		}
 
-		if workflow.On.WorkflowCall == nil || admissionExempt[name] != "" {
+		if workflow.On.WorkflowCall == nil {
 			continue
 		}
 
@@ -123,7 +115,10 @@ func TestEveryContainerImage_IsAdmittedByTheResolver(t *testing.T) {
 				optional, listed := lines[input]
 				require.Truef(t, listed, "%s/%s runs inputs['%s'], which the resolver call does not admit", name, jobName, input)
 
-				if optional {
+				// An optional image runs only when the plan picks it, or in
+				// front of a required one that stands in when it is empty.
+				fallback := len(refs) == 2 && ref[0] == refs[0][0] && strings.Contains(image, " || ") && !lines[refs[1][1]+refs[1][2]]
+				if optional && !fallback {
 					require.Containsf(t, image, "matrix.", "%s admits %s as optional, but %s runs it on every call", name, input, jobName)
 				}
 

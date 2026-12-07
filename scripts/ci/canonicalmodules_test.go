@@ -252,7 +252,7 @@ func TestCI_CanonicalModuleWorkflowOrdering(t *testing.T) {
 
 	last := -1
 
-	for _, boundary := range []string{"Checkout approved engine only", "ref: ${{ inputs.engine-commit }}", "persist-credentials: false", "GO: /usr/local/go/bin/go", "canonical-cli-delivery.sh\" build", "Upload exactly the canonical Linux files", "steps.build.outputs.artifact-name"} {
+	for _, boundary := range []string{"Checkout approved engine only", "ref: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}", "persist-credentials: false", "GO: /usr/local/go/bin/go", "canonical-cli-delivery.sh\" build", "Upload exactly the canonical Linux files", "steps.build.outputs.artifact-name"} {
 		index := strings.Index(string(body)[last+1:], boundary)
 		if index < 0 {
 			t.Fatalf("missing/out-of-order workflow boundary: %s", boundary)

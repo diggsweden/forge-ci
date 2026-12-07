@@ -21,12 +21,14 @@ func TestWorkflowGuard_CanonicalBuilderProfileGraph(t *testing.T) {
 	require.Equal(t, "${{ inputs['canonical-builder-image'] }}", call.With["runtime-image"], "never fall back to a possibly Rust-only product runtime")
 	require.Equal(t, "${{ inputs['runtime-image'] }}", call.With["receive-runtime-image"])
 	require.Empty(t, call.If, "canonical delivery runs on every release route")
-	require.Equal(t, resolvedEngineCommit, call.With["engine-commit"])
+	require.NotContains(t, call.With, "engine-commit", "the bootstrap resolves the engine that serves it")
+	require.NotContains(t, call.With, "engine-repository", "the bootstrap resolves the engine that serves it")
 	require.NotContains(t, root.Jobs["validate-prerequisites"].With["runtime-image"], "canonical-builder-image")
 
 	var workflow struct {
 		Jobs map[string]struct {
-			Needs     string `yaml:"needs"`
+			Uses      string `yaml:"uses"`
+			Needs     any    `yaml:"needs"`
 			Container struct {
 				Image string `yaml:"image"`
 			} `yaml:"container"`
@@ -44,35 +46,49 @@ func TestWorkflowGuard_CanonicalBuilderProfileGraph(t *testing.T) {
 		require.Equal(t, image, job.Env["RUNTIME_IMAGE"], "admitted helper profile must match its actual container, not the other job")
 	}
 
-	require.Equal(t, "canonical-admit", workflow.Jobs["canonical-build"].Needs)
-	require.Equal(t, "canonical-build", workflow.Jobs["canonical-receive"].Needs)
-	require.Empty(t, workflow.Jobs["canonical-admit"].Container.Image)
+	require.Equal(t, "./.github/workflows/resolve-forge-ci-bootstrap.yml", workflow.Jobs["resolve-bootstrap"].Uses)
+	require.Equal(t, "resolve-bootstrap", workflow.Jobs["canonical-build"].Needs)
+	require.Equal(t, []any{"resolve-bootstrap", "canonical-build"}, workflow.Jobs["canonical-receive"].Needs)
 }
 
+// The bootstrap's images are admitted by the resolver before either
+// container starts: run the resolver's admission on the bootstrap's own
+// images lines.
 func TestCanonicalBuilderAdmission_BeforeExecution(t *testing.T) {
 	t.Parallel()
 
 	var workflow struct {
 		Jobs map[string]struct {
+			With  map[string]string       `yaml:"with"`
 			Steps []canonicalConsumerStep `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
 	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/canonical-cli-bootstrap.yml"), &workflow))
-	admit := workflow.Jobs["canonical-admit"].Steps[0]
-	require.Equal(t, "${{ inputs.runtime-image }}", admit.Env["RUNTIME_IMAGE"])
-	require.Equal(t, "${{ inputs.receive-runtime-image || inputs.runtime-image }}", admit.Env["RECEIVE_RUNTIME_IMAGE"])
+	images := workflow.Jobs["resolve-bootstrap"].With["images"]
+	require.Equal(t, "runtime-image=${{ inputs['runtime-image'] }}\nreceive-runtime-image?=${{ inputs['receive-runtime-image'] }}\n", images)
+
+	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/resolve-forge-ci-bootstrap.yml"), &workflow))
+
+	var admit canonicalConsumerStep
+
+	for _, step := range workflow.Jobs["resolve"].Steps {
+		if step.ID == "admit" {
+			admit = step
+		}
+	}
+
+	require.NotEmpty(t, admit.Run)
 
 	goImage := "registry.invalid/go@sha256:" + strings.Repeat("a", 64)
 	rustImage := "registry.invalid/rust@sha256:" + strings.Repeat("b", 64)
 
 	for _, scenario := range []struct {
 		name, builder, receiver string
-		omitBuilder, valid      bool
+		valid                   bool
 	}{
 		{name: "root-go", builder: goImage, receiver: goImage, valid: true},
 		{name: "cargo-separate-go-builder", builder: goImage, receiver: rustImage, valid: true},
-		{name: "direct-go-qualified-default", builder: goImage, receiver: goImage, valid: true},
-		{name: "missing-builder", receiver: rustImage, omitBuilder: true},
+		{name: "direct-go-qualified-default", builder: goImage, valid: true},
 		{name: "empty-builder", receiver: rustImage},
 		{name: "tag-builder", builder: "registry.invalid/go:latest", receiver: rustImage},
 		{name: "short-digest-builder", builder: "registry.invalid/go@sha256:abc", receiver: rustImage},
@@ -83,13 +99,11 @@ func TestCanonicalBuilderAdmission_BeforeExecution(t *testing.T) {
 		t.Run(scenario.name, func(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
-			cmd := exec.CommandContext(t.Context(), testBash(t), "-c", admit.Run+"\nprintf private > effect\n")
+			// A missing input reaches the resolver as an empty reference.
+			lines := strings.NewReplacer("${{ inputs['runtime-image'] }}", scenario.builder, "${{ inputs['receive-runtime-image'] }}", scenario.receiver).Replace(images)
+			cmd := exec.CommandContext(t.Context(), testBash(t), "-c", "(\n"+admit.Run+"\n) && printf private > effect\n")
 			cmd.Dir = dir
-			cmd.Env = []string{"ENGINE_REPOSITORY=approved/engine", "ENGINE_COMMIT=" + strings.Repeat("c", 40), "RECEIVE_RUNTIME_IMAGE=" + scenario.receiver, "CONTAINER_USER=1001:0"}
-
-			if !scenario.omitBuilder {
-				cmd.Env = append(cmd.Env, "RUNTIME_IMAGE="+scenario.builder)
-			}
+			cmd.Env = []string{"IMAGES=" + lines, "CONTAINER_USER=1001:0"}
 
 			out, err := cmd.CombinedOutput()
 			if scenario.valid {

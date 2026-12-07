@@ -189,8 +189,6 @@ jobs:
   canonical:
     uses: @ENGINE@/.github/workflows/canonical-cli-bootstrap.yml@@COMMIT@
     with:
-      engine-repository: @ENGINE@
-      engine-commit: @COMMIT@
       runtime-image: @IMAGE@
 `
 

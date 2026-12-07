@@ -7,14 +7,6 @@ name: Protected canonical CLI bootstrap
 on: # yamllint disable-line rule:truthy
   workflow_call:
     inputs:
-      engine-repository:
-        description: "Administrator-approved owner/repository on github.server_url, never consumer input"
-        required: true
-        type: string
-      engine-commit:
-        description: "Full approved engine commit containing delivery glue and the queued trusted-bootstrap helper"
-        required: true
-        type: string
       runtime-image:
         description: "Administrator-approved native linux/amd64 Go builder image@sha256 digest with authenticated cold-module preparation support and native Actions; it cross-compiles the arm64 file"
         required: true
@@ -46,35 +38,20 @@ on: # yamllint disable-line rule:truthy
 permissions:
   contents: read
 jobs:
-  canonical-admit:
-    name: "Setup: check build images"
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: read
-    steps:
-      - name: Require explicit administrator selections before starting an image
-        shell: bash
-        env:
-          ENGINE_REPOSITORY: ${{ inputs.engine-repository }}
-          ENGINE_COMMIT: ${{ inputs.engine-commit }}
-          RUNTIME_IMAGE: ${{ inputs.runtime-image }}
-          RECEIVE_RUNTIME_IMAGE: ${{ inputs.receive-runtime-image || inputs.runtime-image }}
-          # The --user of both container jobs below: the runner's user in
-          # group 0, never root.
-          CONTAINER_USER: ${{ vars.CI_CONTAINER_USER || '1001:0' }}
-        run: |
-          set -euo pipefail
-          [[ "$ENGINE_REPOSITORY" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ ]]
-          [[ "$ENGINE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$RUNTIME_IMAGE" =~ ^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$ ]]
-          [[ "$RECEIVE_RUNTIME_IMAGE" =~ ^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$ ]]
-          [[ "$CONTAINER_USER" =~ ^[1-9][0-9]*:0$ ]] || {
-            printf 'ERROR: CI_CONTAINER_USER must be UID:0, a UID other than 0 in group 0, got %q; set it to the runner user, for example 1001:0\n' "$CONTAINER_USER" >&2
-            exit 1
-          }
+  # The engine is the repository and commit serving this workflow, as GitHub
+  # records them; the resolver also admits both images and the container
+  # user before either container job starts.
+  resolve-bootstrap:
+    name: Setup
+    uses: ./.github/workflows/resolve-forge-ci-bootstrap.yml
+    with:
+      job-name: "Setup: check build images"
+      images: |
+        runtime-image=${{ inputs['runtime-image'] }}
+        receive-runtime-image?=${{ inputs['receive-runtime-image'] }}
   canonical-build:
     name: "Setup: build Forge CI"
-    needs: canonical-admit
+    needs: resolve-bootstrap
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     container:
@@ -91,16 +68,16 @@ jobs:
       engine-commit: ${{ steps.build.outputs.engine-commit }}
     env:
       ENGINE_CHECKOUT: ${{ github.workspace }}/_forge_ci_engine
-      ENGINE_REPOSITORY: ${{ inputs.engine-repository }}
-      ENGINE_COMMIT: ${{ inputs.engine-commit }}
-      ENGINE_ORIGIN: ${{ github.server_url }}/${{ inputs.engine-repository }}
+      ENGINE_REPOSITORY: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
+      ENGINE_COMMIT: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
+      ENGINE_ORIGIN: ${{ github.server_url }}/${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
       RUNTIME_IMAGE: ${{ inputs.runtime-image }}
     steps:
       - name: Checkout approved engine only
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          repository: ${{ inputs.engine-repository }}
-          ref: ${{ inputs.engine-commit }}
+          repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
+          ref: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           path: _forge_ci_engine
           persist-credentials: false
           submodules: false
@@ -128,7 +105,7 @@ jobs:
           overwrite: false
   canonical-receive:
     name: "Setup: verify Forge CI"
-    needs: canonical-build
+    needs: [resolve-bootstrap, canonical-build]
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     container:
@@ -142,9 +119,9 @@ jobs:
       artifact-id: ${{ steps.verified.outputs.artifact-id }}
     env:
       ENGINE_CHECKOUT: ${{ github.workspace }}/_forge_ci_engine
-      ENGINE_REPOSITORY: ${{ inputs.engine-repository }}
-      ENGINE_COMMIT: ${{ inputs.engine-commit }}
-      ENGINE_ORIGIN: ${{ github.server_url }}/${{ inputs.engine-repository }}
+      ENGINE_REPOSITORY: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
+      ENGINE_COMMIT: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
+      ENGINE_ORIGIN: ${{ github.server_url }}/${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
       RUNTIME_IMAGE: ${{ inputs.receive-runtime-image || inputs.runtime-image }}
       PRODUCER_ARTIFACT_ID: ${{ needs.canonical-build.outputs.artifact-id }}
       PRODUCER_ARTIFACT_NAME: ${{ needs.canonical-build.outputs.artifact-name }}
@@ -156,8 +133,8 @@ jobs:
       - name: Separate approved engine checkout before any consumer or private stage
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          repository: ${{ inputs.engine-repository }}
-          ref: ${{ inputs.engine-commit }}
+          repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
+          ref: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           path: _forge_ci_engine
           persist-credentials: false
           submodules: false

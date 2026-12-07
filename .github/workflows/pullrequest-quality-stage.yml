@@ -57,13 +57,7 @@ on:
         type: string
       # Canonical delivery of the same run, forwarded to the lint jobs that
       # run on the runner.
-      canonical-artifact-id: {type: string, required: false, default: ""}
-      canonical-artifact-name: {type: string, required: false, default: ""}
-      canonical-producer-run-id: {type: string, required: false, default: ""}
-      canonical-producer-run-attempt: {type: string, required: false, default: ""}
-      canonical-producer-engine-repository: {type: string, required: false, default: ""}
-      canonical-producer-engine-commit: {type: string, required: false, default: ""}
-      canonical-producer-result: {type: string, required: false, default: ""}
+      canonical-delivery-json: {type: string, required: false, default: ""}
       forge-ci-source:
         description: "Where the jobs of this run get Forge CI: image, the CLI the pinned runtime image carries, or build, the CLI the run compiles from the engine commit the uses: line pins. Either runs only when it matches the checksum that commit records."
         required: false
@@ -107,13 +101,7 @@ jobs:
       required-lints: ${{ inputs['required-lints'] }}
       disable-checks: ${{ inputs['disable-checks'] }}
       runtime-image: ${{ inputs['runtime-image'] }}
-      canonical-artifact-id: ${{ inputs['canonical-artifact-id'] }}
-      canonical-artifact-name: ${{ inputs['canonical-artifact-name'] }}
-      canonical-producer-run-id: ${{ inputs['canonical-producer-run-id'] }}
-      canonical-producer-run-attempt: ${{ inputs['canonical-producer-run-attempt'] }}
-      canonical-producer-engine-repository: ${{ inputs['canonical-producer-engine-repository'] }}
-      canonical-producer-engine-commit: ${{ inputs['canonical-producer-engine-commit'] }}
-      canonical-producer-result: ${{ inputs['canonical-producer-result'] }}
+      canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
       forge-ci-source: ${{ inputs['forge-ci-source'] }}
   megalinter:
     needs: [resolve-bootstrap]
@@ -129,13 +117,7 @@ jobs:
       runs-on: ${{ inputs['runs-on'] }}
       megalinter-image: ${{ inputs['megalinter-image'] }}
       runtime-image: ${{ inputs['runtime-image'] }}
-      canonical-artifact-id: ${{ inputs['canonical-artifact-id'] }}
-      canonical-artifact-name: ${{ inputs['canonical-artifact-name'] }}
-      canonical-producer-run-id: ${{ inputs['canonical-producer-run-id'] }}
-      canonical-producer-run-attempt: ${{ inputs['canonical-producer-run-attempt'] }}
-      canonical-producer-engine-repository: ${{ inputs['canonical-producer-engine-repository'] }}
-      canonical-producer-engine-commit: ${{ inputs['canonical-producer-engine-commit'] }}
-      canonical-producer-result: ${{ inputs['canonical-producer-result'] }}
+      canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
       forge-ci-source: ${{ inputs['forge-ci-source'] }}
   swift:
     needs: [resolve-bootstrap]
@@ -183,8 +165,7 @@ jobs:
           engine-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
-          canonical-delivery-json: >-
-            {"artifact-id":${{ toJSON(inputs['canonical-artifact-id']) }},"artifact-name":${{ toJSON(inputs['canonical-artifact-name']) }},"producer-run-id":${{ toJSON(inputs['canonical-producer-run-id']) }},"producer-run-attempt":${{ toJSON(inputs['canonical-producer-run-attempt']) }},"engine-repository":${{ toJSON(inputs['canonical-producer-engine-repository']) }},"engine-commit":${{ toJSON(inputs['canonical-producer-engine-commit']) }},"result":${{ toJSON(inputs['canonical-producer-result']) }}}
+          canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           source: ${{ inputs['forge-ci-source'] }}
           tool-profile: runtime
       - name: Checkout repository
@@ -227,8 +208,7 @@ jobs:
           engine-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
-          canonical-delivery-json: >-
-            {"artifact-id":${{ toJSON(inputs['canonical-artifact-id']) }},"artifact-name":${{ toJSON(inputs['canonical-artifact-name']) }},"producer-run-id":${{ toJSON(inputs['canonical-producer-run-id']) }},"producer-run-attempt":${{ toJSON(inputs['canonical-producer-run-attempt']) }},"engine-repository":${{ toJSON(inputs['canonical-producer-engine-repository']) }},"engine-commit":${{ toJSON(inputs['canonical-producer-engine-commit']) }},"result":${{ toJSON(inputs['canonical-producer-result']) }}}
+          canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           source: ${{ inputs['forge-ci-source'] }}
           tool-profile: runtime
       - name: Normalize PR quality stage result

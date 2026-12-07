@@ -49,13 +49,7 @@ on:
       # Canonical delivery of the same run: canonical-cli-bootstrap.yml's
       # outputs, forwarded by the orchestrator. The container publisher's host build
       # legs admit them before any consumer checkout.
-      canonical-artifact-id: {type: string, required: true}
-      canonical-artifact-name: {type: string, required: true}
-      canonical-producer-run-id: {type: string, required: true}
-      canonical-producer-run-attempt: {type: string, required: true}
-      canonical-producer-engine-repository: {type: string, required: true}
-      canonical-producer-engine-commit: {type: string, required: true}
-      canonical-producer-result: {type: string, required: true}
+      canonical-delivery-json: {type: string, required: true}
       runtime-image:
         description: "Administrator-pinned forge-ci base runtime image@sha256 digest for the summary job and the container publisher's key-holding jobs; the orchestrator passes its admitted input"
         required: true
@@ -325,8 +319,7 @@ jobs:
       push-image: true
       runtime-image: ${{ inputs['runtime-image'] }}
       runtime-image-full: ${{ inputs['runtime-image-full'] }}
-      canonical-delivery-json: >-
-        {"artifact-id":${{ toJSON(inputs['canonical-artifact-id']) }},"artifact-name":${{ toJSON(inputs['canonical-artifact-name']) }},"producer-run-id":${{ toJSON(inputs['canonical-producer-run-id']) }},"producer-run-attempt":${{ toJSON(inputs['canonical-producer-run-attempt']) }},"engine-repository":${{ toJSON(inputs['canonical-producer-engine-repository']) }},"engine-commit":${{ toJSON(inputs['canonical-producer-engine-commit']) }},"result":${{ toJSON(inputs['canonical-producer-result']) }}}
+      canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
   # Container-first cargo's lockfile-derived "build" SBOM. Artefact-first
   # cargo emits its Build SBOM inline in build-cargo.yml at build-stage,
   # so the publish-stage targets.cargo_container_first set excludes

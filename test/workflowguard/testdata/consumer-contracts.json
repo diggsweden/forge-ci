@@ -932,9 +932,8 @@
         "type": "string"
       },
       "forge-ci-repository": {
-        "required": false,
-        "type": "string",
-        "default": ""
+        "required": true,
+        "type": "string"
       },
       "forge-ci-sha": {
         "required": true,
@@ -1035,9 +1034,8 @@
         "default": false
       },
       "forge-ci-repository": {
-        "required": false,
-        "type": "string",
-        "default": ""
+        "required": true,
+        "type": "string"
       },
       "forge-ci-sha": {
         "required": true,
@@ -1100,9 +1098,8 @@
         "default": true
       },
       "forge-ci-repository": {
-        "required": false,
-        "type": "string",
-        "default": ""
+        "required": true,
+        "type": "string"
       },
       "forge-ci-sha": {
         "required": true,
@@ -1191,9 +1188,8 @@
         "default": ".forge-ci/gitcliff/minimal.toml"
       },
       "forge-ci-repository": {
-        "required": false,
-        "type": "string",
-        "default": ""
+        "required": true,
+        "type": "string"
       },
       "forge-ci-sha": {
         "required": true,
@@ -1334,9 +1330,8 @@
         "type": "string"
       },
       "forge-ci-repository": {
-        "required": false,
-        "type": "string",
-        "default": ""
+        "required": true,
+        "type": "string"
       },
       "forge-ci-sha": {
         "required": true,
@@ -1421,9 +1416,8 @@
         "default": false
       },
       "forge-ci-repository": {
-        "required": false,
-        "type": "string",
-        "default": ""
+        "required": true,
+        "type": "string"
       },
       "forge-ci-sha": {
         "required": true,
@@ -1504,9 +1498,8 @@
         "default": false
       },
       "forge-ci-repository": {
-        "required": false,
-        "type": "string",
-        "default": ""
+        "required": true,
+        "type": "string"
       },
       "forge-ci-sha": {
         "required": true,
@@ -1605,9 +1598,8 @@
         "default": false
       },
       "forge-ci-repository": {
-        "required": false,
-        "type": "string",
-        "default": ""
+        "required": true,
+        "type": "string"
       },
       "forge-ci-sha": {
         "required": true,
@@ -1707,9 +1699,8 @@
         "type": "string"
       },
       "forge-ci-repository": {
-        "required": false,
-        "type": "string",
-        "default": ""
+        "required": true,
+        "type": "string"
       },
       "forge-ci-sha": {
         "required": true,
@@ -1821,9 +1812,8 @@
         "default": false
       },
       "forge-ci-repository": {
-        "required": false,
-        "type": "string",
-        "default": ""
+        "required": true,
+        "type": "string"
       },
       "forge-ci-sha": {
         "required": true,
@@ -1901,9 +1891,8 @@
         "default": "packaging/container/flavors.list"
       },
       "forge-ci-repository": {
-        "required": false,
-        "type": "string",
-        "default": ""
+        "required": true,
+        "type": "string"
       },
       "forge-ci-sha": {
         "required": true,

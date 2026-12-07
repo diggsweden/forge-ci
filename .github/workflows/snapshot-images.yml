@@ -105,13 +105,7 @@ on:
       # Canonical delivery of the same run: canonical-cli-bootstrap.yml's
       # outputs, forwarded by the snapshot orchestrator or a direct caller.
       # The host build legs admit them before the frozen source checkout.
-      canonical-artifact-id: {type: string, required: true}
-      canonical-artifact-name: {type: string, required: true}
-      canonical-producer-run-id: {type: string, required: true}
-      canonical-producer-run-attempt: {type: string, required: true}
-      canonical-producer-engine-repository: {type: string, required: true}
-      canonical-producer-engine-commit: {type: string, required: true}
-      canonical-producer-result: {type: string, required: true}
+      canonical-delivery-json: {type: string, required: true}
       artifact-name:
         description: "Distinct artifact namespace when calling more than once"
         default: snapshot-images
@@ -466,8 +460,7 @@ jobs:
           engine-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
-          canonical-delivery-json: >-
-            {"artifact-id":${{ toJSON(inputs['canonical-artifact-id']) }},"artifact-name":${{ toJSON(inputs['canonical-artifact-name']) }},"producer-run-id":${{ toJSON(inputs['canonical-producer-run-id']) }},"producer-run-attempt":${{ toJSON(inputs['canonical-producer-run-attempt']) }},"engine-repository":${{ toJSON(inputs['canonical-producer-engine-repository']) }},"engine-commit":${{ toJSON(inputs['canonical-producer-engine-commit']) }},"result":${{ toJSON(inputs['canonical-producer-result']) }}}
+          canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           tool-profile: host # Buildah and the frozen source in scope: root-owned system tools only.
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:

@@ -67,13 +67,7 @@ on:
       # canonical-cli-bootstrap.yml call of this same run (see
       # docs/github.md#images-and-the-engine-binary). Every plain-runner job
       # of this workflow admits it before any private step.
-      canonical-artifact-id: {type: string, required: true}
-      canonical-artifact-name: {type: string, required: true}
-      canonical-producer-run-id: {type: string, required: true}
-      canonical-producer-run-attempt: {type: string, required: true}
-      canonical-producer-engine-repository: {type: string, required: true}
-      canonical-producer-engine-commit: {type: string, required: true}
-      canonical-producer-result: {type: string, required: true}
+      canonical-delivery-json: {type: string, required: true}
       authorized-source-sha:
         description: "Original immutable request commit Q from trusted event context, never assembly metadata"
         required: true
@@ -400,8 +394,7 @@ jobs:
           engine-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
-          canonical-delivery-json: >-
-            {"artifact-id":${{ toJSON(inputs['canonical-artifact-id']) }},"artifact-name":${{ toJSON(inputs['canonical-artifact-name']) }},"producer-run-id":${{ toJSON(inputs['canonical-producer-run-id']) }},"producer-run-attempt":${{ toJSON(inputs['canonical-producer-run-attempt']) }},"engine-repository":${{ toJSON(inputs['canonical-producer-engine-repository']) }},"engine-commit":${{ toJSON(inputs['canonical-producer-engine-commit']) }},"result":${{ toJSON(inputs['canonical-producer-result']) }}}
+          canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           tool-profile: host # Keys or the release token in scope: root-owned system tools only.
       # Defense-in-depth: signing keys must never run with PR-HEAD code.
       - name: Refuse PR-context trigger (signing secrets in scope)
