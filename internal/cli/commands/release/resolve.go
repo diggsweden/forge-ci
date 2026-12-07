@@ -30,11 +30,11 @@ func resolveGroup() *cli.Command {
 func resolveMetadataCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "metadata",
-		Usage: "compute version / version-no-v / project-name from the release inputs",
+		Usage: "compute version / version-no-v / project-name from the release tag and repository",
 		Description: `EXAMPLE:
-   forge-ci release resolve metadata --version v1.2.3 --repository org/app`,
+   forge-ci release resolve metadata --tag v1.2.3 --repository org/app`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagVersion, Required: true, Sources: cli.EnvVars("VERSION"), Usage: "release version (e.g. v1.2.3 or 1.2.3)"},
+			&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.ReleaseTag(), Usage: "release tag (e.g. v1.2.3)"},
 			&cli.StringFlag{Name: flagArtifactName, Sources: cli.EnvVars("ARTIFACT_NAME"), Usage: "explicit project name override (skips the repo-basename heuristic)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -45,7 +45,7 @@ func resolveMetadataCmd() *cli.Command {
 
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				return apprelease.ResolveMetadata(ctx, d.OutputSink, os.Stderr, apprelease.ResolveMetadataInput{
-					Version:      cmd.String(flagVersion),
+					Version:      cmd.String(flagTag),
 					Repository:   repository,
 					ArtifactName: cmd.String(flagArtifactName),
 				})

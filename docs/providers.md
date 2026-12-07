@@ -327,7 +327,7 @@ resolve:
   variables:
     CI_OUTPUT: build.env
   script:
-    - forge-ci release resolve metadata --version "$CI_COMMIT_TAG"
+    - forge-ci release resolve metadata --tag "$CI_COMMIT_TAG"
   artifacts:
     reports:
       dotenv: build.env

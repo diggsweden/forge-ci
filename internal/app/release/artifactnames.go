@@ -26,7 +26,7 @@ type ResolveMetadataInput struct {
 // path.
 func ResolveMetadata(ctx context.Context, sink ci.OutputSink, stderr io.Writer, in ResolveMetadataInput) error {
 	if in.Version == "" {
-		return fmt.Errorf("version is required: pass --version <ver> or set $VERSION: %w", errs.ErrUsage)
+		return fmt.Errorf("the release tag is required: pass --tag or set $RELEASE_TAG: %w", errs.ErrUsage)
 	}
 
 	if in.Repository == "" {

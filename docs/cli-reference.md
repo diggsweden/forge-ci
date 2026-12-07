@@ -3147,7 +3147,7 @@ CONFIG_PLAN_JSON is produced by `config parse-artifacts`.
 
 EXAMPLE:
    CONFIG_PLAN_JSON="$(forge-ci config parse-artifacts)" \
-   forge-ci release assemble --project-name app --version 1.2.3
+   forge-ci release assemble --project-name app --tag v1.2.3
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -3157,7 +3157,7 @@ EXAMPLE:
 | `--artifact-transfer-plan-json` | typed artifact-transfer plan JSON used by release download-artifacts (required) | string | `""` | `$ARTIFACT_TRANSFER_PLAN_JSON` |
 | `--attach-artifacts` | comma/newline-separated workspace-relative extra release asset globs | string | `""` | `$ATTACH_ARTIFACTS` |
 | `--project-name` | project slug used for computed release asset names (required) | string | `""` | `$PROJECT_NAME` |
-| `--version` | release version used for computed release asset names (required) | string | `""` | `$VERSION` |
+| `--tag` | release tag (e.g. v1.2.3); the SBOM bundle name carries it without its v prefix (required) | string | `""` | `$RELEASE_TAG` |
 | `--assembly` | assembly manifest path to write | string | `".forge-ci/release-assembly.json"` | `$RELEASE_ASSEMBLY` |
 | `--sbom-dir` | downloaded analyzed-container SBOM directory | string | `""` | `$SBOM_DIR` |
 
@@ -3718,16 +3718,16 @@ compute canonical artifact names / release metadata
 
 #### `forge-ci release resolve metadata`
 
-compute version / version-no-v / project-name from the release inputs
+compute version / version-no-v / project-name from the release tag and repository
 
 ```
 EXAMPLE:
-   forge-ci release resolve metadata --version v1.2.3 --repository org/app
+   forge-ci release resolve metadata --tag v1.2.3 --repository org/app
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--version` | release version (e.g. v1.2.3 or 1.2.3) (required) | string | `""` | `$VERSION` |
+| `--tag` | release tag (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG` |
 | `--artifact-name` | explicit project name override (skips the repo-basename heuristic) | string | `""` | `$ARTIFACT_NAME` |
 
 ### `forge-ci release sbom-bundle`

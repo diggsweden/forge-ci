@@ -9,7 +9,6 @@ package release
 const (
 	flagOutput                   = "output"
 	flagAsset                    = "asset"
-	flagVersion                  = "version"
 	flagAssembly                 = "assembly"
 	flagReleaseArtifactsDir      = "release-artifacts-dir"
 	flagSBOMDir                  = "sbom-dir"

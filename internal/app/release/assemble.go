@@ -90,7 +90,7 @@ func Assemble(out io.Writer, in AssembleInput) (*domainrelease.Assembly, error) 
 	}
 
 	if strings.TrimSpace(in.Version) == "" {
-		return nil, fmt.Errorf("version is required: %w", errs.ErrUsage)
+		return nil, fmt.Errorf("the release tag is required: %w", errs.ErrUsage)
 	}
 
 	outputFile := defaultString(in.OutputFile, domainrelease.DefaultAssemblyFile)

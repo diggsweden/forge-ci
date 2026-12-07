@@ -209,7 +209,7 @@ CLI flag/env wiring, provider selection, or process exit-code wiring.
 | CON-01 | `container login` with `REGISTRY_*` set, `$REGISTRY_AUTH_FILE` under temp. | Writes `{"auths":{"<reg>":{"auth":"<base64>"}}}` at `0600`; the password never appears in argv, stdout, stderr, or logs. |
 | CON-02 | `container login` precedence: `$REGISTRY_AUTH_FILE` → `$DOCKER_CONFIG/config.json` → `~/.docker/config.json`. | The first set path wins; the dir is created `0700`. |
 | CON-04 | `security report upload-sarif` against FIX-05 with `--category`. | The category is stamped into each run's `automationDetails.id`; the POST is gzip+base64; a `5xx` maps to `69`, `401/403` to `77`. |
-| REL-01 | `release resolve metadata` with `VERSION`/`REPOSITORY`/`ARTIFACT_NAME`. | `$GITHUB_OUTPUT` gets `version=…`, `version-no-v=…`, `project-name=…`. |
+| REL-01 | `release resolve metadata` with `RELEASE_TAG`/`REPOSITORY`/`ARTIFACT_NAME`. | `$GITHUB_OUTPUT` gets `version=…`, `version-no-v=…`, `project-name=…`. |
 | REL-02 | `release publish` / `release download-artifacts` against FIX-05 mock. | Release is created/updated; planned artifacts download; a missing release maps to `66`. |
 
 ## SEC-*: Security & safety

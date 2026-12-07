@@ -10,6 +10,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	apprelease "github.com/diggsweden/forge-ci/internal/app/release"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	domainrelease "github.com/diggsweden/forge-ci/internal/domain/release"
 )
 
@@ -21,14 +22,14 @@ func assembleCmd() *cli.Command {
 
 EXAMPLE:
    CONFIG_PLAN_JSON="$(forge-ci config parse-artifacts)" \
-   forge-ci release assemble --project-name app --version 1.2.3`,
+   forge-ci release assemble --project-name app --tag v1.2.3`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "acquisition-dir", Sources: cli.EnvVars("ACQUISITION_DIR"), Usage: "fresh external producer tree from release download-artifacts --isolated; source checkout is attachment-only"},
 			&cli.StringFlag{Name: "config-plan-json", Required: true, Sources: cli.EnvVars("CONFIG_PLAN_JSON"), Usage: "typed config plan JSON emitted by config parse-artifacts"},
 			&cli.StringFlag{Name: flagArtifactTransferPlanJSON, Required: true, Sources: cli.EnvVars("ARTIFACT_TRANSFER_PLAN_JSON"), Usage: "typed artifact-transfer plan JSON used by release download-artifacts"},
 			&cli.StringFlag{Name: flagAttachArtifacts, Sources: cli.EnvVars("ATTACH_ARTIFACTS"), Usage: "comma/newline-separated workspace-relative extra release asset globs"},
 			&cli.StringFlag{Name: flagProjectName, Required: true, Sources: cli.EnvVars("PROJECT_NAME"), Usage: "project slug used for computed release asset names"},
-			&cli.StringFlag{Name: flagVersion, Required: true, Sources: cli.EnvVars("VERSION"), Usage: "release version used for computed release asset names"},
+			&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.ReleaseTag(), Usage: "release tag (e.g. v1.2.3); the SBOM bundle name carries it without its v prefix"},
 			&cli.StringFlag{Name: flagAssembly, Value: domainrelease.DefaultAssemblyFile, Sources: cli.EnvVars("RELEASE_ASSEMBLY"), Usage: "assembly manifest path to write"},
 			&cli.StringFlag{Name: flagSBOMDir, Sources: cli.EnvVars("SBOM_DIR"), Usage: "downloaded analyzed-container SBOM directory"},
 		},
@@ -39,7 +40,7 @@ EXAMPLE:
 				ArtifactTransferPlanJSON: cmd.String(flagArtifactTransferPlanJSON),
 				AttachArtifacts:          cmd.String(flagAttachArtifacts),
 				ProjectName:              cmd.String(flagProjectName),
-				Version:                  cmd.String(flagVersion),
+				Version:                  cmd.String(flagTag),
 				OutputFile:               cmd.String(flagAssembly),
 				SBOMDir:                  cmd.String(flagSBOMDir),
 			})

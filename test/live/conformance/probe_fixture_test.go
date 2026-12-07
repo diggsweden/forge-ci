@@ -399,7 +399,7 @@ func indent(block string, spaces int) string {
 // testing the fixture.
 func outputFileProbe(forge provider.ForgeAPI, prelude string) string {
 	const resolve = `run_product release resolve metadata \
-  --version v9.9.9-parrun5 --repository livetest/outputs`
+  --tag v9.9.9-parrun5 --repository livetest/outputs`
 
 	if forge == provider.ForgeGitLab {
 		// GitLab does not provide an output file; the pipeline nominates one,

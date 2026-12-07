@@ -275,7 +275,7 @@ jobs:
       - name: Resolve release metadata
         id: release-metadata
         env:
-          VERSION: ${{ inputs['release-name'] }}
+          RELEASE_TAG: ${{ inputs['release-name'] }}
         run: forge-ci release resolve metadata
       - name: Generate CISA-layer SBOMs
         if: &if_has_sboms ${{ inputs.sboms != 'none' }}
@@ -313,7 +313,7 @@ jobs:
             ${{ inputs['image-publication-artifact'] != '' && '.forge-ci/image-provenance.intoto.json' || '' }}
           ACQUISITION_DIR: ${{ steps.acquisition.outputs.acquisition-dir }}
           PROJECT_NAME: ${{ steps.release-metadata.outputs.project-name }}
-          VERSION: ${{ steps.release-metadata.outputs.version }}
+          RELEASE_TAG: ${{ steps.release-metadata.outputs.version }}
           RELEASE_ASSEMBLY: .forge-ci/release-assembly.json
         run: forge-ci release assemble
       - name: Create SBOM bundle

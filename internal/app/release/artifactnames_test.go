@@ -77,8 +77,8 @@ func TestResolveMetadata_RequiresVersionAndRepo(t *testing.T) {
 	sink := fakeoutputsink.New(t)
 	if err := apprelease.ResolveMetadata(context.Background(), sink, &bytes.Buffer{}, apprelease.ResolveMetadataInput{
 		Repository: "owner/repo",
-	}); !errors.Is(err, errs.ErrUsage) || !strings.Contains(err.Error(), "version is required") {
-		t.Errorf("missing version err = %v, want ErrUsage", err)
+	}); !errors.Is(err, errs.ErrUsage) || !strings.Contains(err.Error(), "release tag is required") {
+		t.Errorf("missing tag err = %v, want ErrUsage", err)
 	}
 
 	if err := apprelease.ResolveMetadata(context.Background(), sink, &bytes.Buffer{}, apprelease.ResolveMetadataInput{
