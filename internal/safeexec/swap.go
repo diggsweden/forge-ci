@@ -5,7 +5,7 @@ package safeexec
 
 // SwapState is why the swap policy let a run proceed.
 //
-// The gate has five ways of saying yes and they are not equivalent to an
+// The gate has four ways of saying yes and they are not equivalent to an
 // operator, so it reports which one applied instead of collapsing them into a
 // bare nil. Rendering is the caller's job: safeexec stays free of output
 // concerns, and the CLI layer already owns the annotations.
@@ -23,10 +23,6 @@ const (
 	// it is a bypass the operator did not choose, so it is worth saying out
 	// loud.
 	SwapUndetermined
-
-	// SwapBypassed means an active swap area was found and --debug-allow-swap
-	// waived it. The operator chose this one.
-	SwapBypassed
 
 	// SwapOverridden means no swap area was reported, but by the file named in
 	// FORGE_CI_PROC_SWAPS rather than by the kernel. Whoever set it chose
@@ -49,8 +45,6 @@ func (s SwapState) String() string {
 		return "absent"
 	case SwapUndetermined:
 		return "undetermined"
-	case SwapBypassed:
-		return "bypassed"
 	case SwapOverridden:
 		return "overridden"
 	case SwapCgroupDisabled:

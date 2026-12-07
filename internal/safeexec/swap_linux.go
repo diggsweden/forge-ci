@@ -130,11 +130,6 @@ func swapDisabledCgroup() (string, bool) {
 // container runs with swap disabled (memory-swap equal to memory, which
 // sets memory.swap.max to 0); swapDisabledCgroup tells that case apart.
 //
-// debugAllowSwap is the operator's explicit opt-out, surfaced as
-// the --debug-allow-swap CLI flag and resolved by the caller. The
-// caller emits a Warning annotation to make the choice visible in
-// CI logs.
-//
 // The fix on a real swap-enabled host is one of:
 //
 //   - disable swap on the runner (`sudo swapoff -a`); a hosted runner
@@ -151,8 +146,6 @@ func swapDisabledCgroup() (string, bool) {
 //   - SwapAbsent: swap state was read and no swap area is active.
 //   - SwapCgroupDisabled: a swap area is active, but memory.swap.max is 0
 //     for the returned cgroup directory, this process's or an ancestor's.
-//   - SwapBypassed: swap is active and debugAllowSwap waived it (operator
-//     opt-out). Only reported when a waiver actually mattered.
 //   - SwapOverridden: no swap area was reported by the FORGE_CI_PROC_SWAPS
 //     file rather than by /proc/swaps.
 //   - SwapUndetermined: /proc/swaps is unreadable — we can't assert swap is
@@ -164,8 +157,9 @@ func swapDisabledCgroup() (string, bool) {
 // when FORGE_CI_PROC_SWAPS reports swap: an injected answer stays the answer.
 //
 // Returns errs.ErrInvalidConfig (exit code EX_CONFIG = 78) when
-// swap can be used and debugAllowSwap is false.
-func RequireNoSwap(debugAllowSwap bool) (SwapState, string, error) {
+// swap can be used; the caller applies the enforce-swap-protection setting
+// to that refusal.
+func RequireNoSwap() (SwapState, string, error) {
 	on, err := SwapEnabled()
 	if err != nil {
 		// Deliberate fail-open: when /proc/swaps isn't readable
@@ -197,14 +191,6 @@ func RequireNoSwap(debugAllowSwap bool) (SwapState, string, error) {
 		}
 	}
 
-	// Swap is usable. The operator's explicit waiver is consulted only now,
-	// so --debug-allow-swap on a swap-free runner is not reported as a
-	// bypass: nothing was waived, and a loud warning there would train
-	// operators to ignore the one that matters.
-	if debugAllowSwap {
-		return SwapBypassed, "", nil
-	}
-
 	return SwapAbsent, "", fmt.Errorf(
 		"swap is enabled on this runner; refusing to handle private-key material to prevent swap-page extraction.\n\n"+
 			"Fix the runner:\n"+
@@ -218,9 +204,6 @@ func RequireNoSwap(debugAllowSwap bool) (SwapState, string, error) {
 			"  --method=sigstore: Sigstore keyless via cosign and OIDC (ephemeral keys are still handled by cosign)\n"+
 			"  --method=kms: KMS-backed signing with a remote key reference (a local key file is not remote KMS)\n"+
 			"  Backend credentials and subprocess key handling still require a trusted runner.\n\n"+
-			"Debug-only escape hatch (LOCAL USE ONLY — NOT for production releases):\n"+
-			"  forge-ci release sign --debug-allow-swap\n"+
-			"  When set, the policy is bypassed and a Warning annotation is emitted.\n\n"+
 			"Background: %s: %w",
 		docslink.URL("verification.md#swap-policy"), errs.ErrInvalidConfig,
 	)

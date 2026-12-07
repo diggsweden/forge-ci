@@ -31,13 +31,6 @@ import (
 	"github.com/diggsweden/forge-ci/internal/safeexec"
 )
 
-// debugSwapWarning is the Warning annotation text emitted when the
-// --debug-allow-swap flag bypasses the swap policy. The exact tokens
-// "--debug-allow-swap" and "swap" are pinned by the integration test.
-func debugSwapWarning() string {
-	return "swap policy bypassed via --debug-allow-swap — decrypted key material may be paged to disk. DO NOT USE FOR PRODUCTION RELEASES; see " + docslink.URL("verification.md#swap-policy") + "."
-}
-
 // reportedSwapWarning is the Warning when the administrator policy reports
 // usable swap instead of refusing it.
 func reportedSwapWarning() string {
@@ -64,29 +57,17 @@ func cgroupSwapNotice(cgroup string) string {
 	return "swap is active on the host, but " + cgroup + "/memory.swap.max is 0, so this process's memory cannot be swapped out; the swap policy passed on the cgroup limit. See " + docslink.URL("verification.md#swap-policy") + "."
 }
 
-// debugAllowSwapFlag is the operator's opt-out from the swap-refusal
-// policy. Flag-only, so the override must reappear in argv each
-// invocation rather than being set once in the environment.
-func debugAllowSwapFlag() cli.Flag {
-	return &cli.BoolFlag{
-		Name:  "debug-allow-swap",
-		Usage: "DEBUG ONLY — bypass the swap-refusal policy when /proc/swaps reports an active swap area; emits a loud Warning annotation. NOT FOR PRODUCTION RELEASES; the supported fix is to disable swap on the runner, or for the job container (memory-swap equal to memory). See " + docslink.URL("verification.md#swap-policy") + ".",
-	}
-}
-
 // requireNoSwapWithWarning wraps the policy gate and narrates the outcome, so
 // every way of proceeding past the swap policy is visible in the CI log except
 // the one that needs no explanation.
 //
-// Both bypasses are surfaced, at the severity that fits how they arose. The
-// --debug-allow-swap waiver is a Warning: the operator chose it and it is not
-// for production. An unreadable /proc/swaps is a Notice: it is not a
+// An unreadable /proc/swaps is a Notice: it is not a
 // misconfiguration and there may be nothing to fix, but the policy did not run
 // and the operator did not ask for that — previously it passed in complete
 // silence, which is the wrong way round, since the person least likely to know
 // the check was skipped is the one who never chose to skip it.
 func requireNoSwapWithWarning(ctx context.Context, cmd *cli.Command, errOut io.Writer) error {
-	state, cgroup, err := safeexec.RequireNoSwap(cmd.Bool("debug-allow-swap"))
+	state, cgroup, err := safeexec.RequireNoSwap()
 	if err != nil {
 		policy, policyErr := appenforcement.Resolve(ctx)
 		if policyErr != nil {
@@ -103,8 +84,6 @@ func requireNoSwapWithWarning(ctx context.Context, cmd *cli.Command, errOut io.W
 	}
 
 	switch state {
-	case safeexec.SwapBypassed:
-		deps.Annotator(cmd).Warningf("%s", debugSwapWarning())
 	case safeexec.SwapUndetermined:
 		deps.Annotator(cmd).Noticef("%s", undeterminedSwapNotice())
 	case safeexec.SwapOverridden:
@@ -443,15 +422,13 @@ func signCmd() *cli.Command {
 		&cli.StringFlag{Name: flagDistDir, Value: defaultDistDir, Sources: planfile.Vars(planScopeSign, flagDistDir), Usage: "dist directory used with --manifest"},
 		&cli.StringSliceFlag{Name: "manifest-section", Sources: planfile.Vars(planScopeSign, "manifest-section"), Usage: "release file manifest section to sign exactly (repeatable): assets, checksums, sboms, evidence, provenance"},
 		&cli.BoolFlag{Name: "files-from-manifest", Sources: planfile.Vars(planScopeSign, "files-from-manifest"), Usage: "sign every release file the checksums file of --manifest lists, the SBOM bundle among them, each next to the file; a distro package that already has its .sig is left with that signature"},
-		debugAllowSwapFlag(),
 	}, signMethodFlags(planScopeSign)...)
 
 	return &cli.Command{
 		Name:  "sign",
 		Usage: "detach-sign checksums.sha256 and the release files named by --file, the manifest or the assembly, each signature beside its file. Method selectable via --method: gpg (default; .asc sidecar), sigstore (keyless cosign; .bundle sidecar), or kms (cosign + --key; .bundle sidecar).",
-		Description: `Every flag except --debug-allow-swap (deliberately argv-only) may also be
-fed from the $FORGE_CI_PLAN plan file under the "release sign" scope
-(flag > plan > env > default).
+		Description: `Every flag may also be fed from the $FORGE_CI_PLAN plan file
+under the "release sign" scope (flag > plan > env > default).
 
 It signs exactly the files it is given and finds none by itself:
 --release-artifacts-dir and --attach-artifacts are removed.
@@ -605,7 +582,6 @@ func sbomBundleCmd() *cli.Command {
 			Usage:   "directory holding the SBOM layers to bundle",
 		},
 		&cli.StringFlag{Name: flagAssembly, Sources: cli.EnvVars("RELEASE_ASSEMBLY"), Usage: "release assembly manifest whose SBOM inputs should be bundled"},
-		debugAllowSwapFlag(),
 	}, signMethodFlags("")...)
 
 	return &cli.Command{

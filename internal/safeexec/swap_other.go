@@ -11,16 +11,12 @@ package safeexec
 func SwapEnabled() (bool, error) { return false, nil }
 
 // RequireNoSwap is the non-Linux stub. See the Linux build of this file for
-// the policy. The debugAllowSwap parameter is accepted for signature symmetry
-// but ignored — there's nothing to waive on a platform where we don't observe
-// swap state.
+// the policy.
 //
 // It reports SwapUndetermined rather than SwapAbsent: "we did not look" and
 // "we looked and found none" are different claims, and the caller surfaces the
 // difference. Saying SwapAbsent here would assert a fact this build cannot
 // establish.
-func RequireNoSwap(debugAllowSwap bool) (SwapState, string, error) {
-	_ = debugAllowSwap
-
+func RequireNoSwap() (SwapState, string, error) {
 	return SwapUndetermined, "", nil
 }

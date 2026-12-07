@@ -1322,25 +1322,15 @@ disposable or dedicated runners.
 enforcement](admin-policy.md)). Reported, the default, signing proceeds with a
 `::warning::` that key pages may reach the runner's disk, and the policy
 receipt line `swap-protection result=findings`. Enforced, it exits 78 with the
-error below. Nothing passes it quietly: the setting, the `--debug-allow-swap`
-flag and the test hook `FORGE_CI_PROC_SWAPS`, which replaces only the file
-that is read, each say in the log that they were used. The fix is still at the
+error below. The setting is the only way past it, and nothing passes it
+quietly: the setting and the test hook `FORGE_CI_PROC_SWAPS`, which replaces
+only the file that is read, each say in the log that they were used. The fix is still at the
 runner; reporting suits a hosted runner whose operator already holds the key
 in memory while the job runs. The error message lists:
 
 1. The runner fixes: `sudo swapoff -a` on the host (persist in `/etc/fstab`), or job containers with swap disabled, as above.
 2. That a hosted runner is no exception. GitHub-hosted runners have swap on, so the GitHub release layer's GPG signing job runs on the plain runner, with the canonical CLI delivered for the run, and turns swap off first; a job container could not, because it starts before the first step. Sigstore and KMS signing hold no long-lived key in process and run in the admitted runtime image. On self-hosted runners, any forge, swap is turned off in the host setup or for the job containers.
 3. Alternatives for operators who genuinely cannot disable swap: **Sigstore keyless** (`cosign sign` + OIDC; no long-lived private key) or forge-ci's **KMS-backed signing** (`sign.method: kms`; AWS KMS, GCP KMS, Azure Key Vault, OpenBao/Vault, or PKCS#11). The key remains in the provider; provider authentication and reachability are operator responsibilities.
-
-**Debug-only override.** Local debugging sometimes needs to exercise the signing path on a developer laptop where swap is on for unrelated reasons. The narrow escape hatch is the `--debug-allow-swap` CLI flag:
-
-```bash
-forge-ci release sign --debug-allow-swap ...
-```
-
-When set, the policy passes AND a loud `::warning::` annotation lands in the CI log naming the override and the risk. The flag is shown in `--help` (not hidden) on purpose: discoverability is the audit signal. A `--debug-allow-swap` in workflow YAML is reviewable in a PR; the flag must reappear in argv each invocation.
-
-**The override is for local debugging only. Production releases must never set it.** A `::warning::` annotation on a production release is a release-quality bug. The operator should be running on a swap-off runner instead.
 
 **Soft-pass on indeterminate state.** If `/proc/swaps` cannot be read (restricted containers, hardened sandboxes), the policy soft-passes. Refusing on indeterminacy would block legitimate restricted-container deployments where the visibility loss is structural; positive evidence is required to claim swap is active.
 
@@ -1350,7 +1340,7 @@ The policy is enforced in `internal/safeexec/swap_linux.go::RequireNoSwap`. Unit
 - Active swap area, `memory.swap.max` `0` on the process's cgroup or an ancestor → signing proceeds with a `::notice::` naming the cgroup (unit tests only).
 - No swap area → normal signing flow.
 - `/proc/swaps` unreadable → soft-pass.
-- `--debug-allow-swap` bypasses with a loud `::warning::` annotation, whatever the setting; `safeexec.RequireNoSwap(bool)` takes that decision as a parameter, and the caller applies the setting to its refusal.
+- `safeexec.RequireNoSwap` refuses usable swap; the caller applies the setting to that refusal.
 - `FORGE_CI_PROC_SWAPS` names a file read instead of `/proc/swaps`. It is how the black-box suite injects swap state into the real binary. An override that reports swap is a finding whatever the cgroup says; a pass read from it is announced with a `::notice::` saying the answer was injected rather than read from the kernel.
 
 The scope is narrow on purpose: only the two CLI paths that bring decrypted private-key material into the Go heap. `release gpg import`, `validate tag signature`, `version commit-push`, and so on are unaffected: they use public-key material or delegate to gpg-agent (libgcrypt's own secure-memory pool).

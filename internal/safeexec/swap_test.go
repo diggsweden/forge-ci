@@ -88,7 +88,7 @@ func TestRequireNoSwap_RefusesOnSwapOn(t *testing.T) {
 /dev/sda2	partition	2097148	0	-2
 `)
 
-	state, _, err := safeexec.RequireNoSwap(false)
+	state, _, err := safeexec.RequireNoSwap()
 	if err == nil {
 		t.Fatal("expected refusal on swap-enabled host")
 	}
@@ -101,13 +101,13 @@ func TestRequireNoSwap_RefusesOnSwapOn(t *testing.T) {
 		t.Errorf("expected ErrInvalidConfig (exit EX_CONFIG=78), got %v", err)
 	}
 
-	for _, want := range []string{"swapoff", "memory-swap equal to memory", "container.options", "memory_swap", "hosted runner", "--method=sigstore", "--method=kms", "ephemeral keys", "local key file is not remote KMS", "--debug-allow-swap"} {
+	for _, want := range []string{"swapoff", "memory-swap equal to memory", "container.options", "memory_swap", "hosted runner", "--method=sigstore", "--method=kms", "ephemeral keys", "local key file is not remote KMS"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error message must mention %q for operator guidance; got:\n%s", want, err.Error())
 		}
 	}
 
-	if strings.Contains(err.Error(), "does not yet provide") || strings.Contains(err.Error(), "outside forge-ci") {
+	if strings.Contains(err.Error(), "does not yet provide") || strings.Contains(err.Error(), "outside forge-ci") || strings.Contains(err.Error(), "debug-allow-swap") {
 		t.Fatalf("stale backend guidance: %v", err)
 	}
 }
@@ -115,7 +115,7 @@ func TestRequireNoSwap_RefusesOnSwapOn(t *testing.T) {
 func TestRequireNoSwap_PassesWhenSwapOff(t *testing.T) {
 	writeProcSwaps(t, "Filename\tType\tSize\tUsed\tPriority\n")
 
-	state, _, err := safeexec.RequireNoSwap(false)
+	state, _, err := safeexec.RequireNoSwap()
 	if err != nil {
 		t.Errorf("expected nil on swap-off host, got %v", err)
 	}
@@ -134,7 +134,7 @@ func TestRequireNoSwap_SoftPassesOnReadError(t *testing.T) {
 	t.Setenv("FORGE_CI_PROC_SWAPS", "")
 	safeexec.UseProcSwapsFixture(t, filepath.Join(t.TempDir(), "does-not-exist"))
 
-	state, _, err := safeexec.RequireNoSwap(false)
+	state, _, err := safeexec.RequireNoSwap()
 	if err != nil {
 		t.Errorf("expected soft-pass on indeterminate state, got %v", err)
 	}
@@ -144,42 +144,6 @@ func TestRequireNoSwap_SoftPassesOnReadError(t *testing.T) {
 	// the Notice that says the policy did not run.
 	if state != safeexec.SwapUndetermined {
 		t.Errorf("unreadable /proc/swaps reported %s, want undetermined — the skip would pass silently", state)
-	}
-}
-
-// TestRequireNoSwap_DebugOverridePasses pins the documented escape
-// hatch: when the caller passes debugAllowSwap=true (sourced from
-// the --debug-allow-swap CLI flag), the policy passes.
-func TestRequireNoSwap_DebugOverridePasses(t *testing.T) {
-	writeProcSwaps(t, `Filename	Type	Size	Used	Priority
-/dev/sda2	partition	2097148	0	-2
-`)
-
-	state, _, err := safeexec.RequireNoSwap(true)
-	if err != nil {
-		t.Errorf("debug override must bypass refusal, got %v", err)
-	}
-
-	if state != safeexec.SwapBypassed {
-		t.Errorf("waived an active swap area but reported %s, want bypassed", state)
-	}
-}
-
-// TestRequireNoSwap_DebugOverrideOnSwapFreeHostIsNotABypass: --debug-allow-swap
-// on a host with no swap waives nothing, so it must not be reported as a
-// bypass. The caller renders SwapBypassed as a loud "DO NOT USE FOR PRODUCTION"
-// warning; emitting that when the policy was satisfied on its own terms trains
-// operators to ignore the warning that matters.
-func TestRequireNoSwap_DebugOverrideOnSwapFreeHostIsNotABypass(t *testing.T) {
-	writeProcSwaps(t, "Filename\tType\tSize\tUsed\tPriority\n")
-
-	state, _, err := safeexec.RequireNoSwap(true)
-	if err != nil {
-		t.Fatalf("swap-off host with the override set must pass, got %v", err)
-	}
-
-	if state != safeexec.SwapAbsent {
-		t.Errorf("override on a swap-free host reported %s, want absent (nothing was waived)", state)
 	}
 }
 
@@ -207,7 +171,7 @@ func TestRequireNoSwap_OverrideIsReportedNotTakenAsKernelState(t *testing.T) {
 			safeexec.UseProcSwapsFixture(t, kernelOn)
 			t.Setenv("FORGE_CI_PROC_SWAPS", tc.override)
 
-			state, _, err := safeexec.RequireNoSwap(false)
+			state, _, err := safeexec.RequireNoSwap()
 			if state != tc.wantState || !errors.Is(err, tc.wantErr) || (tc.wantErr == nil && err != nil) {
 				t.Fatalf("state = %s, err = %v; want %s, %v", state, err, tc.wantState, tc.wantErr)
 			}
@@ -275,7 +239,7 @@ func TestRequireNoSwap_CgroupSwapLimit(t *testing.T) {
 				wantCgroup = filepath.Join(root, tc.wantCgroup)
 			}
 
-			state, cgroup, err := safeexec.RequireNoSwap(false)
+			state, cgroup, err := safeexec.RequireNoSwap()
 			if state != tc.wantState || cgroup != wantCgroup || !errors.Is(err, tc.wantErr) || (tc.wantErr == nil && err != nil) {
 				t.Fatalf("state = %s, cgroup = %q, err = %v; want %s, %q, %v", state, cgroup, err, tc.wantState, wantCgroup, tc.wantErr)
 			}
@@ -295,7 +259,7 @@ func TestRequireNoSwap_OverrideIgnoresCgroup(t *testing.T) {
 	safeexec.UseCgroupFixture(t, selfCgroup, root)
 	t.Setenv("FORGE_CI_PROC_SWAPS", writeSwapsFile(t, "Filename\tType\tSize\tUsed\tPriority\n/dev/sda2\tpartition\t1\t0\t-2\n"))
 
-	if state, _, err := safeexec.RequireNoSwap(false); !errors.Is(err, errs.ErrInvalidConfig) {
+	if state, _, err := safeexec.RequireNoSwap(); !errors.Is(err, errs.ErrInvalidConfig) {
 		t.Fatalf("override reporting swap passed as %s, %v; want the refusal", state, err)
 	}
 }
