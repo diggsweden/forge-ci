@@ -167,7 +167,7 @@ func TestVerifyExistingBaseImages_EvidenceHandoff(t *testing.T) {
 				}
 
 				wantResult = BaseImageVerifyExistingResult{
-					AllFound: true, Found: BaseStageFoundAll, MissingFlavorsJSON: `[]`, ParentBasesJSON: `{}`,
+					Found: BaseStageFoundAll, MissingFlavorsJSON: `[]`, ParentBasesJSON: `{}`,
 					AllImagesJSON: `[{"flavor":"go","tag":"` + lastTag + `","ref":"` + lastRef + `","candidate_tag":"","candidate_ref":"","base_input_id":"` + lastID + `"},` +
 						`{"flavor":"rust","tag":"` + rustTag + `","ref":"` + rustRef + `","candidate_tag":"","candidate_ref":"","base_input_id":"` + rustID + `"},` +
 						`{"flavor":"zig","tag":"` + firstTag + `","ref":"` + firstRef + `","candidate_tag":"","candidate_ref":"","base_input_id":"` + firstID + `"}]`,

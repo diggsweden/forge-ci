@@ -108,7 +108,6 @@ func baseStageFound(found, missing int) BaseStageFound {
 
 // BaseImageVerifyExistingResult reports which final base tags exist and verify.
 type BaseImageVerifyExistingResult struct {
-	AllFound bool
 	// Found is how many of the flavors were found: all, none or some.
 	Found              BaseStageFound
 	AllImagesJSON      string

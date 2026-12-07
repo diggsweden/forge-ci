@@ -24,8 +24,8 @@ func baseImagesVerifyCmd() *cli.Command {
 	return &cli.Command{
 		Name:  subCmdValidate,
 		Usage: "validate existing immutable final base-image tags and report missing flavors",
-		Description: `Outputs all_found, found (all, none or some of the flavors),
-all_images_json and missing_flavors_json. With
+		Description: `Outputs found (all, none or some of the flavors), all_images_json and
+missing_flavors_json. With
 --auth-file it also outputs parent_bases_json, an object that maps each found
 flavor to the {ref,input_id} parent projection of the digest its signature,
 SBOM and lineage verified on: the same projection authenticate-promoted prints
@@ -130,10 +130,6 @@ func readBaseImagesFlavors(path string) ([]string, error) {
 }
 
 func writeBaseImagesVerifyOutputs(ctx context.Context, dep *deps.Deps, result appbaseimages.BaseImageVerifyExistingResult) error {
-	if err := dep.OutputSink.SetBool(ctx, "all_found", result.AllFound); err != nil {
-		return err
-	}
-
 	if err := dep.OutputSink.Set(ctx, "found", string(result.Found)); err != nil {
 		return err
 	}

@@ -183,11 +183,11 @@ func TestBaseImages_VerifyExistingParentBinding(t *testing.T) {
 				t.Fatal("verification mutated registry")
 			}
 
-			if mode == "warm valid" && (!result.AllFound || strings.Contains(result.AllImagesJSON, "parent_base")) {
+			if mode == "warm valid" && (result.Found != BaseStageFoundAll || strings.Contains(result.AllImagesJSON, "parent_base")) {
 				t.Fatalf("unexpected output: %+v", result)
 			}
 
-			if mode == "missing tag" && (result.AllFound || result.MissingFlavorsJSON != `["child"]`) {
+			if mode == "missing tag" && (result.Found == BaseStageFoundAll || result.MissingFlavorsJSON != `["child"]`) {
 				t.Fatalf("missing behavior changed: %+v", result)
 			}
 		})

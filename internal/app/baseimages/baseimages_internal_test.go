@@ -47,8 +47,8 @@ func TestVerifyExistingBaseImages_ReportsVerifiedAndMissing(t *testing.T) {
 		t.Fatalf("VerifyExistingBaseImages() error = %v", err)
 	}
 
-	if result.AllFound {
-		t.Fatal("AllFound = true, want false")
+	if result.Found == BaseStageFoundAll {
+		t.Fatal("Found = all, want some or none")
 	}
 
 	wantImages := `[{"flavor":"rust","tag":"forge.example/examplescope/myapp-base:` + baseID + `-rust","ref":"forge.example/examplescope/myapp-base@` + digest + `","candidate_tag":"","candidate_ref":"","base_input_id":"` + baseID + `"}]`
@@ -121,7 +121,7 @@ func TestVerifyExistingBaseImages_AnAnonymousRefusalIsAMiss(t *testing.T) {
 	denied := &fakeBaseImageRegistry{resolveErr: map[string]error{tag: fmt.Errorf("token DENIED: %w", errs.ErrPermissionDenied)}}
 
 	result, err := VerifyExistingBaseImages(t.Context(), denied, &fakeBaseImageVerifier{}, &out, input)
-	if err != nil || result.AllFound || result.MissingFlavorsJSON != `["go"]` {
+	if err != nil || result.Found == BaseStageFoundAll || result.MissingFlavorsJSON != `["go"]` {
 		t.Fatalf("result = %+v, err = %v; want go reported missing", result, err)
 	}
 

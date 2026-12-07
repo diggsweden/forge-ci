@@ -1828,8 +1828,8 @@
     "secrets": [],
     "required_secrets": [],
     "outputs": {
-      "all-found": "${{ jobs.verify-base-container-images.outputs.all_found }}",
       "all-images-json": "${{ jobs.verify-base-container-images.outputs.all_images_json }}",
+      "found": "${{ jobs.verify-base-container-images.outputs.found }}",
       "missing-flavors-json": "${{ jobs.verify-base-container-images.outputs.missing_flavors_json }}",
       "parent-base-json": "${{ jobs.verify-base-container-images.outputs.parent_base_json }}",
       "parent-bases-json": "${{ jobs.verify-base-container-images.outputs.parent_bases_json }}"

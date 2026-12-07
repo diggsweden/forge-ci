@@ -90,9 +90,9 @@ on:
         type: string
         required: true
     outputs:
-      all-found:
-        description: "true when every expected final base tag exists and verifies."
-        value: ${{ jobs.verify-base-container-images.outputs.all_found }}
+      found:
+        description: "all, none or some: how many expected final base tags exist and verify."
+        value: ${{ jobs.verify-base-container-images.outputs.found }}
       all-images-json:
         description: JSON array of verified final base image refs by flavor.
         value: ${{ jobs.verify-base-container-images.outputs.all_images_json }}
@@ -199,7 +199,7 @@ jobs:
       FORGE_CI_COSIGN_TRANSPARENCY: ${{ needs.coordinates.outputs.transparency_log }}
     timeout-minutes: 15
     outputs:
-      all_found: ${{ steps.verify.outputs.all_found }}
+      found: ${{ steps.verify.outputs.found }}
       all_images_json: ${{ steps.verify.outputs.all_images_json }}
       missing_flavors_json: ${{ steps.verify.outputs.missing_flavors_json }}
       parent_base_json: ${{ steps.verify.outputs.parent_base_json }}

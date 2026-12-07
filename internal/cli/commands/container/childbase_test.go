@@ -55,7 +55,7 @@ func verifyChildCLI(t *testing.T, run func(...string) string, bins *mockbinary.M
 		call := append(append([]string{}, args...), "--base-inputs-json", string(inputs))
 		if scenario == "valid" {
 			output := run(call...)
-			require.Contains(t, output, `"all_found": true`)
+			require.Contains(t, output, `"found": "all"`)
 			require.Contains(t, output, entries[0].Ref)
 		} else {
 			command := rootcli.New(rootcli.BuildInfo{Version: "dev"})

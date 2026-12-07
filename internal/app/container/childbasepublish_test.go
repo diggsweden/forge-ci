@@ -120,11 +120,11 @@ func TestChildBasePublication_BindsCanonicalSignedLineage(t *testing.T) {
 			})
 			if scenario == "valid" {
 				require.NoError(t, err)
-				require.True(t, result.AllFound)
+				require.Equal(t, appbaseimages.BaseStageFoundAll, result.Found)
 				require.Contains(t, result.AllImagesJSON, admitted[0].Ref)
 			} else {
 				require.ErrorIs(t, err, errs.ErrValidation)
-				require.False(t, result.AllFound)
+				require.NotEqual(t, appbaseimages.BaseStageFoundAll, result.Found)
 			}
 
 			require.Len(t, fixture.registry.writes, before, "verification never publishes")

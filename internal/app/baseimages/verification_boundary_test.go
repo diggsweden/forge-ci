@@ -33,11 +33,11 @@ func TestBaseVerificationBoundary_OnlyAbsenceOrAnAnonymousRefusalIsMissing(t *te
 
 		switch {
 		case cause == nil:
-			if err != nil || !result.AllFound || len(verifier.refs) != 2 || !strings.Contains(out.String(), "already exists and verifies") {
+			if err != nil || result.Found != BaseStageFoundAll || len(verifier.refs) != 2 || !strings.Contains(out.String(), "already exists and verifies") {
 				t.Fatalf("err=%v result=%+v verify=%v out=%s", err, result, verifier.refs, &out)
 			}
 		case errors.Is(cause, errs.ErrMissingInput), errors.Is(cause, errs.ErrPermissionDenied):
-			if err != nil || result.AllFound || result.MissingFlavorsJSON != `["go"]` || len(verifier.refs) != 1 {
+			if err != nil || result.Found == BaseStageFoundAll || result.MissingFlavorsJSON != `["go"]` || len(verifier.refs) != 1 {
 				t.Fatalf("missing result=%+v err=%v", result, err)
 			}
 		default:
@@ -118,7 +118,7 @@ func TestAuthenticatedBaseVerification_ReusesOnlyVerifiedEvidence(t *testing.T) 
 	verifier := &boundaryVerifier{fakeBaseImageVerifier: &fakeBaseImageVerifier{payload: baseLineagePayload(t, lineageFields{source: in.ExpectedSource, workflow: in.ExpectedWorkflow, flavor: "rust", baseInputID: promoteInput})}}
 
 	result, err := VerifyExistingBaseImages(t.Context(), registry, verifier, &bytes.Buffer{}, in)
-	if err != nil || !result.AllFound || result.MissingFlavorsJSON != `[]` || len(verifier.refs) != 1 || !strings.Contains(result.AllImagesJSON, promoteDigest) {
+	if err != nil || result.Found != BaseStageFoundAll || result.MissingFlavorsJSON != `[]` || len(verifier.refs) != 1 || !strings.Contains(result.AllImagesJSON, promoteDigest) {
 		t.Fatalf("verified reuse: result=%+v err=%v refs=%v", result, err, verifier.refs)
 	}
 }

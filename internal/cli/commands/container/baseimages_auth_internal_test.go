@@ -152,13 +152,13 @@ cat %q
 			require.NoError(t, err)
 
 			var outputs struct {
-				AllFound bool   `json:"all_found"`
-				Missing  string `json:"missing_flavors_json"`
-				Images   string `json:"all_images_json"`
-				Parents  string `json:"parent_bases_json"`
+				Found   string `json:"found"`
+				Missing string `json:"missing_flavors_json"`
+				Images  string `json:"all_images_json"`
+				Parents string `json:"parent_bases_json"`
 			}
 			require.NoError(t, json.Unmarshal(out.Bytes(), &outputs))
-			require.True(t, outputs.AllFound)
+			require.Equal(t, "all", outputs.Found)
 			require.Equal(t, "[]", outputs.Missing)
 			require.JSONEq(t, fmt.Sprintf(`[{"flavor":"rust","tag":%q,"ref":%q,"candidate_tag":"","candidate_ref":"","base_input_id":%q}]`, repo+":"+input+"-rust", repo+"@"+digest, input), outputs.Images)
 			require.JSONEq(t, fmt.Sprintf(`{"rust":{"ref":%q,"input_id":%q}}`, repo+"@"+digest, input), outputs.Parents)
@@ -177,7 +177,7 @@ cat %q
 			}
 			// Refusal must not emit a missing-flavor decision inviting a rebuild.
 			require.NotContains(t, out.String(), "missing_flavors_json")
-			require.NotContains(t, out.String(), "all_found")
+			require.NotContains(t, out.String(), `"found"`)
 		}
 	}
 
