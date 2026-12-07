@@ -112,7 +112,7 @@ channel="1.90.0\u0085"
 						return toolchain.ValidateMiseInstall(toolchain.ValidateMiseInstallInput{Root: root, Locked: locked, GithubTokenPresent: true})
 					}},
 					{"install", func() error {
-						return toolchain.InstallMiseTools(t.Context(), runner, &out, toolchain.InstallMiseToolsInput{Root: root, Locked: locked, Tools: "cargo:checker", RetryAttempts: 1, RetryDelay: -1})
+						return toolchain.InstallMiseTools(t.Context(), runner, &out, toolchain.InstallMiseToolsInput{Home: home, Root: root, Locked: locked, Tools: "cargo:checker", RetryAttempts: 1, RetryDelay: -1})
 					}},
 					{"expose", func() error {
 						return toolchain.ExposeMiseTools(t.Context(), runner, &out, toolchain.ExposeMiseToolsInput{Root: root, Locked: locked, BinHome: binHome, PathFile: filepath.Join(root, "PATH")})
@@ -213,7 +213,7 @@ func TestRustPin_ImmutableAndOptionalControls(t *testing.T) {
 				runner := &recordingMiseRunner{responses: map[string]string{strings.Join(which, "\x00"): filepath.Join(cargoBin, "cargo")}}
 
 				var out bytes.Buffer
-				if installErr := toolchain.InstallMiseTools(t.Context(), runner, &out, toolchain.InstallMiseToolsInput{Root: root, Locked: locked, RetryAttempts: 1, RetryDelay: -1}); installErr != nil {
+				if installErr := toolchain.InstallMiseTools(t.Context(), runner, &out, toolchain.InstallMiseToolsInput{Home: home, Root: root, Locked: locked, RetryAttempts: 1, RetryDelay: -1}); installErr != nil {
 					t.Fatalf("immutable/optional install: %v", installErr)
 				}
 

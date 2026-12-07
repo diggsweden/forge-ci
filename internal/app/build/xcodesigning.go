@@ -39,7 +39,8 @@ type XcodeSetupCodeSigningInput struct {
 	// then $RUNNER_TEMP then os.TempDir().
 	TempDir string
 	// ProvisioningProfilesDir is where the provisioning profile gets
-	// installed. Empty → ~/Library/MobileDevice/Provisioning Profiles.
+	// installed: the job user's ~/Library/MobileDevice/Provisioning Profiles,
+	// which the command resolves.
 	ProvisioningProfilesDir string
 }
 
@@ -150,12 +151,7 @@ func preflightXcodeSigningPaths(in XcodeSetupCodeSigningInput) (xcodeSigningPath
 	}
 
 	if paths.profilesDir == "" {
-		home, homeErr := os.UserHomeDir()
-		if homeErr != nil {
-			return xcodeSigningPaths{}, fmt.Errorf("user home dir: %w", homeErr)
-		}
-
-		paths.profilesDir = filepath.Join(home, "Library", "MobileDevice", "Provisioning Profiles")
+		return xcodeSigningPaths{}, fmt.Errorf("the provisioning profiles directory is required: %w", errs.ErrUsage)
 	}
 
 	leaf := filepath.Base(paths.profile)

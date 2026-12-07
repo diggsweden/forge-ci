@@ -60,6 +60,9 @@ const (
 
 // SetupGoEnvInput drives `toolchain setup-go-env`.
 type SetupGoEnvInput struct {
+	// GoBin is where `go install` writes: the bin directory of the first
+	// GOPATH entry, and of ~/go without one.
+	GoBin    string
 	Root     string
 	PathFile string
 	EnvFile  string
@@ -116,7 +119,11 @@ func SetupGoEnv(ctx context.Context, in SetupGoEnvInput) (string, string, error)
 
 // writeGoEnv writes GOTOOLCHAIN=local and GOPATH/bin on PATH.
 func writeGoEnv(in SetupGoEnvInput) error {
-	goBin, err := goPathBin()
+	if in.GoBin == "" {
+		return fmt.Errorf("setup-go-env: the go install directory is required: %w", errs.ErrUsage)
+	}
+
+	goBin, err := resolveMiseLocalPath(in.GoBin, true)
 	if err != nil {
 		return err
 	}
@@ -187,24 +194,12 @@ func imageGoMatches(ctx context.Context, root string) (bool, string, error) {
 		version.Lang(have) == version.Lang(want) && version.Compare(have, want) >= 0, "", nil
 }
 
-// goPathBin is where `go install` writes: the bin directory of the first
-// GOPATH entry, and of $HOME/go without one.
-func goPathBin() (string, error) {
-	if entries := filepath.SplitList(os.Getenv("GOPATH")); len(entries) > 0 && entries[0] != "" {
-		return resolveMiseLocalPath(filepath.Join(entries[0], "bin"), true)
-	}
-
-	home, err := jobuser.Home()
-	if err != nil {
-		return "", err
-	}
-
-	return resolveMiseLocalPath(filepath.Join(home, "go", "bin"), true)
-}
-
 // SetupMiseEnvInput drives `toolchain setup-mise-env`.
 type SetupMiseEnvInput struct {
-	Cache      bool
+	Cache bool
+	// Home is the job user's home, checked by the command and not created:
+	// mise's data and ~/.cargo/bin live under it.
+	Home       string
 	BinHome    string
 	PathFile   string
 	EnvFile    string
@@ -239,13 +234,11 @@ func SetupMiseEnv(in SetupMiseEnvInput) error { //nolint:cyclop // plan both run
 		return err
 	}
 
-	// Checked, not created: nothing changes before every path is planned.
-	home, err := jobuser.CheckHome()
-	if err != nil {
-		return err
+	if in.Home == "" {
+		return fmt.Errorf("setup-mise-env: the job home is required: %w", errs.ErrUsage)
 	}
 
-	home, err = resolveMiseLocalPath(home, true)
+	home, err := resolveMiseLocalPath(in.Home, true)
 	if err != nil {
 		return err
 	}

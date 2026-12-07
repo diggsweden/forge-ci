@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -38,6 +39,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
+	"github.com/diggsweden/forge-ci/internal/jobuser"
 	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
@@ -97,36 +99,26 @@ EXAMPLES:
 					return err
 				}
 
-				username := strings.TrimSpace(cmd.String(regflags.FlagUsername))
-
 				authFile, err := authFileForLogin(cmd.String(flagAuthFile), cmd.Bool("create-auth-file"))
 				if err != nil {
 					return err
 				}
 
-				password, err := regflags.FileOrEnv(cmd.String(regflags.FlagPasswordFile), releaseImagesDefaultEnvVar, "REGISTRY_PASSWORD")
+				username, password, err := loginCredentials(cmd, registry)
 				if err != nil {
 					return err
 				}
 
-				username, password, err = registryLoginCredentials(cmd, registry, username, password)
+				loginPath, err := loginAuthPath(authFile)
 				if err != nil {
 					return err
-				}
-
-				if username, err = loginUser(username, cienv.RepositoryOf(cmd), registry, cienv.ServerURLOf(cmd)); err != nil {
-					return err
-				}
-
-				if password == "" {
-					return errs.CredentialRequired(errs.Credential{What: regflags.CredPassword, Flag: regflags.FlagPasswordFile, Env: releaseImagesDefaultEnvVar})
 				}
 
 				if err := appcontainer.RegistryLogin(os.Stderr, appcontainer.RegistryLoginInput{
 					Registry: registry,
 					Username: username,
 					Password: password,
-					AuthFile: authFile,
+					AuthFile: loginPath,
 				}); err != nil {
 					return err
 				}
@@ -139,6 +131,43 @@ EXAMPLES:
 			})
 		},
 	}
+}
+
+// loginCredentials reads the username and password login writes: the
+// password from its file or environment, the username defaulted for the
+// forge's own registry.
+func loginCredentials(cmd *cli.Command, registry string) (string, string, error) {
+	username := strings.TrimSpace(cmd.String(regflags.FlagUsername))
+
+	password, err := regflags.FileOrEnv(cmd.String(regflags.FlagPasswordFile), releaseImagesDefaultEnvVar, "REGISTRY_PASSWORD")
+	if err != nil {
+		return "", "", err
+	}
+
+	username, password, err = registryLoginCredentials(cmd, registry, username, password)
+	if err != nil {
+		return "", "", err
+	}
+
+	if username, err = loginUser(username, cienv.RepositoryOf(cmd), registry, cienv.ServerURLOf(cmd)); err != nil {
+		return "", "", err
+	}
+
+	if password == "" {
+		return "", "", errs.CredentialRequired(errs.Credential{What: regflags.CredPassword, Flag: regflags.FlagPasswordFile, Env: releaseImagesDefaultEnvVar})
+	}
+
+	return username, password, nil
+}
+
+// loginAuthPath is the auth file login writes: the one given or created,
+// else the default the runner's environment names.
+func loginAuthPath(authFile string) (string, error) {
+	if authFile != "" {
+		return authFile, nil
+	}
+
+	return defaultRegistryAuthFile()
 }
 
 // publishAuthFilePath reports where the auth file landed, as a step output for
@@ -229,6 +258,28 @@ func authFileForLogin(authFile string, create bool) (string, error) {
 	}
 
 	return path, nil
+}
+
+// defaultRegistryAuthFile resolves where credentials are written so BOTH
+// docker and podman pick them up. Precedence mirrors the containers-auth /
+// docker-config search order: $REGISTRY_AUTH_FILE (podman/buildah), then
+// $DOCKER_CONFIG/config.json (docker), then ~/.docker/config.json, which
+// podman also reads as a fallback.
+func defaultRegistryAuthFile() (string, error) {
+	if f := os.Getenv("REGISTRY_AUTH_FILE"); f != "" {
+		return f, nil
+	}
+
+	if d := os.Getenv("DOCKER_CONFIG"); d != "" {
+		return filepath.Join(d, "config.json"), nil
+	}
+
+	home, err := jobuser.Home()
+	if err != nil {
+		return "", fmt.Errorf("registry credentials go to REGISTRY_AUTH_FILE or DOCKER_CONFIG, both unset, or else to $HOME/.docker/config.json: %w", err)
+	}
+
+	return filepath.Join(home, ".docker", "config.json"), nil
 }
 
 func runnerTempDir() string {

@@ -93,6 +93,8 @@ type XcodeReleaseBuildInput struct {
 	CertBase64        string
 	CertPassphrase    string
 	PPBase64          string
+	// ProvisioningProfilesDir is where a signed build installs its profile.
+	ProvisioningProfilesDir string
 
 	// xcconfig secret + IPA export options.
 	XCConfigBase64      string
@@ -151,6 +153,7 @@ func XcodeReleaseBuild(ctx context.Context, sink ci.OutputSink, sec XcodeSecurit
 
 	signing := XcodeSetupCodeSigningInput{
 		CertBase64: in.CertBase64, CertPassphrase: in.CertPassphrase, PPBase64: in.PPBase64,
+		ProvisioningProfilesDir: in.ProvisioningProfilesDir,
 	}
 
 	var cert, profile, exportOptions []byte

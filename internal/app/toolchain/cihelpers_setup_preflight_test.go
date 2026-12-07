@@ -23,7 +23,7 @@ const (
 )
 
 func TestSetupMiseEnv_LocalRefusalHasNoEffects(t *testing.T) {
-	// Sequential: HOME and cwd are process-wide.
+	// Sequential: cwd is process-wide.
 	for _, scenario := range []string{
 		"ENV directory", "ENV missing parent", "ENV symlink", "PATH symlink", "linked parent",
 		"same path", "normalized alias", "hardlink alias", "same planned file", "PATH ancestor", "ENV planned directory",
@@ -34,9 +34,8 @@ func TestSetupMiseEnv_LocalRefusalHasNoEffects(t *testing.T) {
 			root := changelogFixtureRoot(t)
 			t.Chdir(root)
 			home := filepath.Join(root, "home")
-			t.Setenv("HOME", home)
 
-			in := SetupMiseEnvInput{Cache: false, BinHome: filepath.Join(root, "new", "bin"),
+			in := SetupMiseEnvInput{Cache: false, Home: home, BinHome: filepath.Join(root, "new", "bin"),
 				PathFile: filepath.Join(root, runnerPathName), EnvFile: filepath.Join(root, "ENV"), RunnerTemp: filepath.Join(root, "temp")}
 			writeChangelogCanary(t, in.PathFile, "prior PATH\n", 0o640)
 			writeChangelogCanary(t, in.EnvFile, "PRIOR=raw:value\n", 0o600)
@@ -98,7 +97,7 @@ func TestSetupMiseEnv_LocalRefusalHasNoEffects(t *testing.T) {
 			case "raw bin separator":
 				in.BinHome = root + "/bad:part/../bin"
 			case "home separator":
-				t.Setenv("HOME", home+":other")
+				in.Home = home + ":other"
 			case "temp newline":
 				in.RunnerTemp += "\nINJECTED=value"
 			case "temp NUL":
@@ -141,9 +140,8 @@ func TestSetupMiseEnv_ExactExportsAndAppendOnlyReruns(t *testing.T) {
 			t.Run(fmt.Sprintf("cache=%t/planned=%t", cache, planned), func(t *testing.T) {
 				root := changelogFixtureRoot(t)
 				home := filepath.Join(root, "home space \u00e5")
-				t.Setenv("HOME", home)
 
-				in := SetupMiseEnvInput{Cache: cache, BinHome: filepath.Join(root, "bin space \u00e5"),
+				in := SetupMiseEnvInput{Cache: cache, Home: home, BinHome: filepath.Join(root, "bin space \u00e5"),
 					PathFile: filepath.Join(root, runnerPathName), EnvFile: filepath.Join(root, "ENV"), RunnerTemp: filepath.Join(root, "temp:raw=value \u00e5")}
 				config := filepath.Join(in.RunnerTemp, "setup-toolchain-mise-config")
 				prefixPath, prefixEnv := "prior PATH\n", "PRIOR=raw:value\n"
@@ -233,7 +231,7 @@ func TestSetupMiseEnv_UsesCanonicalOSTempFallback(t *testing.T) {
 				}
 			}
 
-			in := SetupMiseEnvInput{Cache: false, BinHome: filepath.Join(root, "bin"), PathFile: filepath.Join(root, runnerPathName), EnvFile: filepath.Join(root, "ENV")}
+			in := SetupMiseEnvInput{Cache: false, Home: filepath.Join(root, "home"), BinHome: filepath.Join(root, "bin"), PathFile: filepath.Join(root, runnerPathName), EnvFile: filepath.Join(root, "ENV")}
 			if err := SetupMiseEnv(in); err != nil {
 				t.Fatalf("OS temp fallback setup failed: %v", err)
 			}

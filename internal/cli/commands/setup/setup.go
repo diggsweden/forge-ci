@@ -167,8 +167,13 @@ It exits 1 while a check fails.`,
 
 			root := cmd.String("root")
 
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return err
+			}
+
 			plan, err := releasesetup.PlanRequest(ctx, releasesetup.RequestInput{
-				Root: root, Version: cmd.Args().First(), Remote: cmd.String("remote"), Git: &git.Repo{Dir: root},
+				Home: home, Root: root, Version: cmd.Args().First(), Remote: cmd.String("remote"), Git: &git.Repo{Dir: root},
 			})
 			if err != nil {
 				return err

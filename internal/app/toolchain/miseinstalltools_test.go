@@ -71,7 +71,7 @@ func (r *recordingMiseRunner) Run(ctx context.Context, env []string, args ...str
 }
 
 func TestInstallMiseTools_BootstrapsRuntimesRustupAndSubset(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
 	t.Setenv("PATH", "/usr/bin")
 	t.Setenv("MISE_GITHUB_TOKEN", "token")
 	t.Setenv("MISE_FORGEJO_TOKEN", "")
@@ -98,6 +98,7 @@ rust = "1.90.0"
 	}}
 
 	err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{
+		Home:          home,
 		Root:          root,
 		Locked:        "true",
 		Tools:         "cargo:cargo-audit aqua:foo/bar",
@@ -146,7 +147,7 @@ rust = "1.90.0"
 }
 
 func TestInstallMiseTools_LockedWithoutGitHubTokenForcesParanoid(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
 	t.Setenv("PATH", "/usr/bin")
 	t.Setenv("MISE_GITHUB_TOKEN", "")
 
@@ -154,7 +155,7 @@ func TestInstallMiseTools_LockedWithoutGitHubTokenForcesParanoid(t *testing.T) {
 	writeToolchainFile(t, root, "mise.lock", "# owned lock fixture\n")
 
 	runner := &recordingMiseRunner{}
-	if err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{Root: root, Locked: "true", RetryAttempts: 1, RetryDelay: -1}); err != nil {
+	if err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{Home: home, Root: root, Locked: "true", RetryAttempts: 1, RetryDelay: -1}); err != nil {
 		t.Fatalf("InstallMiseTools: %v", err)
 	}
 
@@ -167,7 +168,7 @@ func TestInstallMiseTools_LockedWithoutGitHubTokenForcesParanoid(t *testing.T) {
 // Every mise install downloads: the Go runtime (the download that failed a
 // release while it ran outside the retry), rustup and the tools.
 func TestInstallMiseTools_RetriesEveryInstall(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
 	t.Setenv("PATH", "/usr/bin")
 
 	root := t.TempDir()
@@ -176,7 +177,7 @@ func TestInstallMiseTools_RetriesEveryInstall(t *testing.T) {
 	runner := &recordingMiseRunner{fails: map[string]int{"install\x00go": 1, "install\x00aqua:rust-lang/rustup": 1, "install": 1}}
 
 	var out strings.Builder
-	if err := toolchain.InstallMiseTools(context.Background(), runner, &out, toolchain.InstallMiseToolsInput{Root: root, Locked: "false", RetryAttempts: 2, RetryDelay: -1}); err != nil {
+	if err := toolchain.InstallMiseTools(context.Background(), runner, &out, toolchain.InstallMiseToolsInput{Home: home, Root: root, Locked: "false", RetryAttempts: 2, RetryDelay: -1}); err != nil {
 		t.Fatalf("InstallMiseTools: %v", err)
 	}
 
@@ -203,7 +204,7 @@ func TestInstallMiseTools_RetriesEveryInstall(t *testing.T) {
 // where that only reports, in `rustup which cargo`. Both ran once, outside the
 // retry of the installs around them.
 func TestInstallMiseTools_RetriesTheRustupToolchainDownload(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
 	t.Setenv("PATH", "/usr/bin")
 
 	const (
@@ -222,7 +223,7 @@ func TestInstallMiseTools_RetriesTheRustupToolchainDownload(t *testing.T) {
 	}
 
 	var out strings.Builder
-	if err := toolchain.InstallMiseTools(context.Background(), runner, &out, toolchain.InstallMiseToolsInput{Root: root, Locked: "false", RetryAttempts: 2, RetryDelay: -1}); err != nil {
+	if err := toolchain.InstallMiseTools(context.Background(), runner, &out, toolchain.InstallMiseToolsInput{Home: home, Root: root, Locked: "false", RetryAttempts: 2, RetryDelay: -1}); err != nil {
 		t.Fatalf("InstallMiseTools: %v", err)
 	}
 
@@ -259,7 +260,7 @@ func TestInstallMiseTools_RetriesTheRustupToolchainDownload(t *testing.T) {
 // install after the attempts asked for, with rustup's own error, and the tool
 // install does not run on a toolchain that is not there.
 func TestInstallMiseTools_AFailingRustupToolchainDownloadStopsTheInstall(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
 	t.Setenv("PATH", "/usr/bin")
 
 	root := t.TempDir()
@@ -268,7 +269,7 @@ func TestInstallMiseTools_AFailingRustupToolchainDownloadStopsTheInstall(t *test
 
 	runner := &recordingMiseRunner{fails: map[string]int{"exec\x00--no-deps\x00aqua:rust-lang/rustup\x00--\x00rustup\x00show": 99}}
 
-	err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{Root: root, Locked: "false", RetryAttempts: 3, RetryDelay: -1})
+	err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{Home: home, Root: root, Locked: "false", RetryAttempts: 3, RetryDelay: -1})
 	if !errors.Is(err, errs.ErrDependencyUnavailable) || !strings.Contains(err.Error(), errMiseOffline.Error()) {
 		t.Fatalf("err = %v, want the runner's own cause after the last attempt, as an unavailable dependency", err)
 	}
@@ -278,12 +279,26 @@ func TestInstallMiseTools_AFailingRustupToolchainDownloadStopsTheInstall(t *test
 	}
 }
 
-func TestInstallMiseTools_RejectsBadLockedMode(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+// The command names the job's home; without one nothing runs.
+func TestInstallMiseTools_RefusesAMissingHome(t *testing.T) {
+	t.Parallel()
 
 	runner := &recordingMiseRunner{}
 
-	err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{Root: t.TempDir(), Locked: "yes"})
+	err := toolchain.InstallMiseTools(t.Context(), runner, nil, toolchain.InstallMiseToolsInput{Root: t.TempDir(), Locked: "false"})
+	if !errors.Is(err, errs.ErrUsage) || len(runner.calls) != 0 {
+		t.Fatalf("err = %v, calls = %v; want ErrUsage before mise", err, runner.calls)
+	}
+}
+
+func TestInstallMiseTools_RejectsBadLockedMode(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+
+	runner := &recordingMiseRunner{}
+
+	err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{Home: home, Root: t.TempDir(), Locked: "yes"})
 	// A flag that is neither "true" nor "false" is a broken invocation, not a
 	// toolchain problem: ErrUsage, exit 2.
 	if !errors.Is(err, errs.ErrUsage) {
@@ -331,7 +346,7 @@ func envValue(env []string, name string) string {
 // installed nothing leaves every later step running against whatever the
 // runner image happened to ship.
 func TestInstallMiseTools_ExhaustedRetriesFail(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
 	t.Setenv("PATH", "/usr/bin")
 
 	runner := &recordingMiseRunner{fails: map[string]int{"install": 99}}
@@ -339,6 +354,7 @@ func TestInstallMiseTools_ExhaustedRetriesFail(t *testing.T) {
 	var out strings.Builder
 
 	err := toolchain.InstallMiseTools(context.Background(), runner, &out, toolchain.InstallMiseToolsInput{
+		Home: home,
 		Root: t.TempDir(), Locked: "false", RetryAttempts: 3, RetryDelay: -1,
 	})
 	if !errors.Is(err, errs.ErrDependencyUnavailable) || !strings.Contains(err.Error(), errMiseOffline.Error()) {
@@ -357,7 +373,7 @@ func TestInstallMiseTools_ExhaustedRetriesFail(t *testing.T) {
 // attempt with its own class: asking again cannot pass it, and a job that
 // exits "unavailable" for it is run again for nothing.
 func TestInstallMiseTools_AFailureThatIsNotTheNetworkIsNotRetried(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
 	t.Setenv("PATH", "/usr/bin")
 
 	for _, cause := range []error{errMiseRefusal, errTransientMise} {
@@ -366,6 +382,7 @@ func TestInstallMiseTools_AFailureThatIsNotTheNetworkIsNotRetried(t *testing.T) 
 		var out strings.Builder
 
 		err := toolchain.InstallMiseTools(context.Background(), runner, &out, toolchain.InstallMiseToolsInput{
+			Home: home,
 			Root: t.TempDir(), Locked: "false", RetryAttempts: 3, RetryDelay: -1,
 		})
 		if !errors.Is(err, cause) || errors.Is(err, errs.ErrDependencyUnavailable) {
@@ -385,7 +402,7 @@ func TestInstallMiseTools_AFailureThatIsNotTheNetworkIsNotRetried(t *testing.T) 
 // that ignores cancellation keeps a cancelled CI job running and holding a
 // runner for as long as its attempts last.
 func TestInstallMiseTools_CancellationStopsTheRetryLoop(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
 	t.Setenv("PATH", "/usr/bin")
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -394,6 +411,7 @@ func TestInstallMiseTools_CancellationStopsTheRetryLoop(t *testing.T) {
 	runner := &recordingMiseRunner{fails: map[string]int{"install": 99}}
 
 	err := toolchain.InstallMiseTools(ctx, runner, nil, toolchain.InstallMiseToolsInput{
+		Home: home,
 		Root: t.TempDir(), Locked: "false", RetryAttempts: 5, RetryDelay: -1,
 	})
 	if err == nil {
@@ -411,7 +429,7 @@ func TestInstallMiseTools_CancellationStopsTheRetryLoop(t *testing.T) {
 // toolchain that is not there, and the error that surfaces then names the tool
 // rather than the runtime that actually failed.
 func TestInstallMiseTools_ARuntimeFailureStopsBeforeTheToolInstall(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
 	t.Setenv("PATH", "/usr/bin")
 
 	root := t.TempDir()
@@ -424,6 +442,7 @@ func TestInstallMiseTools_ARuntimeFailureStopsBeforeTheToolInstall(t *testing.T)
 	runner := &recordingMiseRunner{fails: map[string]int{"install\x00go": 99}}
 
 	err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{
+		Home: home,
 		Root: root, Locked: "false", Tools: "go", RetryAttempts: 2, RetryDelay: -1,
 	})
 	if !errors.Is(err, errs.ErrDependencyUnavailable) || !strings.Contains(err.Error(), errMiseOffline.Error()) {
@@ -448,7 +467,7 @@ func TestInstallMiseTools_ARuntimeFailureStopsBeforeTheToolInstall(t *testing.T)
 // errors before mise is run at all, so nothing outside the reviewed
 // configuration is resolved.
 func TestInstallMiseTools_RefusesSelectorsOutsideTheDeclaredSet(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
 
 	root := t.TempDir()
 	writeToolchainFile(t, root, ".mise.toml", "[tools]\ngo = \"1.26.6\"\n\"aqua:foo/bar\" = \"1.2.3\"\n")
@@ -465,7 +484,7 @@ func TestInstallMiseTools_RefusesSelectorsOutsideTheDeclaredSet(t *testing.T) {
 	} {
 		runner := &recordingMiseRunner{}
 
-		err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{Root: root, Locked: "false", Tools: tools, RetryAttempts: 1, RetryDelay: -1})
+		err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{Home: home, Root: root, Locked: "false", Tools: tools, RetryAttempts: 1, RetryDelay: -1})
 		if !errors.Is(err, errs.ErrUsage) || err == nil || !strings.Contains(err.Error(), "unique subset of [tools]") {
 			t.Errorf("tools %q: err = %v, want the subset refusal", tools, err)
 		}
@@ -476,7 +495,7 @@ func TestInstallMiseTools_RefusesSelectorsOutsideTheDeclaredSet(t *testing.T) {
 	}
 
 	runner := &recordingMiseRunner{}
-	if err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{Root: root, Locked: "false", Tools: "aqua:foo/bar  go", RetryAttempts: 1, RetryDelay: -1}); err != nil {
+	if err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{Home: home, Root: root, Locked: "false", Tools: "aqua:foo/bar  go", RetryAttempts: 1, RetryDelay: -1}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -497,7 +516,7 @@ func TestMiseUseCases_NilRunnerIsAUsageError(t *testing.T) {
 	writeToolchainFile(t, root, ".mise.toml", "[tools]\ngo = \"1.26.6\"\n")
 	pathFile := filepath.Join(t.TempDir(), "path")
 
-	if err := toolchain.InstallMiseTools(context.Background(), nil, nil, toolchain.InstallMiseToolsInput{Root: root, Locked: "false"}); !errors.Is(err, errs.ErrUsage) {
+	if err := toolchain.InstallMiseTools(context.Background(), nil, nil, toolchain.InstallMiseToolsInput{Home: t.TempDir(), Root: root, Locked: "false"}); !errors.Is(err, errs.ErrUsage) {
 		t.Errorf("install: err = %v", err)
 	}
 
@@ -523,7 +542,7 @@ func TestInstallMiseTools_SetsTheMiseHTTPTimeoutOnEveryCall(t *testing.T) {
 		{name: "requested", timeout: 4 * time.Minute, want: "MISE_HTTP_TIMEOUT=240s"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("HOME", t.TempDir())
+			home := t.TempDir()
 			t.Setenv("PATH", "/usr/bin")
 			t.Setenv("MISE_HTTP_TIMEOUT", "30s")
 
@@ -531,7 +550,7 @@ func TestInstallMiseTools_SetsTheMiseHTTPTimeoutOnEveryCall(t *testing.T) {
 			writeToolchainFile(t, root, ".mise.toml", "[tools]\ngo = \"1.26.6\"\n")
 
 			runner := &recordingMiseRunner{}
-			if err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{Root: root, Locked: "false", RetryAttempts: 1, RetryDelay: -1, HTTPTimeout: tc.timeout}); err != nil {
+			if err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{Home: home, Root: root, Locked: "false", RetryAttempts: 1, RetryDelay: -1, HTTPTimeout: tc.timeout}); err != nil {
 				t.Fatalf("InstallMiseTools: %v", err)
 			}
 
@@ -549,12 +568,12 @@ func TestInstallMiseTools_SetsTheMiseHTTPTimeoutOnEveryCall(t *testing.T) {
 }
 
 func TestInstallMiseTools_RefusesAnUnusableHTTPTimeoutBeforeMise(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
 
 	for _, timeout := range []time.Duration{-time.Second, 500 * time.Millisecond, 90*time.Second + time.Millisecond} {
 		runner := &recordingMiseRunner{}
 
-		err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{Root: t.TempDir(), Locked: "false", HTTPTimeout: timeout})
+		err := toolchain.InstallMiseTools(context.Background(), runner, nil, toolchain.InstallMiseToolsInput{Home: home, Root: t.TempDir(), Locked: "false", HTTPTimeout: timeout})
 		if !errors.Is(err, errs.ErrUsage) || len(runner.calls) != 0 {
 			t.Errorf("timeout %s: err = %v with %d mise calls, want ErrUsage and none", timeout, err, len(runner.calls))
 		}

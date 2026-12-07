@@ -42,8 +42,9 @@ func xcodeReleaseFixture(t *testing.T) (*testfs.Real, appbuild.XcodeReleaseBuild
 		ArtifactName: "mobile", RepositoryName: "ignored", IncludeTag: true, RefName: "v2.0",
 		Workspace: "App.xcworkspace", Scheme: "Zebra", Configuration: "Release", Destination: "generic/platform=iOS", BuildNumber: "999",
 		EnableCodeSigning: true, CertBase64: "Y2VydA==", PPBase64: "cHJvZmlsZQ==",
-		CertPassphrase: "synthetic cert password",
-		XCConfigBase64: "U0VUVElORyA9IHZhbHVlCg==", ExportOptionsBase64: "PHBsaXN0Lz4=",
+		CertPassphrase:          "synthetic cert password",
+		ProvisioningProfilesDir: filepath.Join(fsys.Root, "HOME", "Library", "MobileDevice", "Provisioning Profiles"),
+		XCConfigBase64:          "U0VUVElORyA9IHZhbHVlCg==", ExportOptionsBase64: "PHBsaXN0Lz4=",
 	}
 }
 

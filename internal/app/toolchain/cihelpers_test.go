@@ -60,13 +60,10 @@ func TestCacheDiscriminator_IsStableAndVariesWithEveryInput(t *testing.T) {
 // the cache flag exists. With caching off, mise's data, cache and state
 // trees are redirected under the runner temp directory so a run does not
 // read or write the shared trees under $HOME.
-//
-// The test sets HOME itself, because the code under test creates
-// ~/.local/share/mise and would otherwise touch the developer's own.
 func TestSetupMiseEnv_IsolatesMutableTreesWhenCacheIsOff(t *testing.T) {
-	// No t.Parallel(): mutates HOME via t.Setenv.
+	t.Parallel()
+
 	home := canonicalSetupTempDir(t)
-	t.Setenv("HOME", home)
 
 	runnerTemp := canonicalSetupTempDir(t)
 	dir := canonicalSetupTempDir(t)
@@ -75,6 +72,7 @@ func TestSetupMiseEnv_IsolatesMutableTreesWhenCacheIsOff(t *testing.T) {
 
 	if err := toolchain.SetupMiseEnv(toolchain.SetupMiseEnvInput{
 		Cache:      false,
+		Home:       home,
 		BinHome:    filepath.Join(dir, "bin"),
 		PathFile:   pathFile,
 		EnvFile:    envFile,
@@ -113,14 +111,14 @@ func TestSetupMiseEnv_IsolatesMutableTreesWhenCacheIsOff(t *testing.T) {
 // with caching on, the mutable trees are deliberately NOT redirected, so
 // the runner's cache is what mise reads and writes.
 func TestSetupMiseEnv_CachedModeLeavesTheSharedTreesAlone(t *testing.T) {
-	// No t.Parallel(): mutates HOME via t.Setenv.
-	t.Setenv("HOME", canonicalSetupTempDir(t))
+	t.Parallel()
 
 	dir := canonicalSetupTempDir(t)
 	envFile := filepath.Join(dir, "env")
 
 	if err := toolchain.SetupMiseEnv(toolchain.SetupMiseEnvInput{
 		Cache:      true,
+		Home:       canonicalSetupTempDir(t),
 		BinHome:    filepath.Join(dir, "bin"),
 		PathFile:   filepath.Join(dir, "path"),
 		EnvFile:    envFile,
@@ -138,12 +136,11 @@ func TestSetupMiseEnv_CachedModeLeavesTheSharedTreesAlone(t *testing.T) {
 }
 
 func TestSetupMiseEnv_Refusals(t *testing.T) {
-	// No t.Parallel(): mutates HOME via t.Setenv.
-	t.Setenv("HOME", canonicalSetupTempDir(t))
+	t.Parallel()
 
 	dir := canonicalSetupTempDir(t)
 	valid := toolchain.SetupMiseEnvInput{
-		Cache: true, BinHome: filepath.Join(dir, "bin"),
+		Cache: true, Home: canonicalSetupTempDir(t), BinHome: filepath.Join(dir, "bin"),
 		PathFile: filepath.Join(dir, "path"), EnvFile: filepath.Join(dir, "env"),
 		RunnerTemp: dir,
 	}
@@ -154,42 +151,22 @@ func TestSetupMiseEnv_Refusals(t *testing.T) {
 	}{
 		{name: "no path file", mutate: func(in *toolchain.SetupMiseEnvInput) { in.PathFile = "" }},
 		{name: "no env file", mutate: func(in *toolchain.SetupMiseEnvInput) { in.EnvFile = "" }},
+		{name: "no home", mutate: func(in *toolchain.SetupMiseEnvInput) { in.Home = "" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			in := valid
 			tc.mutate(&in)
 
 			if err := toolchain.SetupMiseEnv(in); !errors.Is(err, errs.ErrUsage) {
 				t.Errorf("err = %v, want ErrUsage", err)
 			}
+
+			if _, statErr := os.Stat(valid.PathFile); !os.IsNotExist(statErr) {
+				t.Errorf("the path file was written before the refusal (stat err = %v)", statErr)
+			}
 		})
-	}
-}
-
-// A job without a home of its own, as on a pool that runs jobs as an
-// arbitrary UID with no passwd entry, is refused before mise is set up in
-// the filesystem root, and told how to give the job one.
-func TestSetupMiseEnv_RefusesAJobWithoutAWritableHome(t *testing.T) {
-	// No t.Parallel(): mutates HOME via t.Setenv.
-	if os.Geteuid() == 0 {
-		t.Skip("root may have / as its home")
-	}
-
-	t.Setenv("HOME", "/")
-
-	dir := canonicalSetupTempDir(t)
-
-	err := toolchain.SetupMiseEnv(toolchain.SetupMiseEnvInput{
-		Cache: true, BinHome: filepath.Join(dir, "bin"),
-		PathFile: filepath.Join(dir, "path"), EnvFile: filepath.Join(dir, "env"),
-		RunnerTemp: dir,
-	})
-	if !errors.Is(err, errs.ErrPrerequisite) || !strings.Contains(err.Error(), "HOME is /") || !strings.Contains(err.Error(), "ENV HOME=") {
-		t.Fatalf("err = %v, want the HOME refusal", err)
-	}
-
-	if _, statErr := os.Stat(filepath.Join(dir, "path")); !os.IsNotExist(statErr) {
-		t.Errorf("the path file was written before the refusal (stat err = %v)", statErr)
 	}
 }
 
@@ -233,24 +210,25 @@ func envFileValue(t *testing.T, body, key string) string {
 // declares go, in either config file, and go.mod decides otherwise. Only for
 // mise's Go does the command write what setup-go would have.
 func TestSetup_GoEnv(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Parallel()
 
-	for name, test := range map[string]struct{ file, config, gopath, provider, path, env string }{
-		"declared in .mise.toml": {".mise.toml", "[tools]\ngo = \"1.26.6\"\n", "", toolchain.GoProviderMise, filepath.Join(home, "go", "bin") + "\n", "GOTOOLCHAIN=local\n"},
-		"declared in mise.toml":  {"mise.toml", "[tools]\ngo = \"1.26.6\"\n", "/gopath/a" + string(os.PathListSeparator) + "/gopath/b", toolchain.GoProviderMise, "/gopath/a/bin\n", "GOTOOLCHAIN=local\n"},
-		"only a go: tool":        {".mise.toml", "[tools]\n\"go:example.com/tool\" = \"1.0.0\"\n", "", toolchain.GoProviderGoMod, "", ""},
-		"no mise config":         {"", "", "", toolchain.GoProviderGoMod, "", ""},
+	goBin := filepath.Join(t.TempDir(), "go", "bin")
+
+	for name, test := range map[string]struct{ file, config, provider, path, env string }{
+		"declared in .mise.toml": {".mise.toml", "[tools]\ngo = \"1.26.6\"\n", toolchain.GoProviderMise, goBin + "\n", "GOTOOLCHAIN=local\n"},
+		"declared in mise.toml":  {"mise.toml", "[tools]\ngo = \"1.26.6\"\n", toolchain.GoProviderMise, goBin + "\n", "GOTOOLCHAIN=local\n"},
+		"only a go: tool":        {".mise.toml", "[tools]\n\"go:example.com/tool\" = \"1.0.0\"\n", toolchain.GoProviderGoMod, "", ""},
+		"no mise config":         {"", "", toolchain.GoProviderGoMod, "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("GOPATH", test.gopath)
+			t.Parallel()
 
 			root := t.TempDir()
 			if test.file != "" {
 				writeToolchainFile(t, root, test.file, test.config)
 			}
 
-			in := toolchain.SetupGoEnvInput{Root: root, PathFile: filepath.Join(t.TempDir(), "path"), EnvFile: filepath.Join(t.TempDir(), "env")}
+			in := toolchain.SetupGoEnvInput{GoBin: goBin, Root: root, PathFile: filepath.Join(t.TempDir(), "path"), EnvFile: filepath.Join(t.TempDir(), "env")}
 
 			provider, _, err := toolchain.SetupGoEnv(t.Context(), in)
 			if err != nil || provider != test.provider {
@@ -273,9 +251,7 @@ func TestSetup_GoEnv(t *testing.T) {
 // cannot report its release, such as a mise shim with no version set, with a
 // notice.
 func TestSetupGoEnv_UsesTheImagesGoWhenGoModNamesIt(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("GOPATH", "")
+	goBin := filepath.Join(t.TempDir(), "go", "bin")
 	t.Setenv("GOTOOLCHAIN", "auto")
 
 	for name, test := range map[string]struct{ gomod, local, provider string }{
@@ -313,7 +289,7 @@ func TestSetupGoEnv_UsesTheImagesGoWhenGoModNamesIt(t *testing.T) {
 			root := t.TempDir()
 			writeToolchainFile(t, root, "go.mod", test.gomod)
 
-			in := toolchain.SetupGoEnvInput{Root: root, PathFile: filepath.Join(t.TempDir(), "path"), EnvFile: filepath.Join(t.TempDir(), "env")}
+			in := toolchain.SetupGoEnvInput{GoBin: goBin, Root: root, PathFile: filepath.Join(t.TempDir(), "path"), EnvFile: filepath.Join(t.TempDir(), "env")}
 
 			provider, notice, err := toolchain.SetupGoEnv(t.Context(), in)
 			if err != nil || provider != test.provider {
@@ -327,7 +303,7 @@ func TestSetupGoEnv_UsesTheImagesGoWhenGoModNamesIt(t *testing.T) {
 			// The image's Go gets what setup-go would have written.
 			wantPath, wantEnv := "", ""
 			if provider == toolchain.GoProviderImage {
-				wantPath, wantEnv = filepath.Join(home, "go", "bin")+"\n", "GOTOOLCHAIN=local\n"
+				wantPath, wantEnv = goBin+"\n", "GOTOOLCHAIN=local\n"
 			}
 
 			path, _ := os.ReadFile(in.PathFile)
@@ -341,6 +317,8 @@ func TestSetupGoEnv_UsesTheImagesGoWhenGoModNamesIt(t *testing.T) {
 }
 
 func TestSetupGoEnv_ToolSubset(t *testing.T) {
+	t.Parallel()
+
 	for _, scenario := range []struct {
 		name, tools string
 		refused     bool
@@ -352,13 +330,13 @@ func TestSetupGoEnv_ToolSubset(t *testing.T) {
 		{"unknown tool", "go missing", true},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
-			t.Setenv("HOME", t.TempDir())
-			t.Setenv("GOPATH", "")
+			t.Parallel()
+
 			root, files := t.TempDir(), t.TempDir()
 			writeToolchainFile(t, root, ".mise.toml", "[tools]\ngo='1.27.3'\n'aqua:example/packager'='1.0.0'\n'go:example.com/tool'='1.0.0'\n")
 
 			provider, _, err := toolchain.SetupGoEnv(t.Context(), toolchain.SetupGoEnvInput{
-				Root: root, PathFile: filepath.Join(files, "path"), EnvFile: filepath.Join(files, "env"), Tools: scenario.tools,
+				GoBin: filepath.Join(t.TempDir(), "go", "bin"), Root: root, PathFile: filepath.Join(files, "path"), EnvFile: filepath.Join(files, "env"), Tools: scenario.tools,
 			})
 			if scenario.refused {
 				if !errors.Is(err, errs.ErrUsage) {
@@ -387,6 +365,12 @@ func TestSetupGoEnv_Refusals(t *testing.T) {
 		if _, _, err := toolchain.SetupGoEnv(t.Context(), missing); !errors.Is(err, errs.ErrUsage) {
 			t.Errorf("%+v: %v, want a usage error", missing, err)
 		}
+	}
+
+	writeToolchainFile(t, root, ".mise.toml", "[tools]\ngo = \"1.26.6\"\n")
+
+	if _, _, err := toolchain.SetupGoEnv(t.Context(), in); !errors.Is(err, errs.ErrUsage) {
+		t.Errorf("mise's Go without a go install directory: %v, want a usage error", err)
 	}
 
 	writeToolchainFile(t, root, ".mise.toml", "[tools\n")

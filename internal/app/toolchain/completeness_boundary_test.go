@@ -153,13 +153,12 @@ func TestExposureBoundary_EnumerationFailurePreservesState(t *testing.T) {
 
 func TestSetupPathBoundary_ExactAppendPolicyAndRefusals(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
 	root := t.TempDir()
 	pathFile, envFile := filepath.Join(root, "PATH"), filepath.Join(root, "ENV")
 	writeToolchainFile(t, root, "PATH", "prior\n")
 	writeToolchainFile(t, root, "ENV", "PRIOR=value\n")
 
-	in := toolchain.SetupMiseEnvInput{Cache: true, BinHome: filepath.Join(root, "bin"), PathFile: pathFile, EnvFile: envFile, RunnerTemp: root}
+	in := toolchain.SetupMiseEnvInput{Cache: true, Home: home, BinHome: filepath.Join(root, "bin"), PathFile: pathFile, EnvFile: envFile, RunnerTemp: root}
 	for _, change := range []func(*toolchain.SetupMiseEnvInput){func(in *toolchain.SetupMiseEnvInput) { in.PathFile = "" }, func(in *toolchain.SetupMiseEnvInput) { in.EnvFile = "" }} {
 		bad := in
 		change(&bad)

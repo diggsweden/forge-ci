@@ -5,7 +5,9 @@ package build
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/urfave/cli/v3"
 
@@ -72,9 +74,13 @@ EXAMPLE:
 				return err
 			}
 
-			var certBase64, certPassphrase, profileBase64 string
+			var certBase64, certPassphrase, profileBase64, profilesDir string
 
 			if cmd.Bool("enable-code-signing") {
+				if profilesDir, err = provisioningProfilesDir(); err != nil {
+					return err
+				}
+
 				if certBase64, err = secret.Resolve("", "IOS_SIGNING_CERTIFICATE_BASE64"); err != nil {
 					return err
 				}
@@ -90,22 +96,23 @@ EXAMPLE:
 
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				return appbuild.XcodeReleaseBuild(ctx, d.OutputSink, sec, builder, deps.Annotator(cmd), os.Stderr, os.Stderr, appbuild.XcodeReleaseBuildInput{
-					ArtifactName:        cmd.String(flagArtifactName),
-					RepositoryName:      cmd.String(flagRepositoryName),
-					IncludeTag:          cmd.Bool("include-tag"),
-					RefName:             cmd.String("ref-name"),
-					Workspace:           cmd.String(flagWorkspace),
-					Project:             cmd.String(flagProject),
-					Scheme:              cmd.String("scheme"),
-					Configuration:       cmd.String("configuration"),
-					Destination:         cmd.String("destination"),
-					BuildNumber:         cmd.String("build-number"),
-					EnableCodeSigning:   cmd.Bool("enable-code-signing"),
-					CertBase64:          certBase64,
-					CertPassphrase:      certPassphrase,
-					PPBase64:            profileBase64,
-					XCConfigBase64:      xcconfigBase64,
-					ExportOptionsBase64: exportOptionsBase64,
+					ArtifactName:            cmd.String(flagArtifactName),
+					RepositoryName:          cmd.String(flagRepositoryName),
+					IncludeTag:              cmd.Bool("include-tag"),
+					RefName:                 cmd.String("ref-name"),
+					Workspace:               cmd.String(flagWorkspace),
+					Project:                 cmd.String(flagProject),
+					Scheme:                  cmd.String("scheme"),
+					Configuration:           cmd.String("configuration"),
+					Destination:             cmd.String("destination"),
+					BuildNumber:             cmd.String("build-number"),
+					EnableCodeSigning:       cmd.Bool("enable-code-signing"),
+					CertBase64:              certBase64,
+					CertPassphrase:          certPassphrase,
+					PPBase64:                profileBase64,
+					ProvisioningProfilesDir: profilesDir,
+					XCConfigBase64:          xcconfigBase64,
+					ExportOptionsBase64:     exportOptionsBase64,
 				})
 			})
 		},
@@ -120,4 +127,15 @@ func xcodeIOSCmd() *cli.Command {
 			xcodeIOSRunCmd(xcode.NewSecurity(), xcode.NewBuild()),
 		},
 	}
+}
+
+// provisioningProfilesDir is where Xcode looks for installed provisioning
+// profiles: ~/Library/MobileDevice/Provisioning Profiles of the job user.
+func provisioningProfilesDir() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("user home dir: %w", err)
+	}
+
+	return filepath.Join(home, "Library", "MobileDevice", "Provisioning Profiles"), nil
 }

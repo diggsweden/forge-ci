@@ -106,7 +106,7 @@ func TestMiseBoundary_InvalidPinsBeforeEffects(t *testing.T) {
 }
 
 func TestMiseBoundary_DeclaredSubsetAndTOML(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
 
 	for _, tc := range []struct {
 		config, tools string
@@ -128,7 +128,7 @@ func TestMiseBoundary_DeclaredSubsetAndTOML(t *testing.T) {
 
 		var out bytes.Buffer
 
-		err := toolchain.InstallMiseTools(t.Context(), runner, &out, toolchain.InstallMiseToolsInput{Root: root, Locked: "true", Tools: tc.tools, RetryAttempts: 1})
+		err := toolchain.InstallMiseTools(t.Context(), runner, &out, toolchain.InstallMiseToolsInput{Home: home, Root: root, Locked: "true", Tools: tc.tools, RetryAttempts: 1})
 		if tc.valid {
 			for _, call := range runner.calls {
 				if call.dir != root {
@@ -146,7 +146,7 @@ func TestMiseBoundary_DeclaredSubsetAndTOML(t *testing.T) {
 }
 
 func TestMiseBoundary_LinkedEvidenceRefusesBeforeEffects(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
 
 	for _, name := range []string{".mise.toml", "mise.toml", "mise.lock", "rust-toolchain.toml"} {
 		root := t.TempDir()
@@ -171,7 +171,7 @@ func TestMiseBoundary_LinkedEvidenceRefusesBeforeEffects(t *testing.T) {
 				return toolchain.ValidateMiseInstall(toolchain.ValidateMiseInstallInput{Root: root, Locked: "true"})
 			},
 			func() error {
-				return toolchain.InstallMiseTools(t.Context(), runner, &out, toolchain.InstallMiseToolsInput{Root: root, Locked: "true", RetryAttempts: 1})
+				return toolchain.InstallMiseTools(t.Context(), runner, &out, toolchain.InstallMiseToolsInput{Home: home, Root: root, Locked: "true", RetryAttempts: 1})
 			},
 			func() error {
 				return toolchain.ExposeMiseTools(t.Context(), runner, &out, toolchain.ExposeMiseToolsInput{Root: root, Locked: "true", BinHome: filepath.Join(root, "bin"), PathFile: filepath.Join(root, "PATH")})
@@ -258,13 +258,13 @@ func TestMiseBoundary_ParentAndInternalLinks(t *testing.T) {
 }
 
 func TestMiseBoundary_MergeRejectsDuplicateToolAuthority(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
 
 	root := t.TempDir()
 	writeToolchainFile(t, root, "mise.lock", "# owned lock\n")
 	writeToolchainFile(t, root, ".mise.toml", "[tools]\ngo='1.26.6'\n")
 	writeToolchainFile(t, root, "mise.toml", "[tools]\n'aqua:org/tool'='1.2.3'\n")
-	in := toolchain.InstallMiseToolsInput{Root: root, Locked: "true", Tools: "aqua:org/tool", RetryAttempts: 1}
+	in := toolchain.InstallMiseToolsInput{Home: home, Root: root, Locked: "true", Tools: "aqua:org/tool", RetryAttempts: 1}
 
 	runner := &recordingMiseRunner{}
 	if err := toolchain.InstallMiseTools(t.Context(), runner, io.Discard, in); err != nil || len(runner.calls) != 1 {

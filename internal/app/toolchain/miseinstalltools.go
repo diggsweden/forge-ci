@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
-	"github.com/diggsweden/forge-ci/internal/jobuser"
 	"github.com/diggsweden/forge-ci/internal/retry"
 )
 
@@ -42,6 +41,9 @@ const (
 
 // InstallMiseToolsInput drives `forge-ci toolchain install-mise-tools`.
 type InstallMiseToolsInput struct {
+	// Home is the job user's home: mise's shims and the tools it installs
+	// under ~/.local and ~/.cargo go on the child PATH.
+	Home          string
 	Root          string
 	Locked        string
 	Tools         string
@@ -61,6 +63,10 @@ type InstallMiseToolsInput struct {
 func InstallMiseTools(ctx context.Context, runner MiseRunner, out io.Writer, in InstallMiseToolsInput) error { //nolint:cyclop // evidence and subset preflight precede runtime bootstrap and ordered tool installation.
 	if runner == nil {
 		return fmt.Errorf("mise runner is required: %w", errs.ErrUsage)
+	}
+
+	if in.Home == "" {
+		return fmt.Errorf("install-mise-tools: the job home is required: %w", errs.ErrUsage)
 	}
 
 	locked, err := parseMiseLocked(in.Locked)
@@ -101,12 +107,7 @@ func InstallMiseTools(ctx context.Context, runner MiseRunner, out io.Writer, in 
 
 	runner = rootedMiseRunner{MiseRunner: runner, root: root}
 
-	env, err := miseInstallEnv(os.Environ(), locked)
-	if err != nil {
-		return err
-	}
-
-	env = envWithOverrides(env, map[string]string{"MISE_HTTP_TIMEOUT": httpTimeout})
+	env := envWithOverrides(miseInstallEnv(os.Environ(), in.Home, locked), map[string]string{"MISE_HTTP_TIMEOUT": httpTimeout})
 
 	flags := miseInstallFlags(locked)
 	retried := miseRetrier{runner: runner, out: out, attempts: miseRetryAttempts(in.RetryAttempts), delay: miseRetryDelay(in.RetryDelay)}
@@ -275,12 +276,7 @@ func miseHTTPTimeout(value time.Duration) (string, error) {
 	return fmt.Sprintf("%ds", int64(value/time.Second)), nil
 }
 
-func miseInstallEnv(env []string, locked bool) ([]string, error) {
-	home, err := jobuser.Home()
-	if err != nil {
-		return nil, err
-	}
-
+func miseInstallEnv(env []string, home string, locked bool) []string {
 	// A forge token the job holds for its own work never reaches mise, which
 	// reads each of these (GITLAB_TOKEN, CI_JOB_TOKEN and CODEBERG_TOKEN in
 	// its gitlab and ubi backends); a MISE_ one is mise's own and kept when set.
@@ -334,7 +330,7 @@ func miseInstallEnv(env []string, locked bool) ([]string, error) {
 		out = envWithOverrides(out, overrides)
 	}
 
-	return out, nil
+	return out
 }
 
 func prependEnvPath(env []string, dirs ...string) []string {

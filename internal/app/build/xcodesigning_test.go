@@ -42,8 +42,7 @@ func TestXcodeSetupCodeSigning_HappyPath(t *testing.T) {
 			if name == "owned_defaults" {
 				root := filepath.Dir(in.TempDir)
 				tmp = filepath.Join(root, "TMPDIR")
-				profiles = filepath.Join(root, "HOME", "Library", "MobileDevice", "Provisioning Profiles")
-				in.TempDir, in.ProvisioningProfilesDir = "", ""
+				in.TempDir = ""
 			}
 
 			if name == "empty_cert_passphrase" {
@@ -103,6 +102,21 @@ func TestXcodeSetupCodeSigning_HappyPath(t *testing.T) {
 			// needed, tears it down.
 		})
 	}
+}
+
+// The command names where profiles go; without that the setup touches
+// nothing rather than guessing a home.
+func TestXcodeSetupCodeSigning_RefusesAMissingProfilesDir(t *testing.T) {
+	in := xcodeSecurityFixture(t)
+	in.ProvisioningProfilesDir = ""
+	before := ownedTree(t, filepath.Dir(in.TempDir))
+	sec, out := &fakeSecurity{}, &xcodeSecurityWriter{}
+
+	err := setupXcodeCodeSigning(t.Context(), sec, out, in)
+	require.ErrorIs(t, err, errs.ErrUsage)
+	require.Empty(t, sec.calls)
+	require.Empty(t, out.calls)
+	require.Equal(t, before, ownedTree(t, filepath.Dir(in.TempDir)))
 }
 
 func TestXcodeSetupCodeSigning_MissingSecretsError(t *testing.T) {

@@ -67,6 +67,16 @@ func TestRegistryLogin_WritesAuthFile0600(t *testing.T) {
 	if perm := info.Mode().Perm(); perm != 0o600 {
 		t.Errorf("auth file perm = %o, want 600", perm)
 	}
+
+	// The directory created for it is owner-only too.
+	dir, err := os.Stat(filepath.Dir(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if perm := dir.Mode().Perm(); perm != 0o700 {
+		t.Errorf("auth dir perm = %o, want 700", perm)
+	}
 }
 
 func TestRegistryLoginConcurrentWrites_PreserveAllCredentials(t *testing.T) {
@@ -108,127 +118,27 @@ func TestRegistryLoginConcurrentWrites_PreserveAllCredentials(t *testing.T) {
 	}
 }
 
-func TestRegistryLogin_PathPrecedence(t *testing.T) {
-	// No t.Parallel(): this test mutates process env via t.Setenv.
+// The command resolves where credentials go; the app writes where it is
+// told, says where, and refuses to guess.
+func TestRegistryLogin_ReportsThePathAndRefusesNone(t *testing.T) {
+	t.Parallel()
 
-	// REGISTRY_AUTH_FILE wins over DOCKER_CONFIG.
-	authFile := filepath.Join(t.TempDir(), "auth.json")
-	t.Setenv("REGISTRY_AUTH_FILE", authFile)
-	t.Setenv("DOCKER_CONFIG", t.TempDir())
+	path := filepath.Join(t.TempDir(), "config.json")
 
-	if err := appcontainer.RegistryLogin(io.Discard, appcontainer.RegistryLoginInput{
-		Registry: "forge.example", Username: "bot", Password: "tok",
+	var log bytes.Buffer
+
+	if err := appcontainer.RegistryLogin(&log, appcontainer.RegistryLoginInput{
+		Registry: "ghcr.io", Username: "u", Password: "p", AuthFile: path,
 	}); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := os.Stat(authFile); err != nil {
-		t.Errorf("expected write to $REGISTRY_AUTH_FILE: %v", err)
+	if !strings.Contains(log.String(), path) {
+		t.Errorf("log does not name the auth file: %s", log.String())
 	}
 
-	// An explicit AuthFile overrides even REGISTRY_AUTH_FILE.
-	override := filepath.Join(t.TempDir(), "override.json")
-	if err := appcontainer.RegistryLogin(io.Discard, appcontainer.RegistryLoginInput{
-		Registry: "ghcr.io", Username: "u", Password: "p", AuthFile: override,
-	}); err != nil {
-		t.Fatal(err)
+	err := appcontainer.RegistryLogin(io.Discard, appcontainer.RegistryLoginInput{Registry: "ghcr.io", Username: "u", Password: "p"})
+	if !errors.Is(err, errs.ErrUsage) {
+		t.Fatalf("err = %v, want ErrUsage for no auth file", err)
 	}
-
-	if _, err := os.Stat(override); err != nil {
-		t.Errorf("explicit AuthFile not honored: %v", err)
-	}
-}
-
-// TestRegistryLogin_PathPrecedenceLowerRungs completes the ladder. The
-// test above covers the explicit override and $REGISTRY_AUTH_FILE; the
-// two below it were never exercised.
-//
-// They matter on a self-hosted runner: $DOCKER_CONFIG is how a job scopes
-// its credentials to a directory that goes away with the job, so a break
-// that skipped it would write them to the home directory instead, where
-// they outlive the run.
-func TestRegistryLogin_PathPrecedenceLowerRungs(t *testing.T) {
-	// No t.Parallel(): mutates process env via t.Setenv.
-	t.Run("DOCKER_CONFIG when REGISTRY_AUTH_FILE is unset", func(t *testing.T) {
-		dockerConfig := t.TempDir()
-		home := t.TempDir()
-
-		t.Setenv("REGISTRY_AUTH_FILE", "")
-		t.Setenv("DOCKER_CONFIG", dockerConfig)
-		t.Setenv("HOME", home)
-
-		var log bytes.Buffer
-
-		if err := appcontainer.RegistryLogin(&log, appcontainer.RegistryLoginInput{
-			Registry: "ghcr.io", Username: "u", Password: "p",
-		}); err != nil {
-			t.Fatal(err)
-		}
-
-		want := filepath.Join(dockerConfig, "config.json")
-		if _, err := os.Stat(want); err != nil {
-			t.Errorf("expected write to $DOCKER_CONFIG/config.json: %v", err)
-		}
-
-		// The home fallback must not have been used as well.
-		if _, err := os.Stat(filepath.Join(home, ".docker", "config.json")); !os.IsNotExist(err) {
-			t.Errorf("also wrote to the home fallback (stat err = %v)", err)
-		}
-
-		// The resolved path is reported, so an operator can see where the
-		// credential landed.
-		if !strings.Contains(log.String(), want) {
-			t.Errorf("log does not name the auth file: %s", log.String())
-		}
-	})
-
-	t.Run("no home to fall back to", func(t *testing.T) {
-		t.Setenv("REGISTRY_AUTH_FILE", "")
-		t.Setenv("DOCKER_CONFIG", "")
-		t.Setenv("HOME", "")
-
-		err := appcontainer.RegistryLogin(io.Discard, appcontainer.RegistryLoginInput{
-			Registry: "ghcr.io", Username: "u", Password: "p",
-		})
-		if !errors.Is(err, errs.ErrPrerequisite) || !strings.Contains(err.Error(), "HOME is not set") || !strings.Contains(err.Error(), "DOCKER_CONFIG") {
-			t.Fatalf("err = %v, want the HOME refusal naming the other locations", err)
-		}
-	})
-
-	t.Run("home fallback when neither is set", func(t *testing.T) {
-		home := t.TempDir()
-
-		t.Setenv("REGISTRY_AUTH_FILE", "")
-		t.Setenv("DOCKER_CONFIG", "")
-		t.Setenv("HOME", home)
-
-		if err := appcontainer.RegistryLogin(io.Discard, appcontainer.RegistryLoginInput{
-			Registry: "ghcr.io", Username: "u", Password: "p",
-		}); err != nil {
-			t.Fatal(err)
-		}
-
-		path := filepath.Join(home, ".docker", "config.json")
-
-		info, err := os.Stat(path)
-		if err != nil {
-			t.Fatalf("expected write to ~/.docker/config.json: %v", err)
-		}
-
-		// The credential file and the directory created for it are
-		// owner-only; this is the rung where the directory is most likely
-		// to be created fresh.
-		if perm := info.Mode().Perm(); perm != 0o600 {
-			t.Errorf("auth file mode = %v, want 0600", perm)
-		}
-
-		dir, err := os.Stat(filepath.Dir(path))
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if perm := dir.Mode().Perm(); perm != 0o700 {
-			t.Errorf("auth dir mode = %v, want 0700", perm)
-		}
-	})
 }

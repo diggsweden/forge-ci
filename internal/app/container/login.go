@@ -11,7 +11,7 @@ import (
 
 	"github.com/diggsweden/forge-ci/internal/cliio"
 	"github.com/diggsweden/forge-ci/internal/domain/container"
-	"github.com/diggsweden/forge-ci/internal/jobuser"
+	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
 
 // RegistryLoginInput drives RegistryLogin.
@@ -19,8 +19,8 @@ type RegistryLoginInput struct {
 	Registry string
 	Username string
 	Password string
-	// AuthFile overrides where the credentials are written. Empty resolves the
-	// tool-neutral default (see authFilePath).
+	// AuthFile is where the credentials are written; the command resolves
+	// it, and the app refuses none.
 	AuthFile string
 }
 
@@ -35,9 +35,9 @@ type RegistryLoginInput struct {
 // not encryption, so the permissions are the protection. Existing credentials
 // for other registries in the file are preserved.
 func RegistryLogin(out io.Writer, in RegistryLoginInput) error {
-	path, err := authFilePath(in.AuthFile)
-	if err != nil {
-		return err
+	path := in.AuthFile
+	if path == "" {
+		return fmt.Errorf("registry login: the auth file is required: %w", errs.ErrUsage)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -67,30 +67,4 @@ func RegistryLogin(out io.Writer, in RegistryLoginInput) error {
 	_, _ = fmt.Fprintf(out, "Logged in to %s as %s → %s\n", in.Registry, in.Username, path)
 
 	return nil
-}
-
-// authFilePath resolves where credentials are written so BOTH docker and podman
-// pick them up. Precedence mirrors the containers-auth / docker-config search
-// order: an explicit override, then $REGISTRY_AUTH_FILE (podman/buildah), then
-// $DOCKER_CONFIG/config.json (docker), then ~/.docker/config.json — the last of
-// which podman also reads as a fallback.
-func authFilePath(override string) (string, error) {
-	if override != "" {
-		return override, nil
-	}
-
-	if f := os.Getenv("REGISTRY_AUTH_FILE"); f != "" {
-		return f, nil
-	}
-
-	if d := os.Getenv("DOCKER_CONFIG"); d != "" {
-		return filepath.Join(d, "config.json"), nil
-	}
-
-	home, err := jobuser.Home()
-	if err != nil {
-		return "", fmt.Errorf("registry credentials go to REGISTRY_AUTH_FILE or DOCKER_CONFIG, both unset, or else to $HOME/.docker/config.json: %w", err)
-	}
-
-	return filepath.Join(home, ".docker", "config.json"), nil
 }

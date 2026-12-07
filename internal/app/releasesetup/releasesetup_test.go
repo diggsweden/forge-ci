@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -167,6 +168,33 @@ func TestPlanRequest_ChecksSigningAndTags(t *testing.T) {
 
 	if _, err := releasesetup.PlanRequest(context.Background(), releasesetup.RequestInput{Root: root, Version: "1.2", Git: git}); !errors.Is(err, errs.ErrUsage) {
 		t.Errorf("bad version: err = %v", err)
+	}
+}
+
+// A signing key under ~/ is found in the home the command names; without
+// one the check says why rather than guessing.
+func TestPlanRequest_ExpandsTheSigningKeyUnderTheGivenHome(t *testing.T) {
+	t.Parallel()
+
+	root, home := t.TempDir(), t.TempDir()
+	pub, _, _ := writeKeys(t, home)
+
+	if _, err := releasesetup.AddSigner(releasesetup.SignerInput{Root: root, Principal: "you@example.org", PublicKeyPath: pub}); err != nil {
+		t.Fatal(err)
+	}
+
+	git := fakeGit{config: map[string]string{"gpg.format": "ssh", "user.signingkey": "~/id.pub"}, tags: map[string]bool{}}
+
+	plan, err := releasesetup.PlanRequest(t.Context(), releasesetup.RequestInput{Home: home, Root: root, Version: "v1.2.3", Git: git})
+	if err != nil || !plan.Ready() {
+		t.Fatalf("with the key under the given home: plan = %+v, %v", plan, err)
+	}
+
+	plan, err = releasesetup.PlanRequest(t.Context(), releasesetup.RequestInput{Root: root, Version: "v1.2.3", Git: git})
+	if err != nil || plan.Ready() || !slices.ContainsFunc(plan.Checks, func(check releasesetup.RequestCheck) bool {
+		return strings.Contains(check.Detail, "no home directory was given")
+	}) {
+		t.Fatalf("without a home: plan = %+v, %v", plan, err)
 	}
 }
 

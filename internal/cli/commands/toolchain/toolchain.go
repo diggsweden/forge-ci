@@ -34,6 +34,21 @@ func localBinDir() (string, error) {
 	return filepath.Join(home, ".local", "bin"), nil
 }
 
+// goInstallDir is where `go install` writes: the bin directory of the first
+// GOPATH entry, and of the job user's ~/go without one.
+func goInstallDir() (string, error) {
+	if entries := filepath.SplitList(os.Getenv("GOPATH")); len(entries) > 0 && entries[0] != "" {
+		return filepath.Join(entries[0], "bin"), nil
+	}
+
+	home, err := jobuser.Home()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(home, "go", "bin"), nil
+}
+
 // Plan-file scopes of the flag-heavy toolchain verbs in $FORGE_CI_PLAN
 // (flag > plan > env > default). One const per command; the scope string is
 // the command path.
@@ -165,7 +180,13 @@ scope (flag > plan > env > default).`,
 			runner := mise.New()
 			runner.Bin = resolveMiseBin(cmd.String("mise-bin"))
 
+			home, err := jobuser.Home()
+			if err != nil {
+				return err
+			}
+
 			return apptoolchain.InstallMiseTools(ctx, runner, os.Stdout, apptoolchain.InstallMiseToolsInput{
+				Home:          home,
 				Root:          cmd.String(flagMiseRoot),
 				Locked:        cmd.String(flagLocked),
 				Tools:         cmd.String(flagTools),
@@ -239,7 +260,13 @@ or as a selected go: tool's dependency; an omitted runtime fails before env writ
 			&cli.StringFlag{Name: "tools", Sources: cli.EnvVars("TOOLSET_TOOLS"), Usage: "mise tool subset used by the install step; empty selects all declared tools"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			goBin, err := goInstallDir()
+			if err != nil {
+				return err
+			}
+
 			provider, notice, err := apptoolchain.SetupGoEnv(ctx, apptoolchain.SetupGoEnvInput{
+				GoBin:    goBin,
 				Root:     cmd.String(flagMiseRoot),
 				PathFile: cmd.String(flagPathFile),
 				EnvFile:  cmd.String(flagEnvFile),
@@ -308,13 +335,15 @@ the "toolchain setup-mise-env" scope (flag > plan > env > default).`,
 			&cli.StringFlag{Name: flagTempDir, Sources: planfile.Chain(planScopeSetupMiseEnv, flagTempDir, cienv.TempDir()), Usage: "scratch directory for the isolated mise dirs"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
-			binHome, err := localBinDir()
+			// Checked, not created: nothing changes before every path is planned.
+			home, err := jobuser.CheckHome()
 			if err != nil {
 				return err
 			}
 
 			return apptoolchain.SetupMiseEnv(apptoolchain.SetupMiseEnvInput{
-				BinHome:    binHome,
+				Home:       home,
+				BinHome:    filepath.Join(home, ".local", "bin"),
 				Cache:      cmd.Bool("cache"),
 				PathFile:   cmd.String(flagPathFile),
 				EnvFile:    cmd.String(flagEnvFile),
