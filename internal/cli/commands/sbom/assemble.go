@@ -71,7 +71,7 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 			&cli.StringFlag{Name: "project-type", Value: string(projecttype.Auto), Usage: "ecosystem driving the syft scan (auto/maven/gradle/npm/go/cargo/…)"},
 			&cli.StringFlag{Name: "layers", Value: "all", Usage: "comma/space/newline-separated CISA layers to assemble: all | build | analyzed-artifact | analyzed-container (\"all\" = every layer)"},
 			&cli.StringFlag{Name: "version", Usage: "release version embedded in the SBOM filenames"},
-			&cli.StringFlag{Name: "name", Usage: "project slug used as the SBOM filename prefix"},
+			&cli.StringFlag{Name: "artifact-name", Usage: "project slug used as the SBOM filename prefix"},
 			&cli.StringFlag{Name: flagWorkingDir, Value: ".", Usage: "directory syft scans"},
 			&cli.StringFlag{Name: "container-image", Usage: "container image to analyze (required for the analyzed-container layer)"},
 			// Plan mode (per-artifact matrix; was `sbom generate artifacts`).
@@ -91,7 +91,7 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 			&cli.BoolFlag{Name: "sign", Sources: cli.EnvVars("SIGN_SBOMS"), Usage: "cosign-sign each assembled SBOM (produces <file>.bundle); reuses the \"release sign\" signing path"},
 		}, assembleSignFlags()...),
 		// One verb: assemble (one of three modes), then optionally sign. The
-		// signer is built FIRST so a bad --sign-method fails fast, before any
+		// signer is built FIRST so a bad --method fails fast, before any
 		// assembly work.
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			var signer appsbom.FileSigner
@@ -152,7 +152,7 @@ func runAssembleMode(ctx context.Context, cmd *cli.Command) error {
 		})
 	case cmd.String("image-name") != "" || cmd.String("image-digest") != "":
 		return appsbom.GenerateContainer(ctx, scanner, maven.New(), git.New(), os.Stderr, os.Stderr, appsbom.GenerateContainerInput{
-			Name:          cmd.String("name"),
+			Name:          cmd.String("artifact-name"),
 			ArtifactTypes: cmd.String("artifact-types"),
 			RefName:       cmd.String("ref-name"),
 			Repo:          cienv.RepositoryOf(cmd),
@@ -165,7 +165,7 @@ func runAssembleMode(ctx context.Context, cmd *cli.Command) error {
 			ProjectType:    cmd.String("project-type"),
 			Layers:         cmd.String("layers"),
 			Version:        cmd.String("version"),
-			Name:           cmd.String("name"),
+			Name:           cmd.String("artifact-name"),
 			WorkingDir:     cmd.String(flagWorkingDir),
 			ContainerImage: cmd.String("container-image"),
 		})
@@ -174,30 +174,12 @@ func runAssembleMode(ctx context.Context, cmd *cli.Command) error {
 
 // assembleSignFlags is the shared cosign flag set (--method, --key,
 // --oidc-issuer and the self-hosted Sigstore endpoints) that every signing
-// verb declares, so SIGN_FULCIO_URL and friends reach --sign here too. The
-// spellings this verb used before, --sign-method and --sign-key, stay as
-// aliases.
+// verb declares, so SIGN_FULCIO_URL and friends reach --sign here too.
 func assembleSignFlags() []cli.Flag {
-	flags := signflags.Cosign(signflags.CosignOpts{
+	return signflags.Cosign(signflags.CosignOpts{
 		MethodNote: "Applies with --sign; sigstore when omitted.",
 		KeyNote:    "Applies with --sign.",
 	})
-
-	for _, flag := range flags {
-		stringFlag, ok := flag.(*cli.StringFlag)
-		if !ok {
-			continue
-		}
-
-		switch stringFlag.Name {
-		case "method":
-			stringFlag.Aliases = append(stringFlag.Aliases, "sign-method")
-		case "key":
-			stringFlag.Aliases = append(stringFlag.Aliases, "sign-key")
-		}
-	}
-
-	return flags
 }
 
 // buildSBOMSigner constructs the cosign signer used by --sign, reusing the same

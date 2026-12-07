@@ -287,7 +287,7 @@ jobs:
           IMAGE_NAME: ${{ steps.image.outputs.image-repository }}
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
           IMAGE_PLATFORM: linux/${{ matrix.arch }}
-        run: forge-ci sbom assemble --name "$IMAGE_ARTIFACT_NAME"
+        run: forge-ci sbom assemble --artifact-name "$IMAGE_ARTIFACT_NAME"
       - name: Upload selected public inventories
         if: ${{ steps.image.outputs.public-sbom == 'true' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

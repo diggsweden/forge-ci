@@ -232,7 +232,7 @@ jobs:
           SNAPSHOT_VERSION: snapshot-${{ github.sha }}
           LAYERS: ${{ steps.artifact-sbom-layers.outputs.layers }}
         run: >-
-          forge-ci sbom assemble --project-type "$PROJECT_TYPE" --layers "$LAYERS" --version "$SNAPSHOT_VERSION" --name "$PROJECT_NAME"
+          forge-ci sbom assemble --project-type "$PROJECT_TYPE" --layers "$LAYERS" --version "$SNAPSHOT_VERSION" --artifact-name "$PROJECT_NAME"
       - name: Upload Snapshot SBOMs
         if: ${{ steps.artifact-sbom-layers.outputs.has-layers == 'true' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

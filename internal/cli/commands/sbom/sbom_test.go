@@ -261,16 +261,13 @@ func TestAssembleCmd_InvalidSignMethodIsUsageError(t *testing.T) {
 
 	cmd := sbomcmd.New()
 
-	// The shared spelling and the verb's former alias reach the same check.
-	for _, spelling := range []string{"--method", "--sign-method"} {
-		err := cliroot.Run(context.Background(), cmd, []string{"sbom", "assemble", "--sign", spelling, "bogus"})
-		if !errors.Is(err, errs.ErrUsage) {
-			t.Fatalf("%s: err = %v, want ErrUsage", spelling, err)
-		}
+	err := cliroot.Run(context.Background(), cmd, []string{"sbom", "assemble", "--sign", "--method", "bogus"})
+	if !errors.Is(err, errs.ErrUsage) {
+		t.Fatalf("err = %v, want ErrUsage", err)
+	}
 
-		if !strings.Contains(err.Error(), `--method must be "sigstore" or "kms"`) {
-			t.Errorf("%s: err = %v, want it to list the accepted methods", spelling, err)
-		}
+	if !strings.Contains(err.Error(), `--method must be "sigstore" or "kms"`) {
+		t.Errorf("err = %v, want it to list the accepted methods", err)
 	}
 }
 
@@ -298,7 +295,7 @@ func TestAssembleCmd_DeclaresSigstoreEndpointFlags(t *testing.T) {
 		}
 	}
 
-	for _, name := range []string{"method", "sign-method", "key", "sign-key", "oidc-issuer", "fulcio-url", "rekor-url", "trusted-root"} {
+	for _, name := range []string{"method", "key", "oidc-issuer", "fulcio-url", "rekor-url", "trusted-root"} {
 		if !declared[name] {
 			t.Errorf("sbom assemble does not declare --%s", name)
 		}

@@ -4254,7 +4254,7 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 | `--project-type` | ecosystem driving the syft scan (auto/maven/gradle/npm/go/cargo/…) | string | `"auto"` | n/a |
 | `--layers` | comma/space/newline-separated CISA layers to assemble: all \| build \| analyzed-artifact \| analyzed-container ("all" = every layer) | string | `"all"` | n/a |
 | `--version` | release version embedded in the SBOM filenames | string | `""` | n/a |
-| `--name` | project slug used as the SBOM filename prefix | string | `""` | n/a |
+| `--artifact-name` | project slug used as the SBOM filename prefix | string | `""` | n/a |
 | `--working-dir` | directory syft scans | string | `"."` | n/a |
 | `--container-image` | container image to analyze (required for the analyzed-container layer) | string | `""` | n/a |
 | `--config-plan-json` | typed config-plan JSON: assemble one layer set per artifact in the plan (from "config parse-artifacts") | string | `""` | `$CONFIG_PLAN_JSON` |
@@ -4268,8 +4268,8 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 | `--platform` | container mode: platform the digest is the image of, os/arch[/variant]; named in the SBOM filenames | string | `""` | `$IMAGE_PLATFORM` |
 | `--ref-name` | container mode: git ref name (leading "v" stripped) used in the SBOM filename | string | `""` | `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 | `--sign` | cosign-sign each assembled SBOM (produces <file>.bundle); reuses the "release sign" signing path | bool | `false` | `$SIGN_SBOMS` |
-| `--method`, `--sign-method` | signing backend: sigstore (keyless cosign + OIDC) or kms (cosign + --key). Applies with --sign; sigstore when omitted. | string | `""` | `$SIGN_METHOD` |
-| `--key`, `--sign-key` | cosign --key for --method=kms: KMS/PKCS#11 URI (awskms://, gcpkms://, hashivault://, azurekms://, pkcs11:), env://VAR, or file path. Forbidden for --method=sigstore. Applies with --sign. | string | `""` | `$SIGN_KEY` |
+| `--method` | signing backend: sigstore (keyless cosign + OIDC) or kms (cosign + --key). Applies with --sign; sigstore when omitted. | string | `""` | `$SIGN_METHOD` |
+| `--key` | cosign --key for --method=kms: KMS/PKCS#11 URI (awskms://, gcpkms://, hashivault://, azurekms://, pkcs11:), env://VAR, or file path. Forbidden for --method=sigstore. Applies with --sign. | string | `""` | `$SIGN_KEY` |
 | `--oidc-issuer` | OIDC issuer URL for --method=sigstore (default: cosign auto-detect). Forbidden for --method=kms. | string | `""` | `$SIGN_OIDC_ISSUER` |
 | `--fulcio-url` | certificate authority for --method=sigstore (default: public Sigstore). Set this for a self-hosted Sigstore: --oidc-issuer alone does not redirect it, so the token is minted by your issuer and then presented to the public CA. Forbidden for --method=kms. | string | `""` | `$SIGN_FULCIO_URL` |
 | `--trusted-root` | trust material cosign verifies the new signature against, as produced by "cosign trusted-root create" (default: cosign's own). Required for a self-hosted CA: cosign verifies the certificate it was just issued and cannot learn a private root any other way. Forbidden for --method=kms. | string | `""` | `$SIGN_TRUSTED_ROOT` |
