@@ -24,18 +24,20 @@ const (
 )
 
 // GlobalFlags returns the root's run-fact flags, bound to the run-context
-// chains in their precedence order.
+// chains in their precedence order. On a runner, the runner's own variable
+// wins over the bare names (runcontext.Var.Shadowed), so only the flag
+// itself moves a command to another repository or server.
 func GlobalFlags() []cli.Flag {
 	return []cli.Flag{
 		&cli.StringFlag{
 			Name:    FlagRepository,
 			Sources: Repository(),
-			Usage:   `forge repository the command acts for, "owner/repo" or "group/project[/sub]" (default: the run's own)`,
+			Usage:   `forge repository the command acts for, "owner/repo" or "group/project[/sub]" (default: the run's own; on a runner its own variable wins over $REPOSITORY, $CI_REPO and $FORGEJO_REPO)`,
 		},
 		&cli.StringFlag{
 			Name:    FlagServerURL,
 			Sources: ServerURL(),
-			Usage:   "forge base URL, e.g. https://forge.example (default: the run's own)",
+			Usage:   "forge base URL, e.g. https://forge.example (default: the run's own; on a runner its own variable wins over $FORGEJO_SERVER)",
 		},
 	}
 }

@@ -28,9 +28,9 @@ func TestGitLabRepositoryContext_PreservesNamespaceAndTrust(t *testing.T) {
 			t.Fatalf("%s = %q, want %q", tc.variable.Concept, got, tc.want)
 		}
 
-		values[tc.neutral] = "explicit/override"
-		if got := tc.variable.Resolve(env(values)); got != "explicit/override" {
-			t.Fatalf("explicit override lost: %q", got)
+		values[tc.neutral] = "stray/override"
+		if got := tc.variable.Resolve(env(values)); got != tc.want {
+			t.Fatalf("$%s outranked the runner: %q", tc.neutral, got)
 		}
 
 		attested, ok := tc.variable.ResolveAttested(env(values))

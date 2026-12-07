@@ -23,8 +23,8 @@ then the environment variables listed per flag, then the flag default.
 | `--no-color` | disable colored ✓/✗ output (also: $NO_COLOR, non-terminal output) | bool | `false` | `$FORGE_CI_NO_COLOR` |
 | `--provider` | forge API override: auto, github, gitlab, forgejo, local | string | `"auto"` | `$FORGE_CI_PROVIDER` |
 | `--runner` | runner conventions override: auto, github, forgejo, gitlab, local | string | `"auto"` | `$FORGE_CI_RUNNER` |
-| `--repository` | forge repository the command acts for, "owner/repo" or "group/project[/sub]" (default: the run's own) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
-| `--server-url` | forge base URL, e.g. https://forge.example (default: the run's own) | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
+| `--repository` | forge repository the command acts for, "owner/repo" or "group/project[/sub]" (default: the run's own; on a runner its own variable wins over $REPOSITORY, $CI_REPO and $FORGEJO_REPO) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
+| `--server-url` | forge base URL, e.g. https://forge.example (default: the run's own; on a runner its own variable wins over $FORGEJO_SERVER) | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--enforce` | enforcement setting as NAME=true\|false, NAME one of lint, vulnerabilities, application-tests, reproducible-builds, swap-protection, restricted-profile (default: the engine's embedded policy); false reports that check's findings without blocking. Repeatable, each NAME once. Read only from the command line, never from the environment; the receipt names its source as flag | string | `""` | n/a |
 
 ## Commands to run directly

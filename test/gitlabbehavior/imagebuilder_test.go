@@ -307,7 +307,7 @@ func TestReleaseRequestCheck_RefusesAnImageStageThatWouldStop(t *testing.T) {
 			}
 
 			plan := "engine: container release-images plan --file .forge-ci/artifacts.yml --release-tag v1.2.3 --release-platforms  " + labelArgs +
-				"--image-repository registry.invalid/team/app --repository team/app " +
+				"--image-repository registry.invalid/team/app " +
 				`--registry-username gitlab-ci-token --runner-input runner-tags=[] --runner-input signer-runner-tags=[] --runner-input build-runner-tags-linux-amd64=["amd64"] --runner-input build-runner-tags-linux-arm64=[] --output ` + work + "/release-images-plan.json"
 			if strings.Contains(output, "engine: container release-images plan") != tc.planned || strings.Contains(output, plan) != tc.planned {
 				t.Fatalf("planned=%t, want %t:\n%s", strings.Contains(output, plan), tc.planned, output)

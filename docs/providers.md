@@ -116,8 +116,12 @@ controls that shape independently of the runner. Local mode accepts nested
 paths without assuming a forge.
 
 On GitLab, `CI_PROJECT_PATH` supplies the repository and `CI_PROJECT_NAMESPACE`
-supplies its complete namespace. Explicit `REPOSITORY` / `REPOSITORY_OWNER`
-values take precedence; source identity used for provenance still comes from
+supplies its complete namespace. On every runner, the repository, owner and
+server URL the runner names for its own run win over the bare `REPOSITORY`,
+`CI_REPO`, `FORGEJO_REPO`, `REPOSITORY_OWNER` and `FORGEJO_SERVER` variables,
+which apply only when a command runs outside CI. A command that acts for
+another repository or server says so with the global `--repository` or
+`--server-url`. Source identity used for provenance still comes from
 runner-attested context.
 
 Names are never silently changed. Source spelling is kept, and a name with
@@ -299,7 +303,7 @@ resolve:
   variables:
     CI_OUTPUT: build.env
   script:
-    - forge-ci release resolve metadata --version "$CI_COMMIT_TAG" --repository "$CI_PROJECT_PATH"
+    - forge-ci release resolve metadata --version "$CI_COMMIT_TAG"
   artifacts:
     reports:
       dotenv: build.env

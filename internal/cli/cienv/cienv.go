@@ -43,11 +43,23 @@ import (
 // This mirrors runcontext.Var.Resolve, which skips empties for the same
 // reason: the two bindings of a concept must agree on what "absent" means.
 //
+// shadowed, when set, reports that the concept skips this name in the
+// current environment (runcontext.Var.Shadowed): on a runner, a name the
+// runner does not inject yields to the one it does for Repository,
+// RepositoryOwner and ServerURL.
+//
 // It implements cli.EnvValueSource (IsFromEnv/Key) so `--help` and the
 // generated CLI reference still enumerate the keys.
-type nonEmptyEnvSource struct{ key string }
+type nonEmptyEnvSource struct {
+	key      string
+	shadowed func() bool
+}
 
 func (s nonEmptyEnvSource) Lookup() (string, bool) {
+	if s.shadowed != nil && s.shadowed() {
+		return "", false
+	}
+
 	v, ok := os.LookupEnv(s.key)
 	if !ok || v == "" {
 		return "", false
@@ -62,13 +74,12 @@ func (s nonEmptyEnvSource) String() string   { return fmt.Sprintf("environment v
 func (s nonEmptyEnvSource) GoString() string { return fmt.Sprintf("&nonEmptyEnvSource{Key:%q}", s.key) }
 
 // Sources binds a run-context concept to a non-empty env ValueSourceChain,
-// preserving its precedence order.
+// preserving its precedence order and the names it shadows on a runner, so
+// the flag resolves what runcontext.Var.Resolve does.
 func Sources(v runcontext.Var) cli.ValueSourceChain {
-	keys := v.Keys()
-
-	srcs := make([]cli.ValueSource, len(keys))
-	for i, k := range keys {
-		srcs[i] = nonEmptyEnvSource{key: k}
+	srcs := make([]cli.ValueSource, len(v.Names))
+	for i, name := range v.Names {
+		srcs[i] = nonEmptyEnvSource{key: name.Key, shadowed: func() bool { return v.Shadowed(name, os.Getenv) }}
 	}
 
 	return cli.NewValueSourceChain(srcs...)

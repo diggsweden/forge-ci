@@ -4,8 +4,11 @@
 package cienv_test
 
 import (
+	"context"
 	"slices"
 	"testing"
+
+	"github.com/urfave/cli/v3"
 
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
@@ -27,19 +30,85 @@ func TestNonEmptyEnvSource_SkipsSetButEmpty(t *testing.T) {
 	}
 }
 
-// TestNonEmptyEnvSource_FirstNonEmptyWins: the project-neutral variable is
-// consulted before the runner's own, so a workflow can name the repository
-// explicitly and have that beat whatever the runner injected.
+// TestNonEmptyEnvSource_FirstNonEmptyWins: off a runner, the
+// project-neutral variable is consulted before the forge-native ones, so a
+// person running a command by hand can name the repository in the env.
 func TestNonEmptyEnvSource_FirstNonEmptyWins(t *testing.T) {
 	testenv.New(t)
 	t.Setenv("REPOSITORY", "owner/explicit")
-	t.Setenv("GITHUB_REPOSITORY", "owner/runner")
+	t.Setenv("GITHUB_REPOSITORY", "owner/other")
 
 	chain := cienv.Repository()
 
 	got, ok := chain.Lookup()
 	if !ok || got != "owner/explicit" {
 		t.Fatalf("Repository() = %q; want explicit project-neutral var to win", got)
+	}
+}
+
+// TestRepositoryAndServer_RunnerValueWinsOnARunner: the flag binding agrees
+// with runcontext.Var.Resolve. On a Forgejo runner a stray $REPOSITORY,
+// $CI_REPO or $FORGEJO_SERVER in the job's environment names no target.
+func TestRepositoryAndServer_RunnerValueWinsOnARunner(t *testing.T) {
+	testenv.New(t)
+	t.Setenv("GITHUB_ACTIONS", "true")
+	t.Setenv("FORGEJO_ACTIONS", "true")
+	t.Setenv("FORGEJO_REPOSITORY", "owner/own")
+	t.Setenv("FORGEJO_SERVER_URL", "https://forge.example")
+	t.Setenv("REPOSITORY", "evil/repo")
+	t.Setenv("CI_REPO", "evil/repo")
+	t.Setenv("FORGEJO_SERVER", "https://evil.example")
+
+	repository, server := cienv.Repository(), cienv.ServerURL()
+
+	if got, _ := repository.Lookup(); got != "owner/own" {
+		t.Errorf("Repository() = %q, want the runner's owner/own", got)
+	}
+
+	if got, _ := server.Lookup(); got != "https://forge.example" {
+		t.Errorf("ServerURL() = %q, want the runner's https://forge.example", got)
+	}
+}
+
+// TestGlobalRepository_ExplicitFlagBeatsRunnerAndOrchestrated: the global
+// --repository is how a command acts for another repository; it outranks
+// every environment name.
+func TestGlobalRepository_ExplicitFlagBeatsRunnerAndOrchestrated(t *testing.T) {
+	testenv.New(t)
+	t.Setenv("GITHUB_ACTIONS", "true")
+	t.Setenv("GITHUB_REPOSITORY", "owner/own")
+	t.Setenv("REPOSITORY", "evil/repo")
+
+	var got string
+
+	cmd := &cli.Command{
+		Name:  "forge-ci",
+		Flags: cienv.GlobalFlags(),
+		Commands: []*cli.Command{{Name: "leaf", Action: func(_ context.Context, cmd *cli.Command) error {
+			got = cienv.RepositoryOf(cmd)
+
+			return nil
+		}}},
+	}
+
+	for _, args := range [][]string{
+		{"forge-ci", "leaf"},
+		{"forge-ci", "--repository", "flag/repo", "leaf"},
+		{"forge-ci", "leaf", "--repository", "flag/repo"},
+	} {
+		got = ""
+		if err := cmd.Run(t.Context(), args); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+
+		want := "owner/own"
+		if len(args) > 2 {
+			want = "flag/repo"
+		}
+
+		if got != want {
+			t.Errorf("%v: repository = %q, want %q", args, got, want)
+		}
 	}
 }
 

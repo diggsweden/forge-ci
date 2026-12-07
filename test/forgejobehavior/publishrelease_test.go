@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
 // recordingResolver stands in for bin/lib-forge-ci.sh and records every
@@ -127,6 +129,9 @@ func TestForgejoBehavior_PublishRelease(t *testing.T) {
 		"HELPERS_DIR="+box.root, "CONSUMER_WORKSPACE="+t.TempDir(),
 		"FORGEJO_SERVER=https://forgejo.invalid", "FORGEJO_REPO=fixture-user/example",
 		"RELEASE_TAG=v0.0.1", "DIST_DIR=dist", "RELEASE_FILES_MANIFEST=dist/release-files.json",
+		// A Forgejo runner, and stray bare names in the signer job's env.
+		"GITHUB_ACTIONS=true", "FORGEJO_ACTIONS=true",
+		"REPOSITORY=evil/repo", "CI_REPO=evil/repo", "REPOSITORY_OWNER=evil",
 	)
 
 	got := box.run(script, env...)
@@ -173,6 +178,22 @@ func TestForgejoBehavior_PublishRelease(t *testing.T) {
 		if recorded.env[name] != want {
 			t.Errorf("engine %s = %q, want %q", name, recorded.env[name], want)
 		}
+	}
+
+	// The step passes no --repository: the engine reads the run's own, and
+	// a stray $REPOSITORY or $CI_REPO must not move the release with the
+	// release token.
+	if recorded.env["REPOSITORY"] != "evil/repo" || recorded.env["FORGEJO_ACTIONS"] != "true" {
+		t.Fatal("the stray $REPOSITORY and the runner marker must reach the engine for this check to mean anything")
+	}
+
+	lookup := func(name string) string { return recorded.env[name] }
+	if got := runcontext.Repository().Resolve(lookup); got != "fixture-user/example" {
+		t.Errorf("engine resolves repository %q, want the run's fixture-user/example", got)
+	}
+
+	if got := runcontext.ServerURL().Resolve(lookup); got != "https://forgejo.invalid" {
+		t.Errorf("engine resolves server url %q, want the run's https://forgejo.invalid", got)
 	}
 }
 

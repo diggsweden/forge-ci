@@ -211,7 +211,7 @@ func TestReleaseBranch_IsNotTakenFromTheEnvironment(t *testing.T) {
 				t.Fatalf("an environment variable chose the release branch:\n%s", output)
 			}
 
-			for _, want := range []string{"git -c core.hooksPath=/dev/null checkout -b " + test.want, "--branch " + test.want + " --repository team/app"} {
+			for _, want := range []string{"git -c core.hooksPath=/dev/null checkout -b " + test.want, "--branch " + test.want + " --git-url"} {
 				if !strings.Contains(output, want) {
 					t.Errorf("prepare output lacks %q:\n%s", want, output)
 				}
@@ -292,7 +292,7 @@ func TestReleasePrepare_PassesTheGitURLOnlyWhenGiven(t *testing.T) {
 
 	for url, want := range map[string]string{
 		"ssh://git@gitlab.invalid:2222/team/app.git": "--git-url ssh://git@gitlab.invalid:2222/team/app.git --host-key-fingerprint",
-		"": "--repository team/app --host-key-fingerprint",
+		"": "--branch main --host-key-fingerprint",
 	} {
 		output, err := runReleasePrepareIn(t, t.TempDir(), script, "", "RC_GIT_URL="+url)
 		if err != nil || !strings.Contains(output, "engine version commit-changelog-release") || !strings.Contains(output, want) {

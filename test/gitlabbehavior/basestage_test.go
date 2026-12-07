@@ -348,7 +348,7 @@ func TestBaseStage_ReachesTheRegistryWithTheReleaseCredentialAlone(t *testing.T)
 				t.Fatalf("%v\n%s", err, output)
 			}
 
-			login := "container login --registry " + baseRepository + " --repository owner/app" +
+			login := "container login --registry " + baseRepository +
 				" --registry-username release-bot --registry-password-file - --auth-file "
 			if !strings.Contains(calls, login) || !strings.Contains(calls, " stdin=release-credential-canary\n") ||
 				strings.Contains(calls, "job-token-canary") || strings.Contains(calls, "gitlab-ci-token") {

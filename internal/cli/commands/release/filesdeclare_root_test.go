@@ -32,7 +32,9 @@ func declareDist(t *testing.T) *testenv.Env {
 	t.Helper()
 
 	env := provenanceRootEnv(t, "forgejo")
-	t.Setenv("REPOSITORY", "org/app")
+	// The Forgejo runner names the run's repository; no GitLab target is set.
+	t.Setenv("FORGEJO_REPOSITORY", "org/app")
+	t.Setenv("CI_PROJECT_PATH", "")
 	t.Setenv("RELEASE_TAG", "v1.2.3")
 
 	for path, body := range map[string]string{

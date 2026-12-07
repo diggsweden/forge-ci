@@ -419,7 +419,7 @@ stages: [check, prepare, build, images, sign, publish]
     name: release/publish
     action: prepare
   script:
-    - printf '%s' "${RELEASE_TOKEN:?}" | rc_engine validate auth token --repository "${CI_PROJECT_PATH}" --token-file -
+    - printf '%s' "${RELEASE_TOKEN:?}" | rc_engine validate auth token --token-file -
 "Check: registry access":
   extends: .forge-ci-release-signer
   stage: check

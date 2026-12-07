@@ -210,7 +210,6 @@ spec:
       export CI_OUTPUT="${RC_HELPERS_DIR}/outputs.env"
       # The combined bundle keeps both self-hosted forge and public tool access.
       "${FORGE_CI_BIN}" platform checkout --workspace "${CI_PROJECT_DIR:?}" \
-        --repository "${CI_PROJECT_PATH:?}" \
         --ref "${CI_COMMIT_SHA}" --object-format "${consumer_object_format}" \
         --fetch-base "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-${CI_DEFAULT_BRANCH:?}}"
       cd "${CI_PROJECT_DIR}"
