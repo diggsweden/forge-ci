@@ -420,7 +420,12 @@ func (l *launcher) lock(run *runFacts) ([]*os.File, error) {
 		return nil, nil
 	}
 
-	dir := filepath.Join(stateHome(), "forge-ci")
+	state, err := stateHome()
+	if err != nil {
+		return nil, err
+	}
+
+	dir := filepath.Join(state, "forge-ci")
 	if err := makePrivateDir(dir); err != nil {
 		return nil, err
 	}
@@ -478,13 +483,19 @@ func takeLocks(dir, scope, endpoint, account string, stderr io.Writer) ([]*os.Fi
 	return []*os.File{lock, own}, nil
 }
 
-// stateHome is XDG_STATE_HOME, else ~/.local/state.
-func stateHome() string {
-	if dir := os.Getenv("XDG_STATE_HOME"); dir != "" {
-		return dir
+// stateHome is XDG_STATE_HOME, else ~/.local/state. One that is not
+// absolute is refused: the locks would land in the working directory.
+func stateHome() (string, error) {
+	dir := os.Getenv("XDG_STATE_HOME")
+	if home := os.Getenv("HOME"); dir == "" && home != "" {
+		dir = filepath.Join(home, ".local/state")
 	}
 
-	return filepath.Join(os.Getenv("HOME"), ".local/state")
+	if !filepath.IsAbs(dir) {
+		return "", failure{status: 2, message: "live: the live locks need an absolute XDG_STATE_HOME or HOME"}
+	}
+
+	return dir, nil
 }
 
 // makePrivateDir makes dir and its parents and leaves dir private.

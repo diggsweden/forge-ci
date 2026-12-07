@@ -118,6 +118,7 @@ jobs:
           install_syft
 
       - name: Plan and build the registry smoke layout
+        id: plan
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}
           RELEASE_SHA: ${{ needs.prepare.outputs.release-sha }}
@@ -134,6 +135,7 @@ jobs:
             --release-tag "$RELEASE_TAG" \
             --label org.opencontainers.image.licenses=CC0-1.0 --output "$RUNNER_TEMP/smoke-plan.json"
           image=$(jq -er '.images[0]["image-repository"]' "$RUNNER_TEMP/smoke-plan.json")
+          printf 'image=%s\n' "$image" >>"$GITHUB_OUTPUT"
           platform=RENDER_PLATFORM
           forge-ci container release-images build --image-plan "$RUNNER_TEMP/smoke-plan.json" \
             --image-repository "$image" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
@@ -144,6 +146,7 @@ jobs:
         id: registry
         uses: https://FORGE_HOST/OWNER/forge-ci/.forgejo/actions/registry-login@PIN_FORGE_CI_SHA
         with:
+          registry: ${{ steps.plan.outputs.image }}
           username: ${{ forgejo.repository_owner }}
           token: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
           create-auth-file: 'true'

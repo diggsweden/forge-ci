@@ -251,7 +251,6 @@ func (trial *GitHubTrial) EnsureEngine(root, platforms string) GitHubEngine {
 
 	trial.tb.Logf("retained engine package coordinates (no deletion authority): %v", packageNames)
 	trial.SetVariable(name, "FORGE_CI_IMAGE_NAMESPACE", namespace)
-	trial.SetVariable(name, "FORGE_CI_REPOSITORY", trial.org+"/"+name)
 	// Keyless signing writes to the public transparency log, permanently. A
 	// trial writes nothing there (ErrPublicTransparency), so its engine's
 	// images and CLI are built unsigned; every workflow admits them by digest.

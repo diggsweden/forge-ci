@@ -126,6 +126,7 @@ jobs:
         id: registry
         uses: https://forge.example/examplescope/forge-ci/.forgejo/actions/registry-login@b369db7d70af68fa93a4b404841c4ce2ddbf90c0
         with:
+          registry: ${{ env.IMAGE_REPOSITORY }}
           token: ${{ secrets.PACKAGE_PUBLISH_TOKEN }}
           create-auth-file: 'true'
 

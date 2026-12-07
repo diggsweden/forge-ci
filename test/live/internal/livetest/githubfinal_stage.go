@@ -472,7 +472,7 @@ func (s *finalStage) publish(ctx context.Context) error {
 		return err
 	}
 
-	variables := map[string]string{"RELEASE_PLATFORMS": githubDefaultPlatforms, "FORGE_CI_IMAGE_NAMESPACE": "ghcr.io/" + finalOrg + "/" + s.repo.name, "FORGE_CI_REPOSITORY": finalOrg + "/" + s.repo.name, cosignTransparencyEnv: cosignTransparencyNone, "FORGE_CI_PRERELEASE_BRANCH": "main"}
+	variables := map[string]string{"RELEASE_PLATFORMS": githubDefaultPlatforms, "FORGE_CI_IMAGE_NAMESPACE": "ghcr.io/" + finalOrg + "/" + s.repo.name, cosignTransparencyEnv: cosignTransparencyNone, "FORGE_CI_PRERELEASE_BRANCH": "main"}
 	if err := s.configureVariables(ctx, variables); err != nil {
 		return err
 	}

@@ -4,7 +4,7 @@
 # The harness's consumer-side development workflow of a service snapshot, for
 # a consumer of any snapshot family: the snapshot-images workflow plans the
 # staged declaration, builds the producers it names in the family's image,
-# which the repository's SNAPSHOT_ARTIFACT_JOB_IMAGE_<FAMILY> variable names
+# which the repository's SNAPSHOT_RUNTIME_IMAGE_<FAMILY> variable names
 # (none for a container-first service), builds the image and publishes it;
 # readiness then runs the published digest with Podman on the container
 # runner. The snapshot's own producer build is the build; nothing is built

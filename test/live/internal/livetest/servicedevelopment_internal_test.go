@@ -437,7 +437,7 @@ func TestServiceDevelopment_PreservesDemoRoutes(t *testing.T) {
 				t.Fatalf("artifact-first route lost: %+v", plan)
 			}
 
-			want := map[string]string{"SNAPSHOT_ARTIFACT_JOB_IMAGE_" + strings.ToUpper(demo.family): serviceTestJobImage}
+			want := map[string]string{"SNAPSHOT_RUNTIME_IMAGE_" + strings.ToUpper(demo.family): serviceTestJobImage}
 			if !reflect.DeepEqual(variables, want) {
 				t.Fatalf("producer image variables %v, want %v", variables, want)
 			}
@@ -575,7 +575,7 @@ func TestSnapshotEvent_GivesEachProducerFamilyItsImage(t *testing.T) {
 		lifecycleJobImage: serviceTestJobImage, lifecycleJobImage + "_NODE": nodeImage,
 	})
 
-	want := map[string]string{"SNAPSHOT_ARTIFACT_JOB_IMAGE_JAVA": serviceTestJobImage, "SNAPSHOT_ARTIFACT_JOB_IMAGE_NODE": nodeImage}
+	want := map[string]string{"SNAPSHOT_RUNTIME_IMAGE_JAVA": serviceTestJobImage, "SNAPSHOT_RUNTIME_IMAGE_NODE": nodeImage}
 	if !reflect.DeepEqual(variables, want) {
 		t.Fatalf("producer image variables %v, want %v", variables, want)
 	}

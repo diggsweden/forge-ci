@@ -27,7 +27,7 @@ import (
 // declaration (servicesnapshot.go), then runs the published image for
 // readiness. The producers the declaration names are built by the snapshot
 // itself, in the family's image, which the repository's
-// SNAPSHOT_ARTIFACT_JOB_IMAGE_<FAMILY> variable names
+// SNAPSHOT_RUNTIME_IMAGE_<FAMILY> variable names
 // (ServiceSnapshotJobImageVariables); a container-first service has none.
 
 var (
@@ -183,7 +183,7 @@ func withoutReadinessJob(workflow string) (string, error) {
 
 // ServiceSnapshotJobImageVariables names the image the snapshot builds the
 // consumer's producers in: one repository variable per family of the staged
-// declaration's producers, SNAPSHOT_ARTIFACT_JOB_IMAGE_<FAMILY>, which the
+// declaration's producers, SNAPSHOT_RUNTIME_IMAGE_<FAMILY>, which the
 // snapshot-images workflow reads where its caller passes no
 // runtime-image-<family> input (docs/forgejo.md, Snapshots). A
 // container-first service has no producer and takes none. The image is the
@@ -197,7 +197,7 @@ func ServiceSnapshotJobImageVariables(ctx context.Context, tb TB, consumer Consu
 
 	for _, family := range ServiceSnapshotFamilies(ctx, tb, consumer) {
 		name := strings.ToUpper(family)
-		variables["SNAPSHOT_ARTIFACT_JOB_IMAGE_"+name] = cmp.Or(trial[lifecycleJobImage+"_"+name], trial[lifecycleJobImage])
+		variables["SNAPSHOT_RUNTIME_IMAGE_"+name] = cmp.Or(trial[lifecycleJobImage+"_"+name], trial[lifecycleJobImage])
 	}
 
 	return variables

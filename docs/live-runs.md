@@ -1400,7 +1400,7 @@ nanolinter image of the demo's toolchain flavour, the `job-image=<flavour>:`
 the prepare publishes: the demo's lint and build jobs run in it, and the
 snapshot builds the demo's producers in it, through the repository variable
 the snapshot-images workflow reads for each producer family,
-`SNAPSHOT_ARTIFACT_JOB_IMAGE_<FAMILY>` (none for a container-first service). A
+`SNAPSHOT_RUNTIME_IMAGE_<FAMILY>` (none for a container-first service). A
 plain runtime image fails the lint job on the forge, "nanolinter is not on
 PATH". It selects its builder as the other events do, with the consumer's
 `CI_IMAGE_BUILDER`, and runs in the consumer trial's layer repository
@@ -1498,7 +1498,7 @@ demo must also ship the GitLab release build, `.gitlab/build-release.sh`. On
 Forgejo the harness writes the consumer-side development workflow, one for
 every family (`test/live/internal/livetest/testdata/service-development.yml.tmpl`): the
 snapshot-images workflow builds the producers in the image the repository's
-`SNAPSHOT_ARTIFACT_JOB_IMAGE_<FAMILY>` variable names, the lifecycle's
+`SNAPSHOT_RUNTIME_IMAGE_<FAMILY>` variable names, the lifecycle's
 `CI_JOB_IMAGE`, then the image; a readiness job runs the published digest.
 The case tables hold only lifecycles a demo can run: a test admits every
 row (`admitLifecycle`) and fails with the reason. The generated matrix in
@@ -1593,7 +1593,7 @@ harness pins its workflow as the demo's `.forgejo/workflows/release-workflow.yml
 the layer, so a demo without one has no Forgejo route. Each producer family
 builds in the case's image of that family where it names one, as
 `CI_JOB_IMAGE_NODE`, and in `CI_JOB_IMAGE` otherwise, given the workflow as
-`SNAPSHOT_ARTIFACT_JOB_IMAGE_<FAMILY>`: the `hello-monorepo` row names the
+`SNAPSHOT_RUNTIME_IMAGE_<FAMILY>`: the `hello-monorepo` row names the
 Java image and, as `NodeJobImage`, the Node one.
 
 A declaration without a container is a snapshot of files. It is staged as it
@@ -3115,7 +3115,7 @@ What it does, in order:
 
 1. **The engine.** `HEAD` of this checkout is force-pushed to `main` of
    `<prefix>forge-ci` in the organization, created public if absent and never
-   deleted. The variable `FORGE_CI_REPOSITORY` names it, the `v0.90.0-pre`
+   deleted. It publishes its own pre-release CLI, the `v0.90.0-pre`
    prerelease is made if missing, and the trial waits up to 75 minutes for
    Self Runtime Container to succeed at the commit and move the prerelease to it.
    GitHub starts no run for a push that brings many commits or files, so unless
@@ -3326,7 +3326,7 @@ refuses is refused before anything is created, never silently reduced.
 
 For the artifact-first service (`hello-maven-service`), the shared snapshot
 workflow builds the declared Maven application in the reviewed Java job image
-(the `SNAPSHOT_ARTIFACT_JOB_IMAGE_JAVA` repository variable, which the harness
+(the `SNAPSHOT_RUNTIME_IMAGE_JAVA` repository variable, which the harness
 sets to the lifecycle's `CI_JOB_IMAGE`), gathers its bound
 `target` JAR input and only then builds the original jar-wrapping Containerfile;
 `context-artifact` stays empty. For a container-only declaration, compilation

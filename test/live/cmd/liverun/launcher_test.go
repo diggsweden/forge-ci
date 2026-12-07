@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -194,5 +195,56 @@ func TestSupervisor_SignalsEndTheLauncherUntilTheSuiteRuns(t *testing.T) {
 
 	if !trapped.isInterrupted() {
 		t.Error("a signal in the suite phase was not recorded")
+	}
+}
+
+// goneDisplay is a display whose reader has gone.
+type goneDisplay struct{}
+
+func (goneDisplay) Write([]byte) (int, error) { return 0, syscall.EPIPE }
+
+// A display reader gone stops the display, not the log on disk.
+func TestOpenLog_KeepsLoggingWhenTheDisplayGoes(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "live.log")
+
+	log, err := openLog(path, goneDisplay{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, line := range []string{"first\n", "second\n"} {
+		if _, err := log.Write([]byte(line)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if status := log.close(); status != 0 {
+		t.Errorf("status %d", status)
+	}
+
+	if body, err := os.ReadFile(path); err != nil || string(body) != "first\nsecond\n" {
+		t.Errorf("log %q, %v", body, err)
+	}
+}
+
+// The live locks never land in the working directory: a state home that
+// is unset or relative is refused. Not parallel: it sets the environment.
+func TestStateHome_RefusesARelativeOrMissingHome(t *testing.T) {
+	for _, tc := range []struct{ state, home, want string }{
+		{"/state", "/home", "/state"},
+		{"", "/home", "/home/.local/state"},
+		{"", "", ""},
+		{"relative", "/home", ""},
+		{"", "relative", ""},
+	} {
+		t.Setenv("XDG_STATE_HOME", tc.state)
+		t.Setenv("HOME", tc.home)
+
+		got, err := stateHome()
+		if got != tc.want || (tc.want == "") != (err != nil) {
+			t.Errorf("XDG_STATE_HOME=%q HOME=%q: %q, %v", tc.state, tc.home, got, err)
+		}
 	}
 }

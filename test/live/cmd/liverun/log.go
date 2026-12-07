@@ -39,7 +39,7 @@ func openLog(path string, shown io.Writer) (*runLog, error) {
 	log := &runLog{pipe: writer, done: make(chan error, 1)}
 
 	go func() {
-		err := livetest.RedactLog(io.MultiWriter(file, shown), reader)
+		err := livetest.RedactLog(io.MultiWriter(file, &display{shown: shown}), reader)
 		if err != nil {
 			// A logger that cannot write lets no writer wait on it.
 			_, _ = io.Copy(io.Discard, reader)
@@ -70,4 +70,20 @@ func (log *runLog) close() int {
 	}
 
 	return log.status
+}
+
+// display shows the log until a write to it fails, then shows nothing: a
+// display reader gone must not stop the log on disk.
+type display struct {
+	shown io.Writer
+	gone  bool
+}
+
+func (d *display) Write(p []byte) (int, error) {
+	if !d.gone {
+		_, err := d.shown.Write(p)
+		d.gone = err != nil
+	}
+
+	return len(p), nil
 }
