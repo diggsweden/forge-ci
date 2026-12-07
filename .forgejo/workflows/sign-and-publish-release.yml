@@ -689,11 +689,16 @@ jobs:
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"
+          gpg_key="${GPG_SIGNING_KEY:?}"
+          gpg_fingerprint="${GPG_SIGNING_FINGERPRINT:?}"
+          gpg_password="${GPG_SIGNING_PASSWORD:?}"
+          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_SIGNING_FINGERPRINT GPG_SIGNING_KEY \
+            GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_TOKEN REGISTRY_USER
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
-          GPG_PRIVATE_KEY="${GPG_SIGNING_KEY:?}" GPG_PASSPHRASE="${GPG_SIGNING_PASSWORD:?}" \
+          GPG_PRIVATE_KEY="${gpg_key}" GPG_PASSPHRASE="${gpg_password}" \
             run_forge_ci release gpg sign-packages \
-              --fingerprint "${GPG_SIGNING_FINGERPRINT:?}" \
+              --fingerprint "${gpg_fingerprint}" \
               --dir "${DIST_DIR:?}"
 
       # The statement is written before the release files are signed, and
