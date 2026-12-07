@@ -16,6 +16,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
 
+// HostedBinaryReceipt binds the inspected executable to its source and authorized plan.
 type HostedBinaryReceipt struct {
 	PlanSHA256   string `json:"plan_sha256"`
 	SourceCommit string `json:"source_commit"`
@@ -73,10 +74,10 @@ func VerifyHostedBinaryBytes(ctx context.Context, plan build.HostedMacOSPlan, ex
 	}
 
 	major, minor, _ := strings.Cut(plan.Request.MacOSMinimum, ".")
-	maxMajor, _ := strconv.Atoi(major)
+	maxMajor, majorErr := strconv.ParseUint(major, 10, 16)
 
-	maxMinor, _ := strconv.Atoi(minor)
-	if minimum > uint32(maxMajor<<16|maxMinor<<8) {
+	maxMinor, minorErr := strconv.ParseUint(minor, 10, 8)
+	if majorErr != nil || minorErr != nil || uint64(minimum) > maxMajor<<16|maxMinor<<8 {
 		return HostedBinaryReceipt{}, fmt.Errorf("binary requires a newer macOS than the planned minimum %s: %w", plan.Request.MacOSMinimum, errs.ErrValidation)
 	}
 
@@ -112,7 +113,10 @@ func hostedMachOMinimum(body []byte, target string) (uint32, error) {
 		return reject()
 	}
 
-	commands := body[32 : 32+int(size)]
+	return deploymentMinimum(body[32:32+int(size)], count, reject)
+}
+func deploymentMinimum(commands []byte, count uint32, reject func() (uint32, error)) (uint32, error) {
+	u32 := binary.LittleEndian.Uint32
 
 	var minimum uint32
 
@@ -126,19 +130,13 @@ func hostedMachOMinimum(body []byte, target string) (uint32, error) {
 			return reject()
 		}
 
-		switch kind {
-		case 0x24: // LC_VERSION_MIN_MACOSX
-			if length != 16 || minimum != 0 || u32(commands[8:]) == 0 {
-				return reject()
-			}
+		value, ok := loadMinimum(kind, commands[:length])
+		if !ok || (minimum != 0 && value != 0) {
+			return reject()
+		}
 
-			minimum = u32(commands[8:])
-		case 0x32: // LC_BUILD_VERSION
-			if length < 24 || minimum != 0 || u32(commands[8:]) != 1 || u32(commands[12:]) == 0 || u32(commands[20:]) != (length-24)/8 {
-				return reject()
-			}
-
-			minimum = u32(commands[12:])
+		if value != 0 {
+			minimum = value
 		}
 
 		commands = commands[int(length):]
@@ -149,4 +147,26 @@ func hostedMachOMinimum(body []byte, target string) (uint32, error) {
 	}
 
 	return minimum, nil
+}
+
+func loadMinimum(kind uint32, command []byte) (uint32, bool) {
+	length := len(command)
+	u32 := binary.LittleEndian.Uint32
+
+	switch kind {
+	case 0x24: // LC_VERSION_MIN_MACOSX
+		if length != 16 || u32(command[8:]) == 0 {
+			return 0, false
+		}
+
+		return u32(command[8:]), true
+	case 0x32: // LC_BUILD_VERSION
+		if length < 24 || u32(command[8:]) != 1 || u32(command[12:]) == 0 || uint64(u32(command[20:])) != uint64((length-24)/8) {
+			return 0, false
+		}
+
+		return u32(command[12:]), true
+	}
+
+	return 0, true
 }

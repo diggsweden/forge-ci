@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/diggsweden/forge-ci/internal/cliio"
 	"io"
 	"os"
 	"path/filepath"
@@ -20,6 +21,11 @@ import (
 	"github.com/diggsweden/forge-ci/internal/safeexec"
 )
 
+const (
+	buildAction = "build"
+)
+
+// HostedBuildInputs locates the verified source, plan and installed build tools.
 type HostedBuildInputs struct {
 	PlanSHA, LockPath, Workspace, Compiler, DeveloperDir, DependencyCache string
 }
@@ -73,7 +79,7 @@ func BuildVerifiedHostedSource(ctx context.Context, plan build.HostedMacOSPlan, 
 	cmd.Env = append(append([]string{"PATH=/usr/bin:/bin", "LC_ALL=C", "TZ=UTC", "HOME=" + home,
 		"TMPDIR=" + tmp, "DEVELOPER_DIR=" + inputs.DeveloperDir}, plan.Environment...), settings...)
 	if err := cmd.Run(); err != nil {
-		return HostedBinaryReceipt{}, safeexec.WrapError(err, tool, "build")
+		return HostedBinaryReceipt{}, safeexec.WrapError(err, tool, buildAction)
 	}
 
 	return verifyHostedBinaryAgainstPlan(ctx, plan, inputs.PlanSHA, filepath.Join(source, plan.Output))
@@ -81,14 +87,14 @@ func BuildVerifiedHostedSource(ctx context.Context, plan build.HostedMacOSPlan, 
 
 func hostedBuildInvocation(plan build.HostedMacOSPlan, lock build.HostedToolchainLock, compiler, cache, home string) (string, []string, []string, error) {
 	if lock.Recipe == "go" {
-		if len(plan.Command) < 2 || !slices.Equal(plan.Command[:2], []string{"go", "build"}) {
+		if len(plan.Command) < 2 || !slices.Equal(plan.Command[:2], []string{"go", buildAction}) {
 			return "", nil, nil, fmt.Errorf("unsupported Go recipe command: %w", errs.ErrValidation)
 		}
 
 		return compiler, plan.Command[1:], []string{"GOMODCACHE=" + cache, "GOCACHE=" + filepath.Join(home, "go-build"), "GOPROXY=off"}, nil
 	}
 
-	if lock.Recipe != "rust" || len(plan.Command) < 3 || !slices.Equal(plan.Command[:3], []string{"cargo", "+" + lock.Version, "build"}) {
+	if lock.Recipe != "rust" || len(plan.Command) < 3 || !slices.Equal(plan.Command[:3], []string{"cargo", "+" + lock.Version, buildAction}) {
 		return "", nil, nil, fmt.Errorf("unsupported Rust recipe command: %w", errs.ErrValidation)
 	}
 
@@ -104,22 +110,22 @@ func hostedBuildInvocation(plan build.HostedMacOSPlan, lock build.HostedToolchai
 	}
 	// This is the pinned real Cargo, not rustup's selector. Bind it to the
 	// checked rustc and do not let Cargo fetch implicit toolchain dependencies.
-	args := append([]string{"build", "--offline"}, plan.Command[3:]...)
+	args := append([]string{buildAction, "--offline"}, plan.Command[3:]...)
 
 	return cargo, args, []string{"RUSTC=" + compiler, "CARGO_HOME=" + cache}, nil
 }
 
 func verifyHostedCargo(path, expected string) error {
 	if len(expected) != 64 || strings.ToLower(expected) != expected {
-		return fmt.Errorf("Rust execution requires cargo_sha256 in the reviewed lock: %w", errs.ErrValidation)
+		return fmt.Errorf("the Rust build requires cargo_sha256 in the reviewed lock: %w", errs.ErrValidation)
 	}
 
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 || info.Size() <= 0 || info.Size() > 512<<20 {
-		return fmt.Errorf("Cargo must be a provisioned regular executable alongside rustc: %w", errs.ErrValidation)
+		return fmt.Errorf("the Cargo binary must be a provisioned regular executable alongside rustc: %w", errs.ErrValidation)
 	}
 
-	file, err := os.Open(path)
+	file, err := cliio.OpenRegularNoFollow(path)
 	if err != nil {
 		return fmt.Errorf("open provisioned Cargo: %w", err)
 	}

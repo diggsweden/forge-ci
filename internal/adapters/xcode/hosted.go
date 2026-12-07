@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"github.com/diggsweden/forge-ci/internal/cliio"
 	"io"
 	"os"
 	"path/filepath"
@@ -27,22 +28,7 @@ func CheckHostedMacOS(ctx context.Context, planPath, expectedSHA, lockPath, comp
 		return build.HostedToolchainObservation{}, fmt.Errorf("hosted toolchain preflight requires native macOS: %w", errs.ErrValidation)
 	}
 
-	planBytes, err := readHostedInput(planPath, 16<<10)
-	if err != nil {
-		return build.HostedToolchainObservation{}, fmt.Errorf("read build plan: %w", err)
-	}
-
-	plan, err := build.VerifyHostedMacOSPlan(planBytes, expectedSHA)
-	if err != nil {
-		return build.HostedToolchainObservation{}, err
-	}
-
-	lockBytes, err := readHostedInput(lockPath, 1<<20)
-	if err != nil {
-		return build.HostedToolchainObservation{}, fmt.Errorf("read toolchain lock: %w", err)
-	}
-
-	lock, err := build.VerifyHostedToolchainLock(lockBytes, plan)
+	lock, err := loadHostedToolchain(planPath, expectedSHA, lockPath)
 	if err != nil {
 		return build.HostedToolchainObservation{}, err
 	}
@@ -60,32 +46,9 @@ func CheckHostedMacOS(ctx context.Context, planPath, expectedSHA, lockPath, comp
 		name, versionArg = "rustc", "-vV"
 	}
 
-	if filepath.Base(compiler) != name {
-		return build.HostedToolchainObservation{}, fmt.Errorf("expected an explicit %s executable, not a toolchain selector: %w", name, errs.ErrUsage)
-	}
-
-	if info, err := os.Stat(compiler); err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
-		return build.HostedToolchainObservation{}, fmt.Errorf("compiler path does not name a regular executable: %w", errs.ErrValidation)
-	}
-
-	file, err := os.Open(compiler)
+	digest, err := checkCompiler(compiler, name, lock.CompilerHash)
 	if err != nil {
-		return build.HostedToolchainObservation{}, fmt.Errorf("open installed compiler: %w", err)
-	}
-
-	defer func() { _ = file.Close() }()
-
-	info, err := file.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > 512<<20 {
-		return build.HostedToolchainObservation{}, fmt.Errorf("compiler is not a bounded regular executable: %w", errs.ErrValidation)
-	}
-
-	hash := sha256.New()
-	n, err := io.Copy(hash, io.LimitReader(file, info.Size()+1))
-
-	digest := hex.EncodeToString(hash.Sum(nil))
-	if err != nil || n != info.Size() || digest != lock.CompilerHash {
-		return build.HostedToolchainObservation{}, fmt.Errorf("installed compiler SHA-256 does not match the lock: %w", errs.ErrValidation)
+		return build.HostedToolchainObservation{}, err
 	}
 
 	env := []string{"PATH=/usr/bin:/bin", "LC_ALL=C", "DEVELOPER_DIR=" + developerDir, "GOENV=off", "GOTOOLCHAIN=local", "GOWORK=off"}
@@ -139,7 +102,7 @@ func readHostedInput(path string, limit int64) ([]byte, error) {
 		return nil, fmt.Errorf("expected a bounded regular file: %w", errs.ErrValidation)
 	}
 
-	file, err := os.Open(path)
+	file, err := cliio.OpenRegularNoFollow(path)
 	if err != nil {
 		return nil, err
 	}
@@ -169,10 +132,67 @@ func probeToolchain(ctx context.Context, env []string, name string, args []strin
 	cmd.Dir, cmd.Env = "/", env
 
 	var stdout hostedProbeOutput
+
 	cmd.Stdout = &stdout
 	if err := cmd.Run(); err != nil {
 		return "", safeexec.WrapError(err, name, "probe toolchain")
 	}
 
 	return strings.TrimSpace(stdout.String()), nil
+}
+
+func checkCompiler(compiler, name, expected string) (string, error) {
+	if filepath.Base(compiler) != name {
+		return "", fmt.Errorf("expected an explicit %s executable, not a toolchain selector: %w", name, errs.ErrUsage)
+	}
+
+	if info, err := os.Stat(compiler); err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
+		return "", fmt.Errorf("compiler path does not name a regular executable: %w", errs.ErrValidation)
+	}
+
+	file, err := cliio.OpenRegularNoFollow(compiler)
+	if err != nil {
+		return "", fmt.Errorf("open installed compiler: %w", err)
+	}
+
+	defer func() { _ = file.Close() }()
+
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > 512<<20 {
+		return "", fmt.Errorf("compiler is not a bounded regular executable: %w", errs.ErrValidation)
+	}
+
+	hash := sha256.New()
+	n, err := io.Copy(hash, io.LimitReader(file, info.Size()+1))
+
+	digest := hex.EncodeToString(hash.Sum(nil))
+	if err != nil || n != info.Size() || digest != expected {
+		return "", fmt.Errorf("installed compiler SHA-256 does not match the lock: %w", errs.ErrValidation)
+	}
+
+	return digest, nil
+}
+
+func loadHostedToolchain(planPath, expectedSHA, lockPath string) (build.HostedToolchainLock, error) {
+	planBytes, err := readHostedInput(planPath, 16<<10)
+	if err != nil {
+		return build.HostedToolchainLock{}, fmt.Errorf("read build plan: %w", err)
+	}
+
+	plan, err := build.VerifyHostedMacOSPlan(planBytes, expectedSHA)
+	if err != nil {
+		return build.HostedToolchainLock{}, err
+	}
+
+	lockBytes, err := readHostedInput(lockPath, 1<<20)
+	if err != nil {
+		return build.HostedToolchainLock{}, fmt.Errorf("read toolchain lock: %w", err)
+	}
+
+	lock, err := build.VerifyHostedToolchainLock(lockBytes, plan)
+	if err != nil {
+		return build.HostedToolchainLock{}, err
+	}
+
+	return lock, nil
 }

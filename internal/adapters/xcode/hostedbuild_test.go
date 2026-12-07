@@ -36,9 +36,15 @@ func TestHostedBuildInvocationBindsProvisionedTools(t *testing.T) {
 	require.Contains(t, env, "RUSTC="+compiler)
 	require.NoError(t, os.WriteFile(cargo, []byte("replaced"), 0o700))
 
-	_, _, _, err = hostedBuildInvocation(plan, lock, compiler, cache, home)
+	tool, args, env, err = hostedBuildInvocation(plan, lock, compiler, cache, home)
+	require.Empty(t, tool)
+	require.Empty(t, args)
+	require.Empty(t, env)
 	require.ErrorContains(t, err, "Cargo SHA-256 does not match")
 	require.NoError(t, os.WriteFile(filepath.Join(cache, "config.toml"), []byte("unreviewed settings"), 0o600))
-	_, _, _, err = hostedBuildInvocation(plan, lock, compiler, cache, home)
+	tool, args, env, err = hostedBuildInvocation(plan, lock, compiler, cache, home)
+	require.Empty(t, tool)
+	require.Empty(t, args)
+	require.Empty(t, env)
 	require.ErrorContains(t, err, "must not contain configuration or credentials")
 }
