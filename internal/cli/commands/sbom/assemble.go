@@ -106,7 +106,8 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 				signer = built
 			}
 
-			if err := runAssembleMode(ctx, cmd); err != nil {
+			files, err := runAssembleMode(ctx, cmd)
+			if err != nil {
 				return err
 			}
 
@@ -114,7 +115,7 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 				return nil
 			}
 
-			return appsbom.SignAssembled(ctx, signer, cmd.String(flagWorkingDir), os.Stderr)
+			return appsbom.SignAssembled(ctx, signer, files, os.Stderr)
 		},
 	}
 }
@@ -123,7 +124,7 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 // precedence order: --artifacts-config → the container-first build SBOMs;
 // --config-plan-json → per-artifact matrix; --image-name/-digest →
 // multi-artifact container; otherwise → single-project assembly.
-func runAssembleMode(ctx context.Context, cmd *cli.Command) error {
+func runAssembleMode(ctx context.Context, cmd *cli.Command) ([]string, error) {
 	// This verb can hold a signing key for --sign; syft runs with only the
 	// gate tool environment, so neither it nor any other credential reaches it.
 	scanner := syft.New()
@@ -132,17 +133,15 @@ func runAssembleMode(ctx context.Context, cmd *cli.Command) error {
 	case cmd.String("artifacts-config") != "":
 		plans, err := appconfig.LoadReleaseStagePlans(appconfig.EmitConfigPlanInput{Path: cmd.String("artifacts-config")}, deps.Annotator(cmd), false)
 		if err != nil {
-			return err
+			return nil, err
 		}
 
-		_, err = appsbom.ContainerFirstBuildSBOMs(ctx, git.New(), buildSBOMGenerator{}, os.Stderr, os.Stderr, appsbom.ContainerFirstBuildSBOMsInput{
+		return appsbom.ContainerFirstBuildSBOMs(ctx, git.New(), buildSBOMGenerator{}, os.Stderr, os.Stderr, appsbom.ContainerFirstBuildSBOMsInput{
 			Artifacts:   plans.ContainerFirstBuildSBOMs,
 			ProjectType: projecttype.Type(cmd.String("project-type")),
 			Tag:         cmd.String("tag"),
 			OutputDir:   cmd.String("output-dir"),
 		})
-
-		return err
 	case cmd.String("config-plan-json") != "":
 		return appsbom.GenerateArtifacts(ctx, scanner, maven.New(), git.New(), os.Stderr, os.Stderr, appsbom.GenerateArtifactsInput{
 			ConfigPlanJSON: cmd.String("config-plan-json"),

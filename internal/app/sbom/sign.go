@@ -7,10 +7,8 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"io/fs"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/diggsweden/forge-ci/internal/clicolor"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
@@ -25,13 +23,15 @@ type FileSigner interface {
 	SignFile(ctx context.Context, file string) error
 }
 
-// SignAssembled signs every assembled SBOM under dir — files matching
-// *-sbom.spdx.json / *-sbom.cyclonedx.json — producing a <file>.bundle each.
-// Mode-agnostic: it runs after any assemble mode and signs whatever landed.
-func SignAssembled(ctx context.Context, signer FileSigner, dir string, out io.Writer) error {
-	files, err := findAssembledSBOMs(dir)
-	if err != nil {
-		return err
+// SignAssembled signs only the files produced by this invocation.
+func SignAssembled(ctx context.Context, signer FileSigner, files []string, out io.Writer) error {
+	files = slices.Clone(files)
+	slices.Sort(files)
+
+	for _, file := range files {
+		if err := validateSigningFile(file); err != nil {
+			return err
+		}
 	}
 
 	if len(files) == 0 {
@@ -53,48 +53,21 @@ func SignAssembled(ctx context.Context, signer FileSigner, dir string, out io.Wr
 	return nil
 }
 
-// findAssembledSBOMs walks dir for canonical SBOM outputs, skipping any sidecar
-// bundles. Sorted for deterministic signing order.
-func findAssembledSBOMs(dir string) ([]string, error) {
-	if dir == "" {
-		dir = "."
-	}
-
-	root, err := pathsafe.OpenRoot(dir)
+func validateSigningFile(file string) error {
+	root, err := pathsafe.OpenRoot(filepath.Dir(file))
 	if err != nil {
-		return nil, err
+		return err
 	}
-
 	defer func() { _ = root.Close() }()
 
-	var out []string
-
-	walkErr := fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-
-		name := d.Name()
-		if strings.HasSuffix(name, "-sbom.spdx.json") || strings.HasSuffix(name, "-sbom.cyclonedx.json") {
-			info, statErr := root.Lstat(path)
-			if statErr != nil {
-				return statErr
-			}
-
-			if !info.Mode().IsRegular() {
-				return fmt.Errorf("SBOM must be a confined regular file: %w", errs.ErrValidation)
-			}
-
-			out = append(out, filepath.Join(dir, path))
-		}
-
-		return nil
-	})
-	if walkErr != nil {
-		return nil, fmt.Errorf("scan %q for SBOMs: %w", dir, walkErr)
+	info, err := root.Lstat(filepath.Base(file))
+	if err != nil {
+		return err
 	}
 
-	slices.Sort(out)
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("SBOM %s must be a regular file: %w", file, errs.ErrValidation)
+	}
 
-	return out, nil
+	return nil
 }

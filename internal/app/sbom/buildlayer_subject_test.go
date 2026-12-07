@@ -82,7 +82,7 @@ func TestGenerate_BuildLayerBindsToTheReleaseSubject(t *testing.T) {
 
 			var out bytes.Buffer
 
-			err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, nil, &out, io.Discard, appsbom.GenerateInput{Layers: "build"})
+			_, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, nil, &out, io.Discard, appsbom.GenerateInput{Layers: "build"})
 
 			published := fsys.Path("demo-1.2.3-abc1234-build-sbom.cyclonedx.json")
 
@@ -115,7 +115,7 @@ func TestGenerate_BuildLayerRefusalNamesTheMismatch(t *testing.T) {
 
 	var out bytes.Buffer
 
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, nil, &out, io.Discard, appsbom.GenerateInput{Layers: "build"})
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, nil, &out, io.Discard, appsbom.GenerateInput{Layers: "build"})
 
 	require.ErrorIs(t, err, errs.ErrValidation)
 	require.ErrorContains(t, err, filepath.ToSlash(filepath.Join("modules", "other", "bom.json")))

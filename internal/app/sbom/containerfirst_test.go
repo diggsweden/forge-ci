@@ -108,9 +108,9 @@ func TestContainerFirstBuildSBOMs_RefusesAnIncompleteCall(t *testing.T) {
 	t.Chdir(t.TempDir())
 
 	for name, in := range map[string]appsbom.ContainerFirstBuildSBOMsInput{
-		"maven":      {ProjectType: projecttype.Maven, Tag: "v1.2.3", OutputDir: "dist/sboms"},
-		"no tag":     {ProjectType: projecttype.Go, OutputDir: "dist/sboms"},
-		"no output":  {ProjectType: projecttype.Go, Tag: "v1.2.3"},
+		"maven":     {ProjectType: projecttype.Maven, Tag: "v1.2.3", OutputDir: "dist/sboms"},
+		"no tag":    {ProjectType: projecttype.Go, OutputDir: "dist/sboms"},
+		"no output": {ProjectType: projecttype.Go, Tag: "v1.2.3"},
 	} {
 		if _, err := appsbom.ContainerFirstBuildSBOMs(context.Background(), &fakeGit{}, &lockfileGenerator{}, io.Discard, io.Discard, in); err == nil {
 			t.Errorf("%s: no refusal", name)

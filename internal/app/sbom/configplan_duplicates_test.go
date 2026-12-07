@@ -47,7 +47,7 @@ func TestGenerateArtifacts_ConfigPlanDuplicateMembers(t *testing.T) {
 				_, _ = stderr.buf.WriteString(seed)
 				syft, mvn, git := &fakeSyft{}, &sbomPlanMaven{}, &sbomPlanGit{}
 
-				err := appsbom.GenerateArtifacts(t.Context(), syft, mvn, git, &out, &stderr, appsbom.GenerateArtifactsInput{ConfigPlanJSON: tc.raw, SBOMs: "build,analyzed-artifact"})
+				_, err := appsbom.GenerateArtifacts(t.Context(), syft, mvn, git, &out, &stderr, appsbom.GenerateArtifactsInput{ConfigPlanJSON: tc.raw, SBOMs: "build,analyzed-artifact"})
 				if tc.path == "" {
 					require.NoError(t, err)
 					require.NotEmpty(t, git.calls)
@@ -81,7 +81,7 @@ func TestGenerateArtifacts_InactiveDuplicatePlan(t *testing.T) {
 		var out, stderr sbomPlanWriter
 
 		syft, mvn, git := &fakeSyft{}, &sbomPlanMaven{}, &sbomPlanGit{}
-		err := appsbom.GenerateArtifacts(t.Context(), syft, mvn, git, &out, &stderr, appsbom.GenerateArtifactsInput{ConfigPlanJSON: `{"version":1,"version":999}`, SBOMs: layers})
+		_, err := appsbom.GenerateArtifacts(t.Context(), syft, mvn, git, &out, &stderr, appsbom.GenerateArtifactsInput{ConfigPlanJSON: `{"version":1,"version":999}`, SBOMs: layers})
 		require.NoError(t, err)
 		require.Empty(t, git.calls)
 		require.Empty(t, mvn.calls)

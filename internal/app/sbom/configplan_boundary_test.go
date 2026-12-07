@@ -137,7 +137,7 @@ func TestGenerateArtifacts_ConfigPlanValidationPrecedesEffects(t *testing.T) {
 				_, _ = stderr.buf.WriteString(seed)
 				syft, mvn, git := &fakeSyft{}, &sbomPlanMaven{}, &sbomPlanGit{}
 
-				err := appsbom.GenerateArtifacts(t.Context(), syft, mvn, git, &out, &stderr, appsbom.GenerateArtifactsInput{
+				_, err := appsbom.GenerateArtifacts(t.Context(), syft, mvn, git, &out, &stderr, appsbom.GenerateArtifactsInput{
 					ConfigPlanJSON: sbomPlanJSON(t, plan), SBOMs: "build,analyzed-artifact", WorkingDir: "first",
 				})
 				if tc.change != nil {
@@ -177,7 +177,8 @@ func TestGenerateArtifacts_UnusedConfigPlanRemainsUnparsed(t *testing.T) {
 			var out, stderr sbomPlanWriter
 
 			syft, mvn, git := &fakeSyft{}, &sbomPlanMaven{}, &sbomPlanGit{}
-			require.NoError(t, appsbom.GenerateArtifacts(t.Context(), syft, mvn, git, &out, &stderr, appsbom.GenerateArtifactsInput{ConfigPlanJSON: raw, SBOMs: layers}))
+			_, err := appsbom.GenerateArtifacts(t.Context(), syft, mvn, git, &out, &stderr, appsbom.GenerateArtifactsInput{ConfigPlanJSON: raw, SBOMs: layers})
+			require.NoError(t, err)
 			require.Empty(t, syft.calls)
 			require.Empty(t, mvn.calls)
 			require.Empty(t, git.calls)

@@ -298,7 +298,7 @@ func TestAcquisition_AssemblyAndSBOMRefuseOverlapsBeforeEffects(t *testing.T) {
 			for _, layers := range []string{"analyzed-artifact", "none"} {
 				scanner := &acquisitionScanner{}
 				git := newFakeGitOps()
-				err = appsbom.GenerateArtifacts(t.Context(), scanner, nil, git, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
+				_, err = appsbom.GenerateArtifacts(t.Context(), scanner, nil, git, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
 					ConfigPlanJSON: releaseAssemblyConfigJSON(t), SBOMs: layers, Version: "1.2.3", AcquisitionDir: fsys.Path(location),
 				})
 				require.ErrorIs(t, err, errs.ErrValidation)

@@ -44,7 +44,8 @@ func TestSignAssembled_PreflightsAllLinksBeforeSigning(t *testing.T) {
 
 		var log bytes.Buffer
 
-		err := appsbom.SignAssembled(t.Context(), signer, root, &log)
+		files := []string{filepath.Join(root, "a-sbom.cyclonedx.json"), filepath.Join(root, "z-sbom.cyclonedx.json")}
+		err := appsbom.SignAssembled(t.Context(), signer, files, &log)
 		require.ErrorIs(t, err, errs.ErrValidation)
 		require.Empty(t, signer.calls)
 		require.Empty(t, log.String())

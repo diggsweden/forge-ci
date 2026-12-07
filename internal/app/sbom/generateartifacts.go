@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -45,29 +46,29 @@ func GenerateArtifacts(
 	gitRepo GitOps,
 	out, stderr io.Writer,
 	in GenerateArtifactsInput,
-) error {
+) ([]string, error) {
 	layers, err := artifactLayers(in.SBOMs)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	if err := validateSBOMAcquisition(in.AcquisitionDir); err != nil {
-		return err
+		return nil, err
 	}
 
 	if len(layers) == 0 {
 		_, _ = fmt.Fprintln(out, "No artifact-level SBOM layers requested; analyzed-container (if any) is already downloaded.")
 
-		return nil
+		return nil, nil
 	}
 
 	artifacts, err := sbomArtifacts(in)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	if in.AcquisitionDir != "" && strings.TrimSpace(in.Version) == "" {
-		return fmt.Errorf("version is required with acquisition-dir: %w", errs.ErrUsage)
+		return nil, fmt.Errorf("version is required with acquisition-dir: %w", errs.ErrUsage)
 	}
 
 	generatedOutputs := make(map[string]bool)
@@ -95,20 +96,19 @@ func GenerateArtifacts(
 			workingDir = in.AcquisitionDir
 		}
 
-		if err := Generate(ctx, syft, mvn, gitRepo, nil, out, stderr, GenerateInput{
+		if err := generate(ctx, syft, mvn, gitRepo, nil, out, stderr, GenerateInput{
 			ProjectType:         string(artifact.Type),
 			Layers:              sbomLayerCSV(artifactLayers),
 			Version:             in.Version,
 			Name:                artifact.Name,
 			WorkingDir:          workingDir,
 			RequireFreshOutputs: in.AcquisitionDir != "",
-			generatedOutputs:    generatedOutputs,
-		}); err != nil {
-			return err
+		}, generatedOutputs); err != nil {
+			return nil, err
 		}
 	}
 
-	return nil
+	return slices.Sorted(maps.Keys(generatedOutputs)), nil
 }
 
 func validateSBOMAcquisition(dir string) error {

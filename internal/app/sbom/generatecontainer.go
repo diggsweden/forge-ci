@@ -54,29 +54,29 @@ func GenerateContainer(
 	gitRepo GitOps,
 	out, stderr io.Writer,
 	in GenerateContainerInput,
-) error {
+) ([]string, error) {
 	if in.RefName == "" {
-		return fmt.Errorf("ref name is required: pass --ref-name <tag> or set $CI_REF_NAME (or $GITHUB_REF_NAME): %w", errs.ErrUsage)
+		return nil, fmt.Errorf("ref name is required: pass --ref-name <tag> or set $CI_REF_NAME (or $GITHUB_REF_NAME): %w", errs.ErrUsage)
 	}
 
 	if in.Repo == "" {
-		return fmt.Errorf("repository is required: pass --repository <owner/repo> or set $CI_REPO (or $GITHUB_REPOSITORY): %w", errs.ErrUsage)
+		return nil, fmt.Errorf("repository is required: pass --repository <owner/repo> or set $CI_REPO (or $GITHUB_REPOSITORY): %w", errs.ErrUsage)
 	}
 
 	if in.ImageName == "" {
-		return fmt.Errorf("image name is required: pass --image-name <ref> or set $IMAGE_NAME: %w", errs.ErrUsage)
+		return nil, fmt.Errorf("image name is required: pass --image-name <ref> or set $IMAGE_NAME: %w", errs.ErrUsage)
 	}
 
 	if in.ImageDigest == "" {
-		return fmt.Errorf("image digest is required: pass --image-digest <sha256:…> or set $IMAGE_DIGEST: %w", errs.ErrUsage)
+		return nil, fmt.Errorf("image digest is required: pass --image-digest <sha256:…> or set $IMAGE_DIGEST: %w", errs.ErrUsage)
 	}
 
 	if !domaincontainer.ValidDigest(in.ImageDigest) {
-		return fmt.Errorf("image digest must be canonical sha256:<64 lowercase hex>: %w", errs.ErrUsage)
+		return nil, fmt.Errorf("image digest must be canonical sha256:<64 lowercase hex>: %w", errs.ErrUsage)
 	}
 
 	if !validPlatform(in.Platform) {
-		return fmt.Errorf("platform is required as os/arch[/variant]: pass --platform <linux/amd64> or set $IMAGE_PLATFORM: %w", errs.ErrUsage)
+		return nil, fmt.Errorf("platform is required as os/arch[/variant]: pass --platform <linux/amd64> or set $IMAGE_PLATFORM: %w", errs.ErrUsage)
 	}
 
 	version := domainversion.StripVPrefix(in.RefName)
@@ -104,13 +104,14 @@ func GenerateContainer(
 		}
 	}
 
-	if err := Generate(ctx, syft, mvn, gitRepo, nil, out, stderr, gen); err != nil {
-		return err
+	files, err := Generate(ctx, syft, mvn, gitRepo, nil, out, stderr, gen)
+	if err != nil {
+		return nil, err
 	}
 
 	_, _ = fmt.Fprintf(out, "%s Container SBOM generation completed\n", clicolor.Check(out))
 
-	return nil
+	return files, nil
 }
 
 // declaredArtifactTypes returns the non-empty, trimmed artifact types the

@@ -34,7 +34,7 @@ func (f *fakeSBOMSigner) SignFile(_ context.Context, file string) error {
 	return nil
 }
 
-func TestSignAssembled_SignsOnlyCanonicalSBOMs(t *testing.T) {
+func TestSignAssembled_SignsOnlyCurrentOutputs(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
@@ -42,7 +42,7 @@ func TestSignAssembled_SignsOnlyCanonicalSBOMs(t *testing.T) {
 		"app-1.0-build-sbom.spdx.json",        // sign
 		"app-1.0-build-sbom.cyclonedx.json",   // sign
 		"app-1.0-build-sbom.spdx.json.bundle", // skip (a signature sidecar)
-		"readme.txt",                          // skip (not an SBOM)
+		"app-0.9-build-sbom.spdx.json",        // skip (an earlier release)
 	} {
 		if err := os.WriteFile(filepath.Join(dir, value), []byte("{}"), 0o600); err != nil {
 			t.Fatal(err)
@@ -50,12 +50,12 @@ func TestSignAssembled_SignsOnlyCanonicalSBOMs(t *testing.T) {
 	}
 
 	signer := &fakeSBOMSigner{}
-	if err := appsbom.SignAssembled(context.Background(), signer, dir, io.Discard); err != nil {
+
+	files := []string{filepath.Join(dir, "app-1.0-build-sbom.spdx.json"), filepath.Join(dir, "app-1.0-build-sbom.cyclonedx.json")}
+	if err := appsbom.SignAssembled(context.Background(), signer, files, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 
-	// Counting alone cannot tell "signed both SBOMs" from "signed one SBOM
-	// and the readme". findAssembledSBOMs sorts, so the order is fixed.
 	want := []string{"app-1.0-build-sbom.cyclonedx.json", "app-1.0-build-sbom.spdx.json"}
 	if !slices.Equal(signer.signed, want) {
 		t.Errorf("signed = %v, want %v", signer.signed, want)
@@ -68,7 +68,7 @@ func TestSignAssembled_NoSBOMsIsNoop(t *testing.T) {
 	signer := &fakeSBOMSigner{}
 
 	var out bytes.Buffer
-	if err := appsbom.SignAssembled(context.Background(), signer, t.TempDir(), &out); err != nil {
+	if err := appsbom.SignAssembled(context.Background(), signer, nil, &out); err != nil {
 		t.Fatal(err)
 	}
 
@@ -117,7 +117,9 @@ func TestSignAssembled_ReportsExactlyWhatWasSigned(t *testing.T) {
 
 		var out bytes.Buffer
 
-		err := appsbom.SignAssembled(context.Background(), signer, dir, &out)
+		files := []string{filepath.Join(dir, "a-sbom.spdx.json"), filepath.Join(dir, "nested/b-sbom.cyclonedx.json"), filepath.Join(dir, "z-sbom.spdx.json")}
+
+		err := appsbom.SignAssembled(context.Background(), signer, files, &out)
 		if !errors.Is(err, errSigningRefused) || !strings.Contains(err.Error(), filepath.Join(dir, "nested", "b-sbom.cyclonedx.json")) {
 			t.Errorf("err = %v, want the refusal naming the nested file", err)
 		}

@@ -56,7 +56,7 @@ func newWorkspace(in GenerateInput) (workspace, error) {
 		fsys = root.FS()
 	}
 
-	return workspace{root: abs, fsys: fsys, cwd: cwd, hostFS: hostFS, host: root, freshOutputs: in.RequireFreshOutputs, generatedOutputs: in.generatedOutputs}, nil
+	return workspace{root: abs, fsys: fsys, cwd: cwd, hostFS: hostFS, host: root, freshOutputs: in.RequireFreshOutputs}, nil
 }
 
 func (w workspace) close() error {

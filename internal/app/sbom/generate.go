@@ -15,8 +15,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/diggsweden/forge-ci/internal/clicolor"
@@ -95,7 +97,6 @@ type GenerateInput struct {
 	// RequireFreshOutputs prevents generated release evidence from overwriting
 	// acquired producer members that already have a canonical SBOM filename.
 	RequireFreshOutputs bool
-	generatedOutputs    map[string]bool // invocation-local; never a producer receipt
 }
 
 // BuildSBOMGenerator produces a build-layer CycloneDX bom.json on demand, for
@@ -120,12 +121,26 @@ func Generate(
 	gen BuildSBOMGenerator,
 	out, stderr io.Writer,
 	in GenerateInput,
+) ([]string, error) {
+	outputs := make(map[string]bool)
+	if err := generate(ctx, syft, mvn, gitRepo, gen, out, stderr, in, outputs); err != nil {
+		return nil, err
+	}
+
+	return slices.Sorted(maps.Keys(outputs)), nil
+}
+
+func generate(
+	ctx context.Context, syft SyftOps, mvn MavenOps, gitRepo GitOps, gen BuildSBOMGenerator,
+	out, stderr io.Writer, in GenerateInput, outputs map[string]bool,
 ) error {
 	ws, err := newWorkspace(in)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = ws.close() }()
+
+	ws.generatedOutputs = outputs
 
 	layers := in.Layers
 	if layers == "" {

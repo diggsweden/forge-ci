@@ -28,7 +28,7 @@ func TestGenerateContainer_NoArtifactTypes_SingleGeneration(t *testing.T) {
 
 	// The full commit: the name carries seven characters of it, however
 	// long git would abbreviate it in a large repository.
-	err := appsbom.GenerateContainer(context.Background(), syft, nil, &fakeGit{sha: "abc1234" + strings.Repeat("f", 33)}, &out, io.Discard, appsbom.GenerateContainerInput{
+	_, err := appsbom.GenerateContainer(context.Background(), syft, nil, &fakeGit{sha: "abc1234" + strings.Repeat("f", 33)}, &out, io.Discard, appsbom.GenerateContainerInput{
 		RefName:     "v1.2.3",
 		Repo:        "examplescope/example",
 		ImageName:   "ghcr.io/examplescope/example",
@@ -76,7 +76,7 @@ func TestGenerateContainer_VPrefixStripped(t *testing.T) {
 	fsys.Chdir()
 
 	syft := &fakeSyft{}
-	if err := appsbom.GenerateContainer(context.Background(), syft, nil, &fakeGit{}, io.Discard, io.Discard, appsbom.GenerateContainerInput{
+	if _, err := appsbom.GenerateContainer(context.Background(), syft, nil, &fakeGit{}, io.Discard, io.Discard, appsbom.GenerateContainerInput{
 		RefName:     "v9.8.7",
 		Repo:        "org/repo",
 		ImageName:   "img",
@@ -118,7 +118,7 @@ func TestGenerateContainer_NamesEveryTypeButScansOnce(t *testing.T) {
 	syft := &fakeSyft{}
 
 	var out bytes.Buffer
-	if err := appsbom.GenerateContainer(context.Background(), syft, nil, &fakeGit{}, &out, io.Discard, appsbom.GenerateContainerInput{
+	if _, err := appsbom.GenerateContainer(context.Background(), syft, nil, &fakeGit{}, &out, io.Discard, appsbom.GenerateContainerInput{
 		ArtifactTypes: " maven , npm ",
 		RefName:       "1.0.0",
 		Repo:          "org/repo",
@@ -173,7 +173,7 @@ func TestGenerateContainer_RequiresEveryIdentifyingField(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			syft := &fakeSyft{}
 
-			err := appsbom.GenerateContainer(context.Background(), syft, nil, &fakeGit{}, io.Discard, io.Discard, tc.in)
+			_, err := appsbom.GenerateContainer(context.Background(), syft, nil, &fakeGit{}, io.Discard, io.Discard, tc.in)
 			if !errors.Is(err, errs.ErrUsage) {
 				t.Fatalf("err = %v, want ErrUsage", err)
 			}
@@ -200,7 +200,7 @@ func TestGenerateContainer_RequiresThePlatform(t *testing.T) {
 
 			syft := &fakeSyft{}
 
-			err := appsbom.GenerateContainer(context.Background(), syft, nil, &fakeGit{}, io.Discard, io.Discard, appsbom.GenerateContainerInput{
+			_, err := appsbom.GenerateContainer(context.Background(), syft, nil, &fakeGit{}, io.Discard, io.Discard, appsbom.GenerateContainerInput{
 				RefName:     "v1.0.0",
 				Repo:        "org/repo",
 				ImageName:   "img",

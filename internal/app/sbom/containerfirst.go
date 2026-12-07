@@ -80,19 +80,18 @@ func ContainerFirstBuildSBOMs(ctx context.Context, gitRepo GitOps, gen BuildSBOM
 			return nil, fmt.Errorf("%s would stand in for the build SBOM of %s, which forge-ci writes from the lockfile; remove it, or skip the build step's own build SBOM: %w", bom, artifact.Name, errs.ErrValidation)
 		}
 
-		outputs := map[string]bool{}
-		if err := Generate(ctx, nil, nil, gitRepo, gen, out, stderr, GenerateInput{
-			ProjectType:      string(artifact.ProjectType),
-			Layers:           "build",
-			Version:          version.StripVPrefix(strings.TrimSpace(in.Tag)),
-			Name:             artifact.Name,
-			WorkingDir:       dir,
-			generatedOutputs: outputs,
-		}); err != nil {
+		outputs, err := Generate(ctx, nil, nil, gitRepo, gen, out, stderr, GenerateInput{
+			ProjectType: string(artifact.ProjectType),
+			Layers:      "build",
+			Version:     version.StripVPrefix(strings.TrimSpace(in.Tag)),
+			Name:        artifact.Name,
+			WorkingDir:  dir,
+		})
+		if err != nil {
 			return nil, fmt.Errorf("build SBOM of %s: %w", artifact.Name, err)
 		}
 
-		for _, path := range slices.Sorted(maps.Keys(outputs)) {
+		for _, path := range outputs {
 			target := filepath.Join(in.OutputDir, filepath.Base(path))
 			if err := moveAcrossDevices(path, target); err != nil {
 				return nil, fmt.Errorf("move build SBOM of %s: %w", artifact.Name, err)

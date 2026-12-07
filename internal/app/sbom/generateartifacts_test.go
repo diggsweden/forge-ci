@@ -31,7 +31,7 @@ func TestGenerateArtifacts_AcquisitionNeverHarvestsSourceFixtures(t *testing.T) 
 
 	plan := sbomPlanJSON(t, sbomConfigPlan(t,
 		config.Artifact{Name: "app", ProjectType: projecttype.NPM, WorkingDirectory: "packages/app", SBOMs: "build"}))
-	err := appsbom.GenerateArtifacts(t.Context(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
+	_, err := appsbom.GenerateArtifacts(t.Context(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
 		ConfigPlanJSON: plan, SBOMs: "build", Version: "1.2.3", AcquisitionDir: acquired.Root,
 	})
 	require.NoError(t, err)
@@ -41,7 +41,7 @@ func TestGenerateArtifacts_AcquisitionNeverHarvestsSourceFixtures(t *testing.T) 
 	require.NoError(t, err)
 	require.JSONEq(t, `{"bomFormat":"CycloneDX","source":"producer"}`, string(body))
 	// A retry/new generation must not replace a canonical producer/output file.
-	err = appsbom.GenerateArtifacts(t.Context(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
+	_, err = appsbom.GenerateArtifacts(t.Context(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
 		ConfigPlanJSON: plan, SBOMs: "build", Version: "1.2.3", AcquisitionDir: acquired.Root,
 	})
 	require.ErrorIs(t, err, errs.ErrValidation)
@@ -57,7 +57,7 @@ func TestGenerateArtifacts_AcquisitionNeverHarvestsSourceFixtures(t *testing.T) 
 	// source-only BOM when the producer did not upload its build BOM.
 	require.NoError(t, os.Remove(acquired.Path("release-artifacts/bom.json")))
 	require.NoError(t, os.Remove(acquired.Path(output)))
-	err = appsbom.GenerateArtifacts(t.Context(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
+	_, err = appsbom.GenerateArtifacts(t.Context(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
 		ConfigPlanJSON: plan, SBOMs: "build", Version: "1.2.3", AcquisitionDir: acquired.Root,
 	})
 	require.ErrorIs(t, err, errs.ErrMissingInput)
@@ -74,7 +74,7 @@ func TestGenerateArtifacts_AcquisitionSupportsMultipleArtifactScans(t *testing.T
 		config.Artifact{Name: "one", ProjectType: projecttype.Maven, WorkingDirectory: "packages/one", SBOMs: "analyzed-artifact"},
 		config.Artifact{Name: "two", ProjectType: projecttype.Maven, WorkingDirectory: "packages/two", SBOMs: "analyzed-artifact"}))
 	scanner := &fakeSyft{}
-	err := appsbom.GenerateArtifacts(t.Context(), scanner, nil, &fakeGit{sha: "abc1234"}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
+	_, err := appsbom.GenerateArtifacts(t.Context(), scanner, nil, &fakeGit{sha: "abc1234"}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
 		ConfigPlanJSON: plan, SBOMs: "analyzed-artifact", Version: "1.2.3", AcquisitionDir: acquired.Root,
 	})
 	require.NoError(t, err)
@@ -94,7 +94,7 @@ func TestGenerateArtifacts_ConfigPlanUsesArtifactWorkingDirectories(t *testing.T
 	configPlanJSON := sbomPlanJSON(t, sbomConfigPlan(t,
 		config.Artifact{Name: "app", ProjectType: projecttype.NPM, WorkingDirectory: "packages/app", SBOMs: "build"},
 		config.Artifact{Name: "docs", ProjectType: projecttype.Meta, WorkingDirectory: "docs", SBOMs: "none"}))
-	if err := appsbom.GenerateArtifacts(context.Background(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
+	if _, err := appsbom.GenerateArtifacts(context.Background(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
 		ConfigPlanJSON: configPlanJSON,
 		SBOMs:          "build",
 		Version:        "1.2.3",
@@ -115,7 +115,7 @@ func TestGenerateArtifacts_ConfigPlanUsesArtifactWorkingDirectories(t *testing.T
 func TestGenerateArtifacts_RequiresConfigPlan(t *testing.T) {
 	t.Parallel()
 
-	err := appsbom.GenerateArtifacts(context.Background(), &fakeSyft{}, nil, &fakeGit{}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{SBOMs: "build"})
+	_, err := appsbom.GenerateArtifacts(context.Background(), &fakeSyft{}, nil, &fakeGit{}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{SBOMs: "build"})
 	if !errors.Is(err, errs.ErrUsage) || !strings.Contains(err.Error(), "config-plan-json is required") {
 		t.Fatalf("err = %v, want ErrUsage naming the missing plan", err)
 	}
@@ -124,7 +124,7 @@ func TestGenerateArtifacts_RequiresConfigPlan(t *testing.T) {
 func TestGenerateArtifacts_RejectsUnsupportedConfigPlanVersion(t *testing.T) {
 	t.Parallel()
 
-	err := appsbom.GenerateArtifacts(context.Background(), &fakeSyft{}, nil, &fakeGit{}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
+	_, err := appsbom.GenerateArtifacts(context.Background(), &fakeSyft{}, nil, &fakeGit{}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
 		ConfigPlanJSON: `{"version":2,"artifacts":{"all":[]},"containers":{"all":[],"has_containers":false}}`,
 		SBOMs:          "build",
 	})
@@ -168,7 +168,7 @@ func TestGenerateArtifacts_RefusesUnusableConfigPlansWithoutSideEffects(t *testi
 
 			syft := &fakeSyft{}
 
-			err := appsbom.GenerateArtifacts(context.Background(), syft, nil, &fakeGit{sha: "abc1234"}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
+			_, err := appsbom.GenerateArtifacts(context.Background(), syft, nil, &fakeGit{sha: "abc1234"}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
 				ConfigPlanJSON: plan,
 				SBOMs:          "build",
 				Version:        "1.2.3",
@@ -217,7 +217,7 @@ func TestGenerateArtifacts_ConfigPlanIntersectsReleaseAndArtifactSBOMLayers(t *t
 		config.Artifact{Name: "build-only", ProjectType: projecttype.NPM, WorkingDirectory: "packages/build-only", SBOMs: "build"},
 		config.Artifact{Name: "artifact-only", ProjectType: projecttype.NPM, WorkingDirectory: "packages/artifact-only", SBOMs: "analyzed-artifact"},
 		config.Artifact{Name: "none", ProjectType: projecttype.NPM, WorkingDirectory: "packages/none", SBOMs: "none"}))
-	if err := appsbom.GenerateArtifacts(context.Background(), &fakeSyft{}, nil, &fakeGit{}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
+	if _, err := appsbom.GenerateArtifacts(context.Background(), &fakeSyft{}, nil, &fakeGit{}, io.Discard, io.Discard, appsbom.GenerateArtifactsInput{
 		ConfigPlanJSON: configPlanJSON,
 		SBOMs:          "build,analyzed-artifact",
 		Version:        "1.2.3",

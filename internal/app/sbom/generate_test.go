@@ -124,7 +124,7 @@ func TestGenerate_NPM_BuildLayer_HappyPath(t *testing.T) {
 
 	var out bytes.Buffer
 
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, nil, &out, io.Discard, appsbom.GenerateInput{
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, nil, &out, io.Discard, appsbom.GenerateInput{
 		Layers: "build",
 	})
 	if err != nil {
@@ -150,7 +150,7 @@ func TestGenerate_NPM_AnalyzedArtifact_TGZ(t *testing.T) {
 
 	syft := &fakeSyft{}
 
-	err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	_, err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		Layers: "analyzed-artifact",
 	})
 	if err != nil {
@@ -186,7 +186,7 @@ func TestGenerate_GoArtifactLayer_ScansExecutableFromReleaseArtifacts(t *testing
 	fsys.Chdir()
 
 	syft := &fakeSyft{}
-	if err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		ProjectType: "go",
 		Name:        "demo",
 		Version:     "1.2.3",
@@ -215,7 +215,7 @@ func TestGenerate_GoArtifactLayer_ScansDownloadedArtifactWithoutExecutableBit(t 
 	fsys.Chdir()
 
 	syft := &fakeSyft{}
-	if err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		ProjectType: "go",
 		Name:        "demo",
 		Version:     "1.2.3",
@@ -235,7 +235,7 @@ func TestGenerate_GoArtifactLayer_ScansExtractedBinaryWithoutExecutableBit(t *te
 	fsys.Chdir()
 
 	syft := &fakeSyft{}
-	if err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		ProjectType: "go",
 		Name:        "demo",
 		Version:     "1.2.3",
@@ -255,7 +255,7 @@ func TestGenerate_GoBuildLayer_PrefersNamedBOM(t *testing.T) {
 	fsys.WriteFile(filepath.Join("release-artifacts", "demo", "bom.json"), []byte(`{"bomFormat":"CycloneDX","name":"demo"}`))
 	fsys.Chdir()
 
-	if err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		ProjectType: "go",
 		Name:        "demo",
 		Version:     "1.2.3",
@@ -288,7 +288,7 @@ func TestGenerate_CargoArtifactLayer_FallsBackToTargetReleaseAndSkipsDebugInfo(t
 	fsys.Chdir()
 
 	syft := &fakeSyft{}
-	if err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		ProjectType: "cargo",
 		Name:        "demo",
 		Version:     "1.2.3",
@@ -310,7 +310,7 @@ func TestGenerate_GradleArtifactLayer_FiltersClassifierJars(t *testing.T) {
 	fsys.Chdir()
 
 	syft := &fakeSyft{}
-	if err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		ProjectType: "gradle",
 		Name:        "demo",
 		Version:     "1.2.3",
@@ -333,7 +333,7 @@ func TestGenerate_GradleArtifactLayer_ScansTheDownloadedReleaseArtifacts(t *test
 	fsys.Chdir()
 
 	syft := &fakeSyft{}
-	if err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		ProjectType: "gradle",
 		Name:        "demo",
 		Version:     "1.2.3",
@@ -351,7 +351,7 @@ func TestGenerate_GradleArtifactLayer_RefusesWhenNoJarIsAnywhere(t *testing.T) {
 	fsys := testfs.NewReal(t)
 	fsys.Chdir()
 
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		ProjectType: "gradle",
 		Name:        "demo",
 		Version:     "1.2.3",
@@ -369,7 +369,7 @@ func TestGenerate_PythonArtifactLayer_TrimsWheelAndSdistNames(t *testing.T) {
 	fsys.Chdir()
 
 	syft := &fakeSyft{}
-	if err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		ProjectType: "python",
 		Name:        "demo",
 		Version:     "1.2.3",
@@ -412,7 +412,7 @@ func TestGenerate_NPM_BuildLayer_MissingBOMWarns(t *testing.T) {
 
 	var out bytes.Buffer
 
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, &out, io.Discard, appsbom.GenerateInput{
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, &out, io.Discard, appsbom.GenerateInput{
 		Layers: "build",
 	})
 	if err == nil {
@@ -436,7 +436,7 @@ func TestGenerate_Maven_BuildAndArtifactLayers(t *testing.T) {
 		"project.artifactId": "demo",
 	}}
 
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, mvn, &fakeGit{sha: "abc1234"}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, mvn, &fakeGit{sha: "abc1234"}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		Layers: "build,analyzed-artifact",
 	})
 	if err != nil {
@@ -462,7 +462,7 @@ func TestGenerate_ExplicitProjectTypeSkipsAutoDetect(t *testing.T) {
 	fsys.Chdir()
 
 	var out bytes.Buffer
-	if err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, &out, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, &out, io.Discard, appsbom.GenerateInput{
 		ProjectType: "npm",
 		Layers:      "build",
 	}); err != nil {
@@ -479,7 +479,7 @@ func TestGenerate_ExplicitProjectTypeSkipsAutoDetect(t *testing.T) {
 }
 
 func TestGenerate_InvalidExplicitProjectTypeErrors(t *testing.T) {
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		ProjectType: "unknown",
 	})
 	// A bad --project-type is a bad flag: ErrUsage, exit 2.
@@ -504,7 +504,7 @@ func TestGenerate_MissingRequestedBuildLayerFailsClosed(t *testing.T) {
 
 	var out bytes.Buffer
 
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, &fakeMaven{answers: map[string]string{
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, &fakeMaven{answers: map[string]string{
 		"project.version":    "1.0.0",
 		"project.artifactId": "demo",
 	}}, &fakeGit{}, nil, &out, io.Discard, appsbom.GenerateInput{
@@ -528,7 +528,7 @@ func TestGenerate_GradleAndroidBuildLayerHarvestsRequestedBOM(t *testing.T) {
 	fsys.WriteFile(filepath.Join("release-artifacts", "app", "build", "reports", "cyclonedx", "bom.json"), []byte(`{"bomFormat":"CycloneDX"}`))
 	fsys.Chdir()
 
-	if err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{sha: "abc1234"}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		ProjectType: "gradle-android",
 		Layers:      "build",
 		Name:        "android-app",
@@ -548,7 +548,7 @@ func TestGenerate_MavenArtifactLayer_AcceptsFinalNameJar(t *testing.T) {
 	fsys.WriteFile(filepath.Join("target", "demo.jar"), []byte("fake-jar"))
 	fsys.Chdir()
 
-	if err := appsbom.Generate(context.Background(), &fakeSyft{}, &fakeMaven{answers: map[string]string{
+	if _, err := appsbom.Generate(context.Background(), &fakeSyft{}, &fakeMaven{answers: map[string]string{
 		"project.version":    "1.0.0",
 		"project.artifactId": "demo",
 	}}, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{Layers: "analyzed-artifact"}); err != nil {
@@ -572,7 +572,7 @@ func TestGenerate_NPMScopedNameStripped(t *testing.T) {
 	fsys.Chdir()
 
 	var out bytes.Buffer
-	if err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, &out, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, &out, io.Discard, appsbom.GenerateInput{
 		Layers: "build",
 	}); err != nil {
 		t.Fatal(err)
@@ -590,7 +590,7 @@ func TestGenerate_UnknownLayerErrors(t *testing.T) {
 	fsys.WriteFile("bom.json", []byte("{\"bomFormat\":\"CycloneDX\"}"))
 	fsys.Chdir()
 
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		Layers: "build,bogus",
 	})
 	if !errors.Is(err, errs.ErrValidation) {
@@ -620,7 +620,7 @@ func TestGenerate_RejectsSymlinkedWorkingDirectoryRoot(t *testing.T) {
 		t.Skipf("symlinks unsupported: %v", err)
 	}
 
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		WorkingDir:  linked,
 		ProjectType: "go",
 		Name:        "demo",
@@ -641,7 +641,7 @@ func TestGenerate_PropagatesWorkspaceWalkErrors(t *testing.T) {
 		err: want,
 	}
 
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		WorkingDir:  t.TempDir(),
 		FS:          input,
 		ProjectType: "go",
@@ -675,7 +675,7 @@ func TestGenerate_RejectsSymlinkedSBOMCollectionInput(t *testing.T) {
 		t.Skipf("symlinks unsupported: %v", err)
 	}
 
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		WorkingDir:  dir,
 		ProjectType: "npm",
 		Layers:      "build",
@@ -696,7 +696,7 @@ func TestGenerate_BuildSBOMGeneratorFailureIsReturned(t *testing.T) {
 
 	want := errBuildSBOMGeneratorFailed
 
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, failingBuildSBOMGenerator{err: want}, io.Discard, io.Discard, appsbom.GenerateInput{
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, failingBuildSBOMGenerator{err: want}, io.Discard, io.Discard, appsbom.GenerateInput{
 		Layers: "build",
 	})
 	if !errors.Is(err, want) {
@@ -711,7 +711,7 @@ func TestGenerate_AutoDetectsProjectType(t *testing.T) {
 	fsys.Chdir()
 
 	var out bytes.Buffer
-	if err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, &out, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, &out, io.Discard, appsbom.GenerateInput{
 		Layers: "build",
 		// ProjectType empty → auto
 	}); err != nil {
@@ -730,7 +730,7 @@ func TestGenerate_ResolvesCargoWorkspacePackageVersion(t *testing.T) {
 	fsys.WriteFile("member/bom.json", []byte("{\"bomFormat\":\"CycloneDX\"}"))
 	fsys.Chdir()
 
-	if err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		WorkingDir: "member",
 		Layers:     "build",
 	}); err != nil {
@@ -747,7 +747,7 @@ func TestGenerate_CargoWorkspaceVersionWithoutRootErrors(t *testing.T) {
 	input := testfs.NewMemory(t)
 	input.WriteFile("Cargo.toml", []byte("[package]\nname = 'demo'\nversion = { workspace = true }\n"))
 
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		WorkingDir: output.Root,
 		FS:         input.FS(),
 		Layers:     "build",
@@ -770,7 +770,7 @@ func TestGenerate_WorkingDirSubproject(t *testing.T) {
 	fsys.WriteFile(filepath.Join("subproject", "bom.json"), []byte(`{"bomFormat":"CycloneDX"}`))
 	fsys.Chdir()
 
-	if err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		WorkingDir: "subproject",
 		Layers:     "build",
 	}); err != nil {
@@ -793,7 +793,7 @@ func TestGenerate_ReadsProjectMetadataFromFSWithoutChangingCwd(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if genErr := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	if _, genErr := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		WorkingDir: output.Root,
 		FS:         input.FS(),
 		Layers:     "build",
@@ -818,7 +818,7 @@ func TestGenerate_ReadsProjectMetadataFromFSWithoutChangingCwd(t *testing.T) {
 func TestGenerate_InvalidWorkingDirErrors(t *testing.T) {
 	fsys := testfs.NewReal(t)
 
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		WorkingDir: fsys.Path("missing"),
 	})
 	// The cause has to survive the wrap: "no such file" is what tells the
@@ -838,7 +838,7 @@ func TestGenerate_ContainerLayer_NoImageFailsSummary(t *testing.T) {
 
 	var out bytes.Buffer
 
-	err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, &out, io.Discard, appsbom.GenerateInput{
+	_, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, &out, io.Discard, appsbom.GenerateInput{
 		ProjectType: "maven",
 		Layers:      "analyzed-container",
 		Version:     "1.0.0",
@@ -864,7 +864,7 @@ func TestGenerate_SanitisesBranchNameInFilenames(t *testing.T) {
 	fsys.Chdir()
 
 	var out bytes.Buffer
-	if err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, &out, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, &out, io.Discard, appsbom.GenerateInput{
 		Layers: "build",
 	}); err != nil {
 		t.Fatal(err)
@@ -879,7 +879,7 @@ func TestGenerate_ContainerLayer_SanitisesSlashedVersion(t *testing.T) {
 	fsys := testfs.NewReal(t)
 	fsys.Chdir()
 
-	if err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), &fakeSyft{}, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		ProjectType:    "maven",
 		Layers:         "analyzed-container",
 		Version:        "feat/x",
@@ -921,7 +921,7 @@ func TestGenerate_CargoArtifactLayer_IgnoresBuildScriptsUnderTargetRelease(t *te
 	fsys.Chdir()
 
 	syft := &fakeSyft{}
-	if err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+	if _, err := appsbom.Generate(context.Background(), syft, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
 		ProjectType: "cargo",
 		Name:        "demo",
 		Version:     "1.2.3",
