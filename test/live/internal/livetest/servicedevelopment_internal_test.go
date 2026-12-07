@@ -153,7 +153,7 @@ func TestServiceDevelopment_PreservesSource(t *testing.T) {
 				t.Fatalf("snapshot must name its engine as the literal of its uses: line, got %q", engine)
 			}
 
-			if build := shellJobs.Jobs["snapshot"].With["build-runs-on-linux-amd64"];build != "${{ vars.CI_RUNNER_LABEL_CONTAINER }}" {
+			if build := shellJobs.Jobs["snapshot"].With["build-runs-on-linux-amd64"]; build != "${{ vars.CI_RUNNER_LABEL_CONTAINER }}" {
 				t.Fatalf("snapshot must use the image build pool, got %q", build)
 			}
 
