@@ -357,7 +357,7 @@ esac
 		require.Contains(t, string(recorded), "--layout-source "+arch+"=layouts-"+arch)
 	}
 
-	require.Contains(t, string(recorded), "--enforce-vulnerabilities=true")
+	require.Contains(t, string(recorded), "--enforce vulnerabilities=true")
 
 	require.Contains(t, string(recorded), "artifact upload --name runtime-scan-go --dir evidence/")
 	require.NotContains(t, string(recorded), "multiarch-image assemble")

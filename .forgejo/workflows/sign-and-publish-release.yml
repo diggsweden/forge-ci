@@ -792,7 +792,7 @@ jobs:
             SOURCE_DATE_EPOCH="${source_date_epoch}" \
             run_forge_ci release sign \
               --method gpg \
-              --enforce-swap-protection="${SIGN_ADMIN_SWAP_PROTECTION:?}" \
+              --enforce swap-protection="${SIGN_ADMIN_SWAP_PROTECTION:?}" \
               --fingerprint "${gpg_fingerprint}" \
               --checksums-from-manifest \
               --manifest "${RELEASE_FILES_MANIFEST:?}" \

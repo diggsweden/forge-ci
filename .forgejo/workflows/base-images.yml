@@ -612,7 +612,7 @@ jobs:
           payload="${GITHUB_WORKSPACE}/payload"
           # Every image is scanned; the administrator policy in the engine
           # decides whether findings block, as for release images.
-          publish=(--enforce-vulnerabilities="${BASE_IMAGES_ADMIN_VULNERABILITIES:?}"
+          publish=(--enforce vulnerabilities="${BASE_IMAGES_ADMIN_VULNERABILITIES:?}"
             --layout-source "amd64=${GITHUB_WORKSPACE}/layouts-amd64" --layout-source "arm64=${GITHUB_WORKSPACE}/layouts-arm64"
             --output-dir "${payload}" --auth-file "${auth_file}")
           cd source

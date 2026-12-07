@@ -166,7 +166,7 @@ esac
 			got := box.run(publish.Run, slices.Concat(env, []string{"BASE_IMAGES_ADMIN_VULNERABILITIES=true"})...)
 			argv := box.argv()
 
-			if got.status != 65 || len(argv) < 4 || argv[2] != stage || argv[3] != "publish" || !slices.Contains(argv, "--enforce-vulnerabilities=true") {
+			if got.status != 65 || len(argv) < 4 || argv[2] != stage || argv[3] != "publish" || !strings.Contains(strings.Join(argv, " "), "--enforce vulnerabilities=true") {
 				t.Fatalf("status=%d argv=%v stderr=%s", got.status, argv, got.stderr)
 			}
 		})

@@ -32,7 +32,7 @@ func TestHelp_NamesTheWorkflowsOfAStepAndShortensGlobals(t *testing.T) {
 		t.Errorf("release publish help has no RUN BY naming its workflow:\n%s", step)
 	}
 
-	if strings.Contains(step, "--enforce-lint string") || !strings.Contains(step, "--enforce-application-tests,") {
+	if strings.Contains(step, "--enforce string") || !strings.Contains(step, "--provider, --runner,") {
 		t.Errorf("subcommand help must fold the global flags into one line:\n%s", step)
 	}
 
@@ -50,7 +50,7 @@ func TestHelp_NamesTheWorkflowsOfAStepAndShortensGlobals(t *testing.T) {
 	}
 
 	root := helpOf(t, "--help")
-	if !strings.Contains(root, "--enforce-lint string") {
+	if !strings.Contains(root, "--enforce string") {
 		t.Errorf("root help must keep the global flags in full")
 	}
 

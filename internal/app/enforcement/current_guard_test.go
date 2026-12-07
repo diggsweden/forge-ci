@@ -19,7 +19,7 @@ import (
 const domainEnforcement = "github.com/diggsweden/forge-ci/internal/domain/enforcement"
 
 // The embedded default is not the effective policy: the effective policy is
-// the default with this invocation's --enforce-* flags applied, after the
+// the default with this invocation's --enforce flags applied, after the
 // environment has been refused. Resolve is the one place that does both, so a
 // gate that read enforcement.Current itself would ignore the flags and the
 // refusal, silently. Only Resolve's file may call it. Tests and the harness
@@ -39,7 +39,7 @@ func TestOnlyResolve_ReadsTheEmbeddedDefault(t *testing.T) {
 	}
 
 	if len(offenders) > 0 {
-		t.Fatalf("these files read the embedded default instead of appenforcement.Resolve(ctx), so they ignore the --enforce-* flags and the environment refusal: %v", offenders)
+		t.Fatalf("these files read the embedded default instead of appenforcement.Resolve(ctx), so they ignore the --enforce flags and the environment refusal: %v", offenders)
 	}
 }
 

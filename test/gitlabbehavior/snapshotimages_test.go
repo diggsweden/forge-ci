@@ -450,8 +450,8 @@ func TestSnapshotCheckout_UsesPinnedGitLabEventPolicyBeforeTransport(t *testing.
 source "$1/.forgejo/bin/snapshot-images.sh"
 run_forge_ci() {
   # Every engine call carries the administrator settings first.
-  test "$1 $2" = '--enforce-application-tests=false --enforce-vulnerabilities=true' || return 99
-  shift 2
+  test "$1 $2 $3 $4" = '--enforce application-tests=false --enforce vulnerabilities=true' || return 99
+  shift 4
   if [ "$1 $2" = 'validate event-context' ]; then
     test "$#" = 6
     test "$3" = --event-name && test -z "$4"

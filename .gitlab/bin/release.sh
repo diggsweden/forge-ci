@@ -782,7 +782,7 @@ rc_images_publish() {
   install_trivy
   printf '%s' "${CI_JOB_TOKEN:?}" | rc_engine container login --registry "${RC_REGISTRY:?}" \
     --registry-username gitlab-ci-token --registry-password-file - --auth-file "${auth_file}"
-  rc_engine container release-images publish --enforce-vulnerabilities="${RC_ADMIN_VULNERABILITIES:?}" \
+  rc_engine container release-images publish --enforce vulnerabilities="${RC_ADMIN_VULNERABILITIES:?}" \
     --image-plan "${CI_PROJECT_DIR}/_release-images-plan/plan.json" \
     --image-repository "${RC_REGISTRY_IMAGE:?}" --release-tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" \
     --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}" \
@@ -1301,11 +1301,11 @@ rc_base_publish() {
     --layout-source "arm64=${CI_PROJECT_DIR}/_release-base-build-arm64")
   # In the checkout's top level, where the gate reads .trivyignore.yaml.
   if [ -n "${parent}" ]; then
-    rc_engine container base-images child-base publish --enforce-vulnerabilities="${RC_ADMIN_VULNERABILITIES:?}" \
+    rc_engine container base-images child-base publish --enforce vulnerabilities="${RC_ADMIN_VULNERABILITIES:?}" \
       --parent-base-json "${rc_parent_json}" "${rc_base_args[@]}" \
       "${layouts[@]}" --output-dir "${RC_WORK}/base-payload" --auth-file "${auth}" || return
   else
-    rc_engine container base-images root-base publish --enforce-vulnerabilities="${RC_ADMIN_VULNERABILITIES:?}" \
+    rc_engine container base-images root-base publish --enforce vulnerabilities="${RC_ADMIN_VULNERABILITIES:?}" \
       "${rc_base_args[@]}" \
       "${layouts[@]}" --output-dir "${RC_WORK}/base-payload" --auth-file "${auth}" || return
   fi

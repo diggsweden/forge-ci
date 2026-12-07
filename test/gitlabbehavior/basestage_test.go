@@ -362,7 +362,7 @@ func TestBaseStage_ReachesTheRegistryWithTheReleaseCredentialAlone(t *testing.T)
 			// A publication applies the administrator's vulnerability setting,
 			// and reads each native build job's root, as the release images' does.
 			roots := " --layout-source amd64=" + project + "/_release-base-build-amd64 --layout-source arm64=" + project + "/_release-base-build-arm64 "
-			if strings.HasPrefix(name, "publish") && (!strings.Contains(calls, "-base publish --enforce-vulnerabilities=true ") || !strings.Contains(calls, roots)) {
+			if strings.HasPrefix(name, "publish") && (!strings.Contains(calls, "-base publish --enforce vulnerabilities=true ") || !strings.Contains(calls, roots)) {
 				t.Errorf("the base publication does not pass the vulnerability setting and both build roots:\n%s", calls)
 			}
 

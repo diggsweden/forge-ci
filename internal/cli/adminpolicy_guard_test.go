@@ -18,20 +18,17 @@ import (
 )
 
 // The enforcement settings have one source: the command line that runs the
-// engine. Each is declared once, on the root, so
-// every command honours it, with no value source at all, so no environment
-// variable or plan file supplies one, and may be given once, so a second
-// spelling cannot replace the first. No other flag reads an environment
-// variable named like a setting either: the engine refuses those names.
+// engine. Their one flag, --enforce, is declared once, on the root, so every
+// command honours it, with no value source at all, so no environment variable
+// or plan file supplies one, and with a validator that admits each setting
+// once, so a second spelling cannot replace the first. No other flag reads an
+// environment variable named like a setting either: the engine refuses those
+// names.
 func TestAdminSettings_HaveNoSourceButTheCommandLine(t *testing.T) {
 	t.Parallel()
 
 	root := cli.New(cli.BuildInfo{Version: "dev"})
-	settings := map[string]bool{}
-
-	for _, check := range enforcement.Checks {
-		settings[enforcement.Setting(check)] = false
-	}
+	declared := false
 
 	var walk func(path string, cmd *urfavecli.Command)
 
@@ -46,7 +43,13 @@ func TestAdminSettings_HaveNoSourceButTheCommandLine(t *testing.T) {
 				}
 			}
 
-			if _, admin := settings[name]; !admin {
+			for _, check := range enforcement.Checks {
+				if name == enforcement.Setting(check) {
+					t.Errorf("%s declares --%s; the setting is --enforce %s=", path, name, check)
+				}
+			}
+
+			if name != "enforce" {
 				continue
 			}
 
@@ -58,11 +61,11 @@ func TestAdminSettings_HaveNoSourceButTheCommandLine(t *testing.T) {
 				t.Errorf("--%s has a value source besides the command line: %s", name, chain.GoString())
 			}
 
-			if setting, ok := flag.(*urfavecli.StringFlag); !ok || !setting.OnlyOnce || setting.Validator == nil {
-				t.Errorf("--%s is not a once-only, validated string flag", name)
+			if setting, ok := flag.(*urfavecli.StringSliceFlag); !ok || setting.Validator == nil {
+				t.Errorf("--%s is not a validated string slice flag", name)
 			}
 
-			settings[name] = true
+			declared = true
 		}
 
 		for _, child := range cmd.Commands {
@@ -72,10 +75,8 @@ func TestAdminSettings_HaveNoSourceButTheCommandLine(t *testing.T) {
 
 	walk("forge-ci", root)
 
-	for name, declared := range settings {
-		if !declared {
-			t.Errorf("the root does not declare --%s", name)
-		}
+	if !declared {
+		t.Error("the root does not declare --enforce")
 	}
 }
 
@@ -104,8 +105,8 @@ func TestAbsentAdminSettingsPreserveAuthoritativeDefaults(t *testing.T) {
 
 func TestAdminSetting_ReachesThePolicyOfItsInvocation(t *testing.T) {
 	for _, args := range [][]string{
-		{"forge-ci", "policy", "show", "--enforce-lint=false", "--enforce-reproducible-builds=true"},
-		{"forge-ci", "--enforce-lint=false", "--enforce-reproducible-builds=true", "policy", "show"},
+		{"forge-ci", "policy", "show", "--enforce", "lint=false", "--enforce", "reproducible-builds=true"},
+		{"forge-ci", "--enforce", "lint=false", "--enforce", "reproducible-builds=true", "policy", "show"},
 	} {
 		shown := runShow(t, args)
 
@@ -125,11 +126,14 @@ func TestAdminSetting_ReachesThePolicyOfItsInvocation(t *testing.T) {
 	}
 
 	for _, args := range [][]string{
-		{"forge-ci", "policy", "show", "--enforce-lint=no"},
-		{"forge-ci", "policy", "show", "--enforce-lint="},
-		{"forge-ci", "policy", "show", "--enforce-lint=TRUE"},
-		{"forge-ci", "--enforce-lint=true", "policy", "show", "--enforce-lint=false"},
-		{"forge-ci", "policy", "show", "--enforce-lints=false"},
+		{"forge-ci", "policy", "show", "--enforce", "lint=no"},
+		{"forge-ci", "policy", "show", "--enforce", "lint="},
+		{"forge-ci", "policy", "show", "--enforce", "lint=TRUE"},
+		{"forge-ci", "--enforce", "lint=true", "policy", "show", "--enforce", "lint=false"},
+		{"forge-ci", "policy", "show", "--enforce", "lints=false"},
+		{"forge-ci", "policy", "show", "--enforce", "lint"},
+		{"forge-ci", "policy", "show", "--enforce", "lint=true", "--enforce", "lint=true"},
+		{"forge-ci", "policy", "show", "--enforce-lint=false"},
 	} {
 		root := cli.New(cli.BuildInfo{Version: "dev"})
 		root.Writer, root.ErrWriter = io.Discard, io.Discard

@@ -479,7 +479,7 @@ jobs:
             if [ -d "layouts-$arch" ]; then sources+=(--layout-source "$arch=layouts-$arch"); fi
           done
           forge-ci container release-images publish --image-plan plan/plan.json \
-            --enforce-vulnerabilities="$ADMIN_VULNERABILITIES" \
+            --enforce vulnerabilities="$ADMIN_VULNERABILITIES" \
             --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             --auth-file "$auth" "${sources[@]}" --output-dir dist --prepublication-sboms --split-ledgers
       - &retain-scan-reports
@@ -556,7 +556,7 @@ jobs:
             if [ -d "layouts-$arch" ]; then sources+=(--layout-source "$arch=layouts-$arch"); fi
           done
           forge-ci container release-images publish --dry-run --image-plan plan/plan.json \
-            --enforce-vulnerabilities="$ADMIN_VULNERABILITIES" \
+            --enforce vulnerabilities="$ADMIN_VULNERABILITIES" \
             --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             "${sources[@]}" --output-dir dist --prepublication-sboms
       - *retain-scan-reports

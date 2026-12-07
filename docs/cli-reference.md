@@ -24,12 +24,7 @@ then the environment variables listed per flag, then the flag default.
 | `--no-color` | disable colored ✓/✗ output (also: $NO_COLOR, non-terminal output) | bool | `false` | `$FORGE_CI_NO_COLOR` |
 | `--provider` | forge API override: auto, github, gitlab, forgejo, local | string | `"auto"` | `$FORGE_CI_PROVIDER` |
 | `--runner` | runner conventions override: auto, github, forgejo, gitlab, local | string | `"auto"` | `$FORGE_CI_RUNNER` |
-| `--enforce-lint` | enforcement setting, true or false (default: the engine's embedded policy); false reports lint findings without blocking. Read only from the command line, never from the environment; the receipt names its source as flag | string | `""` | n/a |
-| `--enforce-vulnerabilities` | enforcement setting, true or false (default: the engine's embedded policy); false reports vulnerabilities findings without blocking. Read only from the command line, never from the environment; the receipt names its source as flag | string | `""` | n/a |
-| `--enforce-application-tests` | enforcement setting, true or false (default: the engine's embedded policy); false reports application-tests findings without blocking. Read only from the command line, never from the environment; the receipt names its source as flag | string | `""` | n/a |
-| `--enforce-reproducible-builds` | enforcement setting, true or false (default: the engine's embedded policy); false reports reproducible-builds findings without blocking. Read only from the command line, never from the environment; the receipt names its source as flag | string | `""` | n/a |
-| `--enforce-swap-protection` | enforcement setting, true or false (default: the engine's embedded policy); false reports swap-protection findings without blocking. Read only from the command line, never from the environment; the receipt names its source as flag | string | `""` | n/a |
-| `--enforce-restricted-profile` | enforcement setting, true or false (default: the engine's embedded policy); false reports restricted-profile findings without blocking. Read only from the command line, never from the environment; the receipt names its source as flag | string | `""` | n/a |
+| `--enforce` | enforcement setting as NAME=true\|false, NAME one of lint, vulnerabilities, application-tests, reproducible-builds, swap-protection, restricted-profile (default: the engine's embedded policy); false reports that check's findings without blocking. Repeatable, each NAME once. Read only from the command line, never from the environment; the receipt names its source as flag | string | `""` | n/a |
 
 ## Commands to run directly
 

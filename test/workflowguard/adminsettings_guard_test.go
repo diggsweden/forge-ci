@@ -129,7 +129,7 @@ func adminFlagsMissing(line string, settings []string) []string {
 	var missing []string
 
 	for _, setting := range settings {
-		if !strings.Contains(line, "--enforce-"+setting+"=") {
+		if !strings.Contains(line, "--enforce "+setting+"=") {
 			missing = append(missing, setting)
 		}
 	}
@@ -165,7 +165,7 @@ func TestEveryGateCall_PassesTheAdministratorSettings(t *testing.T) {
 				checked++
 
 				if missing := adminFlagsMissing(line, gate.settings); len(missing) > 0 {
-					findings = append(findings, fmt.Sprintf("%s: %q does not pass --enforce-%s", source.path, strings.TrimSpace(line), strings.Join(missing, ", --enforce-")))
+					findings = append(findings, fmt.Sprintf("%s: %q does not pass --enforce %s", source.path, strings.TrimSpace(line), strings.Join(missing, ", --enforce ")))
 				}
 			}
 		}
@@ -178,7 +178,7 @@ func TestEveryGateCall_PassesTheAdministratorSettings(t *testing.T) {
 	body, _, _ = strings.Cut(body, "\n}\n")
 
 	if missing := adminFlagsMissing(strings.ReplaceAll(body, "\\\n", " "), []string{"application-tests", "vulnerabilities"}); len(missing) > 0 {
-		findings = append(findings, ".forgejo/bin/snapshot-images.sh: snapshot_engine does not pass --enforce-"+strings.Join(missing, ", --enforce-"))
+		findings = append(findings, ".forgejo/bin/snapshot-images.sh: snapshot_engine does not pass --enforce "+strings.Join(missing, ", --enforce "))
 	}
 
 	// The GitLab jobs that run caller-listed commands put a forge-ci first
@@ -205,7 +205,7 @@ func TestEveryGateCall_PassesTheAdministratorSettings(t *testing.T) {
 }
 
 // A carrier of a setting, such as a step's ADMIN_LINT, is bound to the input
-// of the same setting, and every --enforce-* value names its own setting's
+// of the same setting, and every --enforce NAME= value names its own setting's
 // input or carrier: no variable, no other setting, no literal.
 func TestAdministratorSettings_ComeOnlyFromTheirInputs(t *testing.T) {
 	t.Parallel()
@@ -216,7 +216,7 @@ func TestAdministratorSettings_ComeOnlyFromTheirInputs(t *testing.T) {
 	}
 
 	binding := regexp.MustCompile(`^\s*(?:readonly\s+)?([A-Z0-9_]*ADMIN_(LINT|VULNERABILITIES|APPLICATION_TESTS|REPRODUCIBLE_BUILDS|RESTRICTED_PROFILE))[:=]\s*(.*)$`)
-	flag := regexp.MustCompile(`--enforce-([a-z-]+)=`)
+	flag := regexp.MustCompile(`--enforce ([a-z-]+)=`)
 	refused := regexp.MustCompile(`(?i)\b([a-z0-9_]*_)?enforce_(lint|vulnerabilities|application_tests|reproducible_builds|restricted_profile)\b`)
 	variable := regexp.MustCompile(`(?i)vars(\.|\[)[^}\]]*enforce`)
 
@@ -273,7 +273,7 @@ func TestAdministratorSettings_ComeOnlyFromTheirInputs(t *testing.T) {
 				}
 
 				if !strings.Contains(value, envName[setting]) && !strings.HasPrefix(rest, "'$[[ inputs.enforce-"+setting+" ]]'") {
-					findings = append(findings, fmt.Sprintf("%s: --enforce-%s takes %s, not its own input", at, setting, value))
+					findings = append(findings, fmt.Sprintf("%s: --enforce %s takes %s, not its own input", at, setting, value))
 				}
 			}
 		}

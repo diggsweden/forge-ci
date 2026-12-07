@@ -71,7 +71,7 @@ snapshot_gitlab_publish() {
   snapshot_publish "${name}" snapshot-layouts
 }
 
-# The administrator's enforce-* settings are the root's flags, and
+# The administrator's enforce-* settings are the root's --enforce flags, and
 # snapshot_engine passes them to every engine call; a root flag given again
 # after the subcommand is a duplicate the engine refuses.
 snapshot_gitlab_generate() {

@@ -276,7 +276,7 @@ func TestRestrictedProfileJob_RunsTheOneCallAfterTheCheckJobsStart(t *testing.T)
 		t.Fatalf("check.yml defines %d jobs, want the check job and the restricted-profile job", len(jobs))
 	}
 
-	const call = "forge-ci validate restricted-profile --enforce-restricted-profile='$[[ inputs.enforce-restricted-profile ]]'"
+	const call = "forge-ci validate restricted-profile --enforce restricted-profile='$[[ inputs.enforce-restricted-profile ]]'"
 	if script, _ := job["script"].([]any); len(script) != 1 || script[0] != call {
 		t.Fatalf("the job's script is %v, want only %q", job["script"], call)
 	}
@@ -327,7 +327,7 @@ HELPERS_ENGINE_VERIFIED="$ENGINE"
 				t.Fatal(err)
 			}
 
-			ran := "engine --enforce-lint=false --enforce-vulnerabilities=false --enforce-application-tests=false --enforce-reproducible-builds=false validate restricted-profile --enforce-restricted-profile=true\n"
+			ran := "engine --enforce lint=false --enforce vulnerabilities=false --enforce application-tests=false --enforce reproducible-builds=false validate restricted-profile --enforce restricted-profile=true\n"
 			if got != tc.want || !strings.HasSuffix(string(output), ran) {
 				t.Fatalf("the job exited %d, want %d, after the one call %q:\n%s", got, tc.want, ran, output)
 			}

@@ -403,7 +403,7 @@ forge_ci_admin_path() {
     ;;
   esac
   mkdir -p -- "${dir}" || return
-  printf "#!/bin/sh\nexec '%s' --enforce-lint=%s --enforce-vulnerabilities=%s --enforce-application-tests=%s --enforce-reproducible-builds=%s \"\$@\"\n" \
+  printf "#!/bin/sh\nexec '%s' --enforce lint=%s --enforce vulnerabilities=%s --enforce application-tests=%s --enforce reproducible-builds=%s \"\$@\"\n" \
     "${engine}" "$2" "$3" "$4" "$5" >"${dir}/forge-ci" || return
   chmod 0755 -- "${dir}/forge-ci" || return
   PATH="${dir}:${PATH}"

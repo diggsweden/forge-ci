@@ -224,4 +224,4 @@ spec:
 "Restricted job profile":
   !!merge <<: *forge-ci-check
   script:
-    - forge-ci validate restricted-profile --enforce-restricted-profile='$[[ inputs.enforce-restricted-profile ]]'
+    - forge-ci validate restricted-profile --enforce restricted-profile='$[[ inputs.enforce-restricted-profile ]]'

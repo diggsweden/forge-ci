@@ -245,8 +245,8 @@ func TestReleaseImages_StagedPathsAreRelativeAndMeet(t *testing.T) {
 
 	// Every published image is scanned, and its inventories and pinned index
 	// SBOM go to the signer; whether findings block is the administrator's.
-	for _, want := range []string{"--enforce-vulnerabilities=false", "--prepublication-sboms"} {
-		if !slices.Contains(publish, want) {
+	for _, want := range []string{"--enforce vulnerabilities=false", "--prepublication-sboms"} {
+		if !strings.Contains(strings.Join(publish, " "), want) {
 			t.Errorf("publish argv %q has no %s", publish, want)
 		}
 	}

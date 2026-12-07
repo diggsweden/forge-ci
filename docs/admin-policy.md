@@ -31,22 +31,22 @@ with every setting `false`. A setting is replaced at run time, without
 rebuilding the engine, by a flag on the command line that runs the gate:
 
 ```bash
-forge-ci policy nanolinter --enforce-lint=false --enforce-vulnerabilities=true -- \
+forge-ci policy nanolinter --enforce lint=false --enforce vulnerabilities=true -- \
   nanolinter verify --require secrets --report sarif --out -
 ```
 
-The flags `--enforce-lint`, `--enforce-vulnerabilities`,
-`--enforce-application-tests`, `--enforce-reproducible-builds`, `--enforce-swap-protection` and
-`--enforce-restricted-profile` are global,
-so every gate honours them. They take exactly `true` or `false`; any other
-spelling, an empty value or the same flag given twice is refused. A setting
+The flag `--enforce NAME=VALUE` is global, so every gate honours it. NAME is
+one of `lint`, `vulnerabilities`, `application-tests`, `reproducible-builds`,
+`swap-protection` and `restricted-profile`; the flag is repeated once for each
+setting. VALUE is exactly `true` or `false`; an unknown NAME, any other
+spelling, an empty value or the same NAME given twice is refused. A setting
 not given keeps the embedded default.
 
 Set a setting explicitly to `true` to make its findings block. Ordinary callers
 can also opt into enforcement. Organisation-wide required policy belongs in
 the forge's protected/required entry point described below.
 
-There is deliberately no second source. The flags have no environment
+There is deliberately no second source. The flag has no environment
 variable; no plan file, policy-file path, artifact, file in the checkout or
 mutation command sets one; and a file named `policy.json` in a consumer
 checkout has no effect. A gate whose environment has a variable named like a
@@ -256,7 +256,7 @@ Inspect the effective policy with:
 
 ```bash
 forge-ci policy show
-forge-ci policy show --enforce-lint=false
+forge-ci policy show --enforce lint=false
 ```
 
 The output gives each setting, its source (`embedded-default` or `flag`) and
@@ -335,7 +335,7 @@ The shipped Nanolinter callers run once with full SARIF on stdout, then apply
 the two policies independently:
 
 ```bash
-forge-ci policy nanolinter --enforce-lint=true --enforce-vulnerabilities=true \
+forge-ci policy nanolinter --enforce lint=true --enforce vulnerabilities=true \
   --sarif-file nanolinter-security.sarif -- \
   nanolinter verify --require secrets --report sarif --out -
 ```
@@ -539,7 +539,7 @@ Custom trusted callers can use the same gate, including an iOS simulator job,
 passing the administrator's setting as the shipped callers do:
 
 ```bash
-forge-ci policy tests --enforce-application-tests=false --protocol go-json -- go test -json ./...
+forge-ci policy tests --enforce application-tests=false --protocol go-json -- go test -json ./...
 forge-ci policy tests --protocol xctest -- \
   xcodebuild test -scheme Example -destination 'platform=iOS Simulator,name=iPhone 17'
 ```

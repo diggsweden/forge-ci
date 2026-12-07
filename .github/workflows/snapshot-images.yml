@@ -306,7 +306,7 @@ jobs:
           ADMIN_APPLICATION_TESTS: ${{ inputs['enforce-application-tests'] }}
         run: |
           env -u GH_TOKEN -u GITHUB_TOKEN -u REGISTRY_TOKEN -u REGISTRY_PASSWORD \
-            forge-ci container snapshot-images build-artifact --enforce-application-tests="$ADMIN_APPLICATION_TESTS" \
+            forge-ci container snapshot-images build-artifact --enforce application-tests="$ADMIN_APPLICATION_TESTS" \
               --image-plan "${RUNNER_TEMP}/snapshot-inputs/snapshot-plan.json" \
               --name "$ARTIFACT_NAME" --output-dir _snapshot-artifacts
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -360,7 +360,7 @@ jobs:
           ADMIN_APPLICATION_TESTS: ${{ inputs['enforce-application-tests'] }}
         run: |
           env -u GH_TOKEN -u GITHUB_TOKEN -u REGISTRY_TOKEN -u REGISTRY_PASSWORD \
-            forge-ci container snapshot-images build-files --enforce-application-tests="$ADMIN_APPLICATION_TESTS" \
+            forge-ci container snapshot-images build-files --enforce application-tests="$ADMIN_APPLICATION_TESTS" \
               --image-plan "${RUNNER_TEMP}/snapshot-inputs/snapshot-plan.json" \
               --name "$FILE_NAME" --output-dir snapshot-files
       # The plan's name carries the snapshot version:
@@ -579,7 +579,7 @@ jobs:
           ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
         run: |
           mkdir -p snapshot-receipts
-          printf '%s' "$REGISTRY_PASSWORD" | forge-ci container snapshot-images publish --enforce-vulnerabilities="$ADMIN_VULNERABILITIES" \
+          printf '%s' "$REGISTRY_PASSWORD" | forge-ci container snapshot-images publish --enforce vulnerabilities="$ADMIN_VULNERABILITIES" \
             --image-plan "${RUNNER_TEMP}/snapshot-inputs/snapshot-plan.json" \
             --name "$IMAGE_NAME" --metadata-dir "${RUNNER_TEMP}/snapshot-layouts" \
             --registry-username "$REGISTRY_USER" --registry-password-file - \

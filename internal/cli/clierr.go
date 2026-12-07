@@ -125,7 +125,7 @@ func isUsageMessage(msg string) bool {
 		return true
 	case strings.HasPrefix(msg, "invalid value "):
 		// A flag value its parser or validator refused, such as
-		// --enforce-lint=yes or a flag given twice that may be given once.
+		// --enforce lint=yes or a flag given twice that may be given once.
 		// The framework flattens the cause with %v, so the message is all
 		// there is to classify.
 		return true

@@ -233,7 +233,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           # The outcomes go to the one report below, not a table of their own.
           PREREQUISITE_CHECKS_FILE: ${{ runner.temp }}/prerequisite-checks.json
-        run: forge-ci validate prerequisites --enforce-reproducible-builds="$ADMIN_REPRODUCIBLE_BUILDS"
+        run: forge-ci validate prerequisites --enforce reproducible-builds="$ADMIN_REPRODUCIBLE_BUILDS"
       # The one release-request report: the checks' verdict first, then the
       # tag, commit, configuration and which secrets are configured. It runs
       # when an earlier step failed too; the checks file exists only when the

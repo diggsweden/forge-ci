@@ -422,7 +422,7 @@ func newRoot(info BuildInfo, versionString string) *cli.Command {
 				}
 			}
 
-			return withAdminPolicy(ctx, cmd), nil
+			return withAdminPolicy(ctx, cmd)
 		},
 		// The root help groups the tree by audience. A person setting up or
 		// troubleshooting a repository works in the first category; the second

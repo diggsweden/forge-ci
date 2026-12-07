@@ -363,7 +363,7 @@ func TestFlag_ReachesTheGateAndItsReceipt(t *testing.T) {
 		t.Fatalf("receipt does not show the default:\n%s", out.String())
 	}
 
-	if got := AdminArgs(ctx); !slices.Equal(got, []string{"--enforce-lint=false"}) {
+	if got := AdminArgs(ctx); !slices.Equal(got, []string{"--enforce", "lint=false"}) {
 		t.Fatalf("a child invocation would not get the admin input: %v", got)
 	}
 

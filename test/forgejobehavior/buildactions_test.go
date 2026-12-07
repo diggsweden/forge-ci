@@ -98,7 +98,7 @@ func TestBuildActions_ForwardEveryInput(t *testing.T) {
 			}
 
 			want := slices.Concat([]string{
-				"build", build.ecosystem, "run", "--enforce-application-tests=admin-v", "--version", "version-v", "--commit", "commit-v",
+				"build", build.ecosystem, "run", "--enforce", "application-tests=admin-v", "--version", "version-v", "--commit", "commit-v",
 				"--working-dir", "working-directory-v", "--platforms", "platforms-v",
 				"--artifact-name", "artifact-name-v", "--binary-name", "binary-name-v",
 			}, passed, []string{"--skip-tests=skip-tests-v", "--build-sbom=build-sbom-v"})

@@ -43,14 +43,14 @@ forge-ci build maven run --working-dir 'a b'
 	}
 
 	output, err := run("false", "true", "false", "true")
-	want := "--enforce-lint=false\n--enforce-vulnerabilities=true\n--enforce-application-tests=false\n--enforce-reproducible-builds=true\nbuild\nmaven\nrun\n--working-dir\na b\n"
+	want := "--enforce\nlint=false\n--enforce\nvulnerabilities=true\n--enforce\napplication-tests=false\n--enforce\nreproducible-builds=true\nbuild\nmaven\nrun\n--working-dir\na b\n"
 
 	if err != nil || output != want {
 		t.Fatalf("the job's forge-ci ran %q (%v), want %q", output, err, want)
 	}
 
 	for _, settings := range [][]string{{"false", "true", "false"}, {"false", "true", "false", "yes"}, {"FALSE", "true", "true", "true"}, {"", "true", "true", "true"}} {
-		if output, err := run(settings...); err == nil || strings.Contains(output, "--enforce-") {
+		if output, err := run(settings...); err == nil || strings.Contains(output, "--enforce") {
 			t.Errorf("settings %q were admitted: %s", settings, output)
 		}
 	}
@@ -120,7 +120,7 @@ forge-ci by-name
 			t.Fatalf("%s %s: the start failed: %v\n%s", start.file, start.role, err, output)
 		}
 
-		flags := "--enforce-lint=false --enforce-vulnerabilities=true --enforce-application-tests=false --enforce-reproducible-builds=true "
+		flags := "--enforce lint=false --enforce vulnerabilities=true --enforce application-tests=false --enforce reproducible-builds=true "
 
 		wrapper := filepath.Join(dir, start.wrapper)
 		for _, want := range []string{"resolved=" + wrapper + "\n", "bin=" + wrapper + "\n", flags + "by-name", flags + "by-variable"} {

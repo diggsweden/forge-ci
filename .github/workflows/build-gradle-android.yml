@@ -290,7 +290,7 @@ jobs:
           ENABLE_BUILD_SBOM: ${{ inputs['enable-build-sbom'] }}
           # renovate: datasource=maven depName=org.cyclonedx:cyclonedx-gradle-plugin registryUrl=https://plugins.gradle.org/m2/
           CYCLONEDX_GRADLE_VERSION: "3.5.1"
-        run: forge-ci build gradle-android run --enforce-application-tests="$ADMIN_APPLICATION_TESTS"
+        run: forge-ci build gradle-android run --enforce application-tests="$ADMIN_APPLICATION_TESTS"
       - &android-export-android-library-publications
         name: Export Android library publications
         if: ${{ inputs.library && inputs['publication-artifact-name'] != '' }}
@@ -447,7 +447,7 @@ jobs:
           ENABLE_BUILD_SBOM: ${{ inputs['enable-build-sbom'] }}
           # renovate: datasource=maven depName=org.cyclonedx:cyclonedx-gradle-plugin registryUrl=https://plugins.gradle.org/m2/
           CYCLONEDX_GRADLE_VERSION: "3.5.1"
-        run: forge-ci build gradle-android run --enforce-application-tests="$ADMIN_APPLICATION_TESTS"
+        run: forge-ci build gradle-android run --enforce application-tests="$ADMIN_APPLICATION_TESTS"
       - *android-export-android-library-publications
       - *android-upload-android-library-publications
       - *android-upload-library-aar

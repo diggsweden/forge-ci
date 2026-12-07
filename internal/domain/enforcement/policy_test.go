@@ -289,6 +289,22 @@ func TestAdminSettings_AreAdmittedExactly(t *testing.T) {
 	}
 }
 
+func TestAdminFlags_AdmitEachKnownNameOnce(t *testing.T) {
+	admin, err := ParseAdminFlags([]string{"lint=false", "restricted-profile=true"})
+	if err != nil || len(admin) != 2 || admin[Lint] != "false" || admin[RestrictedProfile] != "true" {
+		t.Fatalf("admin=%v err=%v", admin, err)
+	}
+
+	for _, values := range [][]string{
+		{"lint"}, {"=true"}, {"lints=true"}, {"enforce-lint=true"}, {"Lint=true"},
+		{"lint=yes"}, {"lint="}, {"lint=true", "lint=true"}, {"lint=true", "lint=false"},
+	} {
+		if _, err := ParseAdminFlags(values); !errors.Is(err, errs.ErrUsage) {
+			t.Errorf("admitted %q: %v", values, err)
+		}
+	}
+}
+
 func TestEnvironmentNamedLikeASetting_IsRefused(t *testing.T) {
 	for _, name := range []string{
 		"ENFORCE_LINT", "enforce_lint", "FORGE_CI_ENFORCE_VULNERABILITIES", "RC_ENFORCE_APPLICATION_TESTS",

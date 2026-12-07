@@ -51,11 +51,11 @@ func Resolve(ctx context.Context) (enforcement.Policy, error) {
 // gets the same policy as its parent, never a weaker default.
 func AdminArgs(ctx context.Context) []string {
 	admin := adminFrom(ctx)
-	args := make([]string, 0, len(admin))
+	args := make([]string, 0, 2*len(admin))
 
 	for _, check := range enforcement.Checks {
 		if value, set := admin[check]; set {
-			args = append(args, "--"+enforcement.Setting(check)+"="+value)
+			args = append(args, "--enforce", string(check)+"="+value)
 		}
 	}
 

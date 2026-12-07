@@ -93,7 +93,7 @@ assemble)
     --image-repository "$repo" --release-tag "${tag#staging-}" --release-sha "$SOURCE_SHA" \
     --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" \
     "${sources[@]}" --output-dir evidence --auth-file "${REGISTRY_AUTH_FILE:?}" \
-    --prepublication-sboms --enforce-vulnerabilities="${RUNTIME_IMAGES_ADMIN_VULNERABILITIES:?}" || status=$?
+    --prepublication-sboms --enforce vulnerabilities="${RUNTIME_IMAGES_ADMIN_VULNERABILITIES:?}" || status=$?
   if [ "$status" -ne 0 ]; then
     bash scripts/ci/runtime-evidence.sh "runtime-scan-$target" evidence/ ||
       printf 'runtime-images: the reports of the refused scan were not uploaded\n' >&2

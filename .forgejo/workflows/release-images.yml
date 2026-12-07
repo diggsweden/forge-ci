@@ -810,7 +810,7 @@ jobs:
           out="${workspace}/image-artifacts/${IMAGE_ARTIFACT_NAMESPACE:?}"
           cd "${workspace}/source"
           run_forge_ci container release-images publish \
-            --enforce-vulnerabilities="${RELEASE_IMAGES_ADMIN_VULNERABILITIES:?}" \
+            --enforce vulnerabilities="${RELEASE_IMAGES_ADMIN_VULNERABILITIES:?}" \
             --image-plan "${workspace}/plan/plan.json" \
             --image-repository "${IMAGE_REPOSITORY:?}" \
             --release-tag "${RELEASE_TAG:?}" \

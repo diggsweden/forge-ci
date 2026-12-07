@@ -68,7 +68,7 @@ var Checks = checks[:]
 const _ uint8 = 1 << (len(checks) - 1)
 
 // Setting is the administrator setting name controlling check, for example
-// enforce-lint. It is also the engine's command-line flag name.
+// enforce-lint. On the command line it is --enforce lint=true|false.
 func Setting(check Check) string { return "enforce-" + string(check) }
 
 // Source says where an effective setting came from.
@@ -81,7 +81,7 @@ type Source string
 const (
 	// EmbeddedDefault is the policy.json built into the engine.
 	EmbeddedDefault Source = "embedded-default"
-	// Flag is a value given to the engine as its --enforce-* flag.
+	// Flag is a value given to the engine as an --enforce flag.
 	Flag Source = "flag"
 )
 
@@ -146,6 +146,45 @@ func ParseAdminValue(setting, raw string) (bool, error) {
 	}
 }
 
+// ParseAdminFlags admits the values of the --enforce flag, each NAME=VALUE
+// with NAME a check such as lint and VALUE exactly true or false. An unknown
+// name, any other value, or a name given twice is refused, so a second
+// spelling cannot replace the first.
+func ParseAdminFlags(values []string) (Admin, error) {
+	admin := Admin{}
+
+	for _, entry := range values {
+		name, raw, ok := strings.Cut(entry, "=")
+		check := Check(name)
+
+		if _, known := checkIndex(check); !ok || !known {
+			return nil, fmt.Errorf("--enforce takes NAME=true|false with NAME one of %s, not %q: %w", CheckNames(), entry, errs.ErrUsage)
+		}
+
+		if _, seen := admin[check]; seen {
+			return nil, fmt.Errorf("--enforce %s given twice: %w", name, errs.ErrUsage)
+		}
+
+		if _, err := ParseAdminValue(Setting(check), raw); err != nil {
+			return nil, err
+		}
+
+		admin[check] = raw
+	}
+
+	return admin, nil
+}
+
+// CheckNames lists the check names --enforce takes, comma-separated.
+func CheckNames() string {
+	names := make([]string, 0, len(Checks))
+	for _, check := range Checks {
+		names = append(names, string(check))
+	}
+
+	return strings.Join(names, ", ")
+}
+
 // Source reports whether check's effective setting is the embedded default
 // or was given as a flag.
 func (policy Policy) Source(check Check) Source {
@@ -182,8 +221,8 @@ func RefuseEnvironment(environ []string) error {
 		for _, check := range Checks {
 			setting := strings.ToUpper(strings.ReplaceAll(Setting(check), "-", "_"))
 			if upper == setting || strings.HasSuffix(upper, "_"+setting) {
-				return fmt.Errorf("environment variable %s looks like the admin setting %s, which only the administrator's caller sets, as --%s on the command line; remove the variable: %w",
-					name, Setting(check), Setting(check), errs.ErrUsage)
+				return fmt.Errorf("environment variable %s looks like the admin setting %s, which only the administrator's caller sets, as --enforce %s=true|false on the command line; remove the variable: %w",
+					name, Setting(check), check, errs.ErrUsage)
 			}
 		}
 	}

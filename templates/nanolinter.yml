@@ -255,7 +255,7 @@ spec:
           unset FORGEJO_STEP_SUMMARY GITEA_STEP_SUMMARY GITHUB_STEP_SUMMARY
           gate=0
           LANG=C.UTF-8 LC_ALL=C.UTF-8 CI_JOB_SUMMARY="${helpers}/nanolinter-matrix.md" run_forge_ci policy nanolinter \
-            --enforce-lint="$RC_ADMIN_LINT" --enforce-vulnerabilities="$RC_ADMIN_VULNERABILITIES" --sarif-file "$SARIF_FILE" --code-quality-file "$GL_CODE_QUALITY_FILE" -- \
+            --enforce lint="$RC_ADMIN_LINT" --enforce vulnerabilities="$RC_ADMIN_VULNERABILITIES" --sarif-file "$SARIF_FILE" --code-quality-file "$GL_CODE_QUALITY_FILE" -- \
             nanolinter verify "${require_args[@]}" --report sarif --out - || gate=$?
           if [ "$gate" -ne 0 ]; then
             echo "nanolinter gate failed — see the per-check output for findings or a tool/runtime failure."

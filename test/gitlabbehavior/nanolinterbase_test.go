@@ -154,7 +154,7 @@ func TestNanolinter_GivesTheEngineTheAdministratorSettings(t *testing.T) {
 		}
 
 		flags, err := os.ReadFile(filepath.Join(dir, "admin-flags"))
-		if want := "--enforce-lint=" + settings[0] + "\n--enforce-vulnerabilities=" + settings[1] + "\n"; err != nil || string(flags) != want {
+		if want := "--enforce lint=" + settings[0] + "\n--enforce vulnerabilities=" + settings[1] + "\n"; err != nil || string(flags) != want {
 			t.Fatalf("%v: the engine got %q, want %q (%v)", inputs, flags, want, err)
 		}
 	}
@@ -265,7 +265,7 @@ func runNanolinterScriptWith(t *testing.T, dir, workspace string, inputs map[str
 		"  test \"$FORGE_CI_PROVIDER $3 $4 $5\" = 'gitlab --compact --merge-request --job' || exit 97\n" +
 		"  printf '%s\\n' \"$6\" > \"$CI_SUMMARY_FILE\"\n  exit\nfi\n" +
 		"[ \"$1\" = policy ] && [ \"$2\" = nanolinter ] || exit 98\nshift 2\n: > \"${0%/*}/admin-flags\"\n" +
-		"while :; do\n  case \"$1\" in\n    --enforce-*=*) printf '%s\\n' \"$1\" >> \"${0%/*}/admin-flags\"; shift ;;\n" +
+		"while :; do\n  case \"$1\" in\n    --enforce) printf '%s %s\\n' \"$1\" \"$2\" >> \"${0%/*}/admin-flags\"; shift 2 ;;\n" +
 		"    --sarif-file) shift 2 ;;\n    --code-quality-file) printf '%s\\n' \"$2\" > \"${0%/*}/code-quality-file\"; shift 2 ;;\n    *) break ;;\n  esac\ndone\n[ \"$1\" = -- ] || exit 98\nshift\nexec \"$@\"\n"
 	mockbinary.WriteExecutable(t, filepath.Join(dir, "forge-ci"), []byte(policyDriver))
 	// A separately pinned, inert local engine repository supplies bootstrap.

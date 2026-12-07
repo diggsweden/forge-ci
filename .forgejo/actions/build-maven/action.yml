@@ -90,7 +90,7 @@ runs:
         cli_opts='--batch-mode --no-transfer-progress --errors --fail-at-end -Dstyle.color=always'
         # The Go owner admits the project and binds every Maven subprocess to it.
         run_forge_ci build maven run \
-          --enforce-application-tests="${BUILD_MAVEN_ADMIN_APPLICATION_TESTS:?enforce-application-tests is required}" \
+          --enforce application-tests="${BUILD_MAVEN_ADMIN_APPLICATION_TESTS:?enforce-application-tests is required}" \
           --working-dir "${directory}" \
           --build-type "${build_type}" \
           --profile "${BUILD_MAVEN_PROFILE}" \

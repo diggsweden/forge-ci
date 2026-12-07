@@ -54,7 +54,7 @@ func TestWorkflowGuard_SnapshotContextCannotWriteThroughCheckoutSymlink(t *testi
 	command.Env = append(os.Environ(), "PATH="+testenv.GNUPath(t, "realpath")+":"+os.Getenv("PATH"), "SNAPSHOT_ADMIN_APPLICATION_TESTS=true", "SNAPSHOT_ADMIN_VULNERABILITIES=true")
 	output, err := command.CombinedOutput()
 	require.NoError(t, err, "%s", output)
-	require.Equal(t, fmt.Sprintf("%s\n--enforce-application-tests=true\n--enforce-vulnerabilities=true\ncontainer\nsnapshot-images\nrestore-context\n--image-plan\n%s\n--input\n%s\n", filepath.Join(workspace, "snapshot-source"), filepath.Join(workspace, "snapshot-plan.json"), filepath.Join(workspace, "bundle")), string(output))
+	require.Equal(t, fmt.Sprintf("%s\n--enforce\napplication-tests=true\n--enforce\nvulnerabilities=true\ncontainer\nsnapshot-images\nrestore-context\n--image-plan\n%s\n--input\n%s\n", filepath.Join(workspace, "snapshot-source"), filepath.Join(workspace, "snapshot-plan.json"), filepath.Join(workspace, "bundle")), string(output))
 
 	actual, readErr := os.ReadFile(victim)
 	require.NoError(t, readErr)

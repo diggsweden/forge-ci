@@ -88,7 +88,7 @@ func TestPublishedLayoutScan_CannotLosePrerequisiteOrReports(t *testing.T) {
 	for _, step := range scan.Steps {
 		switch step.Name {
 		case "Admit all layouts, scan all images, then publish the aggregate":
-			if !strings.Contains(step.Run, "release-images publish") || !strings.Contains(step.Run, "--enforce-vulnerabilities") || step.If != "" {
+			if !strings.Contains(step.Run, "release-images publish") || !strings.Contains(step.Run, "--enforce vulnerabilities=") || step.If != "" {
 				t.Fatalf("the layout scan is not the gated engine scan of the downloaded layout: if=%q env=%v run=%s", step.If, step.Env, step.Run)
 			}
 
@@ -217,7 +217,7 @@ func TestRuntimePublication_InstallsScannerBeforeItsScan(t *testing.T) {
 			if strings.Contains(step.Run, "runtime-github.sh publish") {
 				build = index
 
-				if !strings.Contains(string(reporoot.ReadFile(t, "scripts/ci/runtime-github.sh")), `--enforce-vulnerabilities="${RUNTIME_ADMIN_VULNERABILITIES:?}"`) ||
+				if !strings.Contains(string(reporoot.ReadFile(t, "scripts/ci/runtime-github.sh")), `--enforce vulnerabilities="${RUNTIME_ADMIN_VULNERABILITIES:?}"`) ||
 					step.Env["RUNTIME_ADMIN_VULNERABILITIES"] != "${{ needs.image-coordinates.outputs.enforce-vulnerabilities }}" {
 					t.Fatal("runtime publication does not scan under its administrator's setting")
 				}

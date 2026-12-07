@@ -12,45 +12,38 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/enforcement"
 )
 
-// adminPolicyFlags are the enforcement settings. Their only source is
-// the command line that runs the engine: they deliberately have no Sources,
+// flagEnforce carries the enforcement settings, one NAME=true|false a value.
+const flagEnforce = "enforce"
+
+// adminPolicyFlags are the enforcement settings. Their only source is the
+// command line that runs the engine: the flag deliberately has no Sources,
 // so no environment variable, plan file or project setting can supply one,
-// and each may be given once. They are administrator policy only where the
-// administrator writes that command line; the receipt therefore names the
-// mechanism, flag, not an owner. Unset, a setting keeps the default
-// embedded in this engine.
+// and each setting may be given once. They are administrator policy only
+// where the administrator writes that command line; the receipt therefore
+// names the mechanism, flag, not an owner. Unset, a setting keeps the
+// default embedded in this engine.
 func adminPolicyFlags() []cli.Flag {
-	flags := make([]cli.Flag, 0, len(enforcement.Checks))
+	return []cli.Flag{&cli.StringSliceFlag{
+		Name:     flagEnforce,
+		Category: "Administrator policy",
+		Usage: "enforcement setting as NAME=true|false, NAME one of " + enforcement.CheckNames() +
+			" (default: the engine's embedded policy); false reports that check's findings without blocking. Repeatable, each NAME once. " +
+			"Read only from the command line, never from the environment; the receipt names its source as flag",
+		Validator: func(values []string) error {
+			_, err := enforcement.ParseAdminFlags(values)
 
-	for _, check := range enforcement.Checks {
-		setting := enforcement.Setting(check)
-		flags = append(flags, &cli.StringFlag{
-			Name:     setting,
-			Category: "Administrator policy",
-			Usage: "enforcement setting, true or false (default: the engine's embedded policy); false reports " + string(check) +
-				" findings without blocking. Read only from the command line, never from the environment; the receipt names its source as flag",
-			OnlyOnce: true,
-			Validator: func(raw string) error {
-				_, err := enforcement.ParseAdminValue(setting, raw)
-
-				return err
-			},
-		})
-	}
-
-	return flags
+			return err
+		},
+	}}
 }
 
 // withAdminPolicy hands the administrator settings given on this command
-// line to the gates. Values were admitted by the flags' validators.
-func withAdminPolicy(ctx context.Context, cmd *cli.Command) context.Context {
-	admin := enforcement.Admin{}
-
-	for _, check := range enforcement.Checks {
-		if setting := enforcement.Setting(check); cmd.IsSet(setting) {
-			admin[check] = cmd.String(setting)
-		}
+// line to the gates. Values were admitted by the flag's validator.
+func withAdminPolicy(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+	admin, err := enforcement.ParseAdminFlags(cmd.StringSlice(flagEnforce))
+	if err != nil {
+		return ctx, err
 	}
 
-	return appenforcement.WithAdmin(ctx, admin)
+	return appenforcement.WithAdmin(ctx, admin), nil
 }

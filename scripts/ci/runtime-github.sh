@@ -60,7 +60,7 @@ publish)
   done < <(jq -er '.plan.builds[].arch' <<<"$row")
   forge-ci container release-images publish "${common[@]}" "${sources[@]}" \
     --output-dir dist --prepublication-sboms --auth-file "${DOCKER_CONFIG:?}/config.json" \
-    --enforce-vulnerabilities="${RUNTIME_ADMIN_VULNERABILITIES:?}"
+    --enforce vulnerabilities="${RUNTIME_ADMIN_VULNERABILITIES:?}"
   # Inspect the exact published bytes, without executing the candidate with
   # publication credentials. The native verify jobs already executed smoke.
   while read -r arch; do

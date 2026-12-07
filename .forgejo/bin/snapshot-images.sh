@@ -11,8 +11,8 @@
 # SNAPSHOT_ADMIN_VULNERABILITIES from its inputs before any call; unset,
 # the call fails rather than fall back to another value.
 snapshot_engine() {
-  run_forge_ci --enforce-application-tests="${SNAPSHOT_ADMIN_APPLICATION_TESTS:?}" \
-    --enforce-vulnerabilities="${SNAPSHOT_ADMIN_VULNERABILITIES:?}" "$@"
+  run_forge_ci --enforce application-tests="${SNAPSHOT_ADMIN_APPLICATION_TESTS:?}" \
+    --enforce vulnerabilities="${SNAPSHOT_ADMIN_VULNERABILITIES:?}" "$@"
 }
 
 snapshot_validate_event() {

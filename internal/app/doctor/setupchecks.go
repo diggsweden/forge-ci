@@ -179,7 +179,7 @@ func checkAdminPolicyResolves(environ []string) Check {
 			Name:        CheckAdminPolicy,
 			Severity:    SeverityFail,
 			Message:     err.Error(),
-			Remediation: "unset the variable; an administrator passes the setting as a --enforce-* flag (forge-ci docs admin-policy)",
+			Remediation: "unset the variable; an administrator passes the setting as --enforce NAME=true|false (forge-ci docs admin-policy)",
 		}
 	}
 

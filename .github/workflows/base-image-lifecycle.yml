@@ -361,7 +361,7 @@ jobs:
             --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY" \
             --layout-source "amd64=$GITHUB_WORKSPACE/layouts-amd64" --layout-source "arm64=$GITHUB_WORKSPACE/layouts-arm64" \
             --output-dir "$GITHUB_WORKSPACE/payload" \
-            --enforce-vulnerabilities="$ADMIN_VULNERABILITIES" --auth-file "$auth_file" "${parent[@]}")
+            --enforce vulnerabilities="$ADMIN_VULNERABILITIES" --auth-file "$auth_file" "${parent[@]}")
           if [[ "$stage" == child-base ]]; then
             forge-ci container base-images child-base publish "${publish_args[@]}"
           else

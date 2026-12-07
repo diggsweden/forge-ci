@@ -18,7 +18,7 @@ func TestInvoked_FindsTheLongestKnownPath(t *testing.T) {
 	known := map[string]bool{"build go run": true, "artifact download": true, "release publish": true, "platform checkout": true, "validate container-signature": true}
 
 	body := `
-run: forge-ci build go run --enforce-application-tests="$X"
+run: forge-ci build go run --enforce application-tests="$X"
 run: |
   run_forge_ci artifact download \
     --name x

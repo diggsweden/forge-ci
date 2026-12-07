@@ -20,7 +20,7 @@ func TestSnapshotSelfBuild_KeepsTheAdministratorSettings(t *testing.T) {
 	request := appsnapshot.ArtifactBuildRequest{Args: []string{"build", "go", "run"}}
 	ctx := appenforcement.WithAdmin(t.Context(), enforcement.Admin{enforcement.ApplicationTests: "false"})
 
-	if got, want := selfBuildArgs(ctx, request), []string{"--enforce-application-tests=false", "build", "go", "run"}; !slices.Equal(got, want) {
+	if got, want := selfBuildArgs(ctx, request), []string{"--enforce", "application-tests=false", "build", "go", "run"}; !slices.Equal(got, want) {
 		t.Fatalf("child args %q, want %q", got, want)
 	}
 

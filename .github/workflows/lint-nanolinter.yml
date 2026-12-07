@@ -203,7 +203,7 @@ jobs:
             exit 1
           fi
           rc=0
-          forge-ci policy nanolinter --enforce-lint="$ADMIN_LINT" --enforce-vulnerabilities="$ADMIN_VULNERABILITIES" \
+          forge-ci policy nanolinter --enforce lint="$ADMIN_LINT" --enforce vulnerabilities="$ADMIN_VULNERABILITIES" \
             --sarif-file "$NL_OUT/nanolinter-security.sarif" -- docker run --rm --pull never --user "$(id -u):$(id -g)" \
             -e LANG=C.UTF-8 -e LC_ALL=C.UTF-8 \
             --cap-drop ALL --security-opt no-new-privileges \

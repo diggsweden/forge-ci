@@ -102,7 +102,7 @@ runs:
         if [ -z "${FORGE_CI_BIN:-}" ]; then fetch_forge_ci; fi
         SIGNER_STRICT=1 verify_forge_ci
         run_forge_ci build go run \
-          --enforce-application-tests="${BUILD_GO_ADMIN_APPLICATION_TESTS:?enforce-application-tests is required}" \
+          --enforce application-tests="${BUILD_GO_ADMIN_APPLICATION_TESTS:?enforce-application-tests is required}" \
           --version "${BUILD_GO_VERSION:?version is required}" \
           --commit "${BUILD_GO_COMMIT:?commit is required}" \
           --working-dir "${BUILD_GO_WORKING_DIRECTORY:?working-directory is required}" \

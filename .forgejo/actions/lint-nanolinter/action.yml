@@ -91,8 +91,8 @@ runs:
         gate=0
         LANG=C.UTF-8 LC_ALL=C.UTF-8 run_forge_ci policy nanolinter \
           --sarif-file "${lint_report}/nanolinter.sarif" \
-          --enforce-lint="${LINT_ADMIN_LINT:?enforce-lint is required}" \
-          --enforce-vulnerabilities="${LINT_ADMIN_VULNERABILITIES:?enforce-vulnerabilities is required}" \
+          --enforce lint="${LINT_ADMIN_LINT:?enforce-lint is required}" \
+          --enforce vulnerabilities="${LINT_ADMIN_VULNERABILITIES:?enforce-vulnerabilities is required}" \
           --required-lints "${LINT_REQUIRED_LINTS}" \
           --disable-checks "${LINT_DISABLE_CHECKS}" \
           --offline="${LINT_OFFLINE}" || gate=$?

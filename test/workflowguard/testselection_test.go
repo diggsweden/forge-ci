@@ -131,7 +131,7 @@ func TestReleaseTestSelections_ComeOnlyFromAdministratorInputs(t *testing.T) {
 
 				if step.Env["ADMIN_TEST_SELECTION_JSON"] != "${{ inputs['test-selection-json'] }}" ||
 					step.Env["ADMIN_APPLICATION_TESTS"] != "${{ inputs['enforce-application-tests'] }}" ||
-					step.Run != "forge-ci build "+ecosystem+" run --enforce-application-tests=\"$ADMIN_APPLICATION_TESTS\" --test-selection-json=\"$ADMIN_TEST_SELECTION_JSON\"" {
+					step.Run != "forge-ci build "+ecosystem+" run --enforce application-tests=\"$ADMIN_APPLICATION_TESTS\" --test-selection-json=\"$ADMIN_TEST_SELECTION_JSON\"" {
 					t.Fatalf("selection or enforcement lost at native command boundary: %+v", step)
 				}
 			}

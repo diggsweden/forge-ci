@@ -40,7 +40,7 @@ func TestForgejoBehavior_CheckRestrictedProfile(t *testing.T) {
 
 			box := newSandbox(t, "check-restricted-profile")
 			got := box.run(script, "ADMIN_RESTRICTED_PROFILE="+test.setting, "FAKE_ENGINE_STATUS="+test.status)
-			want := []string{"validate", "restricted-profile", "--enforce-restricted-profile=" + test.setting}
+			want := []string{"validate", "restricted-profile", "--enforce", "restricted-profile=" + test.setting}
 
 			if got.status != test.want || !slices.Equal(box.argv(), want) {
 				t.Fatalf("status %d argv %q, want %d %q; stderr %s", got.status, box.argv(), test.want, want, got.stderr)
