@@ -208,7 +208,6 @@ func emitJSONOutput[T any](ctx context.Context, sink ci.OutputSink, key string, 
 
 // PRInput drives `plan pr`.
 type PRInput struct {
-	ProjectType     string
 	BaseBranch      string
 	ForgeCISHA      string
 	LintEngine      string
@@ -219,16 +218,6 @@ type PRInput struct {
 
 // PR composes typed pull-request quality plan outputs.
 func PR(ctx context.Context, sink ci.OutputSink, in PRInput) (*pipeline.PRPlan, error) {
-	if in.ProjectType == "" {
-		return nil, fmt.Errorf("project type is required: pass --project-type <type> or set $PROJECT_TYPE, one of %v: %w",
-			config.ValidProjectTypes, errs.ErrUsage)
-	}
-
-	pt := projecttype.Type(in.ProjectType)
-	if !projecttype.IsIn(pt, config.ValidProjectTypes) {
-		return nil, fmt.Errorf("unknown project-type %q, want one of %v: %w", in.ProjectType, config.ValidProjectTypes, errs.ErrUsage)
-	}
-
 	engine, err := pipeline.ParseLintEngine(in.LintEngine)
 	if err != nil {
 		return nil, err
@@ -237,7 +226,7 @@ func PR(ctx context.Context, sink ci.OutputSink, in PRInput) (*pipeline.PRPlan, 
 	// Refused here, in the plan job: the lint job would otherwise run a tag.
 	nanolinterImage := strings.TrimSpace(in.NanolinterImage)
 	if engine == pipeline.LintEngineNanolinter {
-		if nanolinterImage, err = pipeline.NanolinterImage(in.NanolinterImage, pt); err != nil {
+		if nanolinterImage, err = pipeline.NanolinterImage(in.NanolinterImage); err != nil {
 			return nil, err
 		}
 	}
@@ -247,7 +236,6 @@ func PR(ctx context.Context, sink ci.OutputSink, in PRInput) (*pipeline.PRPlan, 
 	}
 
 	plan := pipeline.NewPRPlan(pipeline.PRPlanInput{
-		ProjectType:     pt,
 		BaseBranch:      in.BaseBranch,
 		ForgeCISHA:      in.ForgeCISHA,
 		Engine:          engine,

@@ -52,7 +52,6 @@ func TestPlanContracts_Golden(t *testing.T) {
 	}
 
 	prPlan := pipeline.NewPRPlan(pipeline.PRPlanInput{
-		ProjectType:     projecttype.Go,
 		BaseBranch:      "main",
 		ForgeCISHA:      "v0.90.0",
 		Engine:          pipeline.LintEngineNanolinter,

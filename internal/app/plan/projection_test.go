@@ -129,7 +129,7 @@ func TestPlans_ReturnValueAndEveryProjectionAgree(t *testing.T) {
 		t.Parallel()
 
 		sink := fakeoutputsink.New(t)
-		got, err := appplan.PR(t.Context(), sink, appplan.PRInput{ProjectType: "go", LintEngine: "megalinter", SwiftLint: true})
+		got, err := appplan.PR(t.Context(), sink, appplan.PRInput{LintEngine: "megalinter", SwiftLint: true})
 		require.NoError(t, err)
 
 		require.Equal(t, []string{"pr-plan-json", "quality-stage-plan-json"}, sink.Order())

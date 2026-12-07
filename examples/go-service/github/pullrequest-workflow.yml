@@ -26,7 +26,6 @@ jobs:
       actions: read
       contents: read
     with:
-      project-type: go
       # The lint image, pinned by digest: the plan job refuses a tag.
       nanolinter-image: ghcr.io/itiquette/nanolinter:go@sha256:PIN_DIGEST
       lint-engine: nanolinter

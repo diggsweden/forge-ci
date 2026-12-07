@@ -27,7 +27,6 @@ jobs:
       contents: read
     with:
       # The first artifact's type; the lint gate runs over the whole tree.
-      project-type: maven
       # The lint image, pinned by digest: the plan job refuses a tag. The
       # core flavour carries the tree-wide checks nanolinter.toml lists.
       nanolinter-image: ghcr.io/itiquette/nanolinter:core@sha256:PIN_DIGEST

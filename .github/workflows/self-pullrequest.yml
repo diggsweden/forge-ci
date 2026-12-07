@@ -60,7 +60,6 @@ jobs:
       contents: read
       packages: read
     with:
-      project-type: npm
       # No runtime image carries the build of a commit under review.
       forge-ci-source: build
       # Released 0.90.0 images do not exist before the first release; use the

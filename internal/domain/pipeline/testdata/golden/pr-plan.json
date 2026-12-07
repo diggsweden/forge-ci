@@ -1,7 +1,6 @@
 {
   "version": 1,
   "context": {
-    "project_type": "go",
     "base_branch": "main",
     "forge_ci_sha": "v0.90.0"
   },

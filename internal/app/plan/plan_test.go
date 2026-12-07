@@ -160,7 +160,6 @@ func TestPlanPR_EmitsTypedPlanOutputs(t *testing.T) {
 	sink := fakeoutputsink.New(t)
 
 	got, err := appplan.PR(context.Background(), sink, appplan.PRInput{
-		ProjectType:     "go",
 		LintEngine:      "nanolinter",
 		NanolinterImage: "registry.example/nanolinter:go@sha256:" + strings.Repeat("c", 64),
 		SwiftLint:       true,
@@ -169,11 +168,11 @@ func TestPlanPR_EmitsTypedPlanOutputs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got.Context.ProjectType != projecttype.Go || !got.Policy.Swift {
+	if !got.Policy.Swift {
 		t.Errorf("pr plan = %+v", got)
 	}
 
-	if out := sink.Single("pr-plan-json"); !strings.Contains(out, `"project_type":"go"`) || !strings.Contains(out, `"swift":true`) {
+	if out := sink.Single("pr-plan-json"); strings.Contains(out, "project_type") || !strings.Contains(out, `"swift":true`) {
 		t.Errorf("pr-plan-json = %s", out)
 	}
 
@@ -195,7 +194,7 @@ func TestPlanPR_LintEngineSelectionAndWarning(t *testing.T) {
 			sink := fakeoutputsink.New(t)
 
 			got, err := appplan.PR(t.Context(), sink, appplan.PRInput{
-				ProjectType: "go", LintEngine: engine, SwiftLint: true,
+				LintEngine: engine, SwiftLint: true,
 				NanolinterImage: "registry.example/nanolinter:go@sha256:" + strings.Repeat("c", 64),
 			})
 			if err != nil {
@@ -222,15 +221,6 @@ func TestPlanPR_LintEngineSelectionAndWarning(t *testing.T) {
 				t.Errorf("selected engine unexpectedly warned: %s", logs.String())
 			}
 		})
-	}
-}
-
-func TestPlanPR_RejectsUnknownProjectType(t *testing.T) {
-	t.Parallel()
-
-	_, err := appplan.PR(context.Background(), fakeoutputsink.New(t), appplan.PRInput{ProjectType: "rust"})
-	if !errors.Is(err, errs.ErrUsage) || !strings.Contains(err.Error(), "unknown project-type") {
-		t.Fatalf("err = %v, want ErrUsage naming the unknown type", err)
 	}
 }
 

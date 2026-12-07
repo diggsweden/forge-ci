@@ -246,7 +246,6 @@ carries a description. The orchestrator inputs most callers set:
 
 | Input | Workflow | Meaning |
 |---|---|---|
-| `project-type` | PR | `maven`, `npm`, `gradle`, `gradle-android`, `xcode-ios`, `cargo` or `go`; selects the nanolinter flavour. |
 | `lint-engine` | PR | `nanolinter` (default), `megalinter` or `none`. |
 | `required-lints` | PR | The mandated nanolinter floor, default `secrets`. |
 | `disable-checks` | PR | Nanolinter check ids to leave out of the run, comma-separated; empty by default. It cannot remove a check `required-lints` names. Name here each check the job cannot run, for example a scan another job owns; see [check enforcement](admin-policy.md). |
@@ -425,8 +424,8 @@ graph to GitHub's release orchestrator.
 runs one general lint engine, chosen with `lint-engine`:
 
 - **nanolinter** (default): `lint-nanolinter.yml` runs `nanolinter verify`
-  against the project's `nanolinter.toml` in the flavour image for
-  `project-type`, with `required-lints` as a floor the project cannot lower.
+  against the project's `nanolinter.toml` in the flavour image of the
+  artifacts' toolchain, with `required-lints` as a floor the project cannot lower.
   It covers lint, licence/REUSE, OpenGrep SAST, OSV dependency scans, secrets
   and trivy-fs, and the pull request's commit messages through gommitlint,
   the `commits` check of the example plans; every flavour image carries

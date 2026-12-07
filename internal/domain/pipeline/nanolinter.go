@@ -49,16 +49,15 @@ var pinnedNanolinterImage = regexp.MustCompile(`^[^[:space:]]+@sha256:[0-9a-f]{6
 
 // NanolinterImage admits the image the nanolinter lint job runs in: a
 // reference pinned by digest, which the job receives the checkout and the run
-// context in. A tag, such as the flavour tag of the project type, names
-// whatever the registry serves at the time, so it is refused, with the
-// flavour that carries the project type's toolchain as the hint.
-func NanolinterImage(image string, pt projecttype.Type) (string, error) {
+// context in. A tag, such as a flavour tag, names whatever the registry
+// serves at the time, so it is refused, with the flavours as the hint.
+func NanolinterImage(image string) (string, error) {
 	image = strings.TrimSpace(image)
 	if pinnedNanolinterImage.MatchString(image) {
 		return image, nil
 	}
 
-	hint := NanolinterImageRepository + ":" + NanolinterFlavour(pt) + "@sha256:<digest>"
+	hint := NanolinterImageRepository + ":<flavour>@sha256:<digest>, the flavour of the artifacts' toolchain (go, java, kotlin, javascript-typescript, rust, swift or " + NanolinterCoreFlavour + ")"
 	if image == "" {
 		return "", fmt.Errorf("lint-engine nanolinter needs nanolinter-image, a nanolinter image pinned by digest, such as %s: %w", hint, errs.ErrUsage)
 	}

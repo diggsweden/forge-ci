@@ -3,17 +3,12 @@
 
 package pipeline
 
-import (
-	"github.com/diggsweden/forge-ci/internal/domain/projecttype"
-)
-
 // PRPlanVersion is the current pull-request plan contract version.
 const PRPlanVersion = 1
 
 // PRPlanInput contains workflow inputs for PR quality planning. NanolinterImage
 // is the admitted image of the nanolinter job; see NanolinterImage.
 type PRPlanInput struct {
-	ProjectType     projecttype.Type
 	BaseBranch      string
 	ForgeCISHA      string
 	Engine          LintEngine
@@ -32,9 +27,8 @@ type PRPlan struct {
 
 // PRContext is workflow context consumed by PR quality jobs.
 type PRContext struct {
-	ProjectType projecttype.Type `json:"project_type"`
-	BaseBranch  string           `json:"base_branch"`
-	ForgeCISHA  string           `json:"forge_ci_sha"`
+	BaseBranch string `json:"base_branch"`
+	ForgeCISHA string `json:"forge_ci_sha"`
 }
 
 // PRPolicy is the pull-request quality gate policy. Engine selects the single
@@ -92,9 +86,8 @@ func NewPRPlan(in PRPlanInput) PRPlan {
 	return PRPlan{
 		Version: PRPlanVersion,
 		Context: PRContext{
-			ProjectType: in.ProjectType,
-			BaseBranch:  in.BaseBranch,
-			ForgeCISHA:  in.ForgeCISHA,
+			BaseBranch: in.BaseBranch,
+			ForgeCISHA: in.ForgeCISHA,
 		},
 		Policy: policy,
 		Stages: PRStagePlans{Quality: quality},

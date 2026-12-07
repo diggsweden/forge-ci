@@ -27,9 +27,9 @@
 # How to use:
 # 1. Ensure your project has a nanolinter.toml verify plan.
 # 2. It is called automatically by pullrequest-orchestrator.yml when
-#    lint-engine is nanolinter (the default), which picks the flavour image
-#    from project-type. Direct callers set `nanolinter-image` to the flavour
-#    matching their ecosystem, pinned by digest.
+#    lint-engine is nanolinter (the default), with its nanolinter-image.
+#    Every caller sets `nanolinter-image` to the flavour matching their
+#    ecosystem, pinned by digest.
 name: Lint Nanolinter
 on:
   workflow_call: # yamllint disable-line rule:truthy

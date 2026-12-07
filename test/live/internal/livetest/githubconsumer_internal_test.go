@@ -398,7 +398,6 @@ func TestRenderGitHubConsumer_CargoLintImageOverride(t *testing.T) {
     with:
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base:v0.90.0
       canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27:v0.90.0
-      project-type: cargo
       lint-engine: nanolinter
       nanolinter-image: codefloe.com/itiquette/nanolinter:go
 `
@@ -426,7 +425,7 @@ func TestRenderGitHubConsumer_CargoLintImageOverride(t *testing.T) {
 		t.Fatalf("declared image override not applied: applied=%q\n%s", applied, rendered)
 	}
 
-	for _, input := range []string{"project-type: cargo", "lint-engine: nanolinter"} {
+	for _, input := range []string{"lint-engine: nanolinter"} {
 		if !strings.Contains(rendered, input) {
 			t.Errorf("rendering lost %q", input)
 		}

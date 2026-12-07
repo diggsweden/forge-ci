@@ -26,7 +26,6 @@ jobs:
       actions: read
       contents: read
     with:
-      project-type: gradle
       # The lint image, pinned by digest: the plan job refuses a tag.
       nanolinter-image: codefloe.com/itiquette/nanolinter:kotlin@sha256:0000000000000000000000000000000000000000000000000000000000000000
       # Default lint engine: nanolinter (runs `nanolinter verify` from your nanolinter.toml)

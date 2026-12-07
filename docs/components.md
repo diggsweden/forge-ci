@@ -433,11 +433,10 @@ Orchestrates all quality checks for pull requests. Composes a control-plane inte
 uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@PIN_FORGE_CI_SHA # v0.90.0
 with:
   runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:PIN_BASE_IMAGE_DIGEST # v0.90.0 digest: control-plane and summary jobs
-  project-type: maven              # Required: maven, npm, gradle, gradle-android, xcode-ios, cargo, or go
   base-branch: ""                  # Optional: auto-detects PR target
   lint-engine: nanolinter          # General lint engine: nanolinter (default) | megalinter | none — mutually exclusive
   required-lints: secrets     # Caller-selected floor; the project's nanolinter.toml cannot remove it
-  nanolinter-image: ghcr.io/itiquette/nanolinter:java@sha256:PIN_DIGEST  # Required for nanolinter: the flavour for project-type, pinned by digest
+  nanolinter-image: ghcr.io/itiquette/nanolinter:java@sha256:PIN_DIGEST  # Required for nanolinter: the flavour of the artifacts' toolchain, pinned by digest
   megalinter-image: ""             # Required for megalinter; see the digest-pinned example below
   linters-swiftformat: false       # Swift format for iOS/macOS (separate macOS job, orthogonal to the engine)
   linters-swiftlint: false         # SwiftLint for iOS/macOS

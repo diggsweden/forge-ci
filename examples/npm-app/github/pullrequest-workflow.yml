@@ -30,7 +30,6 @@ jobs:
       # digest of the release you call (docs/runtime-images.md). The jobs run
       # the Forge CI this image carries, checked against the commit above.
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:PIN_BASE_IMAGE_DIGEST # v0.90.0 digest
-      project-type: npm
       # The lint image, pinned by digest: the plan job refuses a tag.
       nanolinter-image: ghcr.io/itiquette/nanolinter:javascript-typescript@sha256:PIN_DIGEST
       # Default lint engine: nanolinter (runs `nanolinter verify` from your nanolinter.toml)

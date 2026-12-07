@@ -8,14 +8,12 @@ import (
 	"testing"
 
 	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
-	"github.com/diggsweden/forge-ci/internal/domain/projecttype"
 )
 
 func TestNewPRPlan_BuildsQualityStagePlan(t *testing.T) {
 	t.Parallel()
 
 	plan := pipeline.NewPRPlan(pipeline.PRPlanInput{
-		ProjectType:     projecttype.Go,
 		Engine:          pipeline.LintEngineNanolinter,
 		NanolinterImage: "registry.example/nanolinter@sha256:" + strings.Repeat("a", 64),
 		SwiftFormat:     true,

@@ -44,9 +44,8 @@ func prCmd() *cli.Command {
 		Name:  "pr",
 		Usage: "compose typed pull-request quality plan contracts",
 		Description: `EXAMPLE:
-   forge-ci plan pr --project-type maven --base-branch main`,
+   forge-ci plan pr --base-branch main`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "project-type", Sources: cli.EnvVars("PROJECT_TYPE"), Usage: "primary ecosystem of the project (maven/npm/go/cargo/…)"},
 			&cli.StringFlag{Name: "base-branch", Sources: cli.EnvVars("BASE_BRANCH"), Usage: "base branch the PR targets (used for diff-mode scans)"},
 			&cli.StringFlag{Name: flagForgeCISHA, Sources: cli.EnvVars("FORGE_CI_SHA"), Usage: "commit of the forge-ci engine the plan pins"},
 			&cli.StringFlag{Name: "lint-engine", Sources: cli.EnvVars("LINT_ENGINE"), Usage: "general lint engine to run: nanolinter, megalinter, or none (default none; mutually exclusive)"},
@@ -57,7 +56,6 @@ func prCmd() *cli.Command {
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				_, err := appplan.PR(ctx, d.OutputSink, appplan.PRInput{
-					ProjectType:     cmd.String("project-type"),
 					BaseBranch:      cmd.String("base-branch"),
 					ForgeCISHA:      cmd.String(flagForgeCISHA),
 					LintEngine:      cmd.String("lint-engine"),

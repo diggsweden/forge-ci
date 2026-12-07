@@ -45,14 +45,14 @@ func TestNanolinterImage_AdmitsOnlyADigestPin(t *testing.T) {
 	t.Parallel()
 
 	pinned := "mirror.example/nanolinter:java@sha256:" + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-	if got, err := pipeline.NanolinterImage(" "+pinned+"\n", projecttype.Go); err != nil || got != pinned {
+	if got, err := pipeline.NanolinterImage(" " + pinned + "\n"); err != nil || got != pinned {
 		t.Errorf("pinned = %q, %v; want %q", got, err, pinned)
 	}
 
 	for _, refused := range []string{"", "   ", "ghcr.io/itiquette/nanolinter:rust", "ghcr.io/itiquette/nanolinter:rust@sha256:abc", "a b@sha256:" + strings.Repeat("0", 64)} {
-		_, err := pipeline.NanolinterImage(refused, projecttype.Cargo)
-		if !errors.Is(err, errs.ErrUsage) || !strings.Contains(err.Error(), "ghcr.io/itiquette/nanolinter:rust@sha256:<digest>") {
-			t.Errorf("NanolinterImage(%q) = %v, want a usage error naming the rust flavour", refused, err)
+		_, err := pipeline.NanolinterImage(refused)
+		if !errors.Is(err, errs.ErrUsage) || !strings.Contains(err.Error(), "ghcr.io/itiquette/nanolinter:<flavour>@sha256:<digest>") || !strings.Contains(err.Error(), "rust") {
+			t.Errorf("NanolinterImage(%q) = %v, want a usage error naming the flavours", refused, err)
 		}
 	}
 }

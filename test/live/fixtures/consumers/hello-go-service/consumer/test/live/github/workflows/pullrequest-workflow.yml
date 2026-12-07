@@ -26,7 +26,6 @@ jobs:
       actions: read
       contents: read
     with:
-      project-type: go
       # The lint image, pinned by digest: the plan job refuses a tag.
       nanolinter-image: codefloe.com/itiquette/nanolinter:go@sha256:0000000000000000000000000000000000000000000000000000000000000000
       lint-engine: nanolinter

@@ -9,7 +9,7 @@
 # How it works:
 # 1. Is called by repository workflows for their configured push/PR triggers
 # 2. Executes enabled linters in parallel for faster feedback
-# 3. Enforces the configured lint floor (secrets and SAST by default)
+# 3. Enforces the configured lint floor (secrets by default)
 # 4. Uploads available results to GitHub Code Scanning for visibility
 #
 # Security controls:
@@ -53,10 +53,6 @@ on:
         required: false
         default: false
       # Project configuration
-      project-type:
-        description: "Project type: maven, npm, gradle, gradle-android, xcode-ios, cargo, python, go"
-        required: true
-        type: string
       base-branch:
         description: "Base branch (auto-detects PR target if empty)"
         required: false
@@ -105,12 +101,12 @@ on:
         default: ""
         type: string
       nanolinter-image:
-        description: "Required when lint-engine=nanolinter: the image the nanolinter lint job runs in, pinned by @sha256:<64 lowercase hex>. Pick the flavour for project-type: go, java (maven), kotlin (gradle, gradle-android), javascript-typescript (npm), rust (cargo), swift (xcode-ios), core otherwise; the plan job refuses a tag."
+        description: "Required when lint-engine=nanolinter: the image the nanolinter lint job runs in, pinned by @sha256:<64 lowercase hex>. Pick the flavour of the artifacts' project-type: go, java (maven), kotlin (gradle, gradle-android), javascript-typescript (npm), rust (cargo), swift (xcode-ios), core otherwise; the plan job refuses a tag."
         required: false
         default: ""
         type: string
       required-lints:
-        description: "Mandated lint floor for the nanolinter engine — comma-separated check ids forced to run AND block via `nanolinter verify --require`, so a project cannot silently skip them. Default mandates secrets + SAST across all projects. Empty disables the floor."
+        description: "Mandated lint floor for the nanolinter engine — comma-separated check ids forced to run AND block via `nanolinter verify --require`, so a project cannot silently skip them. Default mandates secrets across all projects. Empty disables the floor."
         required: false
         default: "secrets"
         type: string
@@ -197,7 +193,6 @@ jobs:
       - name: Compose PR control-plane plan
         id: plan
         env:
-          PROJECT_TYPE: ${{ inputs['project-type'] }}
           BASE_BRANCH: ${{ inputs['base-branch'] }}
           FORGE_CI_SHA: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           LINT_ENGINE: ${{ inputs['lint-engine'] }}

@@ -2560,12 +2560,11 @@ compose typed pull-request quality plan contracts
 
 ```
 EXAMPLE:
-   forge-ci plan pr --project-type maven --base-branch main
+   forge-ci plan pr --base-branch main
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--project-type` | primary ecosystem of the project (maven/npm/go/cargo/…) | string | `""` | `$PROJECT_TYPE` |
 | `--base-branch` | base branch the PR targets (used for diff-mode scans) | string | `""` | `$BASE_BRANCH` |
 | `--forge-ci-sha` | commit of the forge-ci engine the plan pins | string | `""` | `$FORGE_CI_SHA` |
 | `--lint-engine` | general lint engine to run: nanolinter, megalinter, or none (default none; mutually exclusive) | string | `""` | `$LINT_ENGINE` |

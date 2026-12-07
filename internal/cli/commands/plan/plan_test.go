@@ -187,7 +187,6 @@ func TestSnapshotReleaseCmd_UsesConfigPlanFallbackAndEmitsStagePlans(t *testing.
 
 func TestPRCmd_EmitsPlanAndQualityStagePlan(t *testing.T) {
 	env := ghaenv.Setup(t)
-	env.Setenv("PROJECT_TYPE", "go")
 	env.Setenv("LINT_ENGINE", "nanolinter")
 	env.Setenv("NANOLINTER_IMAGE", prNanolinterImage)
 
@@ -196,7 +195,7 @@ func TestPRCmd_EmitsPlanAndQualityStagePlan(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := env.Output("pr-plan-json"); !strings.Contains(got, `"project_type":"go"`) || !strings.Contains(got, `"engine":"nanolinter"`) {
+	if got := env.Output("pr-plan-json"); strings.Contains(got, "project_type") || !strings.Contains(got, `"engine":"nanolinter"`) {
 		t.Errorf("pr-plan-json = %s", got)
 	}
 
@@ -244,13 +243,12 @@ func TestPRCmd_DisabledEngineWarns(t *testing.T) {
 func TestPRCmd_RefusesAnUnpinnedNanolinterImage(t *testing.T) {
 	for _, image := range []string{"", "registry.example/nanolinter:java"} {
 		env := ghaenv.Setup(t)
-		env.Setenv("PROJECT_TYPE", "maven")
 		env.Setenv("LINT_ENGINE", "nanolinter")
 		env.Setenv("NANOLINTER_IMAGE", image)
 
 		err := plancmd.New().Run(context.Background(), []string{"plan", "pr"})
-		if err == nil || !strings.Contains(err.Error(), "ghcr.io/itiquette/nanolinter:java@sha256:<digest>") {
-			t.Errorf("NANOLINTER_IMAGE=%q: %v, want a refusal naming the java flavour", image, err)
+		if err == nil || !strings.Contains(err.Error(), "ghcr.io/itiquette/nanolinter:<flavour>@sha256:<digest>") {
+			t.Errorf("NANOLINTER_IMAGE=%q: %v, want a refusal naming the flavours", image, err)
 		}
 
 		if got := env.Output("pr-plan-json"); got != "" {
@@ -259,7 +257,6 @@ func TestPRCmd_RefusesAnUnpinnedNanolinterImage(t *testing.T) {
 	}
 
 	env := ghaenv.Setup(t)
-	env.Setenv("PROJECT_TYPE", "maven")
 	env.Setenv("LINT_ENGINE", "megalinter")
 
 	if err := plancmd.New().Run(context.Background(), []string{"plan", "pr"}); err != nil {

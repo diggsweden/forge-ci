@@ -35,7 +35,6 @@ jobs:
       actions: read
       contents: read
     with:
-      project-type: meta
       lint-engine: nanolinter
       # The lint image of the core flavour, pinned by digest: the plan job
       # refuses a tag.
