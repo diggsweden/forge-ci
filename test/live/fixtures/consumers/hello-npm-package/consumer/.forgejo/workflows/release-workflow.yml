@@ -18,8 +18,6 @@ on:
 
 env:
   FORGE_CI_PROVIDER: forgejo
-  FORGEJO_SERVER: ${{ forgejo.server_url }}
-  FORGEJO_REPO: ${{ forgejo.repository }}
 
 jobs:
   prepare:
