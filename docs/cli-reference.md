@@ -2541,7 +2541,6 @@ The plan refuses a planned image or Xcode platform without its own runner.
 | `--branch` | git branch the snapshot-release is being built from | string | `""` | `$BRANCH` |
 | `--release-sha` | commit SHA the snapshot-release is anchored to | string | `""` | `$RELEASE_SHA` |
 | `--release-actor` | user triggering the snapshot-release | string | `""` | `$RELEASE_ACTOR` |
-| `--release-repository` | "owner/repo" the snapshot-release is published from | string | `""` | `$RELEASE_REPOSITORY` |
 | `--working-dir` | default working directory when no per-artifact override is in the plan | string | `""` | `$WORKING_DIRECTORY` |
 | `--java-version` | JDK version installed by the publish job (Maven/Gradle paths) | string | `""` | `$JAVA_VERSION` |
 | `--node-version` | Node.js version installed by the publish job (npm path) | string | `""` | `$NODE_VERSION` |
@@ -4093,7 +4092,6 @@ EXAMPLE:
 | `--release-ref` | git ref the snapshot-release was cut from | string | `""` | `$RELEASE_REF` |
 | `--release-sha` | commit SHA the snapshot-release was cut from | string | `""` | `$RELEASE_SHA` |
 | `--release-actor` | user who triggered the snapshot-release | string | `""` | `$RELEASE_ACTOR` |
-| `--release-repository` | "owner/repo" the snapshot-release was published from | string | `""` | `$RELEASE_REPOSITORY` |
 | `--run-url` | URL of the CI run linked from the summary | string | `""` | `$CI_RUN_URL`, `$CI_PIPELINE_URL` |
 | `--build-stage-result-json` | inline JSON of the dev-build stage result table | string | `""` | `$BUILD_STAGE_RESULT_JSON` |
 | `--publish-stage-result-json` | inline JSON of the dev-publish stage result table | string | `""` | `$PUBLISH_STAGE_RESULT_JSON` |

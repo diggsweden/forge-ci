@@ -354,7 +354,6 @@ jobs:
           BRANCH: ${{ inputs.branch }}
           RELEASE_SHA: ${{ steps.checkout.outputs['checkout-sha'] }}
           RELEASE_ACTOR: ${{ github.actor }}
-          RELEASE_REPOSITORY: ${{ github.repository }}
           WORKING_DIRECTORY: ${{ inputs['working-directory'] }}
           JAVA_VERSION: ${{ inputs['java-version'] }}
           NODE_VERSION: ${{ inputs['node-version'] }}
@@ -506,7 +505,6 @@ jobs:
           RELEASE_REF: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json'] || '{}').context.branch }}
           RELEASE_SHA: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json'] || '{}').context.release_sha }}
           RELEASE_ACTOR: ${{ github.actor }}
-          RELEASE_REPOSITORY: ${{ github.repository }}
 
           # Stage results and published artifacts.
           BUILD_STAGE_RESULT_JSON: ${{ needs.execute-snapshot-build-stage.outputs.result-json }}
