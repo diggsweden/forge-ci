@@ -187,6 +187,12 @@ stage() {
 publish() {
   local arch=$1 binary=$2 digest recorded url status authorization
   [[ -f "$binary" && ! -L "$binary" ]] || fail "not a regular file: $binary"
+  [[ -n "${FORGE_CI_PACKAGE_TOKEN:-}" ]] ||
+    fail 'FORGE_CI_PACKAGE_TOKEN is empty: a token that may write to the engine package registry'
+  # The token goes into a quoted curl config line, where a quote, a
+  # backslash or a line break would end it or add another option.
+  [[ "$FORGE_CI_PACKAGE_TOKEN" != *[\"\\$'\n\r']* ]] ||
+    fail 'FORGE_CI_PACKAGE_TOKEN holds a double quote, a backslash or a line break; a registry token has none, so check what the variable is set to'
   command -v curl >/dev/null 2>&1 || fail 'curl is needed to publish'
   digest=$(sha256_of "$binary")
   recorded=$(recorded_sha256 "$arch")
@@ -195,8 +201,6 @@ publish() {
   built:    $digest
   recorded: $recorded
 The checksum was recorded from another toolchain or other modules than this job used, or a build input changed after it was recorded."
-  [[ -n "${FORGE_CI_PACKAGE_TOKEN:-}" ]] ||
-    fail 'FORGE_CI_PACKAGE_TOKEN is empty: a token that may write to the engine package registry'
 
   # shellcheck source=.engine/bin/lib-forge-ci.sh
   source "$repo_root/.engine/bin/lib-forge-ci.sh"

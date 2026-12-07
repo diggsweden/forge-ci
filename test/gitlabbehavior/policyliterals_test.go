@@ -96,7 +96,7 @@ func TestGitLabJobs_TakeThePolicyFromTheirLiteralInputs(t *testing.T) {
 		},
 		{
 			name: "snapshot start", path: "templates/snapshot-image-jobs.yml", script: snapshotStart,
-			given: map[string]any{"image-builder": "kaniko", "builder-job-image": kaniko}, stop: `git init --quiet "${SNAPSHOT_HELPERS}"`,
+			given: map[string]any{"image-builder": "kaniko", "builder-job-image": kaniko}, stop: "object_format=sha1",
 			env: snapshotEnv, derived: map[string]string{
 				"FORGE_CI_REPOSITORY_URL": "https://gitlab.invalid/team/engine.git", "SNAPSHOT_SERVER": "https://gitlab.invalid",
 				"CI_API_V4_URL": "https://gitlab.invalid/api/v4",
@@ -104,17 +104,17 @@ func TestGitLabJobs_TakeThePolicyFromTheirLiteralInputs(t *testing.T) {
 		},
 		{
 			name: "snapshot start on another server", path: "templates/snapshot-image-jobs.yml", script: snapshotStart,
-			stop: `git init --quiet "${SNAPSHOT_HELPERS}"`, env: append(slices.Clone(snapshotEnv), "CI_SERVER_URL=https://evil.invalid"),
+			stop: "object_format=sha1", env: append(slices.Clone(snapshotEnv), "CI_SERVER_URL=https://evil.invalid"),
 			wantError: "CI_SERVER_URL is 'https://evil.invalid'",
 		},
 		{
 			name: "snapshot start on another registry", path: "templates/snapshot-image-jobs.yml", script: snapshotStart,
-			stop: `git init --quiet "${SNAPSHOT_HELPERS}"`, env: append(slices.Clone(snapshotEnv), "CI_REGISTRY=evil.invalid"),
+			stop: "object_format=sha1", env: append(slices.Clone(snapshotEnv), "CI_REGISTRY=evil.invalid"),
 			wantError: "CI_REGISTRY 'evil.invalid'",
 		},
 		{
 			name: "snapshot start under another clone", path: "templates/snapshot-image-jobs.yml", script: snapshotStart,
-			stop: `git init --quiet "${SNAPSHOT_HELPERS}"`, env: append(slices.Clone(snapshotEnv), "GIT_STRATEGY=clone"),
+			stop: "object_format=sha1", env: append(slices.Clone(snapshotEnv), "GIT_STRATEGY=clone"),
 			wantError: "GIT_STRATEGY is 'clone'",
 		},
 		{

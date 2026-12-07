@@ -47,3 +47,33 @@ func TestEngineBinaryCheckFailsWithoutBuildAndRecord(t *testing.T) {
 		t.Fatalf("check reported a match:\n%s", output)
 	}
 }
+
+// The publish token goes into a quoted curl config line read from standard
+// input; a quote, a backslash or a line break in it would end the header and
+// could add a curl option, so publish refuses it before anything else runs.
+func TestEngineBinaryPublishRefusesATokenThatBreaksTheCurlConfig(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	binary := filepath.Join(root, "forge-ci")
+	canonicalWrite(t, binary, "not the recorded build\n", 0o600)
+
+	for name, token := range map[string]string{
+		"quote":           `abc" -o /tmp/x "`,
+		"backslash":       `abc\`,
+		"newline":         "abc\nurl = https://elsewhere.invalid",
+		"carriage return": "abc\rdef",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			cmd := exec.CommandContext(t.Context(), "bash", "engine-binary.sh", "publish", "amd64", binary)
+			cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + root, "TMPDIR=" + root, "FORGE_CI_PACKAGE_TOKEN=" + token}
+
+			output, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(output), "FORGE_CI_PACKAGE_TOKEN holds a double quote, a backslash or a line break") {
+				t.Fatalf("publish did not refuse the token (%v):\n%s", err, output)
+			}
+		})
+	}
+}
