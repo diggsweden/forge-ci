@@ -918,7 +918,7 @@ jobs:
       - name: Generate Release Summary
         env:
           # Release context.
-          RELEASE_VERSION: ${{ needs.parse-config.outputs.release-tag }}
+          RELEASE_TAG: ${{ needs.parse-config.outputs.release-tag }}
           RELEASE_BRANCH: ${{ inputs.branch }}
           RELEASE_SHA: ${{ needs.execute-prepare-stage.outputs.release-sha || github.sha }}
           RELEASE_ACTOR: ${{ github.actor }}

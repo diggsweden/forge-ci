@@ -56,7 +56,7 @@ func TestReleaseFailureSummaryRunsOnlyOnFailureAfterEveryStage(t *testing.T) {
 		t.Fatalf("failure summary: %v\n%s", err, out)
 	}
 
-	for _, want := range []string{"report\nrelease\n", "--release-version\nv1.2.3\n", "--failed-at\nthe first failed job of this pipeline\n"} {
+	for _, want := range []string{"report\nrelease\n", "--tag\nv1.2.3\n", "--failed-at\nthe first failed job of this pipeline\n"} {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("failure summary call misses %q:\n%s", want, out)
 		}

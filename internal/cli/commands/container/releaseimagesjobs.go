@@ -40,7 +40,6 @@ import (
 // one job publishes them all.
 const (
 	flagReleaseSHA   = "release-sha"
-	flagReleaseTag   = "release-tag"
 	flagLayoutSource = "layout-source"
 	flagSourceDir    = "source-dir"
 	flagCreated      = "created"
@@ -82,7 +81,7 @@ declared value is masked in the log first. kaniko is refused for a job that
 holds build secrets.
 
 EXAMPLE:
-   forge-ci container release-images build --image-plan plan.json --arch amd64 --image-repository registry.example.com/group/app --release-tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --created 2026-01-02T03:04:05Z --source-dir consumer --metadata-dir staged`,
+   forge-ci container release-images build --image-plan plan.json --arch amd64 --image-repository registry.example.com/group/app --tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --created 2026-01-02T03:04:05Z --source-dir consumer --metadata-dir staged`,
 		Flags: append(append(jobFlags,
 			&cli.StringFlag{Name: "cache-repo", Usage: "optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers"},
 			&cli.StringFlag{Name: flagArch, Required: true, Usage: "architecture to build, the host's own: amd64 or arm64"},
@@ -296,7 +295,7 @@ func releaseImageBuildInput(cmd *cli.Command, build pipeline.ReleaseImageBuild) 
 	// A base has no release: its tag is content-addressed, so it is built
 	// with no version label.
 	var version []string
-	if tag := cmd.String(flagReleaseTag); tag != "" {
+	if tag := cmd.String(flagTag); tag != "" {
 		version = []string{"org.opencontainers.image.version=" + tag}
 	}
 
@@ -359,7 +358,7 @@ or ledger, retaining <name>-image.json records for unsigned development jobs.
 It uses the same complete-set scan/admission barrier and digest readback.
 
 EXAMPLE:
-   forge-ci container release-images publish --image-plan plan.json --image-repository registry.example.com/group/app --release-tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --layout-source amd64=layouts-amd64 --layout-source arm64=layouts-arm64 --output-dir images --auth-file auth.json`,
+   forge-ci container release-images publish --image-plan plan.json --image-repository registry.example.com/group/app --tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --layout-source amd64=layouts-amd64 --layout-source arm64=layouts-arm64 --output-dir images --auth-file auth.json`,
 		Flags: append(releaseImagesJobFlags(),
 			ledgerAuthFileFlag("registry auth file that may push to --image-repository"),
 			&cli.StringSliceFlag{Name: flagLayoutSource, Usage: "native job artifact root as amd64=PATH or arm64=PATH, one per built architecture (repeatable); admitted and read in place, not copied"},
@@ -406,7 +405,7 @@ EXAMPLE:
 					LayoutSources:       sources,
 					OutputDir:           cmd.String(flagOutputDir),
 					AuthFile:            cmd.String(flagAuthFile),
-					ReleaseTag:          cmd.String(flagReleaseTag),
+					ReleaseTag:          cmd.String(flagTag),
 					ReleaseSHA:          cmd.String(flagReleaseSHA),
 					ServerURL:           cienv.ServerURLOf(cmd),
 					Repository:          cienv.RepositoryOf(cmd),
@@ -434,14 +433,14 @@ EXAMPLE:
 
 func emitPublishedImageDigests(ctx context.Context, cmd *cli.Command, dep *deps.Deps, plan pipeline.ReleaseImagesPlan) error {
 	if cmd.Bool("split-ledgers") {
-		if err := appcontainer.WriteImagePolicyLedgers(plan, cmd.String(flagOutputDir), cmd.String(flagImageRepository), cmd.String(flagReleaseTag)); err != nil {
+		if err := appcontainer.WriteImagePolicyLedgers(plan, cmd.String(flagOutputDir), cmd.String(flagImageRepository), cmd.String(flagTag)); err != nil {
 			return err
 		}
 	}
 
 	entries, _, err := appcontainer.LoadReleaseImagesLedger(appcontainer.ReleaseImagesLedgerInput{
 		DistDir: cmd.String(flagOutputDir), Ledger: filepath.Join(cmd.String(flagOutputDir), "release-images.json"),
-		ExpectedImageRepository: cmd.String(flagImageRepository), ReleaseTag: cmd.String(flagReleaseTag), NonEmpty: true,
+		ExpectedImageRepository: cmd.String(flagImageRepository), ReleaseTag: cmd.String(flagTag), NonEmpty: true,
 	})
 	if err != nil {
 		return err
@@ -475,11 +474,11 @@ func validateDigestOnlyFlags(cmd *cli.Command) error {
 
 func releaseImagesJobFlags() []cli.Flag {
 	// The release tag follows the plan and its repository, before the source.
-	job := slices.Insert(imageJobFlags("release-images"), 2, cli.Flag(&cli.StringFlag{Name: flagReleaseTag, Required: true, Usage: "release tag the plan was made for, e.g. v1.2.3"}))
+	job := slices.Insert(imageJobFlags("release-images"), 2, cli.Flag(&cli.StringFlag{Name: flagTag, Required: true, Usage: "release tag the plan was made for, e.g. v1.2.3"}))
 
 	return slices.Concat([]cli.Flag{
 		&cli.StringFlag{Name: "recipe-sha", Usage: "independent workflow recipe commit expectation for an explicit custom-policy plan"},
-		&cli.StringFlag{Name: "runtime-target", Usage: "target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations"},
+		&cli.StringFlag{Name: "runtime-target", Usage: "target in an explicit runtime-policy plan; still requires independent image-repository, tag (run tag) and release-sha expectations"},
 	}, job, []cli.Flag{registryRetryAttemptsFlag()})
 }
 
@@ -507,17 +506,17 @@ func readReleaseImagesPlanFile(cmd *cli.Command) (pipeline.ReleaseImagesPlan, er
 		return pipeline.ReleaseImagesPlan{}, err
 	}
 
-	plan, err := pipeline.ReadImageBuildPlan(string(body), cmd.String(flagImageRepository), cmd.String(flagReleaseTag))
+	plan, err := pipeline.ReadImageBuildPlan(string(body), cmd.String(flagImageRepository), cmd.String(flagTag))
 	if recipe := cmd.String("recipe-sha"); recipe != "" {
 		if cmd.String("runtime-target") != "" {
 			return pipeline.ReleaseImagesPlan{}, fmt.Errorf("recipe-sha and runtime-target are exclusive: %w", errs.ErrUsage)
 		}
 
-		plan, err = pipeline.ReadCustomImagesPlan(body, cmd.String(flagImageRepository), cmd.String(flagReleaseTag), cmd.String(flagReleaseSHA), recipe)
+		plan, err = pipeline.ReadCustomImagesPlan(body, cmd.String(flagImageRepository), cmd.String(flagTag), cmd.String(flagReleaseSHA), recipe)
 	}
 
 	if target := cmd.String("runtime-target"); target != "" {
-		plan, err = pipeline.ReadRuntimeImagesPlan(body, target, cmd.String(flagImageRepository), cmd.String(flagReleaseTag), cmd.String(flagReleaseSHA))
+		plan, err = pipeline.ReadRuntimeImagesPlan(body, target, cmd.String(flagImageRepository), cmd.String(flagTag), cmd.String(flagReleaseSHA))
 	}
 
 	if err != nil {

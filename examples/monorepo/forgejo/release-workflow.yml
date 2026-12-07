@@ -319,7 +319,7 @@ jobs:
           forge-ci release notes \
             --source-file release-notes.md \
             --target-file dist/release-notes.md \
-            --release-version "${RELEASE_TAG}" \
+            --tag "${RELEASE_TAG}" \
             --release-sha "${RELEASE_SHA}"
           forge-ci release files declare \
             --asset 'dist/*.jar' \
@@ -458,7 +458,7 @@ jobs:
       - name: Write the release summary
         env:
           CI_RUN_URL: ${{ forgejo.server_url }}/${{ forgejo.repository }}/actions/runs/${{ forgejo.run_number }}
-          RELEASE_VERSION: ${{ needs.prepare.outputs.release-tag }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}
           RELEASE_SHA: ${{ needs.prepare.outputs.release-sha }}
           RELEASE_ACTOR: ${{ forgejo.actor }}
           PREPARE_RESULT: ${{ needs.prepare.result }}

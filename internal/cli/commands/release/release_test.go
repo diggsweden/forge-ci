@@ -85,7 +85,7 @@ func TestNotesCmd_UsesDefaultsAndWritesFallbackContentFromEnv(t *testing.T) {
 	fsys.Chdir()
 
 	env := ghaenv.Setup(t)
-	env.Setenv("RELEASE_VERSION", "v2.0.0")
+	env.Setenv("RELEASE_TAG", "v2.0.0")
 	env.Setenv("RELEASE_SHA", "abc1234")
 
 	cmd := releasecmd.New()

@@ -587,7 +587,7 @@ rc_plan_release_images() {
     if [ -n "${label}" ]; then labels+=(--label "${label}"); fi
   done <<<"${RC_IMAGE_LABELS?}"
   IMAGE_PLAN_JSON="${resolved}" rc_engine container release-images plan --file "${config}" \
-    --release-tag "${RELEASE_TAG}" --release-platforms "${platforms}" "${labels[@]}" \
+    --tag "${RELEASE_TAG}" --release-platforms "${platforms}" "${labels[@]}" \
     --image-repository "${RC_REGISTRY_IMAGE:?}" \
     --registry-username gitlab-ci-token \
     --runner-input "runner-tags=${RC_RUNNER_TAGS?}" \
@@ -687,7 +687,7 @@ rc_images_build() {
       --digest-file "${context}.digest" --overlay-dir . || return
   fi
   local -a plan=(--image-plan "${CI_PROJECT_DIR}/_release-images-plan/plan.json" --image-repository "${RC_REGISTRY_IMAGE:?}"
-    --release-tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}")
+    --tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}")
   (
     cd -- "${RC_WORK}" || exit
     unset CI_JOB_TOKEN CI_REGISTRY_PASSWORD CI_DEPLOY_PASSWORD CI_DEPENDENCY_PROXY_PASSWORD
@@ -784,7 +784,7 @@ rc_images_publish() {
     --registry-username gitlab-ci-token --registry-password-file - --auth-file "${auth_file}"
   rc_engine container release-images publish --enforce vulnerabilities="${RC_ADMIN_VULNERABILITIES:?}" \
     --image-plan "${CI_PROJECT_DIR}/_release-images-plan/plan.json" \
-    --image-repository "${RC_REGISTRY_IMAGE:?}" --release-tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" \
+    --image-repository "${RC_REGISTRY_IMAGE:?}" --tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" \
     --layout-source "amd64=${CI_PROJECT_DIR}/_release-images-amd64" \
     --layout-source "arm64=${CI_PROJECT_DIR}/_release-images-arm64" \
     --prepublication-sboms \
@@ -1464,7 +1464,7 @@ rc_cleanup_release() {
 # result, so the verdict points at the first failed job of the pipeline
 # graph, with the next step and the recovery guide.
 rc_release_failure_summary() {
-  rc_engine report release --release-version "${RELEASE_TAG:?}" --release-branch "${RC_RELEASE_BRANCH:?}" \
+  rc_engine report release --tag "${RELEASE_TAG:?}" --release-branch "${RC_RELEASE_BRANCH:?}" \
     --release-actor "${GITLAB_USER_LOGIN:-}" --failed-at "the first failed job of this pipeline"
 }
 
@@ -1495,6 +1495,6 @@ rc_release_summary() {
   while IFS= read -r name; do
     case "${name}" in "Images: base"*) jobs+=(--job "${name}=success") ;; esac
   done <"${RC_WORK}/planned-jobs"
-  rc_engine report release --release-version "${RELEASE_TAG:?}" --release-branch "${RC_RELEASE_BRANCH:?}" \
+  rc_engine report release --tag "${RELEASE_TAG:?}" --release-branch "${RC_RELEASE_BRANCH:?}" \
     --release-actor "${GITLAB_USER_LOGIN:-}" "${jobs[@]}"
 }

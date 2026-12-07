@@ -74,7 +74,7 @@ jobs:
       - name: Render release notes
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}
-        run: forge-ci release notes --changelog-file CHANGELOG.md --release-version "$RELEASE_TAG" --target-file "$RUNNER_TEMP/release-notes.md"
+        run: forge-ci release notes --changelog-file CHANGELOG.md --tag "$RELEASE_TAG" --target-file "$RUNNER_TEMP/release-notes.md"
       - uses: https://codefloe.com/itiquette/forge-ci/.forgejo/actions/build-goreleaser@2f4e845cee96973d1082bf00a5a18689c1482148
         with:
           release-tag: ${{ needs.prepare.outputs.release-tag }}

@@ -40,7 +40,7 @@ tag=$(jq -er '.plan.images[0]["final-tag-name"]' .git/custom-plan.json)
 name=$(jq -er '.plan.images[0].name' .git/custom-plan.json)
 CUSTOM_IMAGE_REPOSITORY=$(jq -er '.plan.images[0]["image-repository"]' .git/custom-plan.json)
 common=(--image-plan .git/custom-plan.json --recipe-sha "$CUSTOM_RECIPE_SHA" --release-sha "$FORGE_CI_COMMIT_SHA"
-  --image-repository "$CUSTOM_IMAGE_REPOSITORY" --release-tag "$tag"
+  --image-repository "$CUSTOM_IMAGE_REPOSITORY" --tag "$tag"
   --repository "${CUSTOM_SOURCE_REPOSITORY:?}")
 case "${1:?}" in
 coordinates)

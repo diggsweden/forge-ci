@@ -46,7 +46,7 @@ func TestReleaseImagesPlan_AnEmptyFileNameNamesNoFile(t *testing.T) {
 				isolatedenv.Unsetenv(t, "ARTIFACTS_CONFIG")
 			}
 
-			args := append([]string{"plan", "--image-repository", "ghcr.io/acme/app", "--repository", "acme/app", "--registry-username", "acme", "--release-tag", "v1.2.3"}, tc.args...)
+			args := append([]string{"plan", "--image-repository", "ghcr.io/acme/app", "--repository", "acme/app", "--registry-username", "acme", "--tag", "v1.2.3"}, tc.args...)
 
 			err := cliroot.Run(t.Context(), releaseImagesPlanCmd(), args)
 			if tc.want != nil {
@@ -78,7 +78,7 @@ func TestReleaseImages_PlanContextEnvironmentAdmission(t *testing.T) {
 			t.Setenv("IMAGE_PLAN_JSON", "")
 			t.Setenv("CONTEXT_ARTIFACT", tc.artifact)
 			t.Setenv("CONTEXT_DIGEST", tc.digest)
-			err := cliroot.Run(t.Context(), releaseImagesPlanCmd(), []string{"plan", "--image-repository", "ghcr.io/acme/app", "--repository", "acme/app", "--registry-username", "acme", "--release-tag", "v1.2.3"})
+			err := cliroot.Run(t.Context(), releaseImagesPlanCmd(), []string{"plan", "--image-repository", "ghcr.io/acme/app", "--repository", "acme/app", "--registry-username", "acme", "--tag", "v1.2.3"})
 
 			if tc.valid {
 				require.NoError(t, err)
@@ -93,7 +93,7 @@ func TestReleaseImagesPlan_ResolvedPolicyAndNamedFileAreExclusive(t *testing.T) 
 	t.Setenv("ARTIFACTS_CONFIG", "")
 	t.Setenv("IMAGE_PLAN_JSON", "")
 	err := cliroot.Run(t.Context(), releaseImagesPlanCmd(), []string{
-		"plan", "--release-tag", "v1.2.3", "--file", "images.yml", "--image-plan-json", "{}",
+		"plan", "--tag", "v1.2.3", "--file", "images.yml", "--image-plan-json", "{}",
 	})
 	require.ErrorIs(t, err, errs.ErrUsage)
 	require.ErrorContains(t, err, "mutually exclusive")
@@ -127,7 +127,7 @@ func TestReleaseImagesPlan_ImageRepositoryDefaultsToTheForgesRegistry(t *testing
 				return err
 			}
 
-			err := cliroot.Run(t.Context(), cmd, append([]string{"plan", "--release-tag", "v1.2.3"}, tc.args...))
+			err := cliroot.Run(t.Context(), cmd, append([]string{"plan", "--tag", "v1.2.3"}, tc.args...))
 			if tc.want == "" {
 				require.ErrorIs(t, err, errs.ErrUsage)
 
@@ -177,7 +177,7 @@ func TestReleaseImagesPlan_RegistryUserDefaultsOnTheForgeOnly(t *testing.T) {
 				return err
 			}
 
-			err := cliroot.Run(t.Context(), cmd, append([]string{"plan", "--release-tag", "v1.2.3", "--repository", "Acme/App"}, tc.args...))
+			err := cliroot.Run(t.Context(), cmd, append([]string{"plan", "--tag", "v1.2.3", "--repository", "Acme/App"}, tc.args...))
 			if tc.want == "" {
 				require.ErrorIs(t, err, errs.ErrUsage)
 				require.ErrorContains(t, err, "registry-username")

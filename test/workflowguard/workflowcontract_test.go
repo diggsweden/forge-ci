@@ -868,7 +868,7 @@ func TestWorkflowGuard_ReleaseRecoveryAndIdentityContracts(t *testing.T) {
 	for _, want := range []string{
 		`RELEASE_SHA: ${{ inputs['release-sha'] }}`,
 		`RELEASE_TAG: ${{ inputs['release-tag'] }}`,
-		`--release-tag "$RELEASE_TAG"`,
+		`--tag "$RELEASE_TAG"`,
 	} {
 		if !strings.Contains(publish, want) {
 			t.Errorf("container release boundary is missing explicit identity %q", want)

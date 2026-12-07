@@ -543,10 +543,10 @@ func sbomBundleCmd() *cli.Command {
 			Usage:    "project slug used as the bundle filename prefix",
 		},
 		&cli.StringFlag{
-			Name:     flagVersion,
+			Name:     flagTag,
 			Required: true,
-			Sources:  cli.EnvVars("VERSION"),
-			Usage:    "release version baked into the bundle filename",
+			Sources:  cienv.ReleaseTag(),
+			Usage:    "release tag in the bundle filename; a v prefix is dropped",
 		},
 		&cli.BoolFlag{
 			Name:    "sign-artifacts",
@@ -563,9 +563,9 @@ func sbomBundleCmd() *cli.Command {
 
 	return &cli.Command{
 		Name:  "sbom-bundle",
-		Usage: "bundle all SBOM layers into <project>-<version>-sboms.tar.gz; optionally sign via --sign-artifacts + --method",
+		Usage: "bundle all SBOM layers into <project>-<version>-sboms.tar.gz, the version being --tag without a v prefix; optionally sign via --sign-artifacts + --method",
 		Description: `EXAMPLE:
-   forge-ci release sbom-bundle --project-name app --version 1.2.3 --sbom-dir sboms`,
+   forge-ci release sbom-bundle --project-name app --tag v1.2.3 --sbom-dir sboms`,
 		Flags: flags,
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			var signer apprelease.Signer
@@ -583,7 +583,7 @@ func sbomBundleCmd() *cli.Command {
 
 			_, err := apprelease.CreateSBOMBundle(ctx, signer, apprelease.SBOMBundleInput{
 				ProjectName:   cmd.String(flagProjectName),
-				Version:       cmd.String(flagVersion),
+				Version:       cmd.String(flagTag),
 				SBOMDir:       cmd.String(flagSBOMDir),
 				SignArtifacts: cmd.Bool("sign-artifacts"),
 				AssemblyFile:  cmd.String(flagAssembly),

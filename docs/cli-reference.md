@@ -1293,7 +1293,7 @@ prepare the GitHub workflows' isolated native Kaniko Docker action; no build or 
 | `--base` | prepare an admitted root or child base plan | bool | `false` | n/a |
 | `--release-images` | prepare an admitted shared release-image plan with secret-free parent inputs | bool | `false` | n/a |
 | `--image-repository` | base image repository | string | `""` | n/a |
-| `--release-tag` | release tag a --release-images plan was made for; a base plan has none | string | `""` | n/a |
+| `--tag` | release tag a --release-images plan was made for; a base plan has none | string | `""` | n/a |
 | `--release-sha` | independently retained source commit; required for source-publication plans | string | `""` | n/a |
 | `--stage-flavors` | the stage's flavors, separated by commas; a plan with another set of flavors is refused | string | `""` | n/a |
 | `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}, not producer authentication; given, the stage is a child stage of it, left out, a root stage; an empty value is refused | string | `""` | n/a |
@@ -1359,16 +1359,16 @@ declared value is masked in the log first. kaniko is refused for a job that
 holds build secrets.
 
 EXAMPLE:
-   forge-ci container release-images build --image-plan plan.json --arch amd64 --image-repository registry.example.com/group/app --release-tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --created 2026-01-02T03:04:05Z --source-dir consumer --metadata-dir staged
+   forge-ci container release-images build --image-plan plan.json --arch amd64 --image-repository registry.example.com/group/app --tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --created 2026-01-02T03:04:05Z --source-dir consumer --metadata-dir staged
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
-| `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
+| `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, tag (run tag) and release-sha expectations | string | `""` | n/a |
 | `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
-| `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
+| `--tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--cache-repo` | optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers | string | `""` | n/a |
@@ -1411,7 +1411,7 @@ emit public evidence inputs from one plan-bound image ledger
 | `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan and ledger are checked against it (required) | string | `""` | n/a |
 | `--release-sha` | independently retained source commit; required for source-publication plans | string | `""` | n/a |
-| `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
+| `--tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--dist-dir` | release dist directory; --ledger must remain under it | string | `"dist"` | n/a |
 | `--ledger` | release-image ledger holding exactly the one image (required) | string | `""` | n/a |
 | `--image` | planned image name whose ledger entry is described (required) | string | `""` | n/a |
@@ -1439,10 +1439,10 @@ are created. A plan with no registry inputs on --arch fetches nothing.
 | `--parent-registry-username` | username for the pull-only credential | string | `""` | n/a |
 | `--parent-registry-password-file` | pull-only credential file; - reads stdin | string | `""` | n/a |
 | `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}; not producer authentication | string | `""` | n/a |
-| `--image-plan` | plan file release-images plan --output wrote, instead of --build-json; requires --arch, --image-repository and --release-tag | string | `""` | n/a |
+| `--image-plan` | plan file release-images plan --output wrote, instead of --build-json; requires --arch, --image-repository and --tag | string | `""` | n/a |
 | `--arch` | with --image-plan, the architecture whose builds are fetched | string | `""` | n/a |
 | `--image-repository` | with --image-plan, the one repository the plan publishes to; the plan is checked against it | string | `""` | n/a |
-| `--release-tag` | with --image-plan, the release tag the plan was made for | string | `""` | n/a |
+| `--tag` | with --image-plan, the release tag the plan was made for | string | `""` | n/a |
 
 #### `forge-ci container release-images import`
 
@@ -1526,7 +1526,7 @@ The layer passes its runner inputs with --runner-input; a build of a platform
 whose image build runner input has no value is refused here.
 
 EXAMPLE:
-   forge-ci container release-images plan --image-repository ghcr.io/owner/app --registry-username owner --release-tag v1.2.3
+   forge-ci container release-images plan --image-repository ghcr.io/owner/app --registry-username owner --tag v1.2.3
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -1540,7 +1540,7 @@ EXAMPLE:
 | `--image-plan-json` | resolved consumer image policy as builds/images JSON; admitted against --image-repository instead of loading artifacts.yml; release images only | string | `""` | `$IMAGE_PLAN_JSON` |
 | `--file` | path to the artifacts.yml file declaring the containers; without it and the default file, the root Containerfile is the repository's image | string | `".forge-ci/artifacts.yml"` | `$ARTIFACTS_CONFIG` |
 | `--image-repository` | the one repository the release's images publish to, e.g. ghcr.io/owner/app; empty is the forge's own registry, <server host>/<owner>/<repository> | string | `""` | `$IMAGE_REPOSITORY` |
-| `--release-tag` | release tag the image tags are made of, e.g. v1.2.3; required outside runtime-policy mode | string | `""` | n/a |
+| `--tag` | release tag the image tags are made of, e.g. v1.2.3; required outside runtime-policy mode | string | `""` | n/a |
 | `--release-platforms` | comma-separated subset of each container's platforms to build; empty builds every declared platform, linux/amd64 when a container declares none | string | `""` | `$RELEASE_PLATFORMS` |
 | `--label` | key=value label every image carries after the standard ones, such as org.opencontainers.image.licenses=MIT (repeatable); a standard provenance label is refused | string | `""` | n/a |
 | `--output` | also write the builds/images plan to this file | string | `""` | n/a |
@@ -1597,16 +1597,16 @@ or ledger, retaining <name>-image.json records for unsigned development jobs.
 It uses the same complete-set scan/admission barrier and digest readback.
 
 EXAMPLE:
-   forge-ci container release-images publish --image-plan plan.json --image-repository registry.example.com/group/app --release-tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --layout-source amd64=layouts-amd64 --layout-source arm64=layouts-arm64 --output-dir images --auth-file auth.json
+   forge-ci container release-images publish --image-plan plan.json --image-repository registry.example.com/group/app --tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --layout-source amd64=layouts-amd64 --layout-source arm64=layouts-arm64 --output-dir images --auth-file auth.json
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
-| `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
+| `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, tag (run tag) and release-sha expectations | string | `""` | n/a |
 | `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
-| `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
+| `--tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--auth-file` | registry auth file that may push to --image-repository | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
@@ -3544,16 +3544,16 @@ prepare release notes from an artifact or an exact changelog version section
 
 ```
 EXAMPLE:
-   forge-ci release notes --source-file CHANGELOG.md --target-file release-notes.md --release-version v1.2.3
+   forge-ci release notes --source-file CHANGELOG.md --target-file release-notes.md --tag v1.2.3
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--changelog-file` | extract the exact --release-version section from this Keep a Changelog file; a duplicate section fails, and so does a missing one unless --stub-missing-section | string | `""` | n/a |
-| `--stub-missing-section` | with --changelog-file, write the stub naming --release-version when the changelog has no section for it; a duplicate section still fails | bool | `false` | n/a |
+| `--changelog-file` | extract the exact --tag section from this Keep a Changelog file; a duplicate section fails, and so does a missing one unless --stub-missing-section | string | `""` | n/a |
+| `--stub-missing-section` | with --changelog-file, write the stub naming --tag when the changelog has no section for it; a duplicate section still fails | bool | `false` | n/a |
 | `--source-file` | path to the git-cliff–generated changelog used as the source body | string | `"ReleasenotesTmp"` | `$SOURCE_FILE` |
 | `--target-file` | destination path for the assembled release-notes body ("-" writes to stdout) | string | `"release-notes.md"` | `$TARGET_FILE` |
-| `--release-version` | version to extract with --changelog-file, or use in the fallback header when no source file is found | string | `""` | `$RELEASE_VERSION` |
+| `--tag` | release tag whose section --changelog-file extracts, or that the fallback header names when no source file is found | string | `""` | `$RELEASE_TAG` |
 | `--release-sha` | release commit SHA used in the fallback body | string | `""` | `$RELEASE_SHA` |
 
 ### `forge-ci release prepare-dist`
@@ -3732,17 +3732,17 @@ EXAMPLE:
 
 ### `forge-ci release sbom-bundle`
 
-bundle all SBOM layers into &lt;project&gt;-&lt;version&gt;-sboms.tar.gz; optionally sign via --sign-artifacts + --method
+bundle all SBOM layers into &lt;project&gt;-&lt;version&gt;-sboms.tar.gz, the version being --tag without a v prefix; optionally sign via --sign-artifacts + --method
 
 ```
 EXAMPLE:
-   forge-ci release sbom-bundle --project-name app --version 1.2.3 --sbom-dir sboms
+   forge-ci release sbom-bundle --project-name app --tag v1.2.3 --sbom-dir sboms
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--project-name` | project slug used as the bundle filename prefix (required) | string | `""` | `$PROJECT_NAME` |
-| `--version` | release version baked into the bundle filename (required) | string | `""` | `$VERSION` |
+| `--tag` | release tag in the bundle filename; a v prefix is dropped (required) | string | `""` | `$RELEASE_TAG` |
 | `--sign-artifacts` | additionally sign the resulting bundle using the method selected by --method | bool | `false` | `$SIGN_ARTIFACTS` |
 | `--sbom-dir` | directory holding the SBOM layers to bundle | string | `""` | `$SBOM_DIR` |
 | `--assembly` | release assembly manifest whose SBOM inputs should be bundled | string | `""` | `$RELEASE_ASSEMBLY` |
@@ -4042,13 +4042,13 @@ jobs with --job instead. The other flags may also be fed from the
 $FORGE_CI_PLAN plan file (flag > plan > env > default).
 
 EXAMPLE:
-   forge-ci report release --release-version v1.2.3 --release-branch main \
+   forge-ci report release --tag v1.2.3 --release-branch main \
      --job "Build: release files=success"
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--release-version` | release version (e.g. v1.2.3) | string | `""` | `$RELEASE_VERSION` |
+| `--tag` | release tag (e.g. v1.2.3) | string | `""` | `$RELEASE_TAG` |
 | `--release-branch` | branch the release was cut from | string | `""` | `$RELEASE_BRANCH` |
 | `--release-sha` | commit SHA the release was cut from | string | `""` | `$RELEASE_SHA` |
 | `--release-actor` | user who triggered the release | string | `""` | `$RELEASE_ACTOR` |

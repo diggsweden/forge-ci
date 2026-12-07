@@ -338,7 +338,7 @@ jobs:
           run_forge_ci container release-images plan \
             "${file[@]}" \
             "${labels[@]}" \
-            --release-tag "${RELEASE_TAG:?}" \
+            --tag "${RELEASE_TAG:?}" \
             --release-platforms "${RELEASE_PLATFORMS}" \
             --runner-input "runs-on=${RUNS_ON}" \
             --runner-input "build-runs-on-linux-amd64=${BUILD_RUNS_ON_LINUX_AMD64}" \
@@ -432,7 +432,7 @@ jobs:
           run_forge_ci artifact download --name "${IMAGE_ARTIFACT_NAMESPACE:?}-plan" --dir plan
           run_forge_ci container release-images fetch-inputs \
             --image-plan plan/plan.json --arch "${IMAGE_ARCH:?}" \
-            --image-repository "${IMAGE_REPOSITORY:?}" --release-tag "${RELEASE_TAG:?}" --release-sha "${RELEASE_SHA:?}" \
+            --image-repository "${IMAGE_REPOSITORY:?}" --tag "${RELEASE_TAG:?}" --release-sha "${RELEASE_SHA:?}" \
             --inputs-dir registry-inputs --auth-file "${auth_file}"
       # One artifact per build, so each build job downloads only its own.
       - name: Upload registry input layouts
@@ -601,7 +601,7 @@ jobs:
             --arch "${IMAGE_ARCH:?}" \
             --image "${IMAGE_NAME:?}" \
             --image-repository "${IMAGE_REPOSITORY:?}" \
-            --release-tag "${RELEASE_TAG:?}" \
+            --tag "${RELEASE_TAG:?}" \
             --release-sha "${RELEASE_SHA:?}" \
             --created "${created}" \
             --source-dir source \
@@ -798,7 +798,7 @@ jobs:
             --enforce vulnerabilities="${RELEASE_IMAGES_ADMIN_VULNERABILITIES:?}" \
             --image-plan "${workspace}/plan/plan.json" \
             --image-repository "${IMAGE_REPOSITORY:?}" \
-            --release-tag "${RELEASE_TAG:?}" \
+            --tag "${RELEASE_TAG:?}" \
             --release-sha "${RELEASE_SHA:?}" \
             --layout-source "amd64=${workspace}/layouts-amd64" \
             --layout-source "arm64=${workspace}/layouts-arm64" \

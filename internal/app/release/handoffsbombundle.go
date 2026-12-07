@@ -36,7 +36,7 @@ type SBOMBundleNaming struct {
 func bundleHandoffSBOMs(ctx releaseFilesCtx, sboms []FileEntry, naming SBOMBundleNaming) (FileEntry, error) {
 	project, ver := strings.TrimSpace(naming.ProjectName), version.StripVPrefix(strings.TrimSpace(naming.Version))
 	if project == "" || ver == "" {
-		return FileEntry{}, fmt.Errorf("the SBOM bundle is named <project>-<version>-sboms.tar.gz: pass --project-name and --version: %w", errs.ErrUsage)
+		return FileEntry{}, fmt.Errorf("the SBOM bundle is named <project>-<version>-sboms.tar.gz: pass --tag, and --project-name or --repository: %w", errs.ErrUsage)
 	}
 
 	sboms = slices.Clone(sboms)

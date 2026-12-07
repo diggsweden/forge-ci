@@ -26,7 +26,7 @@ case "$1" in
 release)
   exec forge-ci container release-images build --image-builder kaniko \
     --image-plan /kaniko/tools/plan.json --image "${IMAGE_NAME:?}" --arch "${IMAGE_ARCH:?}" \
-    --image-repository "${IMAGE_REPOSITORY:?}" --release-tag "${RELEASE_TAG:?}" \
+    --image-repository "${IMAGE_REPOSITORY:?}" --tag "${RELEASE_TAG:?}" \
     --release-sha "${RELEASE_SHA:?}" --created "${IMAGE_CREATED:?}" \
     --source-dir source --inputs-dir registry-inputs \
     --metadata-dir "$output/layouts" --binaries-dir "$output/binaries"

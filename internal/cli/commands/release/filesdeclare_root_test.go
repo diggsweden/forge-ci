@@ -262,7 +262,7 @@ func TestReleaseFilesRoot_DeclareRefusals(t *testing.T) {
 				t.Setenv("RELEASE_TAG", "")
 			},
 			args: []string{"--asset", "dist/*/*", "--sbom", "dist/app.cdx.json"},
-			want: errs.ErrUsage, message: "pass --project-name and --version",
+			want: errs.ErrUsage, message: "pass --tag, and --project-name or --repository",
 		},
 		{
 			name: "an SBOM that is also an asset", args: []string{"--asset", "dist/*/*", "--asset", "dist/app.cdx.json", "--sbom", "dist/app.cdx.json"},

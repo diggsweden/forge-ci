@@ -545,7 +545,7 @@ jobs:
           # shellcheck source=/dev/null
           source ./.forge-ci-helpers/.engine/bin/lib-forge-ci.sh
           run_forge_ci container release-images plan "${file[@]}" "${labels[@]}" \
-            --release-tag "${RELEASE_REQUEST#release-request/}" \
+            --tag "${RELEASE_REQUEST#release-request/}" \
             --release-platforms "${RELEASE_PLATFORMS}" \
             --runner-input "runs-on=${RUNS_ON}" \
             --runner-input "build-runs-on-linux-amd64=${BUILD_RUNS_ON_LINUX_AMD64}" \

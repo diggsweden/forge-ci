@@ -66,7 +66,7 @@ func TestPrepareKanikoSharedReleaseAdmitsPlanBeforeWritingAction(t *testing.T) {
 				repository = "ghcr.io/org/other"
 			}
 
-			args := []string{"prepare-kaniko-action", "--release-images", "--workspace", workspace, "--image-plan", path, "--release-tag", "v1.2.3", "--image-repository", repository, "--job-image", "registry.invalid/kaniko@sha256:" + strings.Repeat("a", 64)}
+			args := []string{"prepare-kaniko-action", "--release-images", "--workspace", workspace, "--image-plan", path, "--tag", "v1.2.3", "--image-repository", repository, "--job-image", "registry.invalid/kaniko@sha256:" + strings.Repeat("a", 64)}
 			if mode == "mixed modes" {
 				args = append(args, "--snapshot")
 			}

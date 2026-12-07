@@ -312,7 +312,7 @@ jobs:
           forge-ci release notes \
             --source-file release-notes.md \
             --target-file dist/release-notes.md \
-            --release-version "${RELEASE_TAG}" \
+            --tag "${RELEASE_TAG}" \
             --release-sha "${RELEASE_SHA}"
           forge-ci release files declare --asset dist/image-inventory.json
       - name: Upload dist/ with hand-off digest

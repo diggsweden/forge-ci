@@ -150,7 +150,7 @@ jobs:
           REGISTRY_USER: ${{ github.actor }}
         run: |
           forge-ci container release-images plan --file "$DECLARATION" \
-            --release-tag "$RELEASE_TAG" --registry-username "$REGISTRY_USER" \
+            --tag "$RELEASE_TAG" --registry-username "$REGISTRY_USER" \
             --runner-input "build-runs-on-linux-amd64=$RUNNER_AMD64" \
             --runner-input "build-runs-on-linux-arm64=$RUNNER_ARM64" --output ../plan.json
       - name: Pin admitted plan
@@ -208,7 +208,7 @@ jobs:
           fi
           for arch in amd64 arm64; do
             forge-ci container release-images fetch-inputs --image-plan plan/plan.json --arch "$arch" \
-              --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
+              --image-repository "$IMAGE_REPOSITORY" --tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
               --inputs-dir registry-inputs --auth-file "$auth"
           done
       - name: Upload secret-free registry inputs
@@ -264,7 +264,7 @@ jobs:
           RELEASE_SHA: ${{ inputs['release-sha'] }}
         run: |
           forge-ci container release-images describe --image-plan plan/plan.json --image "$IMAGE" \
-            --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" --ledger "dist/$IMAGE-release-images.json"
+            --image-repository "$IMAGE_REPOSITORY" --tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" --ledger "dist/$IMAGE-release-images.json"
       - name: Authenticate public evidence reads
         if: ${{ steps.image.outputs.public-sbom == 'true' }}
         env:
@@ -357,7 +357,7 @@ jobs:
           RELEASE_SHA: ${{ inputs['release-sha'] }}
         run: |
           forge-ci container prepare-kaniko-action --release-images --image-plan plan/plan.json \
-            --job-image "$CI_IMAGE_BUILDER_JOB_IMAGE" --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA"
+            --job-image "$CI_IMAGE_BUILDER_JOB_IMAGE" --image-repository "$IMAGE_REPOSITORY" --tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA"
       - name: Build shared release layout with Kaniko
         if: ${{ env.CI_IMAGE_BUILDER == 'kaniko' }}
         uses: ./.forge-ci-kaniko-action
@@ -394,7 +394,7 @@ jobs:
           created=$(TZ=UTC0 git -C source show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)
           printf '%s' "$build_secrets" | forge-ci container release-images build \
             --image-plan plan/plan.json --image "$IMAGE_NAME" --arch "$IMAGE_ARCH" \
-            --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
+            --image-repository "$IMAGE_REPOSITORY" --tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             --created "$created" --source-dir source --metadata-dir staged --binaries-dir binaries \
             --inputs-dir registry-inputs "${secret_flags[@]}"
       - name: Upload retained layout through action-scoped results credentials
@@ -480,7 +480,7 @@ jobs:
           done
           forge-ci container release-images publish --image-plan plan/plan.json \
             --enforce vulnerabilities="$ADMIN_VULNERABILITIES" \
-            --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
+            --image-repository "$IMAGE_REPOSITORY" --tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             --auth-file "$auth" "${sources[@]}" --output-dir dist --prepublication-sboms --split-ledgers
       - &retain-scan-reports
         name: Retain scan reports on success or failure
@@ -557,6 +557,6 @@ jobs:
           done
           forge-ci container release-images publish --dry-run --image-plan plan/plan.json \
             --enforce vulnerabilities="$ADMIN_VULNERABILITIES" \
-            --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
+            --image-repository "$IMAGE_REPOSITORY" --tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             "${sources[@]}" --output-dir dist --prepublication-sboms
       - *retain-scan-reports

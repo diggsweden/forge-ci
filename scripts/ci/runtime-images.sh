@@ -72,7 +72,7 @@ build)
   "$engine" container release-images build \
     --image-plan .git/runtime-plan.json --runtime-target "$target" --arch "$arch" \
     --release-sha "$SOURCE_SHA" \
-    --image-repository "$repo" --release-tag "${tag#staging-}" \
+    --image-repository "$repo" --tag "${tag#staging-}" \
     --created "$created" --metadata-dir .git/runtime-layouts
   "$engine" artifact upload --name "runtime-layouts-$target-$arch" --dir .git/runtime-layouts/ --retention-days 1 --if-no-files error
   ;;
@@ -90,7 +90,7 @@ assemble)
   status=0
   forge-ci container release-images publish \
     --image-plan .git/runtime-plan.json --runtime-target "$target" \
-    --image-repository "$repo" --release-tag "${tag#staging-}" --release-sha "$SOURCE_SHA" \
+    --image-repository "$repo" --tag "${tag#staging-}" --release-sha "$SOURCE_SHA" \
     "${sources[@]}" --output-dir evidence --auth-file "${REGISTRY_AUTH_FILE:?}" \
     --prepublication-sboms --enforce vulnerabilities="${RUNTIME_IMAGES_ADMIN_VULNERABILITIES:?}" || status=$?
   if [ "$status" -ne 0 ]; then

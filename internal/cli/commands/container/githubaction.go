@@ -30,7 +30,7 @@ func prepareKanikoActionCmd() *cli.Command {
 			&cli.BoolFlag{Name: "base", Usage: "prepare an admitted root or child base plan"},
 			&cli.BoolFlag{Name: flagReleaseImages, Usage: "prepare an admitted shared release-image plan with secret-free parent inputs"},
 			&cli.StringFlag{Name: flagImageRepository, Usage: "base image repository"},
-			&cli.StringFlag{Name: flagReleaseTag, Usage: "release tag a --release-images plan was made for; a base plan has none"},
+			&cli.StringFlag{Name: flagTag, Usage: "release tag a --release-images plan was made for; a base plan has none"},
 			&cli.StringFlag{Name: flagReleaseSHA, Usage: "independently retained source commit; required for source-publication plans"},
 			stageFlavorsFlag(),
 			parentBaseStageFlag(false),

@@ -33,7 +33,7 @@ row=$(jq -ce --arg target "${RUNTIME_TARGET:?}" '.publications[] | select(.targe
 repo=$(jq -er .repository <<<"$row")
 tag=$(jq -er .tag <<<"$row")
 common=(--image-plan .git/runtime-plan.json --runtime-target "$RUNTIME_TARGET" --image-repository "$repo"
-  --release-tag "$tag" --release-sha "$GITHUB_SHA")
+  --tag "$tag" --release-sha "$GITHUB_SHA")
 
 case "${1:?}" in
 build)

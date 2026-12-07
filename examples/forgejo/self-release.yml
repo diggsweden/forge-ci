@@ -117,7 +117,7 @@ jobs:
         run: |
           set -euo pipefail
           forge-ci release notes --changelog-file CHANGELOG.md \
-            --target-file "${RUNNER_TEMP:?}/release-notes.md" --release-version "$RELEASE_TAG"
+            --target-file "${RUNNER_TEMP:?}/release-notes.md" --tag "$RELEASE_TAG"
           # Do not alter the upstream GoReleaser publisher. This build hands
           # unsigned files to a separate signing/publication job instead.
           yq '.release.disable = true | .checksum.disable = true | del(.signs)' .goreleaser.yml >"$RUNNER_TEMP/goreleaser-unsigned.yml"

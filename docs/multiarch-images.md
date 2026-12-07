@@ -13,7 +13,7 @@ target, scan severity and any `extract.binary.paths`. Plan a semantic release:
 ```bash
 forge-ci container release-images plan \
   --image-repository registry.example/example-org/widget \
-  --registry-username example-org --release-tag v1.2.3 --output plan.json
+  --registry-username example-org --tag v1.2.3 --output plan.json
 ```
 
 Pass the calling workflow's `--runner-input` values to admit its native runners.
@@ -23,7 +23,7 @@ same plan and independently supplied source and destination expectations:
 ```bash
 forge-ci container release-images build \
   --image-plan plan.json --arch amd64 --release-sha "$SOURCE_SHA" \
-  --release-tag v1.2.3 --image-repository registry.example/example-org/widget \
+  --tag v1.2.3 --image-repository registry.example/example-org/widget \
   --server-url https://forge.example --repository example-org/widget \
   --created "$SOURCE_CREATED" --metadata-dir layouts-amd64 --binaries-dir binaries
 ```
@@ -34,7 +34,7 @@ collisions. Layouts are not release-file signing inputs.
 
 ```bash
 forge-ci container release-images publish \
-  --image-plan plan.json --release-sha "$SOURCE_SHA" --release-tag v1.2.3 \
+  --image-plan plan.json --release-sha "$SOURCE_SHA" --tag v1.2.3 \
   --image-repository registry.example/example-org/widget \
   --server-url https://forge.example --repository example-org/widget \
   --layout-source amd64=layouts-amd64 --layout-source arm64=layouts-arm64 \

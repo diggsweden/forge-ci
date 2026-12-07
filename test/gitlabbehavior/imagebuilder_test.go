@@ -306,7 +306,7 @@ func TestReleaseRequestCheck_RefusesAnImageStageThatWouldStop(t *testing.T) {
 				labelArgs = "--label org.opencontainers.image.licenses=MIT --label org.opencontainers.image.vendor=Acme, Inc. "
 			}
 
-			plan := "engine: container release-images plan --file .forge-ci/artifacts.yml --release-tag v1.2.3 --release-platforms  " + labelArgs +
+			plan := "engine: container release-images plan --file .forge-ci/artifacts.yml --tag v1.2.3 --release-platforms  " + labelArgs +
 				"--image-repository registry.invalid/team/app " +
 				`--registry-username gitlab-ci-token --runner-input runner-tags=[] --runner-input signer-runner-tags=[] --runner-input build-runner-tags-linux-amd64=["amd64"] --runner-input build-runner-tags-linux-arm64=[] --output ` + work + "/release-images-plan.json"
 			if strings.Contains(output, "engine: container release-images plan") != tc.planned || strings.Contains(output, plan) != tc.planned {
@@ -773,10 +773,10 @@ func TestImagesPlanRunsTheImagePlannerWithoutCredentials(t *testing.T) {
 		planner, prints, refused string
 		calls                    []string
 	}{
-		"no image-plan": {calls: []string{"engine: container release-images plan --file  --release-tag v1.2.3 ", " plan-json=\n"}},
+		"no image-plan": {calls: []string{"engine: container release-images plan --file  --tag v1.2.3 ", " plan-json=\n"}},
 		"image-plan": {planner: "bash image-plan.sh", prints: resolved, calls: []string{
 			"planner: registry.invalid/owner/app v1.2.3 token=unset bases=" + baseProjection,
-			"engine: container release-images plan --file  --release-tag v1.2.3 ", " plan-json=" + resolved + "\n",
+			"engine: container release-images plan --file  --tag v1.2.3 ", " plan-json=" + resolved + "\n",
 		}},
 		"image-plan printing nothing": {planner: "bash image-plan.sh", refused: "image-plan printed no plan"},
 	} {
@@ -820,7 +820,7 @@ func TestImagesBuildFetchesPlannedParentsWithThePullCredentialAlone(t *testing.T
 	const (
 		fetch = "engine: container release-images fetch-inputs --image-plan "
 		build = "engine: container release-images build --image-plan "
-		plan  = "_release-images-plan/plan.json --image-repository registry.invalid/owner/app --release-tag v1.2.3 --release-sha "
+		plan  = "_release-images-plan/plan.json --image-repository registry.invalid/owner/app --tag v1.2.3 --release-sha "
 	)
 
 	for name, tc := range map[string]struct {

@@ -74,7 +74,7 @@ jobs:
       - name: Render release notes
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}
-        run: forge-ci release notes --changelog-file CHANGELOG.md --release-version "$RELEASE_TAG" --target-file "$RUNNER_TEMP/release-notes.md"
+        run: forge-ci release notes --changelog-file CHANGELOG.md --tag "$RELEASE_TAG" --target-file "$RUNNER_TEMP/release-notes.md"
       - uses: https://FORGE_HOST/OWNER/forge-ci/.forgejo/actions/build-goreleaser@PIN_FORGE_CI_SHA
         with:
           release-tag: ${{ needs.prepare.outputs.release-tag }}

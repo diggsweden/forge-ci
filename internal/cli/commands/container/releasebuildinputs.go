@@ -66,10 +66,10 @@ each into <inputs-dir>/<name>-arch-<arch>, the directory release-images build
 --inputs-dir reads. A fetch directory must not exist yet; its missing parents
 are created. A plan with no registry inputs on --arch fetches nothing.`,
 		Flags: append(append(releaseBuildInputFlags(), registryPullFlags()...), parentBaseProjectionFlag(),
-			&cli.StringFlag{Name: flagPlan, Usage: "plan file release-images plan --output wrote, instead of --build-json; requires --arch, --image-repository and --release-tag"},
+			&cli.StringFlag{Name: flagPlan, Usage: "plan file release-images plan --output wrote, instead of --build-json; requires --arch, --image-repository and --tag"},
 			&cli.StringFlag{Name: flagArch, Usage: "with --image-plan, the architecture whose builds are fetched"},
 			&cli.StringFlag{Name: flagImageRepository, Usage: "with --image-plan, the one repository the plan publishes to; the plan is checked against it"},
-			&cli.StringFlag{Name: flagReleaseTag, Usage: "with --image-plan, the release tag the plan was made for"}),
+			&cli.StringFlag{Name: flagTag, Usage: "with --image-plan, the release tag the plan was made for"}),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if _, err := cienv.RequireServerURL(cmd); err != nil {
 				return err
@@ -122,8 +122,8 @@ func releaseFetchBuilds(cmd *cli.Command) ([]pipeline.ReleaseImageBuild, func(pi
 		return []pipeline.ReleaseImageBuild{build}, func(pipeline.ReleaseImageBuild) string { return root }, err
 	}
 
-	if cmd.IsSet("build-json") || cmd.String(flagArch) == "" || cmd.String(flagImageRepository) == "" || cmd.String(flagReleaseTag) == "" {
-		return nil, nil, fmt.Errorf("--image-plan takes --arch, --image-repository and --release-tag, and no --build-json: %w", errs.ErrUsage)
+	if cmd.IsSet("build-json") || cmd.String(flagArch) == "" || cmd.String(flagImageRepository) == "" || cmd.String(flagTag) == "" {
+		return nil, nil, fmt.Errorf("--image-plan takes --arch, --image-repository and --tag, and no --build-json: %w", errs.ErrUsage)
 	}
 
 	if !filepath.IsLocal(root) {

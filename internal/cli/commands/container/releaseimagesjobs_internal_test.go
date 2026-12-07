@@ -38,7 +38,7 @@ func TestDigestOnlyRefusesConflictingPublicationModesBeforeReadingInputs(t *test
 		t.Run(strings.Join(flags, " "), func(t *testing.T) {
 			output := filepath.Join(t.TempDir(), "images")
 			args := make([]string, 0, 12+len(flags))
-			args = append(args, "publish", "--image-plan", "absent-plan.json", "--image-repository", "registry.example/org/app", "--release-tag", "v1.2.3", "--release-sha", strings.Repeat("a", 40), "--output-dir", output, "--digest-only")
+			args = append(args, "publish", "--image-plan", "absent-plan.json", "--image-repository", "registry.example/org/app", "--tag", "v1.2.3", "--release-sha", strings.Repeat("a", 40), "--output-dir", output, "--digest-only")
 			err := cliroot.Run(t.Context(), releaseImagesPublishCmd(), append(args, flags...))
 			require.ErrorIs(t, err, errs.ErrUsage)
 			require.ErrorContains(t, err, "digest-only conflicts")
@@ -50,7 +50,7 @@ func TestDigestOnlyRefusesConflictingPublicationModesBeforeReadingInputs(t *test
 func releaseJobsPlanArgs(extra ...string) []string {
 	return append([]string{
 		"plan", "--file", ".forge-ci/artifacts.yml", "--image-repository", "registry.example/group/app",
-		"--repository", "group/app", "--registry-username", "gitlab-ci-token", "--release-tag", "v1.2.3",
+		"--repository", "group/app", "--registry-username", "gitlab-ci-token", "--tag", "v1.2.3",
 	}, extra...)
 }
 
@@ -86,13 +86,13 @@ func TestReleaseImagesPlanOutput_RoundTripsThroughTheJobVerbs(t *testing.T) {
 			return err
 		},
 	}
-	require.NoError(t, cliroot.Run(t.Context(), reader, []string{"read", "--image-plan", "plan.json", "--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3", "--release-sha", "abc"}))
+	require.NoError(t, cliroot.Run(t.Context(), reader, []string{"read", "--image-plan", "plan.json", "--image-repository", "registry.example/group/app", "--tag", "v1.2.3", "--release-sha", "abc"}))
 	require.Len(t, plan.Builds, 2)
 	require.Len(t, plan.Images, 1)
 	require.Equal(t, "staging-v1.2.3", plan.Images[0].CandidateTag)
 
 	// Another destination is refused: the plan is not trusted for it.
-	err := cliroot.Run(t.Context(), reader, []string{"read", "--image-plan", "plan.json", "--image-repository", "registry.example/other/app", "--release-tag", "v1.2.3", "--release-sha", "abc"})
+	err := cliroot.Run(t.Context(), reader, []string{"read", "--image-plan", "plan.json", "--image-repository", "registry.example/other/app", "--tag", "v1.2.3", "--release-sha", "abc"})
 	require.ErrorIs(t, err, errs.ErrInvalidConfig)
 }
 
@@ -106,7 +106,7 @@ func TestReleaseImagesPlan_WritesTheFileAndOutputsInOneRun(t *testing.T) {
 
 	require.NoError(t, cliroot.Run(t.Context(), releaseImagesPlanCmd(), []string{
 		"plan", "--file", ".forge-ci/artifacts.yml", "--server-url", "https://forge.example", "--repository", "group/app",
-		"--registry-username", "bot", "--release-tag", "v1.2.3", "--output", "plan.json",
+		"--registry-username", "bot", "--tag", "v1.2.3", "--output", "plan.json",
 	}))
 
 	body, err := os.ReadFile("plan.json")
@@ -195,7 +195,7 @@ func TestReleaseImagesResolvedNativePlans_PreserveIdentityAndBasePolicy(t *testi
 				for _, extra := range [][]string{nil, {"--output", "refused-base.json"}} {
 					err := cliroot.Run(t.Context(), releaseImagesPlanCmd(), append([]string{
 						"plan", "--image-plan-json", string(body), "--image-repository", "registry.example/group/app",
-						"--repository", "group/app", "--registry-username", "bot", "--release-tag", "v1.2.3",
+						"--repository", "group/app", "--registry-username", "bot", "--tag", "v1.2.3",
 					}, extra...))
 					require.ErrorIs(t, err, errs.ErrInvalidConfig)
 					require.ErrorContains(t, err, "base-images lifecycle")
@@ -225,7 +225,7 @@ func TestReleaseImagesResolvedNativePlans_PreserveIdentityAndBasePolicy(t *testi
 
 		err = cliroot.Run(t.Context(), releaseImagesBuildCmd(), []string{
 			"build", "--image-plan", "resolved.json", "--arch", runtime.GOARCH,
-			"--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3",
+			"--image-repository", "registry.example/group/app", "--tag", "v1.2.3",
 			"--release-sha", strings.Repeat("b", 40), "--server-url", "https://gitlab.example",
 			"--repository", "group/app", "--created", "2026-01-02T03:04:05Z",
 			"--metadata-dir", "never-staged", "--image-builder", "kaniko", "--kaniko-executor", executable,
@@ -265,7 +265,7 @@ func releaseImageBuildInputFor(t *testing.T, build pipeline.ReleaseImageBuild) a
 		},
 	}
 	require.NoError(t, cliroot.Run(t.Context(), cmd, []string{
-		"build", "--image-plan", "p", "--image-repository", "r", "--release-tag", "v1.2.3", "--release-sha", "abc",
+		"build", "--image-plan", "p", "--image-repository", "r", "--tag", "v1.2.3", "--release-sha", "abc",
 		"--server-url", "https://gitlab.example/", "--repository", "group/app", "--created", "2026-01-02T03:04:05Z",
 		"--source-dir", "consumer", "--metadata-dir", "staged",
 	}))
@@ -395,7 +395,7 @@ func TestStageReleaseImageBuild_RemovesSecretsAfterBuilderFailure(t *testing.T) 
 			Name: "app", Arch: runtime.GOARCH, Context: ".", ContainerFile: "Containerfile", BuildSecrets: []string{"PRIVATE_TOKEN"},
 		}, "", `{"PRIVATE_TOKEN":"secret-canary"}`)
 	}
-	err := cliroot.Run(t.Context(), cmd, []string{"build", "--image-plan", "unused.json", "--image-repository", "registry.example/org/app", "--release-tag", "v1.2.3", "--arch", runtime.GOARCH, "--created", "2026-01-02T03:04:05Z", "--release-sha", strings.Repeat("b", 40), "--server-url", "https://forge.invalid", "--repository", "org/app", "--metadata-dir", "staged"})
+	err := cliroot.Run(t.Context(), cmd, []string{"build", "--image-plan", "unused.json", "--image-repository", "registry.example/org/app", "--tag", "v1.2.3", "--arch", runtime.GOARCH, "--created", "2026-01-02T03:04:05Z", "--release-sha", strings.Repeat("b", 40), "--server-url", "https://forge.invalid", "--repository", "org/app", "--metadata-dir", "staged"})
 	require.ErrorIs(t, err, builder.fault)
 	require.Equal(t, []string{"secret-canary"}, builder.seen)
 
@@ -457,7 +457,7 @@ func TestReleaseImagesBuild_RefusesUnsatisfiedBuildSecretsBeforeBuilding(t *test
 	} {
 		err := cliroot.Run(t.Context(), releaseImagesBuildCmd(), append([]string{
 			"build", "--image-plan", "plan.json", "--arch", runtime.GOARCH,
-			"--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3",
+			"--image-repository", "registry.example/group/app", "--tag", "v1.2.3",
 			"--release-sha", strings.Repeat("b", 40), "--server-url", "https://gitlab.example",
 			"--repository", "group/app", "--created", "2026-01-02T03:04:05Z", "--metadata-dir", "never-staged",
 		}, tc.extra...))
@@ -480,7 +480,7 @@ func TestReleaseImagesBuild_RefusesKanikoForAJobHoldingSecrets(t *testing.T) {
 	for name, extra := range map[string][]string{"with the envelope": {"--build-secrets-file", "envelope.json"}, "without": nil} {
 		err := cliroot.Run(t.Context(), releaseImagesBuildCmd(), append([]string{
 			"build", "--image-plan", "plan.json", "--arch", runtime.GOARCH,
-			"--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3",
+			"--image-repository", "registry.example/group/app", "--tag", "v1.2.3",
 			"--release-sha", strings.Repeat("b", 40), "--server-url", "https://gitlab.example",
 			"--repository", "group/app", "--created", "2026-01-02T03:04:05Z", "--metadata-dir", "never-staged",
 			"--image-builder", "kaniko", "--kaniko-executor", executable,
@@ -506,7 +506,7 @@ func TestReleaseImagesBuild_MasksTheDeclaredSecretsBeforeBuilding(t *testing.T) 
 
 	err := cliroot.Run(t.Context(), build, []string{
 		"build", "--image-plan", "plan.json", "--arch", runtime.GOARCH,
-		"--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3",
+		"--image-repository", "registry.example/group/app", "--tag", "v1.2.3",
 		"--release-sha", strings.Repeat("b", 40), "--server-url", "https://gitlab.example",
 		"--repository", "group/app", "--created", "2026-01-02T03:04:05Z", "--metadata-dir", "staged",
 		"--build-secrets-file", "envelope.json",

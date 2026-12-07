@@ -846,7 +846,7 @@ node)
   mkdir -p dist/frontend && tar -C packages/frontend -czf dist/frontend/frontend-ui.tgz dist
   ;;
 '')
-  forge-ci release notes --changelog-file CHANGELOG.md --release-version "${RELEASE_TAG}" --target-file dist/release-notes.md
+  forge-ci release notes --changelog-file CHANGELOG.md --tag "${RELEASE_TAG}" --target-file dist/release-notes.md
   forge-ci release files declare --asset 'dist/backend/*' --asset 'dist/frontend/*'
   ;;
 esac

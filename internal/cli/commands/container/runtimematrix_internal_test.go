@@ -37,5 +37,5 @@ func TestRuntimeMatrixCommand_WritesSelectedNativeMatricesWithoutPublicationAuth
 	body, err = os.ReadFile(output)
 	require.NoError(t, err)
 	require.Empty(t, body, "runner refusal must precede all matrix output")
-	require.ErrorContains(t, releaseImagesPlanCmd().Run(t.Context(), []string{"plan", "--runtime-roster", roster, "--release-tag", "v1.2.3"}), "cannot be combined")
+	require.ErrorContains(t, releaseImagesPlanCmd().Run(t.Context(), []string{"plan", "--runtime-roster", roster, "--tag", "v1.2.3"}), "cannot be combined")
 }

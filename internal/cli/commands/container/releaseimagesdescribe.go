@@ -25,7 +25,7 @@ func releaseImagesDescribeCmd() *cli.Command {
 			&cli.StringFlag{Name: flagPlan, Required: true, Usage: "plan file release-images plan --output wrote"},
 			&cli.StringFlag{Name: flagImageRepository, Required: true, Usage: "the one repository the plan publishes to; the plan and ledger are checked against it"},
 			&cli.StringFlag{Name: flagReleaseSHA, Usage: "independently retained source commit; required for source-publication plans"},
-			&cli.StringFlag{Name: flagReleaseTag, Required: true, Usage: "release tag the plan was made for, e.g. v1.2.3"}},
+			&cli.StringFlag{Name: flagTag, Required: true, Usage: "release tag the plan was made for, e.g. v1.2.3"}},
 			&cli.StringFlag{Name: "dist-dir", Value: "dist", Usage: "release dist directory; --ledger must remain under it"},
 			&cli.StringFlag{Name: flagLedger, Required: true, Usage: "release-image ledger holding exactly the one image"},
 			&cli.StringFlag{Name: "image", Required: true, Usage: "planned image name whose ledger entry is described"}),
@@ -36,7 +36,7 @@ func releaseImagesDescribeCmd() *cli.Command {
 			}
 
 			entries, _, err := appcontainer.LoadReleaseImagesLedger(appcontainer.ReleaseImagesLedgerInput{
-				DistDir: cmd.String("dist-dir"), Ledger: cmd.String(flagLedger), ReleaseTag: cmd.String(flagReleaseTag),
+				DistDir: cmd.String("dist-dir"), Ledger: cmd.String(flagLedger), ReleaseTag: cmd.String(flagTag),
 				ExpectedImageRepository: cmd.String(flagImageRepository), NonEmpty: true,
 			})
 			if err != nil {
@@ -55,7 +55,7 @@ func releaseImagesDescribeCmd() *cli.Command {
 				entry := entries[0]
 
 				var moving []string
-				for _, tag := range image.MovingTags(cmd.String(flagReleaseTag)) {
+				for _, tag := range image.MovingTags(cmd.String(flagTag)) {
 					moving = append(moving, image.ImageRepository+":"+tag)
 				}
 

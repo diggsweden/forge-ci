@@ -100,7 +100,7 @@ func handoffSBOMBundle(ctx releaseFilesCtx, manifest *FileManifest, naming SBOMB
 	case 0:
 		project, ver := strings.TrimSpace(naming.ProjectName), version.StripVPrefix(strings.TrimSpace(naming.Version))
 		if project == "" || ver == "" {
-			return FileEntry{}, nil, fmt.Errorf("the hand-off has no SBOM bundle for the image SBOMs; it is named <project>-<version>-sboms.tar.gz: pass --project-name and --version: %w", errs.ErrUsage)
+			return FileEntry{}, nil, fmt.Errorf("the hand-off has no SBOM bundle for the image SBOMs; it is named <project>-<version>-sboms.tar.gz: pass --tag, and --project-name or --repository: %w", errs.ErrUsage)
 		}
 
 		name := sbom.BundleName(project, ver)

@@ -523,13 +523,13 @@ func releasePlanFetch(t *testing.T, base pipeline.ReleaseImagesPlan, repository,
 
 	fetch := func(arch, directory string, extra ...string) error {
 		args := append([]string{"forge-ci", "--provider", "forgejo", "container", "release-images", "fetch-inputs", "--image-plan", "release-plan.json",
-			"--arch", arch, "--image-repository", repository, "--release-tag", "v1.2.3", "--release-sha", releaseSHA,
+			"--arch", arch, "--image-repository", repository, "--tag", "v1.2.3", "--release-sha", releaseSHA,
 			"--server-url", "https://source.example", "--repository", "org/app", "--inputs-dir", directory}, extra...)
 
 		return rootcli.New(rootcli.BuildInfo{Version: "dev"}).Run(t.Context(), args)
 	}
 
-	for _, refused := range [][]string{{"--build-json", "{}"}, {"--release-tag", ""}} {
+	for _, refused := range [][]string{{"--build-json", "{}"}, {"--tag", ""}} {
 		require.ErrorIs(t, fetch("amd64", "refused-plan-inputs", append(slices.Clone(credential), refused...)...), errs.ErrUsage)
 		require.NoDirExists(t, "refused-plan-inputs")
 	}

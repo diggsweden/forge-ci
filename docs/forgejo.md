@@ -797,7 +797,7 @@ the GoReleaser `release-workflow.yml` renders its notes in `$RUNNER_TEMP` and pa
 path as `release-notes`.
 
 Extract release notes from the prepared, signed changelog with
-`forge-ci release notes --changelog-file CHANGELOG.md --release-version
+`forge-ci release notes --changelog-file CHANGELOG.md --tag
 vX.Y.Z --target-file "$RUNNER_TEMP/release-notes.md"`. It selects exactly that version's
 level-two section, retains Markdown reference links, and refuses a missing
 or duplicate section.

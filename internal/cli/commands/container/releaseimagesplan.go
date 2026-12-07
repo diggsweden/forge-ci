@@ -96,7 +96,7 @@ The layer passes its runner inputs with --runner-input; a build of a platform
 whose image build runner input has no value is refused here.
 
 EXAMPLE:
-   forge-ci container release-images plan --image-repository ghcr.io/owner/app --registry-username owner --release-tag v1.2.3`,
+   forge-ci container release-images plan --image-repository ghcr.io/owner/app --registry-username owner --tag v1.2.3`,
 		// A --label value may hold commas (a license expression, a text).
 		DisableSliceFlagSeparator: true,
 		Flags: []cli.Flag{
@@ -111,7 +111,7 @@ EXAMPLE:
 			&cli.StringFlag{Name: flagImageRepository, Sources: cli.EnvVars("IMAGE_REPOSITORY"), Usage: "the one repository the release's images publish to, e.g. ghcr.io/owner/app; empty is the forge's own registry, <server host>/<owner>/<repository>"},
 			// No environment source: the event's ref name, which the tag chain
 			// falls back to, is not the release tag on a release-request push.
-			&cli.StringFlag{Name: flagReleaseTag, Usage: "release tag the image tags are made of, e.g. v1.2.3; required outside runtime-policy mode"},
+			&cli.StringFlag{Name: flagTag, Usage: "release tag the image tags are made of, e.g. v1.2.3; required outside runtime-policy mode"},
 			&cli.StringFlag{Name: flagReleasePlatforms, Sources: cli.EnvVars("RELEASE_PLATFORMS"), Usage: "comma-separated subset of each container's platforms to build; empty builds every declared platform, linux/amd64 when a container declares none"},
 			&cli.StringSliceFlag{Name: flagLabel, Usage: "key=value label every image carries after the standard ones, such as org.opencontainers.image.licenses=MIT (repeatable); a standard provenance label is refused"},
 			&cli.StringFlag{Name: flagOutput, Usage: "also write the builds/images plan to this file"},
@@ -128,7 +128,7 @@ EXAMPLE:
 
 func dispatchReleaseImagesPlan(ctx context.Context, cmd *cli.Command, dep *deps.Deps) error {
 	if policy := cmd.String("custom-policy"); policy != "" {
-		if err := rejectReleasePlanFlags(cmd, "custom-policy", []string{flagRuntimePolicy, "runtime-roster", flagPlatforms, flagFile, flagImagePlanJSON, flagReleaseTag, flagImageRepository, flagReleasePlatforms, flagLabel, flagContextArtifact, flagContextDigest}); err != nil {
+		if err := rejectReleasePlanFlags(cmd, "custom-policy", []string{flagRuntimePolicy, "runtime-roster", flagPlatforms, flagFile, flagImagePlanJSON, flagTag, flagImageRepository, flagReleasePlatforms, flagLabel, flagContextArtifact, flagContextDigest}); err != nil {
 			return err
 		}
 
@@ -136,7 +136,7 @@ func dispatchReleaseImagesPlan(ctx context.Context, cmd *cli.Command, dep *deps.
 	}
 
 	if roster := cmd.String("runtime-roster"); roster != "" {
-		if err := rejectReleasePlanFlags(cmd, "runtime-roster", []string{flagRuntimePolicy, flagFile, flagImagePlanJSON, flagReleaseTag, flagImageRepository, flagLabel, flagContextArtifact, flagContextDigest, flagOutput}); err != nil {
+		if err := rejectReleasePlanFlags(cmd, "runtime-roster", []string{flagRuntimePolicy, flagFile, flagImagePlanJSON, flagTag, flagImageRepository, flagLabel, flagContextArtifact, flagContextDigest, flagOutput}); err != nil {
 			return err
 		}
 
@@ -149,7 +149,7 @@ func dispatchReleaseImagesPlan(ctx context.Context, cmd *cli.Command, dep *deps.
 	}
 
 	if policy := cmd.String(flagRuntimePolicy); policy != "" {
-		if err := rejectReleasePlanFlags(cmd, flagRuntimePolicy, []string{flagPlatforms, flagFile, flagImagePlanJSON, flagReleaseTag, flagImageRepository, flagReleasePlatforms, flagLabel, flagContextArtifact, flagContextDigest}); err != nil {
+		if err := rejectReleasePlanFlags(cmd, flagRuntimePolicy, []string{flagPlatforms, flagFile, flagImagePlanJSON, flagTag, flagImageRepository, flagReleasePlatforms, flagLabel, flagContextArtifact, flagContextDigest}); err != nil {
 			return err
 		}
 
@@ -209,7 +209,7 @@ func emitConfiguredReleaseImagesPlan(ctx context.Context, cmd *cli.Command, dep 
 		Images: pipeline.ReleaseImagesInput{
 			ImageRepository:  imageRepository,
 			Repository:       cienv.RepositoryOf(cmd),
-			ReleaseTag:       cmd.String(flagReleaseTag),
+			ReleaseTag:       cmd.String(flagTag),
 			ReleasePlatforms: cmd.String(flagReleasePlatforms),
 			Labels:           cmd.StringSlice(flagLabel),
 		},

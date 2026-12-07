@@ -129,7 +129,7 @@ func TestReleaseCmd_PerJobFlagOverridesTheJobResults(t *testing.T) {
 			}
 
 			cmd := reportcmd.New()
-			if err := cmd.Run(context.Background(), append([]string{"report", "release", "--release-version", "v1.2.3"}, tc.args...)); err != nil {
+			if err := cmd.Run(context.Background(), append([]string{"report", "release", "--tag", "v1.2.3"}, tc.args...)); err != nil {
 				t.Fatal(err)
 			}
 

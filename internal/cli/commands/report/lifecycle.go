@@ -189,10 +189,10 @@ jobs with --job instead. The other flags may also be fed from the
 $FORGE_CI_PLAN plan file (flag > plan > env > default).
 
 EXAMPLE:
-   forge-ci report release --release-version v1.2.3 --release-branch main \
+   forge-ci report release --tag v1.2.3 --release-branch main \
      --job "Build: release files=success"`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "release-version", Sources: planfile.Vars(planScopeRelease, "release-version", "RELEASE_VERSION"), Usage: "release version (e.g. v1.2.3)"},
+			&cli.StringFlag{Name: "tag", Sources: planfile.Chain(planScopeRelease, "tag", cienv.ReleaseTag()), Usage: "release tag (e.g. v1.2.3)"},
 			&cli.StringFlag{Name: "release-branch", Sources: planfile.Vars(planScopeRelease, "release-branch", "RELEASE_BRANCH"), Usage: "branch the release was cut from"},
 			&cli.StringFlag{Name: "release-sha", Sources: planfile.Vars(planScopeRelease, "release-sha", "RELEASE_SHA"), Usage: "commit SHA the release was cut from"},
 			&cli.StringFlag{Name: "release-actor", Sources: planfile.Vars(planScopeRelease, "release-actor", "RELEASE_ACTOR"), Usage: "user who triggered the release"},
@@ -235,7 +235,7 @@ EXAMPLE:
 					Annotate: func(title, message string) {
 						annotator.ErrorAt(output.Annotation{Title: title}, "%s", message)
 					},
-					ReleaseVersion: cmd.String("release-version"),
+					ReleaseVersion: cmd.String("tag"),
 					ReleaseBranch:  cmd.String("release-branch"),
 					ReleaseSHA:     cmd.String("release-sha"),
 					ReleaseActor:   cmd.String("release-actor"),
