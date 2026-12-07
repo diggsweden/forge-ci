@@ -89,8 +89,8 @@ func TestSBOMBundle_IsCompletedBeforeProvenanceAndSignatures(t *testing.T) {
 	}
 
 	env := steps[completion].Env
-	if len(env) != 1 || env["RELEASE_IMAGES_PATH"] != "${{ inputs['release-images-path'] }}" {
-		t.Errorf("the completion step's env = %q, want the ledger path alone: it holds no key and no token", env)
+	if len(env) != 0 {
+		t.Errorf("the completion step's env = %q, want none: it holds no key and no token", env)
 	}
 }
 
@@ -216,7 +216,7 @@ func TestForgejoBehavior_SBOMBundleCompletionStepThroughTheEngine(t *testing.T) 
 
 			got := box.run(workflowStep(t, "sign-and-publish-release.yml", "sign", completionStep).Run,
 				"FORGE_CI_BIN="+engine, "HELPERS_DIR="+box.root, "CONSUMER_WORKSPACE="+box.root,
-				"DIST_DIR=dist", "RELEASE_FILES_MANIFEST=dist/release-files.json", "RELEASE_IMAGES_PATH=",
+				"DIST_DIR=dist", "RELEASE_FILES_MANIFEST=dist/release-files.json",
 				"FORGEJO_REPO=owner/project", "RELEASE_TAG=v1.2.3")
 
 			if scenario != "image SBOMs join the bundle" {

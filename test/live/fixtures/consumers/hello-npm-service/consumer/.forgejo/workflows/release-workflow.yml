@@ -162,7 +162,6 @@ jobs:
       dist-digest: ${{ needs.handoff.outputs.dist-digest }}
       artifact-name: build-dist
       artifact-path: dist/
-      release-images-path: dist/release-images.json
       caller-workflow: release-workflow.yml
       forge-ci-repository: itiquette/forge-ci
       forge-ci-sha: c08b59fe61f4b926d80875ce850f6bdc695b1d9a

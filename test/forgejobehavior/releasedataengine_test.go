@@ -52,7 +52,7 @@ func TestForgejoBehavior_OptionalLedgerStepsThroughTheEngine(t *testing.T) {
 		{"cleanup", "Cleanup release candidate tags", "cleanup"},
 	} {
 		for _, test := range []struct {
-			name, only, named, content, registryToken string
+			name, only, content, registryToken string
 			// refused names what stderr must carry; empty means the step succeeds.
 			// cleanupRefused is what cleanup carries where it differs.
 			refused, cleanupRefused string
@@ -64,7 +64,6 @@ func TestForgejoBehavior_OptionalLedgerStepsThroughTheEngine(t *testing.T) {
 				name: "refuses a ledger without entries", written: true, content: "[]",
 				refused: "at least one entry", cleanupRefused: "registry password",
 			},
-			{name: "refuses a named ledger that is absent", named: ledger, refused: ledger},
 			{
 				name: "refuses images with an empty registry token", written: true, content: releaseImageLedger,
 				refused: "registry password",
@@ -99,7 +98,7 @@ func TestForgejoBehavior_OptionalLedgerStepsThroughTheEngine(t *testing.T) {
 					"FORGE_CI_BIN="+engine, "HELPERS_DIR="+box.root, "CONSUMER_WORKSPACE="+box.root,
 					"DIST_DIR=dist", "RELEASE_TAG=v1.2.3", "SIGN_AND_PUBLISH_STATE_DIR="+filepath.Join(box.root, "state"),
 					"FORGEJO_SERVER_URL=https://forgejo.invalid", "FORGEJO_REPOSITORY=Owner/Project",
-					"RELEASE_IMAGES_PATH="+test.named, "BASE_IMAGE_REPOSITORY=", "REGISTRY_USER=owner",
+					"BASE_IMAGE_REPOSITORY=", "REGISTRY_USER=owner",
 					"REGISTRY_TOKEN="+test.registryToken, "FORGE_CI_PACKAGE_API_TOKEN=",
 					"REGISTRY_PASSWORD="+ambient, "FORGEJO_TOKEN="+ambient, "GITEA_TOKEN="+ambient, "GITHUB_TOKEN="+ambient,
 					"COSIGN_KEY=fixture-key", "COSIGN_PASSWORD=fixture-password")

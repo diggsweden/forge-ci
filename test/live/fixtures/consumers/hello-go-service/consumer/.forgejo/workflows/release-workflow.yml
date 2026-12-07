@@ -295,7 +295,6 @@ jobs:
       artifact-name: release-files
       release-images-artifact: release-images
       artifact-path: dist/
-      release-images-path: dist/release-images.json
       caller-workflow: release-workflow.yml
       forge-ci-repository: itiquette/forge-ci
       forge-ci-sha: 2f4e845cee96973d1082bf00a5a18689c1482148

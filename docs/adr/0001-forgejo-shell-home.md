@@ -24,8 +24,8 @@ records its SHA-256 rather than committing an executable. Jobs download the
 matching package and verify it before execution; a checksum identifies bytes,
 while independent source authentication establishes trust in the revision.
 
-Forgejo workflows and actions use the caller's `forge-ci-repository` input or
-`FORGE_CI_REPOSITORY` variable to select the serving repository. GitLab components
+Forgejo workflows and actions use the caller's required `forge-ci-repository`
+input to select the serving repository. GitLab components
 must be hosted on the consumer's GitLab instance and selected by full commit SHA.
 
 ## Verification

@@ -35,7 +35,6 @@ func TestForgejoBehavior_AssembleReleaseDist(t *testing.T) {
 			"DIST_DIR":                    "${{ inputs.path }}",
 			"LEDGER_FILES":                "${{ inputs['ledger-files'] }}",
 			"LEDGER_EXPECTED_COUNT":       "${{ inputs['ledger-expected-count'] }}",
-			"RELEASE_IMAGES_PATH":         "${{ inputs['release-images-path'] }}",
 			"PRUNE_DIRS":                  "${{ inputs['prune-dirs'] }}",
 		})
 		action.requireStepEnv(t, 1, map[string]string{
@@ -49,13 +48,10 @@ func TestForgejoBehavior_AssembleReleaseDist(t *testing.T) {
 		"ARTIFACT_TRANSFER_PLAN_JSON=plan-v", "ARTIFACT_NAMES=names-v", "DIST_DIR=dist-v/",
 		"LEDGER_FILES=ledgers-v", "LEDGER_EXPECTED_COUNT=3", "PRUNE_DIRS=prune-v",
 	}
-	assembleArgv := func(imagesPath string) []string {
-		return []string{
-			"FORGE_CI_PROVIDER=forgejo", "release", "assemble-dist",
-			"--artifact-transfer-plan-json", "plan-v", "--artifact-names", "names-v", "--dist-dir", "dist-v/",
-			"--ledger-files", "ledgers-v", "--ledger-expected-count", "3",
-			"--ledger", imagesPath, "--prune-dirs=prune-v",
-		}
+	assembleArgv := []string{
+		"FORGE_CI_PROVIDER=forgejo", "release", "assemble-dist",
+		"--artifact-transfer-plan-json", "plan-v", "--artifact-names", "names-v", "--dist-dir", "dist-v/",
+		"--ledger-files", "ledgers-v", "--ledger-expected-count", "3", "--prune-dirs=prune-v",
 	}
 	uploadArgv := []string{
 		"FORGE_CI_PROVIDER=forgejo", "artifact", "upload", "--name", "artifact-v", "--dir", "dist-v",
@@ -69,18 +65,8 @@ func TestForgejoBehavior_AssembleReleaseDist(t *testing.T) {
 		want         int
 		argv         []string
 	}{
-		{
-			"delegates the default images path to the engine", assemble,
-			append(slices.Clone(common), "RELEASE_IMAGES_PATH=", "FAKE_ENGINE_STATUS=0"), 0, assembleArgv(""),
-		},
-		{
-			"forwards an explicit images path", assemble,
-			append(slices.Clone(common), "RELEASE_IMAGES_PATH=custom/images.json", "FAKE_ENGINE_STATUS=0"), 0, assembleArgv("custom/images.json"),
-		},
-		{
-			"propagates the assembly status", assemble,
-			append(slices.Clone(common), "RELEASE_IMAGES_PATH=", "FAKE_ENGINE_STATUS=9"), 9, assembleArgv(""),
-		},
+		{"forwards the assembly inputs", assemble, append(slices.Clone(common), "FAKE_ENGINE_STATUS=0"), 0, assembleArgv},
+		{"propagates the assembly status", assemble, append(slices.Clone(common), "FAKE_ENGINE_STATUS=9"), 9, assembleArgv},
 		{"forwards the upload inputs and fixed flags", upload, append(slices.Clone(uploadEnv), "FAKE_ENGINE_STATUS=0"), 0, uploadArgv},
 		{"propagates the upload status", upload, append(slices.Clone(uploadEnv), "FAKE_ENGINE_STATUS=4"), 4, uploadArgv},
 	} {

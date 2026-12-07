@@ -36,11 +36,6 @@
         "type": "",
         "default": "false"
       },
-      "release-images-path": {
-        "required": false,
-        "type": "",
-        "default": ""
-      },
       "retention-days": {
         "required": false,
         "type": "",
@@ -1589,11 +1584,6 @@
         "default": "false"
       },
       "release-images-artifact": {
-        "required": false,
-        "type": "string",
-        "default": ""
-      },
-      "release-images-path": {
         "required": false,
         "type": "string",
         "default": ""

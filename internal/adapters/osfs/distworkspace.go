@@ -19,7 +19,7 @@ import (
 //
 // This path is downloaded into, digested, and — with --prune-dirs — walked with
 // os.RemoveAll over every subdirectory. Its two neighbours in assemble-dist,
-// release-images-path and each transfer item path, already go through the
+// --ledger and each transfer item path, already go through the
 // safe-relative-path rule; the one flag that deletes went unchecked beyond
 // being non-empty and single-line, so `--path ../somewhere --prune-dirs`
 // removed directories outside the workspace.

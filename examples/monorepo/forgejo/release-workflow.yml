@@ -379,7 +379,6 @@ jobs:
       artifact-name: release-files
       release-images-artifact: release-images
       artifact-path: dist/
-      release-images-path: dist/release-images.json
       caller-workflow: release-workflow.yml
       forge-ci-repository: OWNER/forge-ci
       forge-ci-sha: PIN_FORGE_CI_SHA

@@ -46,7 +46,6 @@ func signPublishInputs() map[string]inputContract {
 		"artifact-name":            {value: "build-dist"},
 		"release-images-artifact":  {value: ""},
 		"artifact-path":            {value: "dist/"},
-		"release-images-path":      {value: ""},
 		"base-repository":          {value: ""},
 		"image-repository":         {value: ""},
 		"registry-username":        {value: ""},
@@ -398,8 +397,6 @@ func optionalLedgerSteps() map[string]string {
 func TestOptionalLedgerSteps_LeaveTheLedgerQuestionToTheEngine(t *testing.T) {
 	t.Parallel()
 
-	const ledgerInput = "${{ inputs['release-images-path'] }}"
-
 	parsed := loadWorkflow(t, signPublishWorkflow)
 	for name, verb := range optionalLedgerSteps() {
 		step, found := parsed.findStep(name)
@@ -417,10 +414,10 @@ func TestOptionalLedgerSteps_LeaveTheLedgerQuestionToTheEngine(t *testing.T) {
 		if scalarString(mappingValue(step, "continue-on-error")) != "" {
 			t.Errorf("step %q continues on error, so a missing explicit ledger cannot fail it", name)
 		}
-		// The engine tells a named ledger from the default by this variable
-		// being non-empty, so the input reaches it unchanged.
-		if got := scalarString(mappingValue(mappingValue(step, "env"), "RELEASE_IMAGES_PATH")); got != ledgerInput {
-			t.Errorf("step %q sets RELEASE_IMAGES_PATH to %q, want %s", name, got, ledgerInput)
+		// The ledger is the default the handoff job writes: a named one
+		// would be a ledger the handoff never joined.
+		if mappingValue(mappingValue(step, "env"), "RELEASE_IMAGES_PATH") != nil {
+			t.Errorf("step %q names a ledger path; the ledger is <artifact-path>/release-images.json", name)
 		}
 
 		run := scalarString(mappingValue(step, "run"))

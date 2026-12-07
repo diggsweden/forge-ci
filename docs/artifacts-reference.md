@@ -1132,7 +1132,7 @@ containers:
     release:
       uses: diggsweden/forge-ci/.github/workflows/release-orchestrator.yml@PIN_FORGE_CI_SHA # v0.90.0
       with:
-        # Engine commit and image digests: see the Advanced Pinning Recipe.
+        # Image digests: see the Advanced Pinning Recipe.
         branch: main
       secrets:
         # ... your usual secret forwards ...

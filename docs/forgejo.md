@@ -969,13 +969,16 @@ in `.forge-ci/artifacts.yml` for more images, other platforms or tag variants.
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
       build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL }}
       build-runs-on-linux-arm64: ${{ vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64 }}
+      forge-ci-repository: OWNER/forge-ci
       forge-ci-sha: PIN_FORGE_CI_SHA
       release-tag: ${{ needs.prepare.outputs.release-tag }}
       release-sha: ${{ needs.prepare.outputs.release-sha }}
       context-artifact: image-context
       context-digest: ${{ needs.build.outputs.context-digest }}
-      # Empty publishes to this forge's own registry.
+      # Empty publishes to this forge's own registry. Another registry
+      # names the user the token logs in as there.
       image-repository: ghcr.io/OWNER/APP
+      registry-username: OWNER
     secrets:
       RELEASE_REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
       # Only with containers[].build-secrets.

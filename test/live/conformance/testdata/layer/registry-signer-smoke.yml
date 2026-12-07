@@ -255,7 +255,6 @@ jobs:
       dist-digest: ${{ needs.build.outputs.dist-digest }}
       artifact-name: build-dist
       artifact-path: dist/
-      release-images-path: dist/release-images.json
       caller-workflow: layer-registry-smoke.yml
       sign-distro-packages: 'false'
     secrets:

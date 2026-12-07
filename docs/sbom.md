@@ -99,7 +99,7 @@ jobs:
   release:
     uses: diggsweden/forge-ci/.github/workflows/release-orchestrator.yml@PIN_FORGE_CI_SHA # v0.90.0
     with:
-      # Engine commit and image digests: see the Advanced Pinning Recipe.
+      # Image digests: see the Advanced Pinning Recipe.
       branch: main
       artifacts-config: .forge-ci/artifacts.yml
       release-sboms: build
@@ -111,7 +111,7 @@ jobs:
   release-snapshot:
     uses: diggsweden/forge-ci/.github/workflows/release-snapshot-orchestrator.yml@PIN_FORGE_CI_SHA # v0.90.0
     with:
-      # Engine commit and image digests: see the Advanced Pinning Recipe.
+      # Image digests: see the Advanced Pinning Recipe.
       branch: ${{ github.ref_name }}
       artifacts-config: .forge-ci/artifacts.yml
       sboms: all                # release-snapshot-orchestrator uses flat names

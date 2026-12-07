@@ -139,7 +139,7 @@ jobs:
   quality:
     uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@PIN_SHA
     with:
-      # Engine commit and image digests: see the Advanced Pinning Recipe.
+      # Image digests: see the Advanced Pinning Recipe.
       enforce-lint: true
       enforce-vulnerabilities: true
 ```

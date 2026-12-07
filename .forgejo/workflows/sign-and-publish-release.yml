@@ -128,7 +128,7 @@ on:
         default: build-dist
       release-images-artifact:
         description: >-
-          Name of the current-run artifact release-images.yml uploaded (its artifact-name, release-images by default), when the release has images. The secret-free handoff job joins it into the verified release files and digests the joined tree, which the signing jobs verify. Empty joins nothing.
+          Name of the current-run artifact release-images.yml uploaded (its artifact-name, release-images by default), when the release has images. The secret-free handoff job joins it into the verified release files and digests the joined tree, which the signing jobs verify. Empty joins nothing. The image ledger is <artifact-path>/release-images.json, where the join writes it: without one the release has no images, and image signing, promotion and candidate cleanup are skipped and need no RELEASE_REGISTRY_TOKEN; a ledger that exists must hold at least one image.
         type: string
         required: false
         default: ''
@@ -137,12 +137,6 @@ on:
         type: string
         required: false
         default: dist/
-      release-images-path:
-        description: >-
-          Digest-first image ledger path. Defaults to <artifact-path>/release-images.json. A release without images leaves this empty and writes no ledger: when that default ledger is absent, image signing, promotion and candidate cleanup are skipped and need no RELEASE_REGISTRY_TOKEN. A ledger named here must exist, and a ledger that exists must hold at least one image.
-        type: string
-        required: false
-        default: ''
       base-repository:
         description: >-
           Exact base repository allowed for release-image ledger base_ref values. Empty retains the calling repository's -base default.
@@ -609,8 +603,6 @@ jobs:
       # release image without a pin is refused: its SBOM would be attested but
       # never published. This step holds no key and no token.
       - name: Complete the SBOM bundle with the image SBOMs
-        env:
-          RELEASE_IMAGES_PATH: ${{ inputs['release-images-path'] }}
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"
@@ -618,10 +610,9 @@ jobs:
             GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_TOKEN REGISTRY_USER
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
-          ledger="${RELEASE_IMAGES_PATH:-${DIST_DIR:?}/release-images.json}"
+          ledger="${DIST_DIR:?}/release-images.json"
           if [ ! -e "${ledger}" ] && [ ! -L "${ledger}" ]; then
-            # A release without images. A named ledger that is absent is
-            # refused by the image signing step, before anything is published.
+            # A release without images.
             echo "no release image ledger: the SBOM bundle is the build's"
             exit 0
           fi
@@ -809,7 +800,6 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
           REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
           LEDGER_EXPECTED_IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
-          RELEASE_IMAGES_PATH: ${{ inputs['release-images-path'] }}
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"
@@ -1059,7 +1049,6 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
           REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
           LEDGER_EXPECTED_IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
-          RELEASE_IMAGES_PATH: ${{ inputs['release-images-path'] }}
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"
@@ -1238,7 +1227,6 @@ jobs:
           REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
           LEDGER_EXPECTED_IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
           FORGE_CI_PACKAGE_API_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-          RELEASE_IMAGES_PATH: ${{ inputs['release-images-path'] }}
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"

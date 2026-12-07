@@ -27,7 +27,6 @@ const publicationCaller = `jobs:
       dist-digest: ${{ needs.dist.outputs.dist-digest }}
       artifact-name: build-dist
       artifact-path: dist/
-      release-images-path: dist/release-images.json
       base-repository: ${{ vars.BASE_IMAGE_REPOSITORY || 'ghcr.io/examplescope/myapp-base' }}
       publication-image-repository: ${{ vars.IMAGE_REPOSITORY || 'ghcr.io/examplescope/myapp' }}
       registry-username: ${{ vars.IMAGE_REGISTRY_USER }}
