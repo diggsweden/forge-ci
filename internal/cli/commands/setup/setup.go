@@ -21,6 +21,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/dryrun"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/output"
+	"github.com/diggsweden/forge-ci/internal/jobuser"
 )
 
 // New returns the `setup` top-level command. commit is the binary's build
@@ -167,13 +168,8 @@ It exits 1 while a check fails.`,
 
 			root := cmd.String("root")
 
-			home, err := os.UserHomeDir()
-			if err != nil {
-				return err
-			}
-
 			plan, err := releasesetup.PlanRequest(ctx, releasesetup.RequestInput{
-				Home: home, Root: root, Version: cmd.Args().First(), Remote: cmd.String("remote"), Git: &git.Repo{Dir: root},
+				Home: jobuser.CheckHome, Root: root, Version: cmd.Args().First(), Remote: cmd.String("remote"), Git: &git.Repo{Dir: root},
 			})
 			if err != nil {
 				return err

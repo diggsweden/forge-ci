@@ -5,7 +5,6 @@ package build
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 
@@ -16,6 +15,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/secret"
+	"github.com/diggsweden/forge-ci/internal/jobuser"
 )
 
 // xcodeIOSRunCmd runs the build-logic core of the iOS release build in one step
@@ -138,9 +138,9 @@ func xcodeIOSCmd() *cli.Command {
 // provisioningProfilesDir is where Xcode looks for installed provisioning
 // profiles: ~/Library/MobileDevice/Provisioning Profiles of the job user.
 func provisioningProfilesDir() (string, error) {
-	home, err := os.UserHomeDir()
+	home, err := jobuser.Home()
 	if err != nil {
-		return "", fmt.Errorf("user home dir: %w", err)
+		return "", err
 	}
 
 	return filepath.Join(home, "Library", "MobileDevice", "Provisioning Profiles"), nil

@@ -24,8 +24,9 @@ type Git interface {
 
 // RequestInput checks one release request before it is pushed.
 type RequestInput struct {
-	// Home expands a user.signingkey path that starts with ~/.
-	Home    string
+	// Home resolves the home that expands a user.signingkey path starting
+	// with ~/; it is called for such a key only, and nil gives no home.
+	Home    func() (string, error)
 	Root    string
 	Version string // v1.2.3 or 1.2.3; a prerelease needs release-policy stable-prerelease
 	Remote  string // empty is origin
@@ -145,7 +146,7 @@ func signingChecks(ctx context.Context, in RequestInput) []RequestCheck {
 // signingPublicKey resolves git's user.signingkey: a key:: literal (or the
 // older bare "ssh-…" literal), or a path to the public key or to the private
 // key whose .pub sits beside it.
-func signingPublicKey(key, home string) (string, error) {
+func signingPublicKey(key string, home func() (string, error)) (string, error) {
 	if literal, ok := strings.CutPrefix(key, "key::"); ok {
 		return ParsePublicKey([]byte(literal), "user.signingkey")
 	}
@@ -156,11 +157,16 @@ func signingPublicKey(key, home string) (string, error) {
 
 	path := publicKeyPath(key)
 	if strings.HasPrefix(path, "~/") {
-		if home == "" {
+		if home == nil {
 			return "", fmt.Errorf("user.signingkey %s starts with ~/ and no home directory was given: %w", path, errs.ErrUsage)
 		}
 
-		path = filepath.Join(home, path[2:])
+		dir, err := home()
+		if err != nil {
+			return "", fmt.Errorf("user.signingkey %s starts with ~/: %w", path, err)
+		}
+
+		path = filepath.Join(dir, path[2:])
 	}
 
 	data, err := os.ReadFile(path) //nolint:gosec // the operator's configured public signing key; read-only.

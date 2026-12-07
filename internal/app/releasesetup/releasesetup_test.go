@@ -185,7 +185,7 @@ func TestPlanRequest_ExpandsTheSigningKeyUnderTheGivenHome(t *testing.T) {
 
 	git := fakeGit{config: map[string]string{"gpg.format": "ssh", "user.signingkey": "~/id.pub"}, tags: map[string]bool{}}
 
-	plan, err := releasesetup.PlanRequest(t.Context(), releasesetup.RequestInput{Home: home, Root: root, Version: "v1.2.3", Git: git})
+	plan, err := releasesetup.PlanRequest(t.Context(), releasesetup.RequestInput{Home: func() (string, error) { return home, nil }, Root: root, Version: "v1.2.3", Git: git})
 	if err != nil || !plan.Ready() {
 		t.Fatalf("with the key under the given home: plan = %+v, %v", plan, err)
 	}
@@ -195,6 +195,24 @@ func TestPlanRequest_ExpandsTheSigningKeyUnderTheGivenHome(t *testing.T) {
 		return strings.Contains(check.Detail, "no home directory was given")
 	}) {
 		t.Fatalf("without a home: plan = %+v, %v", plan, err)
+	}
+
+	// A key that does not start with ~/ never asks for the home, so a job
+	// without one can still check it.
+	body, err := os.ReadFile(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	git.config["user.signingkey"] = "key::" + strings.TrimSpace(string(body))
+
+	plan, err = releasesetup.PlanRequest(t.Context(), releasesetup.RequestInput{Home: func() (string, error) {
+		t.Error("the home was resolved for a literal key")
+
+		return "", errors.New("no home")
+	}, Root: root, Version: "v1.2.3", Git: git})
+	if err != nil || !plan.Ready() {
+		t.Fatalf("with a literal key: plan = %+v, %v", plan, err)
 	}
 }
 
