@@ -167,8 +167,8 @@ func TestPrepareReleaseSigningKey_Boundary(t *testing.T) {
 	// variables, so each must come from its own input.
 	if got, want := steps[index[sign]].Env, map[string]string{
 		"SSH_SIGNING_KEY":                  "${{ inputs.ssh-signing-key }}",
-		"COMMIT_AUTHOR_NAME":                    "${{ inputs.bot-name }}",
-		"COMMIT_AUTHOR_EMAIL":                   "${{ inputs.bot-email }}",
+		"COMMIT_AUTHOR_NAME":               "${{ inputs.bot-name }}",
+		"COMMIT_AUTHOR_EMAIL":              "${{ inputs.bot-email }}",
 		"RELEASE_GIT_URL":                  "${{ inputs.release-git-url }}",
 		"RELEASE_GIT_HOST_KEY_FINGERPRINT": "${{ inputs.release-git-host-key-fingerprint }}",
 		"RELEASE_TAG":                      "${{ steps.derive-release-context.outputs.release-tag }}",

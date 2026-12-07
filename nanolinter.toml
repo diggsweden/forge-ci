@@ -17,6 +17,8 @@
 auto = true
 
 [verify]
+# Our golangci-lint configuration has no formatter; run go-format separately.
+golangci_reconcile = false
 checks = [
   "version-control",
   "commits",
