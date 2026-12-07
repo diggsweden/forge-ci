@@ -144,10 +144,10 @@ func TestChooseImageBuilder_RequiresKanikoArchiveBeforeTargetUse(t *testing.T) {
 }
 
 func TestMergeConsumerVariables_PreservesAuthority(t *testing.T) {
-	plan := map[string]string{"FORGE_CI_REPOSITORY": "fixtures/engine", "CI_RUNNER_LABEL": "runner"}
+	plan := map[string]string{"SERVICE_IMAGE_REPOSITORY": "registry.invalid/fixtures/service", "CI_RUNNER_LABEL": "runner"}
 
-	got, err := MergeConsumerVariables(plan, map[string]string{"FORGE_CI_REPOSITORY": "fixtures/engine", "SERVICE_IMAGE_REPOSITORY": "registry.invalid/fixtures/service"})
-	if err != nil || len(got) != 3 || got["FORGE_CI_REPOSITORY"] != "fixtures/engine" {
+	got, err := MergeConsumerVariables(plan, map[string]string{"SERVICE_IMAGE_REPOSITORY": "registry.invalid/fixtures/service", "DEVELOPMENT_REGISTRY_USERNAME": "fixtures"})
+	if err != nil || len(got) != 3 || got["SERVICE_IMAGE_REPOSITORY"] != "registry.invalid/fixtures/service" {
 		t.Fatal("same binding was not deduplicated")
 	}
 
@@ -157,7 +157,7 @@ func TestMergeConsumerVariables_PreservesAuthority(t *testing.T) {
 		t.Fatal("mutated admitted plan")
 	}
 
-	if _, err := MergeConsumerVariables(plan, map[string]string{"FORGE_CI_REPOSITORY": "other/engine"}); err == nil {
+	if _, err := MergeConsumerVariables(plan, map[string]string{"SERVICE_IMAGE_REPOSITORY": "registry.invalid/other/service"}); err == nil {
 		t.Fatal("conflicting repository authority accepted")
 	}
 }

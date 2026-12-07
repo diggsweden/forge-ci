@@ -147,7 +147,13 @@ func TestServiceDevelopment_PreservesSource(t *testing.T) {
 				t.Fatal("the service development workflow has the snapshot and readiness roles alone")
 			}
 
-			if build := shellJobs.Jobs["snapshot"].With["build-runs-on-linux-amd64"]; build != "${{ vars.CI_RUNNER_LABEL_CONTAINER }}" {
+			// The engine is the literal the plan binds, as in the recipe: the
+			// repository of the uses: line, and no repository variable.
+			if engine := shellJobs.Jobs["snapshot"].With["forge-ci-repository"]; engine == "" || !strings.HasPrefix(shellJobs.Jobs["snapshot"].Uses, engine+"/") {
+				t.Fatalf("snapshot must name its engine as the literal of its uses: line, got %q", engine)
+			}
+
+			if build := shellJobs.Jobs["snapshot"].With["build-runs-on-linux-amd64"];build != "${{ vars.CI_RUNNER_LABEL_CONTAINER }}" {
 				t.Fatalf("snapshot must use the image build pool, got %q", build)
 			}
 

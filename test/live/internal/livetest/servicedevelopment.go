@@ -132,7 +132,7 @@ func serviceDevelopmentFixture(ctx context.Context, source Consumer, config Serv
 		return source, err
 	}
 
-	workflow := strings.NewReplacer("@ACTIONS@", pin.Actions, "@WORKFLOWS@", pin.Workflows, "@PIN@", pin.Commit,
+	workflow := strings.NewReplacer("@ACTIONS@", pin.Actions, "@WORKFLOWS@", pin.Workflows, "@PIN@", pin.Commit, "@ENGINE@", pin.repository(),
 		"@BRANCH@", quote(config.Branch), "@URL@", quote(config.ReadinessURL)).Replace(recipe)
 	// Snapshot events verify published images, not service readiness. An
 	// image count cannot tell whether an image is a runnable service.

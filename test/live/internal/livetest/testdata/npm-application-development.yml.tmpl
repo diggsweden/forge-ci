@@ -9,7 +9,7 @@ jobs:
     with:
       branch: @BRANCH@
       artifacts-config: .forge-ci/npm-application.yml
-      forge-ci-repository: ${{ vars.FORGE_CI_REPOSITORY }}
+      forge-ci-repository: @ENGINE@
       forge-ci-sha: @PIN@
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
       build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER }}

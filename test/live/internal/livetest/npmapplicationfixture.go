@@ -267,7 +267,7 @@ func npmDevelopmentWorkflow(ctx context.Context, source Consumer, config NPMAppl
 		return "", err
 	}
 
-	return strings.NewReplacer("@ACTIONS@", pin.Actions, "@WORKFLOWS@", pin.Workflows, "@PIN@", pin.Commit, "@IMAGE@", config.NodeImage, "@BRANCH@", "'"+strings.ReplaceAll(config.Branch, "'", "''")+"'").Replace(npmApplicationDevelopment), nil
+	return strings.NewReplacer("@ACTIONS@", pin.Actions, "@WORKFLOWS@", pin.Workflows, "@PIN@", pin.Commit, "@ENGINE@", pin.repository(), "@IMAGE@", config.NodeImage, "@BRANCH@", "'"+strings.ReplaceAll(config.Branch, "'", "''")+"'").Replace(npmApplicationDevelopment), nil
 }
 
 // npmStableReleaseWorkflow rewrites the native release recipe so it publishes
