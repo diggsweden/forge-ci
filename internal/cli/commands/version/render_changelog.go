@@ -12,6 +12,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/adapters/changelog"
 	"github.com/diggsweden/forge-ci/internal/adapters/git"
 	appversion "github.com/diggsweden/forge-ci/internal/app/version"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/clitoken"
 	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
@@ -30,7 +31,7 @@ func renderChangelogCmd() *cli.Command {
 		Flags: []cli.Flag{
 			commonflags.ReleasePolicy(),
 			&cli.StringFlag{Name: "changelog-creator", Value: "git-cliff", Sources: cli.EnvVars("CHANGELOG_CREATOR"), Usage: "changelog renderer: git-cliff or git-chglog (git-cliff cannot read SHA-256 repositories)"},
-			&cli.StringFlag{Name: flagTag, Required: true, Sources: cli.EnvVars("RELEASE_TAG", "TAG_NAME"), Usage: "final release tag permitted by release-policy"},
+			&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.ReleaseTag(), Usage: "final release tag permitted by release-policy"},
 			&cli.StringFlag{Name: flagRepositoryURL, Required: true, Sources: cli.EnvVars("CHANGELOG_REPOSITORY_URL"), Usage: "canonical HTTPS web URL of the repository used for generated changelog links"},
 			&cli.StringFlag{Name: "changelog-config", Required: true, Sources: cli.EnvVars("CHANGELOG_CONFIG"), Usage: "renderer config for CHANGELOG.md"},
 			&cli.StringFlag{Name: "commit-body-config", Required: true, Sources: cli.EnvVars("COMMIT_BODY_CONFIG"), Usage: "renderer config for the release bump commit body"},

@@ -34,7 +34,7 @@ func commitChangelogReleaseCmd() *cli.Command {
    forge-ci version commit-changelog-release --tag v1.2.3 --repository owner/repo --git-url ssh://git@git.example/owner/repo.git`,
 		Flags: []cli.Flag{
 			commonflags.ReleasePolicy(),
-			&cli.StringFlag{Name: flagTag, Required: true, Sources: cli.EnvVars("RELEASE_TAG", "TAG_NAME"), Usage: "final release tag to create under release-policy"},
+			&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.ReleaseTag(), Usage: "final release tag to create under release-policy"},
 			&cli.StringFlag{Name: flagBranch, Value: "main", Usage: "branch to push the signed changelog commit to"},
 			&cli.StringFlag{Name: flagChangelogFile, Value: defaultChangelogFile, Sources: cli.EnvVars("CHANGELOG_FILE"), Usage: "pre-generated changelog file to commit"},
 			&cli.StringFlag{Name: "include-paths-file", Usage: "file naming further repository-relative files to commit beside the changelog, one per line (apply-bump --paths-file)"},

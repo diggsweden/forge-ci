@@ -301,7 +301,7 @@ func tagReleaseCmd() *cli.Command {
 			&cli.StringFlag{
 				Name:     flagTag,
 				Required: true,
-				Sources:  cli.EnvVars("RELEASE_TAG", "TAG_NAME"),
+				Sources:  cienv.ReleaseTag(),
 				Usage:    "final release tag to create (e.g. v1.2.3)",
 			},
 			&cli.BoolFlag{

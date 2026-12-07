@@ -5385,7 +5385,7 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
-| `--tag` | final release tag to create under release-policy (required) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME` |
+| `--tag` | final release tag to create under release-policy (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--branch` | branch to push the signed changelog commit to | string | `"main"` | n/a |
 | `--changelog-file` | pre-generated changelog file to commit | string | `"CHANGELOG.md"` | `$CHANGELOG_FILE` |
 | `--include-paths-file` | file naming further repository-relative files to commit beside the changelog, one per line (apply-bump --paths-file) | string | `""` | n/a |
@@ -5492,7 +5492,7 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--changelog-creator` | changelog renderer: git-cliff or git-chglog (git-cliff cannot read SHA-256 repositories) | string | `"git-cliff"` | `$CHANGELOG_CREATOR` |
-| `--tag` | final release tag permitted by release-policy (required) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME` |
+| `--tag` | final release tag permitted by release-policy (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--repository-url` | canonical HTTPS web URL of the repository used for generated changelog links (required) | string | `""` | `$CHANGELOG_REPOSITORY_URL` |
 | `--changelog-config` | renderer config for CHANGELOG.md (required) | string | `""` | `$CHANGELOG_CONFIG` |
 | `--commit-body-config` | renderer config for the release bump commit body (required) | string | `""` | `$COMMIT_BODY_CONFIG` |
@@ -5514,6 +5514,6 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
-| `--tag` | final release tag to create (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME` |
+| `--tag` | final release tag to create (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--token-file` | token for the tag push (environment selection prefers $RELEASE_TOKEN), read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 | `--dry-run` | preview git mutations (tag create, tag push) without performing them | bool | `false` | n/a |

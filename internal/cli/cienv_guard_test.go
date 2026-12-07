@@ -43,12 +43,6 @@ func runContextFlagExemptions() map[runContextFlagKey]string {
 	// cannot borrow this exception; unused exceptions fail the same
 	// assembled-tree guard.
 	return map[runContextFlagKey]string{
-		{"forge-ci version tag-release", "tag", "RELEASE_TAG"}:                 "explicit final tag to create",
-		{"forge-ci version tag-release", "tag", "TAG_NAME"}:                    "explicit final tag to create",
-		{"forge-ci version render-changelog", "tag", "RELEASE_TAG"}:            "explicit final stable tag to render",
-		{"forge-ci version render-changelog", "tag", "TAG_NAME"}:               "explicit final stable tag to render",
-		{"forge-ci version commit-changelog-release", "tag", "RELEASE_TAG"}:    "explicit final stable tag to commit and create",
-		{"forge-ci version commit-changelog-release", "tag", "TAG_NAME"}:       "explicit final stable tag to commit and create",
 		{"forge-ci release files declare", "version", "RELEASE_TAG"}:           "explicit final tag in the SBOM bundle name; the build job's ref is the release request",
 		{"forge-ci release files import-goreleaser", "version", "RELEASE_TAG"}: "explicit final tag in the SBOM bundle name; the build job's ref is the release request",
 	}

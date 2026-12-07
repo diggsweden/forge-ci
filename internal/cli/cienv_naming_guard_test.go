@@ -211,10 +211,6 @@ func TestNoFlag_CarriesAPartialRunContextChain(t *testing.T) {
 // that is a decision to make deliberately rather than as a side effect of
 // adding this check. The guard's job here is to stop the list growing.
 //
-// Three of them also invert precedence: runcontext.Tag() reads TAG_NAME
-// before RELEASE_TAG, and these read RELEASE_TAG first. On a runner with both
-// set they resolve to a different tag than every other binding of the concept,
-// which is a real difference and not obviously the intended one.
 // Each row records the chain the site has TODAY, not merely that it diverges.
 // Recording only the site would let a declared flag change its sources freely,
 // which is the drift this guard is about.
@@ -225,14 +221,6 @@ func declaredPartialChains() map[string][]string {
 		// fallbacks of cienv.Tag() would name the bundle after the request.
 		"forge-ci release files declare --version":           {"RELEASE_TAG"},
 		"forge-ci release files import-goreleaser --version": {"RELEASE_TAG"},
-
-		// Truncated AND in the opposite precedence to runcontext.Tag(), which
-		// reads TAG_NAME first. On a runner with both set these resolve to a
-		// different tag than every other binding of the concept.
-		"forge-ci version commit-changelog-release --tag": {"RELEASE_TAG", "TAG_NAME"},
-		"forge-ci version render-changelog --tag":         {"RELEASE_TAG", "TAG_NAME"},
-		// This one creates the release tag.
-		"forge-ci version tag-release --tag": {"RELEASE_TAG", "TAG_NAME"},
 	}
 }
 
