@@ -54,10 +54,14 @@ func TestAttachmentsRoot_UploadTargetsTheGivenRepositoryNotAStrayProjectPath(t *
 	}))
 	t.Cleanup(server.Close)
 
+	// GITLAB_CI makes the stray CI_PROJECT_PATH the run context's first
+	// repository, ahead of FORGEJO_REPOSITORY: only --repository keeps the
+	// upload on own/repo.
 	t.Setenv("FORGEJO_SERVER_URL", server.URL)
 	t.Setenv("FORGEJO_REPOSITORY", "own/repo")
 	t.Setenv("FORGEJO_TOKEN", "tok")
 	t.Setenv("CI_SERVER_URL", "")
+	t.Setenv("GITLAB_CI", "true")
 	t.Setenv("CI_PROJECT_PATH", "evil/x")
 	require.NoError(t, os.WriteFile(env.Path("app.tgz"), []byte("asset"), 0o600))
 
