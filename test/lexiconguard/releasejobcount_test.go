@@ -36,7 +36,7 @@ import (
 const (
 	// GitHub was 66 rows before the work: one promotion call and one
 	// changelog call took off 8.
-	githubReleaseRowCeiling  = 58
+	githubReleaseRowCeiling = 58
 	// Forgejo: the release API token check is prepare-release's own job,
 	// since the token may not enter the job that holds the SSH key, and the
 	// hand-off is joined in sign-and-publish instead of a job of the caller's.
