@@ -518,8 +518,9 @@ func TestLauncher_ReportsTheClassifiersVerdict(t *testing.T) {
 }
 
 // liveTools are the live tools' command and the launcher, built once for
-// the package's tests with real Go, before a test installs the fake Go, and
-// removed by TestMain.
+// the package's tests with real Go, before a test installs the fake Go, into
+// the directory TestMain makes for them and removes: a test's own TempDir
+// ends with that test.
 var liveTools struct {
 	once  sync.Once
 	dir   string
@@ -533,12 +534,6 @@ func buildTool(t *testing.T, name string) string {
 	liveTools.once.Do(func() {
 		goBin, err := exec.LookPath("go")
 		if err != nil {
-			liveTools.err = err
-
-			return
-		}
-
-		if liveTools.dir, err = os.MkdirTemp("", "forge-ci-liverun-"); err != nil { //nolint:usetesting // Shared by the package's tests and removed by TestMain; t.TempDir ends with the first test.
 			liveTools.err = err
 
 			return
@@ -577,11 +572,16 @@ func buildTool(t *testing.T, name string) string {
 }
 
 func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "forge-ci-liverun-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+
+	liveTools.dir = dir
 	code := m.Run()
 
-	if liveTools.dir != "" {
-		_ = os.RemoveAll(liveTools.dir)
-	}
+	_ = os.RemoveAll(dir)
 
 	os.Exit(code)
 }
