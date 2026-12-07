@@ -12,7 +12,7 @@
 //   - artifacts.go   — `sign`, `download-artifacts`, `sbom-bundle` (bundle layered SBOMs)
 //   - checksums.go   — `checksums` (write the SHA256 manifest)
 //   - create.go      — `create` (create the platform release)
-//   - notes.go       — `notes`, `validate-changelog`
+//   - notes.go       — `notes`
 package release
 
 import (
@@ -40,7 +40,15 @@ func New() *cli.Command {
 				assetRetentionCmd()),
 			cmdmeta.WithCategory("Sign", gpgGroup(), sshGroup(), signCmd(), provenanceCmd()),
 			cmdmeta.WithCategory("Verify (trust boundary)",
-				distDigestCmd(), verifyDistCmd(), verifyRequestCmd(), verifyTagCmd(), verifyChangelogCmd(), validatePublishedCmd()),
+				distDigestCmd(), verifyTagCmd()),
 		),
 	}
+}
+
+// ValidateCommands returns the release's trust-boundary checks, which
+// `forge-ci validate` registers beside its other checks: validate assembly,
+// dist, published and release-request. Their implementation stays here,
+// beside the release verbs whose artifacts they check.
+func ValidateCommands() []*cli.Command {
+	return []*cli.Command{validateAssemblyCmd(), verifyDistCmd(), validatePublishedCmd(), verifyRequestCmd()}
 }

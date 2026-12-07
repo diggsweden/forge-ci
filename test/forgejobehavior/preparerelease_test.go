@@ -346,19 +346,19 @@ func TestForgejoBehavior_PrepareReleaseRevalidatesRequestTag(t *testing.T) {
 		{
 			"verifies the signature when the consumer enabled it",
 			[]string{"VERIFY_RELEASE_REQUEST_SIGNATURE=true"},
-			[]string{"release", "validate-request", "--release-request", request, "--tag", "v1.2.3",
+			[]string{"validate", "release-request", "--release-request", request, "--tag", "v1.2.3",
 				"--expected-commit", commit, "--allowed-signers-file", "/keys/allowed_signers"},
 		},
 		{
 			"keeps every other check when signature verification is off",
 			[]string{"VERIFY_RELEASE_REQUEST_SIGNATURE=false"},
-			[]string{"release", "validate-request", "--release-request", request, "--tag", "v1.2.3",
+			[]string{"validate", "release-request", "--release-request", request, "--tag", "v1.2.3",
 				"--expected-commit", commit, "--skip-signature"},
 		},
 		{
 			"binds the reviewed input commit over the event commit",
 			[]string{"VERIFY_RELEASE_REQUEST_SIGNATURE=false", "RELEASE_REQUEST_SHA_INPUT=" + strings.Repeat("b", 40)},
-			[]string{"release", "validate-request", "--release-request", request, "--tag", "v1.2.3",
+			[]string{"validate", "release-request", "--release-request", request, "--tag", "v1.2.3",
 				"--expected-commit", strings.Repeat("b", 40), "--skip-signature"},
 		},
 	} {

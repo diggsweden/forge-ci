@@ -18,7 +18,7 @@ import (
 //
 // This is NOT the build -> sign hand-off digest, despite being the obvious
 // candidate for it. That role belongs to release.DistDigest
-// (`release dist-digest` / `release validate-dist`), which uses a different,
+// (`release dist-digest` / `validate dist`), which uses a different,
 // shell-compatible scheme and is the one actually wired into a cross-job
 // tamper-evidence channel: the producing job emits the digest as a job output,
 // the caller passes it to the signing workflow as an input, and the signer

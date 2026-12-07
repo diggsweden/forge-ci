@@ -285,19 +285,19 @@ func TestVerifyDist_RootBoundaries(t *testing.T) {
 				switch kind {
 				case "root_symlink":
 					require.ErrorIs(t, err, errs.ErrValidation)
-					require.ErrorContains(t, err, "validate-dist: "+candidate+" must be a real directory, not a symlink")
+					require.ErrorContains(t, err, "validate dist: "+candidate+" must be a real directory, not a symlink")
 					target, readErr := os.Readlink(candidate)
 					require.NoError(t, readErr)
 					require.Equal(t, dist, target)
 				case "non_directory":
 					require.ErrorIs(t, err, errs.ErrValidation)
-					require.ErrorContains(t, err, "validate-dist: "+candidate+" is not a directory")
+					require.ErrorContains(t, err, "validate dist: "+candidate+" is not a directory")
 					body, readErr := os.ReadFile(candidate)
 					require.NoError(t, readErr)
 					require.Equal(t, "not a directory\n", string(body))
 				case "missing":
 					require.ErrorIs(t, err, os.ErrNotExist)
-					require.ErrorContains(t, err, "validate-dist: stat "+candidate)
+					require.ErrorContains(t, err, "validate dist: stat "+candidate)
 
 					var pathErr *os.PathError
 					require.ErrorAs(t, err, &pathErr)

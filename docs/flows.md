@@ -336,7 +336,7 @@ forge's control plane instead:
    it as a job output.
 2. The caller passes that output into the signing workflow as an input.
 3. The signing job computes the digest of what it downloaded and compares,
-   with `release validate-dist --dist-dir … --expected-digest …`, which also
+   with `validate dist --dist-dir … --expected-digest …`, which also
    rejects a `dist/` containing symlinks, non-regular entries, or control
    characters in a path.
 
@@ -349,7 +349,7 @@ prove that the build itself was trustworthy.
 checks the release workflows it finds statically: the build output is passed
 as a `needs` output the producing job declares, and checkout uses
 `persist-credentials: false`. It does not prove that the signer runs
-`release validate-dist`; the pinned signing workflow does that.
+`validate dist`; the pinned signing workflow does that.
 
 With `--single-pin-subject <owner>/<repository>`, which the action always
 passes, it also holds the workflow directory to one engine: every reference to

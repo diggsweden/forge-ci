@@ -63,7 +63,7 @@ func TestCommandEnvironment_UsesCanonicalNames(t *testing.T) {
 		"forge-ci version bump-plan --changelog-file":           "CHANGELOG_FILE",
 		"forge-ci version render-changelog --changelog-path":    "CHANGELOG_FILE",
 		"forge-ci version commit-changelog-release --changelog": "CHANGELOG_FILE",
-		"forge-ci release validate-changelog --changelog-file":  "CHANGELOG_FILE",
+		"forge-ci validate changelog --changelog-file":  "CHANGELOG_FILE",
 		"forge-ci toolchain cache-discriminator --tools":        "TOOLSET_TOOLS",
 		"forge-ci toolchain install-mise-tools --tools":         "TOOLSET_TOOLS",
 		"forge-ci toolchain setup-go-env --tools":               "TOOLSET_TOOLS",

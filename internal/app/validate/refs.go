@@ -200,8 +200,9 @@ func emitReleaseTagOutputs(ctx context.Context, sink ci.OutputSink, releaseTag, 
 
 // ChangelogInput drives `forge-ci validate changelog`. Path is the
 // changelog file (e.g. CHANGELOG.md). Required=true makes a missing
-// file an error; Required=false makes a missing file return a
-// "no changes for this release" sentinel via sink.
+// file an error and prints a bounded preview of a present one;
+// Required=false makes a missing file return a "no changes for this
+// release" sentinel via sink.
 type ChangelogInput struct {
 	Path     string
 	Required bool
@@ -224,10 +225,12 @@ func Changelog(ctx context.Context, sink ci.OutputSink, manifest ci.ManifestSink
 
 	if in.Required {
 		if !exists {
-			return fmt.Errorf("full changelog (%s) not found\nthis file is required for the version bump commit: %w", in.Path, errs.ErrMissingInput)
+			return fmt.Errorf("full changelog (%s) not found\nthe release step that reads it needs it: %w", in.Path, errs.ErrMissingInput)
 		}
 
-		_, _ = fmt.Fprintf(out, "%s Full changelog found (%d lines)\n", clicolor.Check(out), validate.CountLines(data))
+		_, _ = fmt.Fprintf(out, "%s Full changelog found (%d lines)\n\n", clicolor.Check(out), validate.CountLines(data))
+		_, _ = fmt.Fprintf(out, "Preview (first %d lines):\n========================\n", changelogPreviewLines)
+		_, _ = fmt.Fprintln(out, strings.Join(firstLines(splitLinesPreservingTrailing(data), changelogPreviewLines), "\n"))
 
 		return nil
 	}
@@ -242,6 +245,14 @@ func Changelog(ctx context.Context, sink ci.OutputSink, manifest ci.ManifestSink
 
 	return ci.EmitMultiline(ctx, sink, manifest, "changelog",
 		ci.MultilineEntry{Key: "content", Lines: lines})
+}
+
+// changelogPreviewLines bounds the preview a required changelog prints:
+// it goes to the CI log, where a whole changelog is noise.
+const changelogPreviewLines = 10
+
+func firstLines(lines []string, n int) []string {
+	return lines[:min(n, len(lines))]
 }
 
 // splitLinesPreservingTrailing splits raw on '\n'. A trailing newline

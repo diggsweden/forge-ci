@@ -24,7 +24,7 @@ func validatePublishedCmd() *cli.Command {
 	}, releaseFilesFlags()...)
 
 	return &cli.Command{
-		Name:  "validate-published",
+		Name:  "published",
 		Usage: "read the published release back from the forge and compare its files with the planned ones",
 		Description: `Run after "release publish", with the input that named its files: the
 finalized --manifest, the --assembly, or the --asset values. The planned
@@ -51,11 +51,11 @@ visible fails the command, as without it.
 
 EXAMPLES:
    # The files of the finalized release file manifest
-   forge-ci release validate-published --tag=v1.2.3 --repository=examplescope/myapp \
+   forge-ci validate published --tag=v1.2.3 --repository=examplescope/myapp \
        --manifest=dist/release-files.json
 
    # The files of an assembly manifest
-   forge-ci release validate-published --tag=v1.2.3 --repository=examplescope/myapp \
+   forge-ci validate published --tag=v1.2.3 --repository=examplescope/myapp \
        --assembly=.forge-ci/release-assembly.json`,
 		Flags: flags,
 		Action: func(ctx context.Context, cmd *cli.Command) error {

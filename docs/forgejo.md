@@ -1361,7 +1361,7 @@ SBOM bytes by digest; Forgejo cannot prove which job wrote an artifact. See
 
 After the `Publish: release` job of `sign-and-publish-release.yml` has
 published and the old releases are trimmed, its last step reads the release
-back with `forge-ci release validate-published` and compares it with the
+back with `forge-ci validate published` and compares it with the
 assets of `dist/release-files.json`, signatures and provenance included. The
 run fails, naming each file, when a planned file is missing or has another
 size, and when the tag has no release. A file the plan does not name is only

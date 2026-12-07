@@ -142,7 +142,7 @@ jobs:
           DIGEST: ${{ inputs['checkpoint-digest'] }}
         run: |
           forge-ci artifact download --name "$ARTIFACT" --dir downloaded-checkpoint
-          forge-ci release validate-dist --dist-dir downloaded-checkpoint --manifest-root . --expected-digest "$DIGEST" --stage-dir evidence
+          forge-ci validate dist --dist-dir downloaded-checkpoint --manifest-root . --expected-digest "$DIGEST" --stage-dir evidence
       - name: Admit source registry authentication
         env:
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}

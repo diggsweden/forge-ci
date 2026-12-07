@@ -50,7 +50,7 @@ func TestGitHubUnsignedAssemblyAdmission_BeforeSigningMaterial(t *testing.T) {
 			}
 		}
 
-		if admission.Run != "forge-ci release validate-assembly" || admission.If != "" || admission.ContinueOnError != nil && admission.ContinueOnError != false {
+		if admission.Run != "forge-ci validate assembly" || admission.If != "" || admission.ContinueOnError != nil && admission.ContinueOnError != false {
 			t.Fatalf("%s: missing or bypassable admission: %+v", job, admission)
 		}
 

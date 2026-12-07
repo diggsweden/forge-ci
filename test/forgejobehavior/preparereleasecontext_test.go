@@ -21,7 +21,7 @@ const (
 )
 
 // releaseContextFakeGit answers only the tagger queries used in derivation.
-// Source identity admission belongs to release validate-request, not this step.
+// Source identity admission belongs to validate release-request, not this step.
 const releaseContextFakeGit = `#!/usr/bin/env bash
 set -euo pipefail
 case "$*" in
@@ -113,7 +113,7 @@ func TestPrepareReleaseSourceBinding_IsOwnedByRequestValidation(t *testing.T) {
 	}
 
 	validate := actionStep(t, "prepare-release", "Revalidate release request before loading signing key")
-	for _, fragment := range []string{"release validate-request", `--expected-commit "${expected_release_request_sha}"`, "unset SSH_SIGNING_KEY"} {
+	for _, fragment := range []string{"validate release-request", `--expected-commit "${expected_release_request_sha}"`, "unset SSH_SIGNING_KEY"} {
 		if !strings.Contains(validate, fragment) {
 			t.Fatalf("pre-key validation lacks %s", fragment)
 		}

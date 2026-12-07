@@ -17,15 +17,14 @@ import (
 )
 
 // tagGroup wires `forge-ci validate tag <verb>` — every subcommand
-// here validates one aspect of an annotated git tag (format,
-// uniqueness, commit reachability, cryptographic signature).
+// here validates one aspect of an annotated git tag (release-policy
+// format, commit reachability, cryptographic signature).
 func tagGroup() *cli.Command {
 	return &cli.Command{
 		Name:  "tag", //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
 		Usage: "validate one aspect of a release tag",
 		Commands: []*cli.Command{
 			tagReleaseGuardCmd(),
-			tagFormatCmd(),
 			tagCommitCmd(),
 			tagSignatureCmd(),
 		},
@@ -60,26 +59,6 @@ func tagReleaseGuardCmd() *cli.Command {
 					Pattern:       cmd.String("pattern"),
 				})
 			})
-		},
-	}
-}
-
-func tagFormatCmd() *cli.Command {
-	return &cli.Command{
-		Name:  "format",
-		Usage: "validate a tag against the project's permissive semver pattern",
-		Description: `EXAMPLE:
-   forge-ci validate tag format --tag v1.2.3`,
-		Flags: []cli.Flag{
-			&cli.StringFlag{
-				Name:     "tag",
-				Required: true,
-				Sources:  cienv.Tag(),
-				Usage:    "tag name (e.g. v1.2.3)", //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
-			},
-		},
-		Action: func(_ context.Context, cmd *cli.Command) error {
-			return appvalidate.TagFormat(os.Stderr, appvalidate.TagFormatInput{Tag: cmd.String("tag")})
 		},
 	}
 }

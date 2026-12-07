@@ -282,7 +282,7 @@ rc_engine() {
   printf 'engine %s\n' "$*"
   case "$1 $2" in
     'platform checkout') test "$FAILURE" != checkout; mkdir -p "$RC_WORK/consumer" ;;
-    'release validate-request') test "$FAILURE" != signature ;;
+    'validate release-request') test "$FAILURE" != signature ;;
     'validate tag') test "$FAILURE" != head ;;
   esac
 }

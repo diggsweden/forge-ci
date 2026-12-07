@@ -213,7 +213,7 @@ func TestForgejoBehavior_ReadPublishedReleaseBack(t *testing.T) {
 	}
 
 	wantArgv := []string{
-		"release", "validate-published", "--tag", "v0.0.1", "--repository", "fixture-user/example",
+		"validate", "published", "--tag", "v0.0.1", "--repository", "fixture-user/example",
 		"--draft=false", "--manifest", "dist/release-files.json", "--dist-dir", "dist",
 	}
 	if !slices.Equal(box.argv(), wantArgv) {

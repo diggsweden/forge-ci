@@ -132,7 +132,7 @@ func TestGitHubMismatchedCheckpointStopsBeforeAuthority(t *testing.T) {
 			require.NotEmpty(t, mutation)
 			root := t.TempDir()
 			log := filepath.Join(root, "calls")
-			mockbinary.WriteExecutable(t, filepath.Join(root, "forge-ci"), []byte("#!/bin/bash\nprintf '%s\\n' \"$*\" >>\"$CALL_LOG\"\nif [[ $1 == release && $2 == validate-dist ]]; then exit 42; fi\n"))
+			mockbinary.WriteExecutable(t, filepath.Join(root, "forge-ci"), []byte("#!/bin/bash\nprintf '%s\\n' \"$*\" >>\"$CALL_LOG\"\nif [[ $1 == validate && $2 == dist ]]; then exit 42; fi\n"))
 			cmd := exec.CommandContext(t.Context(), "/bin/bash", "--noprofile", "--norc", "-euo", "pipefail", "-c", checkpoint+"\n"+mutation)
 			cmd.Env = []string{"PATH=" + root + ":/usr/bin:/bin", "CALL_LOG=" + log, "ARTIFACT=owned-checkpoint", "DIGEST=sha256:" + strings.Repeat("b", 64)}
 			body, err := cmd.CombinedOutput()
@@ -145,7 +145,7 @@ func TestGitHubMismatchedCheckpointStopsBeforeAuthority(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, []string{
 				"artifact download --name owned-checkpoint --dir downloaded-checkpoint",
-				"release validate-dist --dist-dir downloaded-checkpoint --manifest-root . --expected-digest sha256:" + strings.Repeat("b", 64) + " --stage-dir evidence",
+				"validate dist --dist-dir downloaded-checkpoint --manifest-root . --expected-digest sha256:" + strings.Repeat("b", 64) + " --stage-dir evidence",
 			}, strings.Split(strings.TrimSpace(string(calls)), "\n"))
 		})
 	}

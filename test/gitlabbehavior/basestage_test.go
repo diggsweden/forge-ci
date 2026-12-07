@@ -118,7 +118,7 @@ rc_engine() {
   *'base-images authenticate-promoted '*) printf '{"base":%s}\n' "$(cat -- "${CI_PROJECT_DIR}/_release-base-promote/base.json")" ;;
   *'base-images select-parent '*'parent-verified.json'*) cat -- "${CI_PROJECT_DIR}/_release-base-promote/base.json" ;;
   *'base-images select-parent '*) cat parent-bases.json ;;
-  *'release validate-dist '*) mkdir -p verified-payload/dist && : >verified-payload/dist/base-images.json ;;
+  *'validate dist '*) mkdir -p verified-payload/dist && : >verified-payload/dist/base-images.json ;;
   *'child-base fetch-inputs '*)
     if [[ "$*" = *'--parent-registry-password-file -'* ]]; then
       [ "$(cat)" = read-only-fixture ] || return 1

@@ -631,14 +631,14 @@ func TestBinary_Doctor_ArtifactsFlagOverride(t *testing.T) {
 	}
 }
 
-func TestBinary_ValidateTagFormat_InvalidTagExitsValidation(t *testing.T) {
+func TestBinary_ValidateTagReleaseGuard_InvalidTagExitsValidation(t *testing.T) {
 	_ = testenv.New(t)
 	bin := buildBinary(t)
-	_, stderr, code := runBinary(t, bin, "validate", "tag", "format", "--tag", "1.0.0")
+	_, stderr, code := runBinary(t, bin, "validate", "tag", "release-guard", "--tag", "1.0.0")
 	if code != 1 {
 		t.Fatalf("exit code = %d, want 1; stderr=%q", code, stderr)
 	}
-	if !strings.Contains(stderr, "invalid tag format") {
+	if !strings.Contains(stderr, "release tag must match vMAJOR.MINOR.PATCH") {
 		t.Errorf("stderr = %q", stderr)
 	}
 }

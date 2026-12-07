@@ -553,7 +553,7 @@ jobs:
           context_dir=$(mktemp -d "${RUNNER_TEMP:?}/release-context.XXXXXXXX")
           trap 'rm -rf -- "${context_dir}"' EXIT
           run_forge_ci artifact download --name "${CONTEXT_ARTIFACT:?context-artifact is required}" --dir "${context_dir}"
-          run_forge_ci release validate-dist --dist-dir "${context_dir}" --manifest-root . \
+          run_forge_ci validate dist --dist-dir "${context_dir}" --manifest-root . \
             --expected-digest "${CONTEXT_DIGEST:?context-digest is required}" \
             --overlay-dir "${GITHUB_WORKSPACE:?}/source"
 

@@ -165,7 +165,7 @@ func TestPublishForgePackagesAction_GivesItsTokenToTheDeployAlone(t *testing.T) 
 		"lib-forge-ci.sh",
 		"run_forge_ci validate event-context",
 		"run_forge_ci artifact download",
-		"run_forge_ci release validate-dist",
+		"run_forge_ci validate dist",
 		`run_forge_ci "${deploy[@]}"`,
 	}
 

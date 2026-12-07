@@ -50,25 +50,3 @@ func notesCmd() *cli.Command {
 		},
 	}
 }
-
-func verifyChangelogCmd() *cli.Command {
-	return &cli.Command{
-		Name:  "validate-changelog",
-		Usage: "validate the generated changelog artifact for this release exists and print a preview",
-		Description: `EXAMPLE:
-   forge-ci release validate-changelog --changelog-file CHANGELOG.md`,
-		Flags: []cli.Flag{
-			&cli.StringFlag{
-				Name:     "changelog-file",
-				Required: true,
-				Sources:  cli.EnvVars("CHANGELOG_FILE"),
-				Usage:    "path to the generated changelog file to verify",
-			},
-		},
-		Action: func(ctx context.Context, cmd *cli.Command) error {
-			return apprelease.VerifyChangelog(ctx, os.Stderr, apprelease.VerifyChangelogInput{
-				ChangelogFile: cmd.String("changelog-file"),
-			})
-		},
-	}
-}

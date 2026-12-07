@@ -12,6 +12,7 @@ import (
 
 	apprelease "github.com/diggsweden/forge-ci/internal/app/release"
 	releasecmd "github.com/diggsweden/forge-ci/internal/cli/commands/release"
+	validatecmd "github.com/diggsweden/forge-ci/internal/cli/commands/validate"
 	"github.com/stretchr/testify/require"
 )
 
@@ -33,7 +34,7 @@ func TestCanonicalPayloadCLI_StagesBothRootsAndKeepsLegacyDigest(t *testing.T) {
 	digestFile := filepath.Join(t.TempDir(), "digest")
 	require.NoError(t, os.WriteFile(digestFile, []byte(digest+"\n"), 0o600))
 	destination := filepath.Join(t.TempDir(), "verified-root")
-	require.NoError(t, releasecmd.New().Run(t.Context(), []string{"release", "validate-dist", "--dist-dir", source, "--canonical-payload", "--digest-file", digestFile, "--stage-dir", destination}))
+	require.NoError(t, validatecmd.New().Run(t.Context(), []string{"validate", "dist", "--dist-dir", source, "--canonical-payload", "--digest-file", digestFile, "--stage-dir", destination}))
 	require.NoError(t, apprelease.VerifyCanonicalPayload(destination, digest))
 	require.FileExists(t, filepath.Join(destination, "premade-sboms/base-sbom-native.cyclonedx.json"))
 
@@ -41,14 +42,17 @@ func TestCanonicalPayloadCLI_StagesBothRootsAndKeepsLegacyDigest(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, legacy, capturePayloadDigest(t, "--dist-dir", source))
 	require.NotEqual(t, legacy, digest, "legacy path-sensitive default remains unchanged")
-	require.NoError(t, releasecmd.New().Run(t.Context(), []string{"release", "validate-dist", "--dist-dir", source, "--expected-digest", legacy}))
+	require.NoError(t, validatecmd.New().Run(t.Context(), []string{"validate", "dist", "--dist-dir", source, "--expected-digest", legacy}))
 
-	for _, verb := range []string{"dist-digest", "validate-dist"} {
-		err := releasecmd.New().Run(t.Context(), []string{"release", verb, "--dist-dir", source, "--canonical-payload", "--manifest-root", "."})
+	for _, run := range []func([]string) error{
+		func(args []string) error { return releasecmd.New().Run(t.Context(), append([]string{"release", "dist-digest"}, args...)) },
+		func(args []string) error { return validatecmd.New().Run(t.Context(), append([]string{"validate", "dist"}, args...)) },
+	} {
+		err := run([]string{"--dist-dir", source, "--canonical-payload", "--manifest-root", "."})
 		require.ErrorContains(t, err, "fixes --manifest-root")
 	}
 
-	require.ErrorContains(t, releasecmd.New().Run(t.Context(), []string{"release", "validate-dist", "--dist-dir", source, "--canonical-payload", "--digest-file", digestFile, "--expected-digest", digest}), "not both")
+	require.ErrorContains(t, validatecmd.New().Run(t.Context(), []string{"validate", "dist", "--dist-dir", source, "--canonical-payload", "--digest-file", digestFile, "--expected-digest", digest}), "not both")
 	require.NoError(t, os.WriteFile(filepath.Join(source, "dist/base-images-publication.json"), []byte("[]"), 0o600))
 	require.ErrorContains(t, releasecmd.New().Run(t.Context(), []string{"release", "dist-digest", "--dist-dir", source, "--canonical-payload"}), "reserved publication ledger")
 }
@@ -62,17 +66,17 @@ func TestContextOverlayCLI_RejectsConflictingModesBeforeCheckoutWrites(t *testin
 	digest := capturePayloadDigest(t, "--dist-dir", source, "--manifest-root", ".")
 
 	args := make([]string, 0, 10)
-	args = append(args, "release", "validate-dist", "--dist-dir", source, "--expected-digest", digest, "--overlay-dir", destination)
+	args = append(args, "validate", "dist", "--dist-dir", source, "--expected-digest", digest, "--overlay-dir", destination)
 
 	for _, flags := range [][]string{{"--stage-dir", filepath.Join(t.TempDir(), "new")}, {"--canonical-payload"}} {
-		err := releasecmd.New().Run(t.Context(), append(append([]string{}, args...), flags...))
+		err := validatecmd.New().Run(t.Context(), append(append([]string{}, args...), flags...))
 		require.ErrorContains(t, err, "--overlay-dir is exclusive")
 		body, err := os.ReadFile(filepath.Join(destination, "binary"))
 		require.NoError(t, err)
 		require.Equal(t, "checkout", string(body))
 	}
 
-	require.NoError(t, releasecmd.New().Run(t.Context(), append(args, "--manifest-root", ".")))
+	require.NoError(t, validatecmd.New().Run(t.Context(), append(args, "--manifest-root", ".")))
 
 	body, err := os.ReadFile(filepath.Join(destination, "binary"))
 	require.NoError(t, err)

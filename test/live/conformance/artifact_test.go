@@ -277,9 +277,9 @@ printf 'previous build bytes\n' > stale/payload.bin
 			"stage": "verify", "needs": []map[string]any{{"job": "produce", "artifacts": true}},
 			"script": []string{prelude, `set -eu
 expected=$(cat current.digest)
-./forge-ci release validate-dist --dist-dir dist --expected-digest "$expected"
+./forge-ci validate dist --dist-dir dist --expected-digest "$expected"
 reject_digest() {
-  if ./forge-ci release validate-dist --dist-dir dist --expected-digest "$1" > refusal.log 2>&1; then
+  if ./forge-ci validate dist --dist-dir dist --expected-digest "$1" > refusal.log 2>&1; then
     printf 'modified or stale handoff was accepted\n' >&2
     exit 1
   fi
@@ -290,7 +290,7 @@ cp dist/payload.bin original.bin
 printf x >> dist/payload.bin
 reject_digest "$expected"
 cp original.bin dist/payload.bin
-./forge-ci release validate-dist --dist-dir dist --expected-digest "$expected"
+./forge-ci validate dist --dist-dir dist --expected-digest "$expected"
 printf x >> dist/payload.bin.bundle
 reject_digest "$expected"`},
 		},

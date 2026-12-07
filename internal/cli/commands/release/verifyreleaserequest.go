@@ -24,10 +24,10 @@ import (
 // to re-run it immediately before signing.
 func verifyRequestCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "validate-request",
+		Name:  "release-request",
 		Usage: "validate an SSH-signed release-request tag authorizes creating a final release tag",
 		Description: `EXAMPLE:
-   forge-ci release validate-request --release-request release-request/v1.2.3 --tag v1.2.3 --allowed-signers-file .forge-ci/allowed_signers`,
+   forge-ci validate release-request --release-request release-request/v1.2.3 --tag v1.2.3 --allowed-signers-file .forge-ci/allowed_signers`,
 		Flags: []cli.Flag{
 			commonflags.ReleasePolicy(),
 			&cli.StringFlag{Name: "release-request", Required: true, Sources: cli.EnvVars("RELEASE_REQUEST"), Usage: "release request tag (release-request/vMAJOR.MINOR.PATCH)"},

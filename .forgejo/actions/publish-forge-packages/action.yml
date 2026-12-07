@@ -126,7 +126,7 @@ runs:
             ;;
         esac
         if [ -n "${PUBLISH_RELEASE_MANIFEST}" ]; then
-          run_forge_ci release validate-dist \
+          run_forge_ci validate dist \
             --dist-dir "${PUBLISH_RELEASE_DIST:?release-dist-directory is required}" \
             --expected-digest "${PUBLISH_RELEASE_DIGEST:?release-dist-digest from the sign job is required}"
           deploy+=(--release-manifest "${PUBLISH_RELEASE_MANIFEST}" --dist-dir "${PUBLISH_RELEASE_DIST}")

@@ -284,7 +284,7 @@ jobs:
           source_file="${RUNNER_TEMP:?}/version-full-changelog/CHANGELOG.md"
           test -f "${source_file}" && test ! -L "${source_file}"
           cp --remove-destination -- "${source_file}" CHANGELOG.md
-          forge-ci validate changelog --path CHANGELOG.md --required
+          forge-ci validate changelog --changelog-file CHANGELOG.md --required
       - name: Download Minimal Changelog
         env:
           GH_TOKEN: ${{ github.token }}
@@ -292,7 +292,7 @@ jobs:
       - name: Read Minimal Changelog
         id: minimal-changelog
         working-directory: ${{ inputs['working-directory'] }}
-        run: forge-ci validate changelog --path "$RUNNER_TEMP/version-minimal-changelog/minimal-changelog.txt"
+        run: forge-ci validate changelog --changelog-file "$RUNNER_TEMP/version-minimal-changelog/minimal-changelog.txt"
       - name: Determine file pattern
         id: file-pattern
         env:

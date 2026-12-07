@@ -304,7 +304,7 @@ jobs:
           RELEASE_SHA: ${{ steps.epoch.outputs.release-sha }}
         run: |
           forge-ci artifact download --name "$ARTIFACT" --dir downloaded-image-publication
-          forge-ci release validate-dist --dist-dir downloaded-image-publication --manifest-root dist --expected-digest "$DIGEST" --stage-dir image-evidence/dist
+          forge-ci validate dist --dist-dir downloaded-image-publication --manifest-root dist --expected-digest "$DIGEST" --stage-dir image-evidence/dist
           forge-ci release provenance --dist-dir image-evidence/dist --image-ledger image-evidence/dist/release-images.json \
             --image-repository "$IMAGE_REPOSITORY" --ref-name "$RELEASE_TAG" --source-sha "$RELEASE_SHA" \
             --output .forge-ci/image-provenance.intoto.json
@@ -447,7 +447,7 @@ jobs:
         # and refuse signer-owned outputs before importing or binding any key.
         env:
           RELEASE_ASSEMBLY: .forge-ci/release-assembly.json
-        run: forge-ci release validate-assembly
+        run: forge-ci validate assembly
       - &provenance-statement
         name: Write the SLSA provenance statement
         # The statement of the files the checksums list, written from the
@@ -542,7 +542,7 @@ jobs:
           cp -a -- release-files signed-release/
           cp -- release-notes.md signed-release/
           digest=$(forge-ci release dist-digest --dist-dir signed-release --manifest-root .)
-          forge-ci release validate-dist --dist-dir signed-release --manifest-root . --expected-digest "$digest"
+          forge-ci validate dist --dist-dir signed-release --manifest-root . --expected-digest "$digest"
           printf 'digest=%s\n' "$digest" >>"$GITHUB_OUTPUT"
           printf 'artifact-name=release-signed-%s-%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >>"$GITHUB_OUTPUT"
       - &upload-signed-payload
@@ -668,7 +668,7 @@ jobs:
       - name: Verify signed release payload
         env:
           EXPECTED_DIGEST: ${{ needs.sign-release.outputs.digest || needs.sign-release-gpg.outputs.digest }}
-        run: forge-ci release validate-dist --dist-dir signed-release --manifest-root . --expected-digest "$EXPECTED_DIGEST"
+        run: forge-ci validate dist --dist-dir signed-release --manifest-root . --expected-digest "$EXPECTED_DIGEST"
       - *request-metadata
       - *release-metadata
       - *late-authorization
@@ -703,4 +703,4 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           DRAFT: ${{ inputs.draft }}
           RELEASE_ASSEMBLY: .forge-ci/release-assembly.json
-        run: forge-ci release validate-published
+        run: forge-ci validate published

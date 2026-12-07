@@ -229,7 +229,7 @@ func TestAssemblyProvenance_Statement(t *testing.T) {
 		_, _, provenanceErr := apprelease.AssemblyProvenance(domainrelease.DefaultAssemblyFile)
 
 		for name, err := range map[string]error{
-			"validate-assembly": apprelease.ValidateAssembly(domainrelease.DefaultAssemblyFile),
+			"validate assembly": apprelease.ValidateAssembly(domainrelease.DefaultAssemblyFile),
 			"provenance":        provenanceErr,
 		} {
 			if err == nil || !strings.Contains(err.Error(), "reserved signer output") {

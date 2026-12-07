@@ -21,7 +21,7 @@ func distDigestCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "dist-digest",
 		Usage: "print the current release dist/ hand-off digest",
-		Description: `Computes the digest used by release validate-dist: the SHA-256 of
+		Description: `Computes the digest used by validate dist: the SHA-256 of
 the sorted sha256sum manifest for every regular file under --dist-dir. Producer
 and verifier use this canonical algorithm at the reusable-workflow hand-off.
 
@@ -69,7 +69,7 @@ EXAMPLE:
 // refusing to sign tampered artifacts.
 func verifyDistCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "validate-dist",
+		Name:  "dist",
 		Usage: "validate a dist/ tree is structurally safe and matches an expected digest (cross-job integrity)",
 		Description: `Rejects a dist/ that is a symlink, contains symlinks, contains
 non-regular entries, or has control characters in any path, then
@@ -87,7 +87,7 @@ digest recomputation; use --manifest-root . for artifact contents that are
 staged under different directory names by producer and verifier.
 
 EXAMPLE:
-   forge-ci release validate-dist --dist-dir dist --expected-digest sha256:abc...`,
+   forge-ci validate dist --dist-dir dist --expected-digest sha256:abc...`,
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "canonical-payload", Usage: "admit and verify the entire dist/ plus premade-sboms/ workspace; fixes manifest prefix to '.'"},
 			&cli.StringFlag{Name: flagDistDir, Value: defaultDistDir, Usage: "directory to verify"},

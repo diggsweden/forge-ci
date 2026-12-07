@@ -27,7 +27,7 @@ func TestPublishedRelease_IsReadBackWithoutTheReleaseToken(t *testing.T) {
 
 	calls := strings.Split(strings.TrimSpace(output), "\n")
 
-	const want = "engine token=[unset] secrets=[]: release validate-published --tag v1.0.0 --repository group/app --draft=false " +
+	const want = "engine token=[unset] secrets=[]: validate published --tag v1.0.0 --repository group/app --draft=false " +
 		"--manifest dist/release-files.json --dist-dir dist"
 	if len(calls) != 3 || calls[2] != want {
 		t.Fatalf("the last of three engine calls must be the readback %q:\n%s", want, output)

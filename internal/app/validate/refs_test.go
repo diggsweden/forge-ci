@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -271,6 +272,45 @@ func TestChangelog_RequiredPresent(t *testing.T) {
 
 	if !strings.Contains(buf.String(), "Full changelog found (3 lines)") {
 		t.Errorf("output = %q", buf.String())
+	}
+}
+
+// The preview goes to the CI log, where a whole changelog is noise, so it
+// is bounded: exactly ten lines all appear and an eleventh does not.
+func TestChangelog_RequiredPreviewStopsAtTenLines(t *testing.T) {
+	t.Parallel()
+
+	for _, total := range []int{3, 10, 11} {
+		t.Run(strconv.Itoa(total)+" lines", func(t *testing.T) {
+			t.Parallel()
+
+			var body strings.Builder
+			for i := 1; i <= total; i++ {
+				fmt.Fprintf(&body, "entry-%02d\n", i)
+			}
+
+			path := testfs.NewReal(t).WriteFile("CHANGELOG.md", []byte(body.String()))
+
+			var buf bytes.Buffer
+			if err := appvalidate.Changelog(context.Background(), fakeoutputsink.New(t), nil, &buf, appvalidate.ChangelogInput{Path: path, Required: true}); err != nil {
+				t.Fatal(err)
+			}
+
+			_, preview, found := strings.Cut(buf.String(), "========================\n")
+			if !found {
+				t.Fatalf("no preview section in:\n%s", buf.String())
+			}
+
+			for i := 1; i <= min(total, 10); i++ {
+				if line := fmt.Sprintf("entry-%02d", i); !strings.Contains(preview, line) {
+					t.Errorf("preview is missing %s", line)
+				}
+			}
+
+			if strings.Contains(preview, "entry-11") {
+				t.Errorf("preview includes an eleventh line:\n%s", preview)
+			}
+		})
 	}
 }
 

@@ -136,7 +136,7 @@ func TestSignedGradlePublisher_ValidatesHandoffBeforeDeploy(t *testing.T) {
 			t.Parallel()
 
 			stub := `forge-ci() {
-  if [ "$1 $2" = 'release validate-dist' ]; then
+  if [ "$1 $2" = 'validate dist' ]; then
     printf 'validated\n'
     [ "$FAIL_VALIDATE" != true ]
   elif [ "$1 $2 $3" = 'publish forge-packages deploy' ]; then

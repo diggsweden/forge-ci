@@ -440,7 +440,7 @@ fi`, captured, captured+".sbom", captured))
 	write("digest", []byte(digest))
 	// Artifact transport retains both roots, without flattening their paths.
 	require.NoError(t, os.CopyFS("download", os.DirFS("payload")))
-	run("release", "validate-dist", "--canonical-payload", "--dist-dir", "download", "--digest-file", "digest", "--stage-dir", "verified")
+	run("validate", "dist", "--canonical-payload", "--dist-dir", "download", "--digest-file", "digest", "--stage-dir", "verified")
 	write("download/premade-sboms/base-sbom-opaque.cyclonedx.json", []byte("changed after admission"))
 
 	common := []string{"--server-url", "https://source.example", "--repository", "org/app", "--registry", host,

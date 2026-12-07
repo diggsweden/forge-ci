@@ -338,7 +338,7 @@ func TestUnsignedHandOff_IsCheckedBeforeAnySigning(t *testing.T) {
 
 	const (
 		stepName   = "Verify unsigned release file hand-off"
-		distDigest = "run_forge_ci release validate-dist"
+		distDigest = "run_forge_ci validate dist"
 	)
 
 	checked, verified, signed := -1, -1, -1
@@ -371,7 +371,7 @@ func TestUnsignedHandOff_IsCheckedBeforeAnySigning(t *testing.T) {
 	case signed < 0:
 		t.Fatal("the sign job has no signing step, so the order check proves nothing")
 	case verified < 0 || verified > checked:
-		t.Errorf("step %q reads the dist before `release validate-dist` verified its digest", stepName)
+		t.Errorf("step %q reads the dist before `validate dist` verified its digest", stepName)
 	case signed < checked:
 		t.Errorf("the sign job signs in step %d, before it checks the hand-off in step %d", signed+1, checked+1)
 	}
@@ -674,7 +674,7 @@ func TestPackagesJob_PublishesTheVerifiedSignedHandOff(t *testing.T) {
 	for index, step := range target.steps() {
 		run := shellCommands(scalarString(mappingValue(step, "run")))
 
-		if verified < 0 && strings.Contains(run, "run_forge_ci release validate-dist") {
+		if verified < 0 && strings.Contains(run, "run_forge_ci validate dist") {
 			verified = index
 
 			if digest := scalarString(mappingValue(mappingValue(step, "env"), "EXPECTED_SIGNED_DIGEST")); !strings.Contains(digest, "needs.sign.outputs['signed-dist-digest']") {

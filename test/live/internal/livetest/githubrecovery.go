@@ -74,7 +74,7 @@ func githubRecoveryWorkflow(engine, commit, image, repository string, rollback b
 
 		return map[string]any{workflowFieldRunsOn: "ubuntu-26.04", workflowFieldTimeout: 15, "container": map[string]string{settingImage: image}, "permissions": permissions, "steps": steps}
 	}
-	validate := map[string]any{fieldName: recoveryValidateStep, fieldEnv: map[string]string{"DIGEST": "${{ needs.prepare.outputs.digest }}"}, fieldRun: "forge-ci release validate-dist --dist-dir downloaded --manifest-root . --expected-digest \"$DIGEST\" --stage-dir evidence"}
+	validate := map[string]any{fieldName: recoveryValidateStep, fieldEnv: map[string]string{"DIGEST": "${{ needs.prepare.outputs.digest }}"}, fieldRun: "forge-ci validate dist --dist-dir downloaded --manifest-root . --expected-digest \"$DIGEST\" --stage-dir evidence"}
 	// No --registry: on GitHub, GHCR is not the forge's own registry (that flag
 	// is GitLab's $CI_REGISTRY), so rollback deletes through the GHCR Packages
 	// API with the registry token, as release-images-promote.yml does.

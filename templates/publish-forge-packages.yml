@@ -102,7 +102,7 @@ spec:
     - if [ "$PACKAGE_TYPE" = "npm" ]; then forge-ci publish npm validate-tag; fi
     - |
       if [ -n "$RC_RELEASE_MANIFEST" ]; then
-        forge-ci release validate-dist \
+        forge-ci validate dist \
           --dist-dir "${RC_RELEASE_DIST:?release-dist-directory is required}" \
           --expected-digest "${RC_RELEASE_DIGEST:?release-dist-digest from the sign job is required}"
         forge-ci publish forge-packages deploy --project-type "$PACKAGE_TYPE" \

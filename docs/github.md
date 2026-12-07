@@ -613,7 +613,7 @@ No project build tool runs beside the signing keys.
 ### The published release is read back
 
 After `Publish: release` has published and the old releases are trimmed, its
-last step reads the release back with `forge-ci release validate-published`
+last step reads the release back with `forge-ci validate published`
 and compares it with the files the release assembly planned, signatures and
 provenance included. The run fails, naming each file, when a planned file is
 missing or has another size or SHA-256 digest, and when the tag has no

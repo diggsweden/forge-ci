@@ -14,7 +14,7 @@ import (
 
 // digestCmd wires `forge-ci artifact digest`. It needs no forge provider;
 // it is a local, reproducible computation. The build->sign hand-off uses
-// `release dist-digest` / `release validate-dist`, not this command.
+// `release dist-digest` / `validate dist`, not this command.
 func digestCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "digest",
@@ -22,8 +22,8 @@ func digestCmd() *cli.Command {
 		Description: `Computes a runner- and OS-independent content digest over the regular files
 in a directory, committing to each file's path, execute bit, size, and contents.
 
-For the build->sign hand-off, use "release dist-digest" and "release
-validate-dist" instead: that pair is what the signing flow verifies against, and
+For the build->sign hand-off, use "release dist-digest" and "validate
+dist" instead: that pair is what the signing flow verifies against, and
 its digest is byte-compatible with the shell implementation it replaced.
 
 EXAMPLE (as a workflow step):

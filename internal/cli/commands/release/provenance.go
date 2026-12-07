@@ -77,7 +77,7 @@ statement is written. A checksums file that is also named, by the flag or its
 variable, is refused.
 
 With --assembly the subjects come from the checksums file of the unsigned
-release assembly, admitted as "release validate-assembly" admits it, and the
+release assembly, admitted as "validate assembly" admits it, and the
 statement is written where the assembly names it, unsigned: "release sign"
 signs it there with the release files. A release without files gets none.
 
@@ -299,7 +299,7 @@ func provenanceContext(ctx context.Context, cmd *cli.Command, dependencies *deps
 
 // provenanceChecksumsAndOutput returns the checksums the subjects come from
 // and where the statement is written. With --assembly both are the assembly's:
-// the checksums file `release validate-assembly` admits, and the statement's
+// the checksums file `validate assembly` admits, and the statement's
 // path in the release files, where `release sign` signs it with them.
 func provenanceChecksumsAndOutput(cmd *cli.Command) ([]byte, string, error) {
 	if cmd.Bool("include-image-evidence") && (cmd.String("image-ledger") == "" || cmd.String("image-ledger-tag") == "") {

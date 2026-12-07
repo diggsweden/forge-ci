@@ -10,9 +10,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/diggsweden/forge-ci/internal/clicolor"
 	"github.com/diggsweden/forge-ci/internal/cliio"
-	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	domainrelease "github.com/diggsweden/forge-ci/internal/domain/release"
 )
 
@@ -107,61 +105,4 @@ func writeNotesStub(tgt string, in PrepareNotesInput) error {
 	}
 
 	return cliio.WriteFile(tgt, []byte(body), 0o644)
-}
-
-// VerifyChangelogInput drives `release validate-changelog`.
-type VerifyChangelogInput struct {
-	ChangelogFile string
-}
-
-// VerifyChangelog verifies the changelog file exists and prints a
-// preview. Errors when the file is absent.
-func VerifyChangelog(_ context.Context, out io.Writer, in VerifyChangelogInput) error {
-	if in.ChangelogFile == "" {
-		return fmt.Errorf("changelog file is required: pass --changelog-file <path> or set $CHANGELOG_FILE: %w", errs.ErrUsage)
-	}
-
-	info, err := os.Stat(in.ChangelogFile)
-	if err != nil {
-		return fmt.Errorf("no changelog generated: %w", errs.ErrValidation)
-	}
-
-	data, err := os.ReadFile(in.ChangelogFile)
-	if err != nil {
-		return fmt.Errorf("read changelog: %w", err)
-	}
-
-	lineCount := 0
-
-	for _, b := range data {
-		if b == '\n' {
-			lineCount++
-		}
-	}
-
-	_, _ = fmt.Fprintf(out, "%s Changelog generated successfully: %s\n", clicolor.Check(out), in.ChangelogFile)
-	_, _ = fmt.Fprintf(out, "  • File size: %d bytes\n", info.Size())
-	_, _ = fmt.Fprintf(out, "  • Line count: %d\n\n", lineCount)
-	_, _ = fmt.Fprintf(out, "Preview (first 10 lines):\n")
-	_, _ = fmt.Fprintf(out, "========================\n")
-	_, _ = fmt.Fprintln(out, head(string(data), 10))
-
-	return nil
-}
-
-// head returns the first n newline-separated lines (or the whole input
-// when fewer). Trailing newline is preserved.
-func head(s string, n int) string {
-	count := 0
-
-	for i := range len(s) {
-		if s[i] == '\n' {
-			count++
-			if count == n {
-				return s[:i]
-			}
-		}
-	}
-
-	return s
 }

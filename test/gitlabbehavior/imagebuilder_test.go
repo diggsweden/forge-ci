@@ -422,7 +422,7 @@ func TestReleaseImageBuild_HandsOffReadableLayouts(t *testing.T) {
 
 	body := `rc_image_builder() { :; }; rc_release_checkout() { mkdir -p "${RC_WORK}/consumer"; cd "${RC_WORK}/consumer"; }; ` +
 		`git() { echo "git: $1" >&2; }; ` +
-		`rc_engine() { [ "$2" = validate-dist ] && { echo "overlay: $*"; return; }; echo "engine: $3 token=${CI_JOB_TOKEN-unset} proxy=${CI_DEPENDENCY_PROXY_PASSWORD-unset} pull=${PARENT_REGISTRY_READ_TOKEN-unset}"; ` +
+		`rc_engine() { [ "$1 $2" = "validate dist" ] && { echo "overlay: $*"; return; }; echo "engine: $3 token=${CI_JOB_TOKEN-unset} proxy=${CI_DEPENDENCY_PROXY_PASSWORD-unset} pull=${PARENT_REGISTRY_READ_TOKEN-unset}"; ` +
 		`mkdir -p staged/app-arch-amd64/layout; touch staged/app-arch-amd64/app-amd64.json; }; ` +
 		`umask 077; rc_images_build amd64 buildah ''`
 
@@ -440,7 +440,7 @@ func TestReleaseImageBuild_HandsOffReadableLayouts(t *testing.T) {
 		t.Fatalf("a build without image-plan fetched or saw the pull credential:\n%s", output)
 	}
 
-	if show, overlay := strings.Index(output, "git: show"), strings.Index(output, "overlay: release validate-dist --dist-dir "+project+"/_release-build/image-context"); show < 0 || overlay < 0 || show > overlay {
+	if show, overlay := strings.Index(output, "git: show"), strings.Index(output, "overlay: validate dist --dist-dir "+project+"/_release-build/image-context"); show < 0 || overlay < 0 || show > overlay {
 		t.Fatalf("the created label must be read from the release commit before the overlay:\n%s", output)
 	}
 

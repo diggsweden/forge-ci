@@ -55,7 +55,7 @@ type ChangelogRenderInput struct {
 
 // ChangelogRender renders CHANGELOG.md and commit-msg.txt before signing-key
 // material is loaded. A release whose final tag already exists is not resumed:
-// release validate-request refuses it before rendering, and the release commit
+// validate release-request refuses it before rendering, and the release commit
 // refuses it again, so an interrupted release is followed by the next version.
 func ChangelogRender(ctx context.Context, repo changelogRenderGit, renderer changelogRenderer, out io.Writer, in ChangelogRenderInput) error {
 	if err := validateChangelogRenderInput(in); err != nil {

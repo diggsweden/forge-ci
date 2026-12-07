@@ -107,7 +107,7 @@ jobs:
           DIGEST: ${{ inputs['file-checkpoint-digest'] }}
         run: |
           forge-ci artifact download --name "$ARTIFACT" --dir downloaded-files
-          forge-ci release validate-dist --dist-dir downloaded-files --manifest-root . --expected-digest "$DIGEST" --stage-dir checkpoint/files
+          forge-ci validate dist --dist-dir downloaded-files --manifest-root . --expected-digest "$DIGEST" --stage-dir checkpoint/files
       - name: Verify publisher evidence
         env:
           GH_TOKEN: ${{ github.token }}
@@ -115,7 +115,7 @@ jobs:
           DIGEST: ${{ inputs['publication-digest'] }}
         run: |
           forge-ci artifact download --name "$ARTIFACT" --dir downloaded-publication
-          forge-ci release validate-dist --dist-dir downloaded-publication --manifest-root dist --expected-digest "$DIGEST" --stage-dir checkpoint/dist
+          forge-ci validate dist --dist-dir downloaded-publication --manifest-root dist --expected-digest "$DIGEST" --stage-dir checkpoint/dist
       - name: Reuse exact file-checkpoint image provenance attachment
         if: ${{ !inputs['image-only'] }}
         working-directory: checkpoint
@@ -195,7 +195,7 @@ jobs:
           DIGEST: ${{ needs.checkpoint.outputs.digest }}
         run: |
           forge-ci artifact download --name "$ARTIFACT" --dir downloaded-checkpoint
-          forge-ci release validate-dist --dist-dir downloaded-checkpoint --manifest-root . --expected-digest "$DIGEST" --stage-dir evidence
+          forge-ci validate dist --dist-dir downloaded-checkpoint --manifest-root . --expected-digest "$DIGEST" --stage-dir evidence
       - name: Bind configured Cosign key
         if: ${{ inputs['sign-artifacts'] && matrix['sign-image'] && fromJSON(inputs['config-plan-json']).sign.uses_key_secret }}
         env:

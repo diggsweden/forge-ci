@@ -264,7 +264,7 @@ jobs:
           source_file="${RUNNER_TEMP:?}/version-full-changelog/CHANGELOG.md"
           test -f "${source_file}" && test ! -L "${source_file}"
           cp --remove-destination -- "${source_file}" CHANGELOG.md
-          forge-ci validate changelog --path CHANGELOG.md --required
+          forge-ci validate changelog --changelog-file CHANGELOG.md --required
       - name: Download prepared version changes
         if: ${{ inputs['existing-release-sha'] == '' && fromJson(inputs['prepare-stage-plan-json']).targets.version_bump.runs }}
         env:
@@ -289,7 +289,7 @@ jobs:
       - name: Read Minimal Changelog
         id: minimal-changelog
         if: ${{ inputs['existing-release-sha'] == '' && fromJson(inputs['prepare-stage-plan-json']).targets.version_bump.runs }}
-        run: forge-ci validate changelog --path "$RUNNER_TEMP/version-minimal-changelog/minimal-changelog.txt"
+        run: forge-ci validate changelog --changelog-file "$RUNNER_TEMP/version-minimal-changelog/minimal-changelog.txt"
       # Admit the preparation inputs before either private signing setup path.
       - name: Import GPG key
         id: import-gpg

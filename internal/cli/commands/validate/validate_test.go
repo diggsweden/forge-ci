@@ -23,7 +23,7 @@ func TestValidateCommands_UsageErrorsBeforeDeps(t *testing.T) {
 		argv []string
 		want string
 	}{
-		{name: "tag-format no flags", argv: []string{"validate", "tag", "format"}, want: `Required flag "tag" not set`},
+		{name: "tag-release-guard no flags", argv: []string{"validate", "tag", "release-guard"}, want: `Required flag "tag" not set`},
 		{name: "tag-commit no flags", argv: []string{"validate", "tag", "commit"}, want: `Required flag "tag" not set`},
 		{name: "tag-signature no flags", argv: []string{"validate", "tag", "signature"}, want: `Required flag "tag" not set`},
 	}
@@ -78,7 +78,7 @@ func TestChangelogCmd_MinimalModeWritesFallbackContent(t *testing.T) {
 	missing := fsys.Path("missing.md")
 
 	cmd := validatecmd.New()
-	if err := cmd.Run(context.Background(), []string{"validate", "changelog", "--path", missing}); err != nil {
+	if err := cmd.Run(context.Background(), []string{"validate", "changelog", "--changelog-file", missing}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -92,7 +92,7 @@ func TestChangelogCmd_RequiredModeFailsWhenMissing(t *testing.T) {
 	missing := fsys.Path("missing.md")
 	cmd := validatecmd.New()
 
-	err := cmd.Run(context.Background(), []string{"validate", "changelog", "--path", missing, "--required"})
+	err := cmd.Run(context.Background(), []string{"validate", "changelog", "--changelog-file", missing, "--required"})
 	// A required file that is absent is missing input (66): add the file.
 	if !errors.Is(err, errs.ErrMissingInput) {
 		t.Fatalf("err = %v, want ErrMissingInput", err)

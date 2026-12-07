@@ -55,7 +55,7 @@ EXAMPLE:
 
 func validateAssemblyCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "validate-assembly",
+		Name:  "assembly",
 		Usage: "validate unsigned assembly inputs, checksum membership and asset bytes before loading signing keys",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "assembly", Value: domainrelease.DefaultAssemblyFile, Sources: cli.EnvVars("RELEASE_ASSEMBLY"), Usage: "unsigned release assembly manifest path"},

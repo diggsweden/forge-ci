@@ -477,7 +477,7 @@ jobs:
           cd "${CONSUMER_WORKSPACE:?}"
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
-          run_forge_ci release validate-dist \
+          run_forge_ci validate dist \
             --dist-dir "${DIST_DIR:?}" \
             --expected-digest "${EXPECTED_DIGEST:?}"
 
@@ -955,7 +955,7 @@ jobs:
           cd "${CONSUMER_WORKSPACE:?}"
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
-          run_forge_ci release validate-dist \
+          run_forge_ci validate dist \
             --dist-dir "${DIST_DIR:?}" \
             --expected-digest "${EXPECTED_DIGEST:?}"
 
@@ -1134,7 +1134,7 @@ jobs:
           cd "${CONSUMER_WORKSPACE:?}"
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
-          run_forge_ci release validate-dist \
+          run_forge_ci validate dist \
             --dist-dir "${DIST_DIR:?}" \
             --expected-digest "${EXPECTED_DIGEST:?}"
 
@@ -1304,7 +1304,7 @@ jobs:
           cd "${CONSUMER_WORKSPACE:?}"
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
-          run_forge_ci release validate-dist \
+          run_forge_ci validate dist \
             --dist-dir "${ARTIFACT_PATH%/}" \
             --expected-digest "${EXPECTED_SIGNED_DIGEST}"
           echo "signed dist/ hand-off verified: ${EXPECTED_SIGNED_DIGEST}"
@@ -1403,7 +1403,7 @@ jobs:
             FORGEJO_SERVER_URL="${FORGEJO_SERVER:?}" \
             FORGEJO_REPOSITORY="${FORGEJO_REPO:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci release validate-published \
+            run_forge_ci validate published \
               --tag "${RELEASE_TAG:?}" \
               --repository "${FORGEJO_REPO:?}" \
               --draft="${RELEASE_DRAFT:-true}" \
@@ -1569,7 +1569,7 @@ jobs:
           cd "${CONSUMER_WORKSPACE:?}"
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
-          run_forge_ci release validate-dist \
+          run_forge_ci validate dist \
             --dist-dir "${ARTIFACT_PATH%/}" \
             --expected-digest "${EXPECTED_SIGNED_DIGEST}"
           echo "signed dist/ hand-off verified: ${EXPECTED_SIGNED_DIGEST}"

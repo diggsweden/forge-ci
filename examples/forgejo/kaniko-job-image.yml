@@ -116,7 +116,7 @@ jobs:
           set -eu
           engine=/kaniko-bootstrap/forge-ci
           "$engine" artifact download --name kaniko-bootstrap-source --dir source
-          "$engine" release validate-dist --dist-dir source --manifest-root . --expected-digest "$CONTEXT_DIGEST"
+          "$engine" validate dist --dist-dir source --manifest-root . --expected-digest "$CONTEXT_DIGEST"
           "$engine" container release-images build --plan source/custom-plan.json --recipe-sha "$CUSTOM_RECIPE_SHA" \
             --kaniko-executor /kaniko-bootstrap/executor \
             --kaniko-bootstrap-runtime-dir /kaniko-bootstrap \

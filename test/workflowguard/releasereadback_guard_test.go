@@ -20,7 +20,7 @@ func TestPublishedRelease_IsReadBackWithTheJobToken(t *testing.T) {
 	steps := readCanonicalConsumerWorkflow(t, "release-create-github.yml").Jobs["create-release"].Steps
 	readback := steps[len(steps)-1]
 
-	require.Contains(t, readback.Run, "forge-ci release validate-published")
+	require.Contains(t, readback.Run, "forge-ci validate published")
 	require.Empty(t, readback.If)
 
 	tokens := 0

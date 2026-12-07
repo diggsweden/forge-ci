@@ -19,26 +19,6 @@ import (
 	"github.com/diggsweden/forge-ci/internal/testutil/testfs"
 )
 
-// assertMissingFlag pins a framework required-flag refusal: the message names
-// the flag, and the exit code the operator's shell sees is 2. urfave's own
-// error carries no sentinel until main.go classifies it, so the classification
-// is applied here rather than asserted on the raw error.
-func assertMissingFlag(t *testing.T, err error, flag string) {
-	t.Helper()
-
-	if err == nil {
-		t.Fatalf("expected a refusal for the missing --%s", flag)
-	}
-
-	if want := `Required flag "` + flag + `" not set`; !strings.Contains(err.Error(), want) {
-		t.Errorf("err = %v, want %q", err, want)
-	}
-
-	if got := errs.ExitCodeFromError(cli.ClassifyError(err)); got != errs.ExitCodeUsage {
-		t.Errorf("exit code = %d, want usage (%d)", got, errs.ExitCodeUsage)
-	}
-}
-
 // TestGPGImportCmd_RefusesTheKeyWithItsExitClass pins the exit code of each
 // way the private key can be wrong: absent is a missing secret (77), and a
 // value that is no OpenPGP key is malformed input (65), refused by the
@@ -194,23 +174,5 @@ func TestPublishCmd_DryRunStillFailsOnMissingAsset(t *testing.T) {
 	})
 	if !errors.Is(err, errs.ErrMissingInput) {
 		t.Fatalf("err = %v, want ErrMissingInput for a missing asset in dry-run", err)
-	}
-}
-
-func TestVerifyChangelogCmd_RequiresFlag(t *testing.T) {
-	cmd := releasecmd.New()
-
-	err := cmd.Run(context.Background(), []string{"release", "validate-changelog"})
-	assertMissingFlag(t, err, "changelog-file")
-}
-
-func TestVerifyChangelogCmd_SucceedsWhenFileExists(t *testing.T) {
-	fsys := testfs.NewReal(t)
-	fsys.Chdir()
-	fsys.WriteFile("CHANGELOG.md", []byte("# Changelog\n\n- entry\n"))
-
-	cmd := releasecmd.New()
-	if err := cmd.Run(context.Background(), []string{"release", "validate-changelog", "--changelog-file", "CHANGELOG.md"}); err != nil {
-		t.Fatal(err)
 	}
 }

@@ -19,7 +19,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
 )
 
-// ValidatePublishedInput drives `release validate-published`. The planned
+// ValidatePublishedInput drives `validate published`. The planned
 // files are named the way `release publish` was given them: an assembly, or
 // explicit assets, or the finalized release file manifest.
 type ValidatePublishedInput struct {

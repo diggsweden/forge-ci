@@ -36,7 +36,7 @@ func TestValidatePublished_ReadsItsInputFromTheStepEnvironment(t *testing.T) {
 			return nil
 		}
 
-		require.NoError(t, cmd.Run(t.Context(), []string{"validate-published"}))
+		require.NoError(t, cmd.Run(t.Context(), []string{"published"}))
 		require.Equal(t, apprelease.ValidatePublishedInput{
 			Tag: "v1.2.3", Repository: "owner/app", Draft: draft, AssemblyFile: ".forge-ci/release-assembly.json",
 			Assets: []string{}, Files: got.Files,

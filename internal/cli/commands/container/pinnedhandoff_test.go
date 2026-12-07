@@ -42,7 +42,7 @@ func TestReleaseImages_SignCanonicalHandoffRelocatedRoot(t *testing.T) {
 	handoffDigest, err := apprelease.CanonicalPayloadDigest(source)
 	require.NoError(t, err)
 	verified := filepath.Join(t.TempDir(), "relocated-verified-root")
-	fixture.run(t, "release", "validate-dist", "--canonical-payload", "--dist-dir", source,
+	fixture.run(t, "validate", "dist", "--canonical-payload", "--dist-dir", source,
 		"--expected-digest", handoffDigest, "--stage-dir", verified)
 
 	for _, scenario := range []string{"default", "explicit override", "refused override"} {

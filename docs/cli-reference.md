@@ -79,8 +79,8 @@ print a canonical, reproducible content digest of a directory
 Computes a runner- and OS-independent content digest over the regular files
 in a directory, committing to each file's path, execute bit, size, and contents.
 
-For the build->sign hand-off, use "release dist-digest" and "release
-validate-dist" instead: that pair is what the signing flow verifies against, and
+For the build->sign hand-off, use "release dist-digest" and "validate
+dist" instead: that pair is what the signing flow verifies against, and
 its digest is byte-compatible with the shell implementation it replaced.
 
 EXAMPLE (as a workflow step):
@@ -1069,7 +1069,7 @@ planned unchecked: without any --runner-input the plan is refused.
 scan/gate all root layouts, publish unsigned candidates and write a canonical payload
 
 ```
-Output is a new workspace containing dist/base-images.json and premade-sboms/. Transport and verify the entire workspace with release dist-digest/validate-dist --canonical-payload before trusted base-images sign/promote. No final tags or signatures are produced here.
+Output is a new workspace containing dist/base-images.json and premade-sboms/. Transport and verify the entire workspace with release dist-digest and validate dist --canonical-payload before trusted base-images sign/promote. No final tags or signatures are produced here.
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -3379,6 +3379,14 @@ EXAMPLE:
 | `--run-id` | run the artifact belongs to (default: current run) | string | `""` | `$CI_RUN_ID`, `$FORGEJO_RUN_ID`, `$GITHUB_RUN_ID` |
 | `--repository` | owner/repo the run belongs to (default: current repo) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 
+### `forge-ci release assembly`
+
+validate unsigned assembly inputs, checksum membership and asset bytes before loading signing keys
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--assembly` | unsigned release assembly manifest path | string | `".forge-ci/release-assembly.json"` | `$RELEASE_ASSEMBLY` |
+
 ### `forge-ci release asset-retention`
 
 delete the large files of releases older than the newest N, keeping their checksums and signatures
@@ -3455,7 +3463,7 @@ EXAMPLE:
 print the current release dist/ hand-off digest
 
 ```
-Computes the digest used by release validate-dist: the SHA-256 of
+Computes the digest used by validate dist: the SHA-256 of
 the sorted sha256sum manifest for every regular file under --dist-dir. Producer
 and verifier use this canonical algorithm at the reusable-workflow hand-off.
 
@@ -3806,7 +3814,7 @@ statement is written. A checksums file that is also named, by the flag or its
 variable, is refused.
 
 With --assembly the subjects come from the checksums file of the unsigned
-release assembly, admitted as "release validate-assembly" admits it, and the
+release assembly, admitted as "validate assembly" admits it, and the
 statement is written where the assembly names it, unsigned: "release sign"
 signs it there with the release files. A release without files gets none.
 
@@ -4057,129 +4065,6 @@ EXAMPLE:
 | `--author-email` | write user.email | string | `""` | `$COMMIT_AUTHOR_EMAIL` |
 | `--git-commit-sign` | additionally write commit.gpgsign=true | bool | `false` | `$GIT_COMMIT_GPGSIGN` |
 | `--git-config-global` | use --global on the git config writes (env $FORGE_CI_GIT_CONFIG_GLOBAL — NOT git's reserved $GIT_CONFIG_GLOBAL, which is a path) | bool | `false` | `$FORGE_CI_GIT_CONFIG_GLOBAL` |
-
-### `forge-ci release validate-assembly`
-
-validate unsigned assembly inputs, checksum membership and asset bytes before loading signing keys
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--assembly` | unsigned release assembly manifest path | string | `".forge-ci/release-assembly.json"` | `$RELEASE_ASSEMBLY` |
-
-### `forge-ci release validate-changelog`
-
-validate the generated changelog artifact for this release exists and print a preview
-
-```
-EXAMPLE:
-   forge-ci release validate-changelog --changelog-file CHANGELOG.md
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--changelog-file` | path to the generated changelog file to verify (required) | string | `""` | `$CHANGELOG_FILE` |
-
-### `forge-ci release validate-dist`
-
-validate a dist/ tree is structurally safe and matches an expected digest (cross-job integrity)
-
-```
-Rejects a dist/ that is a symlink, contains symlinks, contains
-non-regular entries, or has control characters in any path, then
-recomputes its canonical digest and fails on mismatch. The digest
-algorithm is shared with release dist-digest.
-
-With --stage-dir, copy into private staging, verify those copied bytes and install
-them into a new destination only on success. --digest-file reads the producer's
-bare lowercase SHA-256 recording and is exclusive with --expected-digest.
-With --overlay-dir, verify privately staged bytes before merging them into an
-existing checkout. It is exclusive with --stage-dir and --canonical-payload.
-
-Set --manifest-root to override the path prefix written into the manifest during
-digest recomputation; use --manifest-root . for artifact contents that are
-staged under different directory names by producer and verifier.
-
-EXAMPLE:
-   forge-ci release validate-dist --dist-dir dist --expected-digest sha256:abc...
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--canonical-payload` | admit and verify the entire dist/ plus premade-sboms/ workspace; fixes manifest prefix to '.' | bool | `false` | n/a |
-| `--dist-dir` | directory to verify | string | `"dist"` | n/a |
-| `--expected-digest` | expected dist digest (from the build job) | string | `""` | `$EXPECTED_DIGEST`, `$DIST_DIGEST` |
-| `--digest-file` | regular producer digest recording; exclusive with --expected-digest | string | `""` | n/a |
-| `--stage-dir` | privately copy, verify staged bytes and install into this new directory before success | string | `""` | n/a |
-| `--overlay-dir` | privately copy, verify and safely overlay into an existing checkout | string | `""` | n/a |
-| `--manifest-root` | path prefix written into the sha256sum manifest during digest recomputation (defaults to --dist-dir) | string | `""` | n/a |
-
-### `forge-ci release validate-published`
-
-read the published release back from the forge and compare its files with the planned ones
-
-```
-Run after "release publish", with the input that named its files: the
-finalized --manifest, the --assembly, or the --asset values. The planned
-files are the ones publish uploads from that input, signatures and the
-provenance statement included; no separate list is kept.
-
-The command only reads, so the token needs no more than read access to the
-repository's releases, unless the release is a draft. It fails, naming each
-file, when a planned file is not on the release or has another size there
-(GitLab reports no size, so only the name is compared), or another SHA-256
-digest where the forge reports one (GitHub; Forgejo and GitLab report
-none), when GitHub reports no SHA-256 digest for it, when the tag has no
-release, or on GitHub two, and when the release is still a draft without
---draft. Only that one release is read.
-
-A file on the release that the plan does not name is a warning, not a
-failure: "release attachments upload" and a repository's own jobs add files
-to a published release.
-
-A draft is compared like any other release. A forge hides a draft from a
-token that cannot write to the repository's releases, so read a draft back
-with the token that published it: with --draft a release that is not
-visible fails the command, as without it.
-
-EXAMPLES:
-   # The files of the finalized release file manifest
-   forge-ci release validate-published --tag=v1.2.3 --repository=examplescope/myapp \
-       --manifest=dist/release-files.json
-
-   # The files of an assembly manifest
-   forge-ci release validate-published --tag=v1.2.3 --repository=examplescope/myapp \
-       --assembly=.forge-ci/release-assembly.json
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--tag` | tag of the published release (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
-| `--repository` | "owner/repo" release repository (required) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
-| `--draft` | the release was published as a draft and may still be one; the token must be able to read drafts | bool | `false` | `$RELEASE_DRAFT`, `$DRAFT` |
-| `--asset` | planned release file (repeatable); defaults to the assets of the finalized --manifest | string | `""` | n/a |
-| `--assembly` | release assembly manifest whose assets were published (--strategy=recreate) | string | `""` | `$RELEASE_ASSEMBLY` |
-| `--dist-dir` | dist directory containing GoReleaser artifacts.json and release files; use a workspace-relative path for manifest/asset operations | string | `"dist"` | n/a |
-| `--manifest` | release file manifest path; a manifest named here must exist | string | `"dist/release-files.json"` | `$RELEASE_FILES_MANIFEST` |
-
-### `forge-ci release validate-request`
-
-validate an SSH-signed release-request tag authorizes creating a final release tag
-
-```
-EXAMPLE:
-   forge-ci release validate-request --release-request release-request/v1.2.3 --tag v1.2.3 --allowed-signers-file .forge-ci/allowed_signers
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
-| `--release-request` | release request tag (release-request/vMAJOR.MINOR.PATCH) (required) | string | `""` | `$RELEASE_REQUEST` |
-| `--tag` | final release tag permitted by release-policy (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
-| `--allowed-signers-file` | OpenSSH allowed_signers file for release-request SSH signatures (required unless --skip-signature) | string | `""` | `$RELEASE_REQUEST_ALLOWED_SIGNERS` |
-| `--remote` | git remote queried for request/final tags | string | `"origin"` | n/a |
-| `--expected-commit` | commit the request tag and the checkout must both be at, bound by the caller from the trusted event context | string | `""` | `$RELEASE_REQUEST_SHA` |
-| `--token-file` | token for private repository fetches, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
-| `--skip-signature` | adopt-time escape hatch: run every check except the SSH signature; a production release must not set it | bool | `false` | n/a |
 
 ### `forge-ci release validate-tag`
 
@@ -5052,9 +4937,10 @@ precondition, policy and signature checks for release workflows
 Validation gates the next operation. Some checks are local; others
 make read-only provider calls, such as "validate auth token".
 
-Checks of produced artifacts also live under their owning groups:
-"release validate-tag" rechecks a remote release tag, and "release
-validate-dist" recomputes a distribution digest.
+Release trust-boundary checks are here too: "validate dist" recomputes a
+distribution digest, and "validate published" reads a release back. A check
+of a noun's own file stays with the noun: "config validate", "container
+ledger validate" and "release files validate".
 
 "report status" renders collected outcomes; it is not a validation gate.
 ```
@@ -5109,6 +4995,14 @@ EXAMPLES:
 | `--cert-github-workflow-repository` | owner/repo whose GitHub Actions run must have signed, for --method=sigstore (the certificate's repository claim; a reusable workflow's identity names its own repository, not the caller's); required with a GitHub issuer, and defaults to this repository on a GitHub runner | string | `""` | `$CERT_GITHUB_WORKFLOW_REPOSITORY` |
 | `--key` | cosign --key reference for --method=kms verification: KMS URI, PKCS#11 URI, or local pubkey file path | string | `""` | `$SIGN_KEY` |
 
+### `forge-ci validate assembly`
+
+validate unsigned assembly inputs, checksum membership and asset bytes before loading signing keys
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--assembly` | unsigned release assembly manifest path | string | `".forge-ci/release-assembly.json"` | `$RELEASE_ASSEMBLY` |
+
 ### `forge-ci validate auth`
 
 validate one aspect of release-flow authentication
@@ -5161,19 +5055,19 @@ EXAMPLE:
 
 ### `forge-ci validate changelog`
 
-validate the committed source changelog (e.g. CHANGELOG.md) is present, optionally reading its content into the output sink
+validate a changelog file (the committed CHANGELOG.md or a generated one) is present, or read its content into the output sink
 
 ```
-Two modes — full (the file must exist; emits a line count) and minimal (file may be absent; emits content=<file body> or content="No changes for this release" via the OutputSink).
+Two modes — full (--required: the file must exist; prints its line count and a ten-line preview) and minimal (the file may be absent; emits content=<file body> or content="No changes for this release" via the OutputSink).
 
 EXAMPLE:
-   forge-ci validate changelog --path CHANGELOG.md --required
+   forge-ci validate changelog --changelog-file CHANGELOG.md --required
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--path` | changelog file path (required) | string | `""` | n/a |
-| `--required` | fail when the file is missing (full-changelog mode) | bool | `false` | n/a |
+| `--changelog-file` | changelog file path (required) | string | `""` | `$CHANGELOG_FILE` |
+| `--required` | fail when the file is missing, and print a preview of it (full-changelog mode) | bool | `false` | n/a |
 
 ### `forge-ci validate container-signature`
 
@@ -5195,6 +5089,40 @@ EXAMPLE:
 | `--cert-oidc-issuer` | OIDC issuer URL the Fulcio cert must claim for --method=sigstore | string | `""` | `$CERT_OIDC_ISSUER` |
 | `--cert-github-workflow-repository` | owner/repo whose GitHub Actions run must have signed, for --method=sigstore (the certificate's repository claim; a reusable workflow's identity names its own repository, not the caller's); required with a GitHub issuer, and defaults to this repository on a GitHub runner | string | `""` | `$CERT_GITHUB_WORKFLOW_REPOSITORY` |
 | `--key` | cosign --key reference for --method=kms verification: KMS URI or local pubkey file path | string | `""` | `$SIGN_KEY` |
+
+### `forge-ci validate dist`
+
+validate a dist/ tree is structurally safe and matches an expected digest (cross-job integrity)
+
+```
+Rejects a dist/ that is a symlink, contains symlinks, contains
+non-regular entries, or has control characters in any path, then
+recomputes its canonical digest and fails on mismatch. The digest
+algorithm is shared with release dist-digest.
+
+With --stage-dir, copy into private staging, verify those copied bytes and install
+them into a new destination only on success. --digest-file reads the producer's
+bare lowercase SHA-256 recording and is exclusive with --expected-digest.
+With --overlay-dir, verify privately staged bytes before merging them into an
+existing checkout. It is exclusive with --stage-dir and --canonical-payload.
+
+Set --manifest-root to override the path prefix written into the manifest during
+digest recomputation; use --manifest-root . for artifact contents that are
+staged under different directory names by producer and verifier.
+
+EXAMPLE:
+   forge-ci validate dist --dist-dir dist --expected-digest sha256:abc...
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--canonical-payload` | admit and verify the entire dist/ plus premade-sboms/ workspace; fixes manifest prefix to '.' | bool | `false` | n/a |
+| `--dist-dir` | directory to verify | string | `"dist"` | n/a |
+| `--expected-digest` | expected dist digest (from the build job) | string | `""` | `$EXPECTED_DIGEST`, `$DIST_DIGEST` |
+| `--digest-file` | regular producer digest recording; exclusive with --expected-digest | string | `""` | n/a |
+| `--stage-dir` | privately copy, verify staged bytes and install into this new directory before success | string | `""` | n/a |
+| `--overlay-dir` | privately copy, verify and safely overlay into an existing checkout | string | `""` | n/a |
+| `--manifest-root` | path prefix written into the sha256sum manifest during digest recomputation (defaults to --dist-dir) | string | `""` | n/a |
 
 ### `forge-ci validate event-context`
 
@@ -5391,6 +5319,54 @@ EXAMPLE:
 | `--checks-file` | write the checks' outcomes as JSON here for 'report status prerequisites', instead of a summary table of their own | string | `""` | `$PREREQUISITE_CHECKS_FILE` |
 | `--has-jvm-target` | the plan includes a Maven/Gradle/Gradle-Android artifact (enables JVM reproducibility check) | bool | `false` | `$HAS_JVM_TARGET` |
 
+### `forge-ci validate published`
+
+read the published release back from the forge and compare its files with the planned ones
+
+```
+Run after "release publish", with the input that named its files: the
+finalized --manifest, the --assembly, or the --asset values. The planned
+files are the ones publish uploads from that input, signatures and the
+provenance statement included; no separate list is kept.
+
+The command only reads, so the token needs no more than read access to the
+repository's releases, unless the release is a draft. It fails, naming each
+file, when a planned file is not on the release or has another size there
+(GitLab reports no size, so only the name is compared), or another SHA-256
+digest where the forge reports one (GitHub; Forgejo and GitLab report
+none), when GitHub reports no SHA-256 digest for it, when the tag has no
+release, or on GitHub two, and when the release is still a draft without
+--draft. Only that one release is read.
+
+A file on the release that the plan does not name is a warning, not a
+failure: "release attachments upload" and a repository's own jobs add files
+to a published release.
+
+A draft is compared like any other release. A forge hides a draft from a
+token that cannot write to the repository's releases, so read a draft back
+with the token that published it: with --draft a release that is not
+visible fails the command, as without it.
+
+EXAMPLES:
+   # The files of the finalized release file manifest
+   forge-ci validate published --tag=v1.2.3 --repository=examplescope/myapp \
+       --manifest=dist/release-files.json
+
+   # The files of an assembly manifest
+   forge-ci validate published --tag=v1.2.3 --repository=examplescope/myapp \
+       --assembly=.forge-ci/release-assembly.json
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--tag` | tag of the published release (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--repository` | "owner/repo" release repository (required) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
+| `--draft` | the release was published as a draft and may still be one; the token must be able to read drafts | bool | `false` | `$RELEASE_DRAFT`, `$DRAFT` |
+| `--asset` | planned release file (repeatable); defaults to the assets of the finalized --manifest | string | `""` | n/a |
+| `--assembly` | release assembly manifest whose assets were published (--strategy=recreate) | string | `""` | `$RELEASE_ASSEMBLY` |
+| `--dist-dir` | dist directory containing GoReleaser artifacts.json and release files; use a workspace-relative path for manifest/asset operations | string | `"dist"` | n/a |
+| `--manifest` | release file manifest path; a manifest named here must exist | string | `"dist/release-files.json"` | `$RELEASE_FILES_MANIFEST` |
+
 ### `forge-ci validate release-author`
 
 validate the release commit identity and, when required, the SSH host key pin without printing values
@@ -5409,6 +5385,26 @@ refuse release workflows on provider instances their pinned actions do not suppo
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--server-url` | forge server URL supplied by the runner | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
+
+### `forge-ci validate release-request`
+
+validate an SSH-signed release-request tag authorizes creating a final release tag
+
+```
+EXAMPLE:
+   forge-ci validate release-request --release-request release-request/v1.2.3 --tag v1.2.3 --allowed-signers-file .forge-ci/allowed_signers
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
+| `--release-request` | release request tag (release-request/vMAJOR.MINOR.PATCH) (required) | string | `""` | `$RELEASE_REQUEST` |
+| `--tag` | final release tag permitted by release-policy (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--allowed-signers-file` | OpenSSH allowed_signers file for release-request SSH signatures (required unless --skip-signature) | string | `""` | `$RELEASE_REQUEST_ALLOWED_SIGNERS` |
+| `--remote` | git remote queried for request/final tags | string | `"origin"` | n/a |
+| `--expected-commit` | commit the request tag and the checkout must both be at, bound by the caller from the trusted event context | string | `""` | `$RELEASE_REQUEST_SHA` |
+| `--token-file` | token for private repository fetches, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
+| `--skip-signature` | adopt-time escape hatch: run every check except the SSH signature; a production release must not set it | bool | `false` | n/a |
 
 ### `forge-ci validate restricted-profile`
 
@@ -5476,19 +5472,6 @@ EXAMPLE:
 | `--tag` | tag name (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 | `--branch` | branch the tag commit must be reachable from (default: main) | string | `""` | n/a |
 | `--require-head` | require the tag commit to equal origin/<branch> | bool | `false` | n/a |
-
-#### `forge-ci validate tag format`
-
-validate a tag against the project's permissive semver pattern
-
-```
-EXAMPLE:
-   forge-ci validate tag format --tag v1.2.3
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--tag` | tag name (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 
 #### `forge-ci validate tag release-guard`
 

@@ -52,7 +52,7 @@ func DistDigestWithManifestRoot(dir, manifestRoot string) (string, error) {
 // path prefix for digest recomputation; see DistDigestWithManifestRoot.
 func VerifyDist(dir, expectedDigest, manifestRoot string) error {
 	if expectedDigest == "" {
-		return fmt.Errorf("validate-dist: --expected-digest is required: %w", errs.ErrUsage)
+		return fmt.Errorf("validate dist: --expected-digest is required: %w", errs.ErrUsage)
 	}
 
 	// Before the tree is opened. os.DirFS resolves the root, so a dist/ that
@@ -60,28 +60,28 @@ func VerifyDist(dir, expectedDigest, manifestRoot string) error {
 	// is the one part of verify-dist.sh that cannot be expressed over fs.FS.
 	info, err := os.Lstat(dir)
 	if err != nil {
-		return fmt.Errorf("validate-dist: stat %s: %w", dir, err)
+		return fmt.Errorf("validate dist: stat %s: %w", dir, err)
 	}
 
 	if info.Mode()&fs.ModeSymlink != 0 {
-		return fmt.Errorf("validate-dist: %s must be a real directory, not a symlink: %w", dir, errs.ErrValidation)
+		return fmt.Errorf("validate dist: %s must be a real directory, not a symlink: %w", dir, errs.ErrValidation)
 	}
 
 	if !info.IsDir() {
-		return fmt.Errorf("validate-dist: %s is not a directory: %w", dir, errs.ErrValidation)
+		return fmt.Errorf("validate dist: %s is not a directory: %w", dir, errs.ErrValidation)
 	}
 
 	if err = domainrelease.WalkSafe(os.DirFS(dir)); err != nil {
-		return fmt.Errorf("validate-dist: %s: %w", dir, err)
+		return fmt.Errorf("validate dist: %s: %w", dir, err)
 	}
 
 	actual, err := DistDigestWithManifestRoot(dir, manifestRoot)
 	if err != nil {
-		return fmt.Errorf("validate-dist: %w", err)
+		return fmt.Errorf("validate dist: %w", err)
 	}
 
 	if actual != expectedDigest {
-		return fmt.Errorf("validate-dist: %s digest mismatch across job boundary: got %s, want %s: %w",
+		return fmt.Errorf("validate dist: %s digest mismatch across job boundary: got %s, want %s: %w",
 			dir, actual, expectedDigest, errs.ErrValidation)
 	}
 

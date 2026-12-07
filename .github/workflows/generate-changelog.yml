@@ -165,12 +165,12 @@ jobs:
       - name: Verify Changelog Generation
         env:
           CHANGELOG_FILE: ${{ inputs['output-file'] }}
-        run: forge-ci release validate-changelog
+        run: forge-ci validate changelog --required
       - name: Verify Commit Message Generation
         if: ${{ inputs['commit-message-file'] != '' }}
         env:
           CHANGELOG_FILE: ${{ inputs['commit-message-file'] }}
-        run: forge-ci release validate-changelog
+        run: forge-ci validate changelog --required
       - name: Stage Changelog Artifact
         if: ${{ inputs['upload-as-artifact'] }}
         env:

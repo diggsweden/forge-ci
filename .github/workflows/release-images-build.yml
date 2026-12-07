@@ -225,7 +225,7 @@ jobs:
           PLAN_DIGEST: ${{ needs.plan.outputs.plan-digest }}
         run: |
           forge-ci artifact download --name "$PLAN_ARTIFACT" --dir downloaded-plan
-          forge-ci release validate-dist --dist-dir downloaded-plan --manifest-root . --expected-digest "$PLAN_DIGEST" --stage-dir plan
+          forge-ci validate dist --dist-dir downloaded-plan --manifest-root . --expected-digest "$PLAN_DIGEST" --stage-dir plan
       - name: Fetch registry inputs without consumer code
         env:
           REGISTRY_PASSWORD: ${{ inputs['registry-read-username'] == '' && inputs['use-ci-token'] && github.token || secrets['registry-read-password'] }}
@@ -288,7 +288,7 @@ jobs:
           DIGEST: ${{ needs.publish.outputs.digest }}
         run: |
           forge-ci artifact download --name "$ARTIFACT" --dir downloaded-publication
-          forge-ci release validate-dist --dist-dir downloaded-publication --manifest-root dist --expected-digest "$DIGEST" --stage-dir dist
+          forge-ci validate dist --dist-dir downloaded-publication --manifest-root dist --expected-digest "$DIGEST" --stage-dir dist
       - name: Select plan-bound public evidence inputs
         id: image
         env:
@@ -362,7 +362,7 @@ jobs:
           CONTEXT_DIGEST: ${{ inputs['context-digest'] }}
         run: |
           forge-ci artifact download --name "$CONTEXT_ARTIFACT" --dir explicit-context
-          forge-ci release validate-dist --dist-dir explicit-context --manifest-root . --expected-digest "$CONTEXT_DIGEST" --overlay-dir source
+          forge-ci validate dist --dist-dir explicit-context --manifest-root . --expected-digest "$CONTEXT_DIGEST" --overlay-dir source
       - name: Restore producer context
         if: ${{ fromJSON(needs.plan.outputs.builds-by-name)[matrix.name][matrix.arch]['context-inputs'] }}
         env:
@@ -371,7 +371,7 @@ jobs:
         run: |
           forge-ci artifact download --context-inputs-json "$CONTEXT_INPUTS" --dir producer-context
           digest=$(forge-ci release dist-digest --dist-dir producer-context --manifest-root .)
-          forge-ci release validate-dist --dist-dir producer-context --manifest-root . --expected-digest "$digest" --overlay-dir source
+          forge-ci validate dist --dist-dir producer-context --manifest-root . --expected-digest "$digest" --overlay-dir source
       - name: Restore prepared parent inputs
         if: ${{ needs.plan.outputs.fetch-required == 'true' }}
         env:

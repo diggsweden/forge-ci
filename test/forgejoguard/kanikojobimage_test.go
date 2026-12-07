@@ -78,7 +78,7 @@ func TestKanikoJobImageExample_BootstrapsNativelyPerArchitectureThenMerges(t *te
 		t.Errorf("FORGE_CI_COMMIT_SHA is %q, want the placeholder %s: the git context and the labels name that commit", got, enginePinPlaceholder)
 	}
 
-	for _, want := range []string{`sha256sum -c -`, `release validate-dist`, `--expected-digest "$CONTEXT_DIGEST"`, `container release-images build`, `--arch "$ARCH"`, `--recipe-sha "$CUSTOM_RECIPE_SHA"`, `--kaniko-executor /kaniko-bootstrap/executor`, `artifact upload`} {
+	for _, want := range []string{`sha256sum -c -`, `validate dist`, `--expected-digest "$CONTEXT_DIGEST"`, `container release-images build`, `--arch "$ARCH"`, `--recipe-sha "$CUSTOM_RECIPE_SHA"`, `--kaniko-executor /kaniko-bootstrap/executor`, `artifact upload`} {
 		if !jobRunsStep(build, want) {
 			t.Errorf("build job lacks %q: native engine and context must be verified before retained layout construction", want)
 		}

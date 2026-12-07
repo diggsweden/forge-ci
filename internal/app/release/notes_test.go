@@ -7,11 +7,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -263,102 +261,5 @@ func TestPrepareNotes_ReadsTheDefaultSource(t *testing.T) {
 
 	if got := string(fsys.ReadFile("release-notes.md")); got != changelog {
 		t.Errorf("release-notes.md = %q, want the default source copied verbatim %q", got, changelog)
-	}
-}
-
-func TestVerifyChangelog_PrintsPreview(t *testing.T) {
-	t.Parallel()
-	fsys := testfs.NewReal(t)
-	dir := fsys.Root
-	path := filepath.Join(dir, "CHANGELOG.md")
-	body := "line 1\nline 2\nline 3\n"
-	fsys.WriteFile("CHANGELOG.md", []byte(body))
-
-	var buf bytes.Buffer
-
-	err := apprelease.VerifyChangelog(context.Background(), &buf, apprelease.VerifyChangelogInput{
-		ChangelogFile: path,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, want := range []string{"Changelog generated", "File size:", "Line count: 3", "Preview", "line 1"} {
-		if !strings.Contains(buf.String(), want) {
-			t.Errorf("output missing %q\nfull: %s", want, buf.String())
-		}
-	}
-}
-
-// TestVerifyChangelog_PreviewStopsAtTenLines pins the boundary the three-line
-// fixture above cannot reach. The preview goes to the CI log, where a whole
-// changelog is noise, so it is bounded; exactly ten lines must all appear and
-// an eleventh must not.
-func TestVerifyChangelog_PreviewStopsAtTenLines(t *testing.T) {
-	t.Parallel()
-
-	for _, total := range []int{10, 11} {
-		t.Run(strconv.Itoa(total)+" lines", func(t *testing.T) {
-			t.Parallel()
-
-			fsys := testfs.NewReal(t)
-
-			var body strings.Builder
-			for i := 1; i <= total; i++ {
-				fmt.Fprintf(&body, "entry-%02d\n", i)
-			}
-
-			fsys.WriteFile("CHANGELOG.md", []byte(body.String()))
-
-			var buf bytes.Buffer
-			if err := apprelease.VerifyChangelog(context.Background(), &buf, apprelease.VerifyChangelogInput{
-				ChangelogFile: fsys.Path("CHANGELOG.md"),
-			}); err != nil {
-				t.Fatal(err)
-			}
-
-			_, preview, found := strings.Cut(buf.String(), "========================\n")
-			if !found {
-				t.Fatalf("no preview section in:\n%s", buf.String())
-			}
-
-			for i := 1; i <= 10; i++ {
-				if line := fmt.Sprintf("entry-%02d", i); !strings.Contains(preview, line) {
-					t.Errorf("preview is missing %s", line)
-				}
-			}
-
-			if strings.Contains(preview, "entry-11") {
-				t.Errorf("preview includes an eleventh line:\n%s", preview)
-			}
-
-			if want := fmt.Sprintf("Line count: %d", total); !strings.Contains(buf.String(), want) {
-				t.Errorf("output missing %q", want)
-			}
-		})
-	}
-}
-
-func TestVerifyChangelog_MissingFails(t *testing.T) {
-	t.Parallel()
-	fsys := testfs.NewReal(t)
-
-	err := apprelease.VerifyChangelog(context.Background(), &bytes.Buffer{}, apprelease.VerifyChangelogInput{
-		ChangelogFile: fsys.Path("missing.md"),
-	})
-	// ErrValidation, not ErrMissingInput: the caller named a file and the
-	// generator was expected to have produced it, so an absent one means the
-	// changelog step did not do its job.
-	if !errors.Is(err, errs.ErrValidation) || !strings.Contains(err.Error(), "no changelog generated") {
-		t.Errorf("err = %v, want ErrValidation", err)
-	}
-}
-
-func TestVerifyChangelog_EmptyPathErrors(t *testing.T) {
-	t.Parallel()
-
-	err := apprelease.VerifyChangelog(context.Background(), &bytes.Buffer{}, apprelease.VerifyChangelogInput{})
-	if !errors.Is(err, errs.ErrUsage) || !strings.Contains(err.Error(), "changelog file is required") {
-		t.Errorf("err = %v, want ErrUsage naming the missing flag", err)
 	}
 }

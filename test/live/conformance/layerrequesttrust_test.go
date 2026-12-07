@@ -45,7 +45,7 @@ const requestAllowedSigners = ".forge-ci/allowed_signers"
 // deploy key and the SSH route, so a request the layer admitted would become
 // a release commit and a final tag.
 //
-// The check is a step of the job that signs: validate-request runs in
+// The check is a step of the job that signs: validate release-request runs in
 // "Prepare: release commit and tag", after the changelog is rendered and
 // before the step that holds the key. So the run is expected to FAIL there
 // and only there: every other job succeeded, that job failed on a first

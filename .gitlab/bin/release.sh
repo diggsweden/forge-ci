@@ -112,7 +112,7 @@ rc_checkout() {
 rc_request_checkout() {
   rc_checkout "${RELEASE_REQUEST_SHA}"
   printf '%s\n' "${RC_REQUEST_ALLOWED_SIGNERS:?}" >"${RC_WORK}/release-request-allowed-signers"
-  rc_engine release validate-request --release-request "${CI_COMMIT_TAG}" --tag "${RELEASE_TAG}" \
+  rc_engine validate release-request --release-request "${CI_COMMIT_TAG}" --tag "${RELEASE_TAG}" \
     --expected-commit "${RELEASE_REQUEST_SHA}" --allowed-signers-file "${RC_WORK}/release-request-allowed-signers"
   rc_engine validate tag commit --tag "${CI_COMMIT_TAG}" --branch "${RC_RELEASE_BRANCH}" --require-head
 }
@@ -702,7 +702,7 @@ rc_images_build() {
   # The verified overlay refuses links, special files and a context in which no
   # file has content, as on GitHub and Forgejo.
   if [ -e "${context}.digest" ]; then
-    rc_engine release validate-dist --dist-dir "${context}" --manifest-root . \
+    rc_engine validate dist --dist-dir "${context}" --manifest-root . \
       --digest-file "${context}.digest" --overlay-dir . || return
   fi
   local -a plan=(--plan "${CI_PROJECT_DIR}/_release-images-plan/plan.json" --image-repository "${RC_REGISTRY_IMAGE:?}"
@@ -845,7 +845,7 @@ rc_read_handoff() {
   canonical-payload)
     # The unsigned transport of a base stage's publication, read by its
     # promotion alone; signed/publication handoffs retain their own contract.
-    rc_engine release validate-dist --dist-dir "${directory}/payload" --digest-file "${directory}/digest" \
+    rc_engine validate dist --dist-dir "${directory}/payload" --digest-file "${directory}/digest" \
       --canonical-payload --stage-dir verified-payload || return
     export DIST_DIR=verified-payload/dist RELEASE_FILES_MANIFEST=verified-payload/dist/release-files.json
     export RC_EVIDENCE_ROOT=verified-payload
@@ -857,7 +857,7 @@ rc_read_handoff() {
     return 1
     ;;
   esac
-  rc_engine release validate-dist --dist-dir "${directory}/dist" --digest-file "${directory}/digest" \
+  rc_engine validate dist --dist-dir "${directory}/dist" --digest-file "${directory}/digest" \
     --manifest-root . --stage-dir dist || return
   export DIST_DIR=dist RELEASE_FILES_MANIFEST=dist/release-files.json
   unset RC_EVIDENCE_ROOT
@@ -1476,7 +1476,7 @@ rc_publish_release() {
     unset RELEASE_SSH_SIGNING_KEY RELEASE_COSIGN_PRIVATE_KEY RELEASE_COSIGN_PASSPHRASE \
       RELEASE_GPG_PRIVATE_KEY RELEASE_GPG_PASSPHRASE RELEASE_TOKEN RELEASE_REGISTRY_TOKEN \
       SSH_SIGNING_KEY COSIGN_KEY COSIGN_PASSWORD GPG_SIGNING_KEY GPG_SIGNING_PASSWORD GITLAB_TOKEN
-    rc_engine release validate-published --tag "${RELEASE_TAG}" \
+    rc_engine validate published --tag "${RELEASE_TAG}" \
       --repository "${CI_PROJECT_PATH}" --draft=false --manifest "${RELEASE_FILES_MANIFEST}" --dist-dir "${DIST_DIR}"
   )
 }
