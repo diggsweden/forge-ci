@@ -394,8 +394,8 @@ EXAMPLE:
 			if err != nil {
 				return err
 			}
-			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
 
+			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
 				registry := ociregistry.NewAnonymous()
 				if !dryrun.Enabled(cmd) {
 					registry = ociregistry.WithAuthFile(cmd.String(flagAuthFile))

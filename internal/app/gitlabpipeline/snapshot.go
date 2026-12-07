@@ -58,6 +58,7 @@ func SnapshotPipeline(plan snapshotimage.Plan, in SnapshotPipelineOptions) (map[
 	}
 
 	parent := map[string]any{"pipeline": in.Pipeline, keyJob: snapshotPlanJob, keyArtifacts: true}
+
 	inputs := map[string]any{"forge-ci-sha": in.Pin, "forge-ci-repository": in.Project, "server-url": in.Server, "registry": in.Registry,
 		"job-image": in.JobImage, "build-image": in.BuildImage, "runner-tags": in.Tags, "image-builder": in.Builder, "builder-job-image": in.BuilderImage,
 		"enforce-application-tests": in.ApplicationTests, "enforce-vulnerabilities": in.Vulnerabilities}
@@ -65,10 +66,12 @@ func SnapshotPipeline(plan snapshotimage.Plan, in SnapshotPipelineOptions) (map[
 		inputs["trivy-db-repository"] = vulnerability
 		inputs["trivy-java-db-repository"] = java
 	}
+
 	if cache, maxAge := in.TrivyDB.LocalCache(); cache != "" {
 		inputs["trivy-cache-dir"] = cache
 		inputs["trivy-db-max-age"] = strings.ReplaceAll(maxAge.String(), "µs", "us")
 	}
+
 	out := snapshotJobs{"include": []any{map[string]any{"project": in.Project, "ref": in.Pin, "file": "/templates/snapshot-image-jobs.yml", "inputs": inputs}},
 		"stages": []string{stageArtifacts, "context", stageBuild, stagePublish, "collect"}}
 

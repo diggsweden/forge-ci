@@ -29,17 +29,21 @@ func TestColdMirrorFailure(t *testing.T) {
 	if bin == "" {
 		t.Skip("set FORGE_CI_TEST_TRIVY_BIN to the absolute path of pinned Trivy")
 	}
+
 	require.True(t, filepath.IsAbs(bin))
 
 	var outside atomic.Int32
+
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		outside.Add(1)
 		w.WriteHeader(http.StatusForbidden)
 	}))
 	t.Cleanup(proxy.Close)
+
 	for _, key := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
 		t.Setenv(key, proxy.URL)
 	}
+
 	t.Setenv("NO_PROXY", "127.0.0.1")
 	t.Setenv("no_proxy", "127.0.0.1")
 	t.Setenv("HOME", t.TempDir())
@@ -50,11 +54,15 @@ func TestColdMirrorFailure(t *testing.T) {
 		{"vulnerability", "--download-db-only", "/v2/security/vuln/manifests/2"},
 		{"java", "--download-java-db-only", "/v2/security/java/manifests/1"},
 	}
-	var requests [2]atomic.Int32
-	var mirrors [2]*httptest.Server
+
+	var (
+		requests [2]atomic.Int32
+		mirrors  [2]*httptest.Server
+	)
 	for i, tc := range cases {
 		mirrors[i] = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			requests[i].Add(1)
+
 			switch r.URL.Path {
 			case "/v2/":
 				w.WriteHeader(http.StatusOK)
@@ -67,31 +75,40 @@ func TestColdMirrorFailure(t *testing.T) {
 		}))
 		t.Cleanup(mirrors[i].Close)
 	}
-	var certificates []byte
+
+	var certificates bytes.Buffer
 	for _, mirror := range mirrors {
-		certificates = append(certificates, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: mirror.Certificate().Raw})...)
+		require.NoError(t, pem.Encode(&certificates, &pem.Block{Type: "CERTIFICATE", Bytes: mirror.Certificate().Raw}))
 	}
+
 	ca := filepath.Join(t.TempDir(), "mirrors.pem")
-	require.NoError(t, os.WriteFile(ca, certificates, 0o600))
+	require.NoError(t, os.WriteFile(ca, certificates.Bytes(), 0o600))
 	t.Setenv("SSL_CERT_FILE", ca)
+
 	sources, err := security.NewTrivyDBSources(security.TrivyDBOptions{
 		Vulnerability: strings.TrimPrefix(mirrors[0].URL, "https://") + "/security/vuln:2",
 		Java:          strings.TrimPrefix(mirrors[1].URL, "https://") + "/security/java:1",
 	})
 	require.NoError(t, err)
+
 	a := trivy.New(sources)
 	a.Bin = bin
+
 	run := func(t *testing.T, flag string) string {
 		t.Helper()
 		t.Setenv("XDG_CACHE_HOME", t.TempDir())
+
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
+
 		var output bytes.Buffer
+
 		code, err := a.RunInherit(ctx, &output, &output, "image", "--skip-version-check", flag)
 		require.NoError(t, err)
 		require.NoError(t, ctx.Err(), output.String())
 		require.NotZero(t, code, output.String())
 		require.Zero(t, outside.Load(), "Trivy attempted traffic outside the local mirrors: %s", output.String())
+
 		return output.String()
 	}
 	for i, tc := range cases {
@@ -103,10 +120,12 @@ func TestColdMirrorFailure(t *testing.T) {
 			require.Equal(t, before[1-i], requests[1-i].Load(), "Trivy contacted the wrong mirror")
 		})
 	}
+
 	t.Run("untrusted CA", func(t *testing.T) {
 		emptyTrust := t.TempDir()
 		t.Setenv("SSL_CERT_FILE", filepath.Join(emptyTrust, "absent.pem"))
 		t.Setenv("SSL_CERT_DIR", emptyTrust)
+
 		before := requests[0].Load()
 		output := run(t, "--download-db-only")
 		require.Contains(t, output, "certificate signed by unknown authority")

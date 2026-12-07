@@ -80,6 +80,7 @@ func runBuild(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
+
 	return deps.FromCmd(ctx, cmd, func(*deps.Deps) error {
 		return appcontainer.BuildAndScan(ctx, builder, scanner, os.Stderr, os.Stderr, deps.Annotator(cmd),
 			appcontainer.BuildAndScanInput{

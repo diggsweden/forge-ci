@@ -20,5 +20,5 @@ type ImageScanRequest struct {
 // The existing report consumer still expects Trivy JSON; replace that
 // format dependency when introducing a second scanner.
 type ImageScanner interface {
-	ScanImage(context.Context, io.Writer, io.Writer, ImageScanRequest) (TrivyDatabases, error)
+	ScanImage(ctx context.Context, out, stderr io.Writer, request ImageScanRequest) (TrivyDatabases, error)
 }

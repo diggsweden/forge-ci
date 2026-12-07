@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -43,33 +44,44 @@ func New(sources security.TrivyDBSources) *Adapter { return &Adapter{sources: so
 // absolute.
 func (a *Adapter) RunInherit(ctx context.Context, stdout, stderr io.Writer, args ...string) (int, error) {
 	cache, maxAge := a.sources.LocalCache()
-	if cache != "" && len(args) > 0 && args[0] == "image" {
-		if !slices.Contains(args, "--input") {
-			return -1, fmt.Errorf("cache-only Trivy requires a local OCI layout: %w", errs.ErrUsage)
-		}
-		for _, file := range []string{"db/trivy.db", "java-db/trivy-java.db"} {
-			info, err := os.Stat(filepath.Join(cache, file))
-			if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
-				return -1, fmt.Errorf("cache-only Trivy requires a staged %s: %w", file, errs.ErrPrerequisite)
-			}
-		}
-		var metadata bytes.Buffer
-		code, err := a.run(ctx, &metadata, stderr, "version", "--format", "json")
-		if err != nil {
-			return -1, err
-		}
-		if code != 0 {
-			return -1, fmt.Errorf("read cached Trivy database metadata (exit %d): %w", code, errs.ErrPrerequisite)
-		}
-		dbs, err := security.ParseTrivyDatabases(metadata.Bytes())
-		if err != nil {
-			return -1, fmt.Errorf("cache-only Trivy cannot read staged database metadata: %v: %w", err, errs.ErrPrerequisite)
-		}
-		if err := dbs.CheckFresh(time.Now(), maxAge); err != nil {
+	if cache != "" && len(args) > 0 && args[0] == imageCommand {
+		if err := a.checkCachedImage(ctx, stderr, args, cache, maxAge); err != nil {
 			return -1, err
 		}
 	}
+
 	return a.run(ctx, stdout, stderr, args...)
+}
+
+func (a *Adapter) checkCachedImage(ctx context.Context, stderr io.Writer, args []string, cache string, maxAge time.Duration) error {
+	if !slices.Contains(args, "--input") {
+		return fmt.Errorf("cache-only Trivy requires a local OCI layout: %w", errs.ErrUsage)
+	}
+
+	for _, file := range []string{"db/trivy.db", "java-db/trivy-java.db"} {
+		info, err := os.Stat(filepath.Join(cache, file))
+		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			return fmt.Errorf("cache-only Trivy requires a staged %s: %w", file, errs.ErrPrerequisite)
+		}
+	}
+
+	var metadata bytes.Buffer
+
+	code, err := a.run(ctx, &metadata, stderr, "version", "--format", "json")
+	if err != nil {
+		return err
+	}
+
+	if code != 0 {
+		return fmt.Errorf("read cached Trivy database metadata (exit %d): %w", code, errs.ErrPrerequisite)
+	}
+
+	dbs, err := security.ParseTrivyDatabases(metadata.Bytes())
+	if err != nil {
+		return fmt.Errorf("cache-only Trivy cannot read staged database metadata: %w: %w", err, errs.ErrPrerequisite)
+	}
+
+	return dbs.CheckFresh(time.Now(), maxAge)
 }
 
 func (a *Adapter) run(ctx context.Context, stdout, stderr io.Writer, args ...string) (int, error) {
@@ -81,16 +93,19 @@ func (a *Adapter) run(ctx context.Context, stdout, stderr io.Writer, args ...str
 	defer func() { _ = os.RemoveAll(dir) }()
 
 	var sources []string
-	if len(args) > 0 && args[0] == "image" {
+	if len(args) > 0 && args[0] == imageCommand {
 		sources = a.sources.ImageArgs()
 	}
+
 	cache, err := a.cacheDir()
 	if err != nil {
 		return -1, err
 	}
+
 	if cache != "" {
 		sources = append(sources, "--cache-dir", cache)
 	}
+
 	cmd := safeexec.Command(ctx, a.bin(), slices.Concat(args, sources, []string{"--config="})...)
 	cmd.Env = safeexec.GateToolEnv(os.Environ())
 	cmd.Dir = dir
@@ -116,21 +131,25 @@ func (a *Adapter) cacheDir() (string, error) {
 	if staged, _ := a.sources.LocalCache(); staged != "" {
 		return staged, nil
 	}
+
 	vulnerability, java := a.sources.Mirrors()
 	if vulnerability == "" {
 		return "", nil // Leave Trivy's connected default untouched.
 	}
+
 	root, err := os.UserCacheDir()
 	if err != nil {
-		return "", fmt.Errorf("locate Trivy mirror cache (set an absolute XDG_CACHE_HOME): %v: %w", err, errs.ErrPrerequisite)
+		return "", fmt.Errorf("locate Trivy mirror cache (set an absolute XDG_CACHE_HOME): %w: %w", err, errs.ErrPrerequisite)
 	}
+
 	if !filepath.IsAbs(root) {
-		return "", fmt.Errorf("Trivy mirror cache root must be absolute: %w", errs.ErrPrerequisite)
+		return "", fmt.Errorf("the Trivy mirror cache root must be absolute: %w", errs.ErrPrerequisite)
 	}
 	// Trivy can reuse warm metadata before consulting its repository flags.
 	// Do not inherit the public cache or another mirror pair's databases.
 	key := sha256.Sum256([]byte(vulnerability + "\x00" + java))
-	return filepath.Join(root, "forge-ci", "trivy-mirrors", fmt.Sprintf("%x", key)), nil
+
+	return filepath.Join(root, "forge-ci", "trivy-mirrors", hex.EncodeToString(key[:])), nil
 }
 
 func (a *Adapter) bin() string {

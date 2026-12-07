@@ -28,6 +28,7 @@ type grypeStandIn struct {
 
 func (g *grypeStandIn) ScanImage(_ context.Context, _, _ io.Writer, request domainsecurity.ImageScanRequest) (domainsecurity.TrivyDatabases, error) {
 	g.calls = append(g.calls, request)
+
 	const report = `{
 	  "descriptor":{"name":"grype","version":"fixture"},
 	  "matches":[{
@@ -35,6 +36,7 @@ func (g *grypeStandIn) ScanImage(_ context.Context, _, _ io.Writer, request doma
 	    "artifact":{"name":"fixture-package","version":"1.0","type":"deb"}
 	  }]
 	}`
+
 	return domainsecurity.TrivyDatabases{}, os.WriteFile(request.ReportPath, []byte(report), 0o600)
 }
 
@@ -45,7 +47,7 @@ func TestGrypeStandIn_ReachesBothScanPathsButCannotPassAsTrivy(t *testing.T) {
 		in := appsecurity.ScanContainerInput{
 			ImageRef: "registry.example/owner/image:fixture", OCILayout: root, Platform: "linux/amd64",
 			JSONFile: filepath.Join(root, "scan.json"), SARIFFile: filepath.Join(root, "scan.sarif"),
-			GitLabReportFile: filepath.Join(root, "gitlab.json"),
+			GitLabReportFile: filepath.Join(root, "gitlab.json"), TempRoot: t.TempDir(),
 		}
 		err := appsecurity.ScanContainer(t.Context(), scanner, io.Discard, io.Discard, output.Annotator{}, in)
 		require.ErrorIs(t, err, errs.ErrMalformedInput)
@@ -54,6 +56,7 @@ func TestGrypeStandIn_ReachesBothScanPathsButCannotPassAsTrivy(t *testing.T) {
 		require.Equal(t, in.OCILayout, scanner.calls[0].OCILayout)
 		require.Equal(t, in.Platform, scanner.calls[0].Platform)
 		require.True(t, scanner.calls[0].RequireDatabaseEvidence)
+
 		for _, path := range []string{in.JSONFile, in.SARIFFile, in.GitLabReportFile} {
 			require.NoFileExists(t, path)
 		}

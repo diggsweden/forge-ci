@@ -248,6 +248,7 @@ func snapshotImagesPublishCmd() *cli.Command {
 		if err != nil {
 			return err
 		}
+
 		return snapshotImageAuth(cmd, im, func(authFile string) error {
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
 				r, err := appsnapshot.Publish(ctx, ociregistry.WithAuthFile(authFile), scanner, syft.New(), dep.OutputSink, dep.SummarySink, os.Stderr, deps.Annotator(cmd), snapshotPlan, appsnapshot.PublishInput{SourceDateEpoch: cienv.SourceDateEpoch(), Name: im.Name, MetadataDir: cmd.String(flagMetadataDir), AuthFile: authFile, ServerURL: cienv.ServerURLOf(cmd), Repository: cienv.RepositoryOf(cmd), EvidenceDir: cmd.String("evidence-dir"), TempRoot: tempRoot})

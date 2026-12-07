@@ -17,6 +17,7 @@ import (
 
 func TestImagePublishers_ForwardTrustedTrivyInputs(t *testing.T) {
 	t.Parallel()
+
 	for workflow, name := range map[string]string{
 		"base-images.yml":          "Scan and publish the unsigned candidate",
 		"base-image-lifecycle.yml": "Scan and publish the unsigned candidate",
@@ -25,6 +26,7 @@ func TestImagePublishers_ForwardTrustedTrivyInputs(t *testing.T) {
 	} {
 		t.Run(workflow, func(t *testing.T) {
 			t.Parallel()
+
 			var inputSpec struct {
 				On struct {
 					WorkflowCall struct {
@@ -33,17 +35,20 @@ func TestImagePublishers_ForwardTrustedTrivyInputs(t *testing.T) {
 				} `yaml:"on"`
 			}
 			loadYAML(t, ".forgejo/workflows/"+workflow, &inputSpec)
+
 			publish := workflowStep(t, workflow, "publish", name)
 			for env, input := range map[string]string{
 				"TRIVY_VULN_MIRROR": "trivy-db-repository", "TRIVY_JAVA_MIRROR": "trivy-java-db-repository",
 				"TRIVY_STAGED_CACHE": "trivy-cache-dir", "TRIVY_STAGED_MAX_AGE": "trivy-db-max-age",
 			} {
 				require.Contains(t, inputSpec.On.WorkflowCall.Inputs, input)
-				require.Equal(t, "", inputSpec.On.WorkflowCall.Inputs[input].Default)
+				require.Empty(t, inputSpec.On.WorkflowCall.Inputs[input].Default)
 				require.Equal(t, "${{ inputs['"+input+"'] }}", publish.Env[env])
 			}
+
 			box := newSandbox(t, "trivy-db")
 			box.write("source/.keep", "", 0o600)
+
 			const snapshot = ".forgejo/bin/snapshot-images.sh"
 			box.write(snapshot, string(reporoot.ReadFile(t, snapshot)), 0o600)
 			box.write(".engine/bin/forge-ci", `#!/usr/bin/env bash
@@ -51,6 +56,7 @@ if [[ "$1 $2" == 'container login' ]]; then cat >/dev/null; exit; fi
 printf '%s\0' "$@" >"$FAKE_ARGV_LOG"
 exit 65
 `, 0o700)
+
 			env := []string{
 				"GITHUB_WORKSPACE=" + box.root, "RUNNER_TEMP=" + box.root, "HELPERS_DIR=" + box.root, "SNAPSHOT_HELPERS=" + box.root,
 				"IMAGE_NAME=app", "IMAGE_PLAN_JSON={}", "PARENT_BASE_JSON=", "IMAGE_REPOSITORY=registry.example/team/app",
@@ -76,14 +82,18 @@ exit 65
 				t.Run(tc.name, func(t *testing.T) {
 					got := box.run(publish.Run, slices.Concat(env, tc.env)...)
 					require.Equal(t, 65, got.status, got.stderr)
+
 					argv := box.argv()
+
 					var flags []string
+
 					for i, arg := range argv {
 						if strings.HasPrefix(arg, "--trivy-") {
 							require.Less(t, i+1, len(argv))
 							flags = append(flags, arg, argv[i+1])
 						}
 					}
+
 					require.Equal(t, tc.args, flags)
 				})
 			}
@@ -93,7 +103,9 @@ exit 65
 
 func TestSnapshotPublisher_RetainsEvidenceWithoutAFailedReceipt(t *testing.T) {
 	t.Parallel()
+
 	const workflow = "snapshot-images.yml"
+
 	publish := workflowStep(t, workflow, "publish", "Publish verified snapshot and receipt")
 	receipt := workflowStep(t, workflow, "publish", "Retain receipt")
 	evidence := workflowStep(t, workflow, "publish", "Retain scan evidence")

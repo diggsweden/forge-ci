@@ -645,6 +645,7 @@ func TestPrepareRelease_InstallsThePinnedRenderer(t *testing.T) {
 			for _, mirror := range []string{"", "https://tools.example/changelog"} {
 				got := box.run(script, "CHANGELOG_CREATOR="+backend, "FORGEJO_PATH=/runner/path", "CHANGELOG_RENDERER_MIRROR="+mirror,
 					"GITHUB_TOKEN=token-DO-NOT-FORWARD", "SSH_SIGNING_KEY=key-DO-NOT-FORWARD")
+
 				want := []string{
 					"toolchain", "install-changelog-renderer", "--changelog-creator", backend, "--version", version,
 					"--linux-x64-sha256", x64, "--linux-arm64-sha256", arm64, "--base-url", mirror, "--path-file", "/runner/path",

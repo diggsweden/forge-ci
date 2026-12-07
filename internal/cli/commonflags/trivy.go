@@ -35,9 +35,11 @@ func TrivyDBSources(cmd *cli.Command) (security.TrivyDBSources, error) {
 	if (cmd.IsSet(flagTrivyDB) || cmd.IsSet(flagTrivyJavaDB)) && (vulnerability == "" || java == "") {
 		return security.TrivyDBSources{}, fmt.Errorf("supply both --trivy-db-repository and --trivy-java-db-repository, or omit both for public defaults: %w", errs.ErrUsage)
 	}
+
 	cache, age := cmd.String(flagTrivyCache), cmd.Duration(flagTrivyAge)
 	if (cmd.IsSet(flagTrivyCache) || cmd.IsSet(flagTrivyAge)) && (cache == "" || age <= 0) {
 		return security.TrivyDBSources{}, fmt.Errorf("supply both --trivy-cache-dir and a positive --trivy-db-max-age: %w", errs.ErrUsage)
 	}
+
 	return security.NewTrivyDBSources(security.TrivyDBOptions{Vulnerability: vulnerability, Java: java, CacheDir: cache, MaxAge: age})
 }

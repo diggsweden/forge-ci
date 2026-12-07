@@ -42,11 +42,13 @@ func (dbs TrivyDatabases) CheckFresh(now time.Time, maxAge time.Duration) error 
 		if entry.db == nil || entry.db.Version <= 0 || entry.db.UpdatedAt.IsZero() {
 			return fmt.Errorf("cache-only Trivy requires the %s database and its metadata: %w", entry.name, errs.ErrPrerequisite)
 		}
+
 		age := now.Sub(entry.db.UpdatedAt)
 		if age < 0 || age > maxAge {
 			return fmt.Errorf("cached Trivy %s database has an update time outside the allowed age %s (%s): %w", entry.name, maxAge, entry.db, errs.ErrPrerequisite)
 		}
 	}
+
 	return nil
 }
 

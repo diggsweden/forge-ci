@@ -45,6 +45,7 @@ func preparationViolations(body []byte) []string {
 				if scalarChild(mappingChild(step, "env"), "CARGO_LOCK_OFFLINE") != "${{ inputs['cargo-lock-offline'] }}" {
 					return []string{"native version plan must take Cargo offline policy from its workflow input"}
 				}
+
 				nativeRuns++
 			}
 		}

@@ -44,23 +44,28 @@ type TrivyDBSources struct {
 	maxAge              time.Duration
 }
 
+// NewTrivyDBSources validates the chosen mirror or local-cache configuration.
 func NewTrivyDBSources(options TrivyDBOptions) (TrivyDBSources, error) {
 	vulnerability, java := options.Vulnerability, options.Java
 	if options.CacheDir != "" || options.MaxAge != 0 {
 		if !filepath.IsAbs(options.CacheDir) || options.MaxAge <= 0 || vulnerability != "" || java != "" {
 			return TrivyDBSources{}, fmt.Errorf("cache-only Trivy requires an absolute --trivy-cache-dir and positive --trivy-db-max-age, without mirror repositories: %w", errs.ErrUsage)
 		}
+
 		return TrivyDBSources{cacheDir: options.CacheDir, maxAge: options.MaxAge}, nil
 	}
+
 	if vulnerability == "" && java == "" {
 		return TrivyDBSources{}, nil
 	}
+
 	valid := func(ref string) bool {
 		return container.ValidTaggedRef(ref) || container.ValidDigestPinnedRef(ref)
 	}
 	if !valid(vulnerability) || !valid(java) {
 		return TrivyDBSources{}, fmt.Errorf("supply both --trivy-db-repository and --trivy-java-db-repository as single fully qualified OCI tags or digests: %w", errs.ErrUsage)
 	}
+
 	return TrivyDBSources{vulnerability: vulnerability, java: java}, nil
 }
 
@@ -92,6 +97,7 @@ func (sources TrivyDBSources) ImageArgs() []string {
 	if sources.cacheDir != "" {
 		return []string{"--skip-db-update", "--skip-java-db-update", "--offline-scan", "--disable-telemetry"}
 	}
+
 	if sources.vulnerability != "" {
 		return []string{
 			"--db-repository", sources.vulnerability,
@@ -99,6 +105,7 @@ func (sources TrivyDBSources) ImageArgs() []string {
 			"--offline-scan", "--disable-telemetry",
 		}
 	}
+
 	return []string{
 		"--db-repository", "ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2",
 		"--java-db-repository", "ghcr.io/aquasecurity/trivy-java-db:1,mirror.gcr.io/aquasec/trivy-java-db:1",

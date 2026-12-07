@@ -29,10 +29,12 @@ import (
 // network isolation outside the process.
 func offlineSigner(t *testing.T) (*cosign.Adapter, string) {
 	t.Helper()
+
 	bin := os.Getenv("FORGE_CI_TEST_COSIGN")
 	if bin == "" {
 		t.Skip("set FORGE_CI_TEST_COSIGN to the absolute path of pinned Cosign")
 	}
+
 	require.True(t, filepath.IsAbs(bin))
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -42,6 +44,7 @@ func offlineSigner(t *testing.T) (*cosign.Adapter, string) {
 	cmd.Dir = dir
 	log, err := cmd.CombinedOutput()
 	require.NoError(t, err, "%s", log)
+
 	return &cosign.Adapter{Bin: bin, Transparency: release.TransparencyNone}, dir
 }
 
@@ -49,8 +52,11 @@ func TestOfflineBlobSigning(t *testing.T) {
 	signer, dir := offlineSigner(t)
 	artifact := filepath.Join(dir, "release.txt")
 	bundle := filepath.Join(dir, "release.sigstore.json")
+
 	require.NoError(t, os.WriteFile(artifact, []byte("release fixture\n"), 0o600))
+
 	var diagnostic bytes.Buffer
+
 	err := signer.SignBlob(t.Context(), cosign.SignBlobInput{
 		Artifact: artifact, BundlePath: bundle, KeyRef: filepath.Join(dir, "cosign.key"),
 	}, &diagnostic)
@@ -58,6 +64,7 @@ func TestOfflineBlobSigning(t *testing.T) {
 	require.FileExists(t, bundle)
 
 	verify := cosign.VerifyBlobInput{Artifact: artifact, BundlePath: bundle, KeyRef: filepath.Join(dir, "cosign.pub")}
+
 	diagnostic.Reset()
 	require.NoError(t, signer.VerifyBlob(t.Context(), verify, &diagnostic), diagnostic.String())
 	require.NoError(t, os.WriteFile(artifact, []byte("changed fixture\n"), 0o600))
@@ -69,6 +76,7 @@ func TestOfflineImageSigning(t *testing.T) {
 	signer, dir := offlineSigner(t)
 	server := httptest.NewTLSServer(registry.New(registry.Logger(log.New(io.Discard, "", 0)), registry.WithReferrersSupport(true)))
 	t.Cleanup(server.Close)
+
 	ca := filepath.Join(dir, "registry-ca.pem")
 	require.NoError(t, os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}), 0o600))
 	t.Setenv("SSL_CERT_FILE", ca)
@@ -79,8 +87,11 @@ func TestOfflineImageSigning(t *testing.T) {
 	require.NoError(t, remote.Write(tag, empty.Image, opts...))
 	digest, err := empty.Image.Digest()
 	require.NoError(t, err)
+
 	ref := tag.Digest(digest.String())
+
 	var diagnostic bytes.Buffer
+
 	verify := cosign.VerifyImageInput{ImageRef: ref.Name(), KeyRef: filepath.Join(dir, "cosign.pub")}
 	require.Error(t, signer.VerifyImage(t.Context(), verify, &diagnostic), "the unsigned digest must not verify")
 	diagnostic.Reset()
@@ -89,6 +100,7 @@ func TestOfflineImageSigning(t *testing.T) {
 	}, &diagnostic), diagnostic.String())
 	diagnostic.Reset()
 	require.NoError(t, signer.VerifyImage(t.Context(), verify, &diagnostic), diagnostic.String())
+
 	readBack, err := remote.Head(ref, opts...)
 	require.NoError(t, err)
 	require.Equal(t, digest, readBack.Digest)

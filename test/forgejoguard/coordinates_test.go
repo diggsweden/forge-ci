@@ -289,8 +289,10 @@ func assertCoordinatesJob(t *testing.T, relative string, contract coordinateCont
 
 		outputs = append(outputs, "transparency_log")
 	}
+
 	if relative == ".forgejo/workflows/release-images.yml" {
 		wiring["PUBLISH_IMAGE_INPUT"] = "${{ inputs['publish-image'] }}"
+
 		outputs = append(outputs, "publish_image")
 	}
 
@@ -363,6 +365,7 @@ func assertCoordinateConsumerJob(t *testing.T, relative string, contract coordin
 		if image := target.containerImage(); image != want {
 			t.Errorf("%s: job %s runs container %q, want %q", relative, name, image, want)
 		}
+
 		return consumer, false
 	}
 

@@ -118,6 +118,7 @@ func TestSnapshotNativeChildPipeline_HasWholeBuildBarrierAndBoundContext(t *test
 
 func TestSnapshotChildCarriesTrivySource(t *testing.T) {
 	const plan = `{"builds":[],"images":[]}`
+
 	for _, tc := range []struct {
 		name string
 		env  []string
@@ -134,6 +135,7 @@ func TestSnapshotChildCarriesTrivySource(t *testing.T) {
 			if err != nil {
 				t.Fatalf("generate: %v\n%s", err, output)
 			}
+
 			inputs := jobs["include"].([]any)[0].(map[string]any)["inputs"].(map[string]any)
 			for _, key := range []string{"trivy-db-repository", "trivy-java-db-repository", "trivy-cache-dir", "trivy-db-max-age"} {
 				if want, set := tc.want[key]; !set && inputs[key] != nil || set && inputs[key] != want {
@@ -142,6 +144,7 @@ func TestSnapshotChildCarriesTrivySource(t *testing.T) {
 			}
 		})
 	}
+
 	if _, output, err := generateSnapshot(t, plan, "TRIVY_VULN_MIRROR=registry.example/db:2"); err == nil || !strings.Contains(output, "supply both --trivy-db-repository") {
 		t.Fatalf("partial mirror must fail: %v\n%s", err, output)
 	}
@@ -162,6 +165,7 @@ TRIVY_STAGED_CACHE=/runner/trivy TRIVY_STAGED_MAX_AGE=48h
 snapshot_gitlab_publish app
 `
 	cmd := exec.CommandContext(t.Context(), componentBash(t), "--noprofile", "--norc", "-c", program, "snapshot", root)
+
 	cmd.Dir = t.TempDir()
 	if output, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(output), "\n--trivy-cache-dir\n/runner/trivy\n--trivy-db-max-age\n48h\n") {
 		t.Fatalf("publisher did not forward staged cache: %v\n%s", err, output)

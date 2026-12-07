@@ -37,15 +37,20 @@ func TestTrivyDBFlags(t *testing.T) {
 				if err != nil {
 					return err
 				}
+
 				mirror, _ := sources.Mirrors()
 				cache, maxAge := sources.LocalCache()
+
 				require.Equal(t, tc.wantMirror, mirror)
 				require.Equal(t, tc.wantCache, cache)
+
 				if tc.wantCache != "" {
 					require.Equal(t, 48*time.Hour, maxAge)
 				}
+
 				return nil
 			}}
+
 			err := cmd.Run(t.Context(), append([]string{"test"}, tc.args...))
 			if tc.wantError {
 				require.ErrorIs(t, err, errs.ErrUsage)

@@ -400,6 +400,7 @@ func bumpXcodeIOS(root *os.Root, relative, display, ver string, writer io.Writer
 
 func bumpCargo(ctx context.Context, ops CargoOps, root *os.Root, relative, display, dir string, in BumpInput, writer, stderr io.Writer, annot output.Annotator) error {
 	ver := in.Version
+
 	body, err := readVersionFile(root, relative, display, cargoManifestName, annot)
 	if err != nil {
 		return err

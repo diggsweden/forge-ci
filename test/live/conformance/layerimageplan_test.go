@@ -42,12 +42,15 @@ func runResolvedImagePlan(t *testing.T, signed bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if signed {
 		if err := requireRestrictedSignedImagePlanRoute(os.Getenv); err != nil {
 			t.Fatal(err)
 		}
 	}
+
 	scenario := requireLayerRunnerFor(t, os.Getenv("FORGE_CI_LIVE_IMAGE_PLAN_RUNNER_LABEL"))
+
 	target := scenario.target
 	if livetest.RunnerArch(t, target) != "amd64" {
 		t.Skip("this focused image-filesystem canary currently verifies linux/amd64")
@@ -61,23 +64,30 @@ func runResolvedImagePlan(t *testing.T, signed bool) {
 	if !strings.HasPrefix(jobImage, registry+"/") || !container.ValidDigestPinnedRef(jobImage) {
 		t.Fatal("the focused scenario requires a digest-pinned job image on the admitted lab registry")
 	}
+
 	publishImage := os.Getenv("FORGE_CI_LIVE_IMAGE_PLAN_PUBLISH_IMAGE")
 	if publishImage != "" && (!strings.HasPrefix(publishImage, registry+"/") || !container.ValidDigestPinnedRef(publishImage)) {
 		t.Fatal("the focused scenario requires the publisher image to be digest-pinned on the admitted lab registry")
 	}
+
 	facts = append(facts, "RENDER_IMAGE_PLAN_PUBLISH_IMAGE", strconv.Quote(publishImage))
 	signerImage := ""
+
 	if signed {
 		var ok bool
+
 		signerImage, ok = livetest.SignerImage(t)
 		if !ok {
 			t.Skip("the signed image smoke needs the pinned signer image")
 		}
+
 		if !strings.HasPrefix(signerImage, registry+"/") {
 			t.Fatal("the signed smoke requires a signer image on the admitted lab registry")
 		}
 	}
+
 	facts = append(facts, "RENDER_IMAGE_PLAN_SIGN", strconv.FormatBool(signed), "RENDER_IMAGE_PLAN_SIGNER", strconv.Quote(signerImage))
+
 	livetest.Admitted(t)
 
 	// The admitted job image names this exact scratch layer coordinate.
@@ -90,16 +100,21 @@ func runResolvedImagePlan(t *testing.T, signed bool) {
 	livetest.SetRepoSecret(t, target, repo, "RELEASE_REGISTRY_TOKEN", target.Token)
 	repository := registry + "/" + strings.ToLower(livetest.RepoSlug(target, repo)) + "-release"
 	secrets := map[string]string{"RELEASE_REGISTRY_TOKEN": target.Token}
+
 	var publicKey string
+
 	if signed {
 		passphrase := rand.Text()
 		privateKey, public := livetest.CosignKeyWithPassword(t, t.TempDir(), passphrase)
+
 		key, err := os.ReadFile(privateKey)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		livetest.SetRepoSecret(t, target, repo, "RELEASE_COSIGN_PRIVATE_KEY", string(key))
 		livetest.SetRepoSecret(t, target, repo, "RELEASE_COSIGN_PASSPHRASE", passphrase)
+
 		secrets["RELEASE_COSIGN_PRIVATE_KEY"] = string(key)
 		secrets["RELEASE_COSIGN_PASSPHRASE"] = passphrase
 		publicKey = public
@@ -138,16 +153,20 @@ func runResolvedImagePlan(t *testing.T, signed bool) {
 	if hashes["marker.sh"] != imagePlanSHA256([]byte(imagePlanMarker)) {
 		t.Fatal("index child does not contain the selected target's marker")
 	}
+
 	if signed {
 		auth := livetest.RegistryAuthConfigDir(t, target, t.TempDir())
+
 		verified := livetest.CLIIn(t, target, repo, livetest.RunOptions{Env: map[string]string{"DOCKER_CONFIG": auth}},
 			"validate", "container-signature", final.Ref, "--method", "kms", "--key", publicKey)
 		if verified.ExitCode != 0 {
 			t.Fatalf("verify the published image digest %s: %s", final.Ref, verified.Combined())
 		}
+
 		if _, promoted := livetest.ImageDigest(t, target, repo+"-release", "v0.0.1"); promoted {
 			t.Fatal("the signed candidate smoke must not publish the final release tag")
 		}
+
 		t.Logf("verified the candidate's registry signature for %s", final.Ref)
 	}
 

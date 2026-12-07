@@ -15,5 +15,6 @@ func imageScanner(cmd *cli.Command) (*trivy.Adapter, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return trivy.New(sources), nil
 }

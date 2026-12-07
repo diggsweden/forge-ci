@@ -18,6 +18,7 @@ import (
 
 func TestExclusiveRunnerLabel_NoOrdinaryFallback(t *testing.T) {
 	t.Parallel()
+
 	dedicated := labcontract.RunnerPool{Role: labcontract.RoleRestricted, Exclusive: true, Tags: []string{"acceptance"}}
 	ordinary := labcontract.RunnerPool{Role: labcontract.RoleRestricted, Tags: []string{"ubuntu-latest"}}
 	shared := ordinary
@@ -25,6 +26,7 @@ func TestExclusiveRunnerLabel_NoOrdinaryFallback(t *testing.T) {
 	multiple := dedicated
 	multiple.Tags = []string{"acceptance", "other"}
 	privileged := dedicated
+
 	privileged.Role = labcontract.RolePrivileged
 	for _, tc := range []struct {
 		name  string
@@ -39,6 +41,8 @@ func TestExclusiveRunnerLabel_NoOrdinaryFallback(t *testing.T) {
 		{"privileged", labcontract.Runners{privileged}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			err := checkExclusiveRunnerLabel(labcontract.Endpoint{Name: "forgejo", Runners: tc.pools}, "acceptance")
 			if tc.ok && err != nil || !tc.ok && !errors.Is(err, errs.ErrValidation) {
 				t.Fatalf("checkExclusiveRunnerLabel() = %v; want allowed=%t", err, tc.ok)

@@ -25,14 +25,18 @@ import (
 
 func TestInRunnerProbeLabelAllowsReadOnlyPreflight(t *testing.T) {
 	t.Setenv(livePreflightEnv, "1")
+
 	target := Target{Forge: provider.ForgeGitLab, accepted: true}
 	returned := false
+
 	t.Run("lookup", func(t *testing.T) {
 		if got := InRunnerProbeLabel(t, target); got != "" {
 			t.Fatalf("GitLab probe label = %q; want an untagged job", got)
 		}
+
 		returned = true
 	})
+
 	if !returned {
 		t.Fatal("read-only probe routing did not return during preflight")
 	}

@@ -35,22 +35,29 @@ const (
 
 func resolvedImagePlanTrivyFacts(getenv func(string) string) ([]string, error) {
 	const prefix = "FORGE_CI_LIVE_IMAGE_PLAN_TRIVY_"
+
 	vuln, java := getenv(prefix+"VULN_DB"), getenv(prefix+"JAVA_DB")
 	cache, age := getenv(prefix+"CACHE_DIR"), getenv(prefix+"MAX_AGE")
+
 	var maxAge time.Duration
+
 	if age != "" {
 		var err error
+
 		maxAge, err = time.ParseDuration(age)
 		if err != nil || maxAge <= 0 {
 			return nil, fmt.Errorf("%sMAX_AGE must be a positive duration such as 48h", prefix)
 		}
 	}
+
 	if _, err := security.NewTrivyDBSources(security.TrivyDBOptions{
 		Vulnerability: vuln, Java: java, CacheDir: cache, MaxAge: maxAge,
 	}); err != nil {
 		return nil, err
 	}
+
 	var facts []string
+
 	for _, entry := range []struct{ key, value string }{
 		{"RENDER_TRIVY_VULN_DB", vuln}, {"RENDER_TRIVY_JAVA_DB", java},
 		{"RENDER_TRIVY_CACHE_DIR", cache}, {"RENDER_TRIVY_MAX_AGE", age},
@@ -58,12 +65,15 @@ func resolvedImagePlanTrivyFacts(getenv func(string) string) ([]string, error) {
 		if strings.Contains(entry.value, "${{") || strings.ContainsAny(entry.value, "\r\n") {
 			return nil, fmt.Errorf("%s must be a literal workflow input", entry.key)
 		}
+
 		literal, err := json.Marshal(entry.value)
 		if err != nil {
 			return nil, err
 		}
+
 		facts = append(facts, entry.key, string(literal))
 	}
+
 	return facts, nil
 }
 
@@ -75,9 +85,11 @@ func requireRestrictedSignedImagePlanRoute(getenv func(string) string) error {
 	if getenv(prefix+"TRIVY_VULN_DB") == "" && getenv(prefix+"TRIVY_CACHE_DIR") == "" {
 		return nil
 	}
+
 	if getenv(prefix+"RUNNER_LABEL") == "" || getenv(prefix+"PUBLISH_IMAGE") == "" {
 		return fmt.Errorf("restricted signed smoke requires both %sRUNNER_LABEL and %sPUBLISH_IMAGE", prefix, prefix)
 	}
+
 	return nil
 }
 
@@ -109,6 +121,7 @@ func TestResolvedImagePlanRestrictedSigningHasNoDefaultRoute(t *testing.T) {
 
 func TestResolvedImagePlanTrivyInputs(t *testing.T) {
 	const prefix = "FORGE_CI_LIVE_IMAGE_PLAN_TRIVY_"
+
 	for _, tc := range []struct {
 		name string
 		env  map[string]string
@@ -126,11 +139,14 @@ func TestResolvedImagePlanTrivyInputs(t *testing.T) {
 				if err == nil {
 					t.Fatal("expected invalid settings to be rejected")
 				}
+
 				return
 			}
+
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if rendered := strings.NewReplacer(facts...).Replace(resolvedImagePlanFixture); !strings.Contains(rendered, tc.want) {
 				t.Fatalf("rendered fixture is missing %q", tc.want)
 			}
@@ -153,22 +169,28 @@ func TestResolvedImagePlanSigningBoundary(t *testing.T) {
 	if err := yaml.Unmarshal([]byte(resolvedImagePlanFixture), &fixture); err != nil {
 		t.Fatal(err)
 	}
+
 	sign := fixture.Jobs["sign"]
 	if sign.Needs != "images" || sign.If != "${{ 'RENDER_IMAGE_PLAN_SIGN' == 'true' }}" || sign.Container != "RENDER_IMAGE_PLAN_SIGNER" {
 		t.Fatal("signing must be opt-in and run in its own pinned job after publication")
 	}
+
 	stepsWithKey := 0
+
 	for name, job := range fixture.Jobs {
 		for _, step := range job.Steps {
 			if step.Env["COSIGN_KEY"] == "" {
 				continue
 			}
+
 			stepsWithKey++
+
 			if name != "sign" || step.Env["FORGE_CI_COSIGN_TRANSPARENCY"] != "none" || !strings.Contains(step.Run, "forge-ci container release-images sign") {
 				t.Fatal("only the release-image signing step may receive the key, with public logging disabled")
 			}
 		}
 	}
+
 	if stepsWithKey != 1 || strings.Count(resolvedImagePlanFixture, "secrets.RELEASE_COSIGN_PRIVATE_KEY") != 1 {
 		t.Fatal("fixture did not confine the private key to one step")
 	}

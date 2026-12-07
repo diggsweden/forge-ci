@@ -81,6 +81,7 @@ done
 
 	sources, err := security.NewTrivyDBSources(security.TrivyDBOptions{Vulnerability: "registry.example/tools/trivy-db:2", Java: "java.example/tools/trivy-java-db:1"})
 	require.NoError(t, err)
+
 	a := trivy.New(sources)
 	a.Bin = mock.Path("trivy")
 	code, err := a.RunInherit(context.Background(), &stdout, &bytes.Buffer{}, "image", "alpine")
@@ -102,10 +103,13 @@ func TestMirrorCache_IsSeparateAndUsedForDatabaseEvidence(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", root)
 	mock := mockbinary.New(t)
 	mock.Add("trivy", `if [ "$1" = version ]; then printf '%s\n' '{"VulnerabilityDB":{"Version":2,"UpdatedAt":"2026-01-01T00:00:00Z"}}'; fi`)
+
 	scan := func(vulnerability, java string) string {
 		t.Helper()
+
 		sources, err := security.NewTrivyDBSources(security.TrivyDBOptions{Vulnerability: vulnerability, Java: java})
 		require.NoError(t, err)
+
 		a := trivy.New(sources)
 		a.Bin = mock.Path("trivy")
 		dbs, err := a.ScanImage(t.Context(), &bytes.Buffer{}, &bytes.Buffer{}, security.ImageScanRequest{
@@ -113,6 +117,7 @@ func TestMirrorCache_IsSeparateAndUsedForDatabaseEvidence(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.NotNil(t, dbs.Vulnerability)
+
 		runs := mock.Invocations("trivy")
 		args := runs[len(runs)-2].Args
 		i := slices.Index(args, "--cache-dir")
@@ -121,9 +126,12 @@ func TestMirrorCache_IsSeparateAndUsedForDatabaseEvidence(t *testing.T) {
 		cache := args[i+1]
 		require.Equal(t, filepath.Join(root, "forge-ci", "trivy-mirrors"), filepath.Dir(cache))
 		require.Equal(t, []string{"version", "--format", "json", "--cache-dir", cache, "--config="}, runs[len(runs)-1].Args)
+
 		return cache
 	}
+
 	const vuln, java = "mirror.example/db:2", "mirror.example/java:1"
+
 	first := scan(vuln, java)
 	require.Equal(t, first, scan(vuln, java))
 	require.NotEqual(t, first, scan(vuln, "other.example/java:1"))
@@ -141,53 +149,67 @@ func TestCacheOnly_RequiresFreshDatabasesAndUsesSameCache(t *testing.T) {
 	for _, scenario := range []string{"fresh", "missing", "missing metadata", "stale", "remote input"} {
 		t.Run(scenario, func(t *testing.T) {
 			cache := t.TempDir()
+
 			for _, file := range []string{"db/trivy.db", "java-db/trivy-java.db"} {
 				if scenario == "missing" && strings.HasPrefix(file, "java-db/") {
 					continue
 				}
+
 				path := filepath.Join(cache, file)
 				require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
 				require.NoError(t, os.WriteFile(path, []byte("fixture"), 0o600))
 			}
+
 			date := time.Now().Add(-time.Hour)
 			if scenario == "stale" {
 				date = date.Add(-72 * time.Hour)
 			}
+
 			stamp := date.UTC().Format(time.RFC3339)
 			mock := mockbinary.New(t)
+
 			metadata := `{"VulnerabilityDB":{"Version":2,"UpdatedAt":"` + stamp + `"},"JavaDB":{"Version":1,"UpdatedAt":"` + stamp + `"}}`
 			if scenario == "missing metadata" {
 				metadata = `{}`
 			}
+
 			mock.Add("trivy", `if [ "$1" = version ]; then printf '%s\n' '`+metadata+`'; fi`)
+
 			sources, err := security.NewTrivyDBSources(security.TrivyDBOptions{CacheDir: cache, MaxAge: 48 * time.Hour})
 			require.NoError(t, err)
+
 			a := trivy.New(sources)
 			a.Bin = mock.Path("trivy")
+
 			args := []string{"image", "--input", "/layout"}
 			if scenario == "remote input" {
 				args = []string{"image", "registry.example/image:1"}
 			}
+
 			code, err := a.RunInherit(t.Context(), &bytes.Buffer{}, &bytes.Buffer{}, args...)
 			runs := mock.Invocations("trivy")
+
 			if scenario != "fresh" {
 				if scenario == "remote input" {
 					require.ErrorIs(t, err, errs.ErrUsage)
 				} else {
 					require.ErrorIs(t, err, errs.ErrPrerequisite)
 				}
+
 				if scenario == "stale" || scenario == "missing metadata" {
 					require.Len(t, runs, 1)
 				} else {
 					require.Empty(t, runs)
 				}
+
 				return
 			}
+
 			require.NoError(t, err)
 			require.Zero(t, code)
 			require.Len(t, runs, 2)
 			require.Equal(t, []string{"version", "--format", "json", "--cache-dir", cache, "--config="}, runs[0].Args)
-			require.Equal(t, append(args, "--skip-db-update", "--skip-java-db-update", "--offline-scan", "--disable-telemetry", "--cache-dir", cache, "--config="), runs[1].Args)
+			require.Equal(t, slices.Concat(args, []string{"--skip-db-update", "--skip-java-db-update", "--offline-scan", "--disable-telemetry", "--cache-dir", cache, "--config="}), runs[1].Args)
 		})
 	}
 }
