@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	sdk "github.com/google/go-github/v91/github"
@@ -317,62 +318,64 @@ func TestFinalPackageDeletionStatusIsSafeAndNeverRetried(t *testing.T) {
 func TestFinalPackageAbsenceConvergence(t *testing.T) {
 	for _, mode := range []string{"stale then absent", "persistent", "replacement", "foreign owner", "association lost", "forbidden", "unavailable", "malformed", "transport", "canceled"} {
 		t.Run(mode, func(t *testing.T) {
-			f := newFinalPackageProtocol(t, 1)
-			f.staleReads = 2
+			synctest.Test(t, func(t *testing.T) {
+				f := newFinalPackageProtocol(t, 1)
+				f.staleReads = 2
 
-			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-			defer cancel()
-
-			if mode == "persistent" {
-				f.staleReads = 100
-
-				ctx, cancel = context.WithTimeout(t.Context(), 20*time.Millisecond)
+				ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 				defer cancel()
-			}
 
-			f.fault = func(r *http.Request) (*http.Response, error, bool) {
-				if f.deleted {
-					switch mode {
-					case "replacement":
-						f.pkg.ID = new(int64(99))
-					case "foreign owner":
-						f.pkg.Owner.Login = new("foreign")
-					case "association lost":
-						f.pkg.Repository = nil
-					case "unavailable":
-						response, err := finalResponse(r, 500, `{"message":"SECRET"}`)
+				if mode == "persistent" {
+					f.staleReads = 100
 
-						return response, err, true
-					case "malformed":
-						response, err := finalResponse(r, 200, `{}`)
-
-						return response, err, true
-					case "forbidden":
-						response, err := finalResponse(r, 403, `{"message":"SECRET"}`)
-
-						return response, err, true
-					case "transport":
-						return nil, errors.New("SECRET signed URL"), true
-					case "canceled":
-						cancel()
-
-						return nil, context.Canceled, true
-					}
+					ctx, cancel = context.WithTimeout(t.Context(), 20*time.Millisecond)
+					defer cancel()
 				}
 
-				return nil, nil, false //nolint:nilnil // False delegates to the normal protocol response.
-			}
+				f.fault = func(r *http.Request) (*http.Response, error, bool) {
+					if f.deleted {
+						switch mode {
+						case "replacement":
+							f.pkg.ID = new(int64(99))
+						case "foreign owner":
+							f.pkg.Owner.Login = new("foreign")
+						case "association lost":
+							f.pkg.Repository = nil
+						case "unavailable":
+							response, err := finalResponse(r, 500, `{"message":"SECRET"}`)
 
-			err := f.p.cleanup(ctx)
-			if mode == "stale then absent" {
-				require.NoError(t, err)
-				require.Equal(t, 3, f.confirms)
-			} else {
-				require.Error(t, err)
-				require.NotContains(t, err.Error(), "SECRET")
-			}
+							return response, err, true
+						case "malformed":
+							response, err := finalResponse(r, 200, `{}`)
 
-			require.Equal(t, 1, f.deletes)
+							return response, err, true
+						case "forbidden":
+							response, err := finalResponse(r, 403, `{"message":"SECRET"}`)
+
+							return response, err, true
+						case "transport":
+							return nil, errors.New("SECRET signed URL"), true
+						case "canceled":
+							cancel()
+
+							return nil, context.Canceled, true
+						}
+					}
+
+					return nil, nil, false //nolint:nilnil // False delegates to the normal protocol response.
+				}
+
+				err := f.p.cleanup(ctx)
+				if mode == "stale then absent" {
+					require.NoError(t, err)
+					require.Equal(t, 3, f.confirms)
+				} else {
+					require.Error(t, err)
+					require.NotContains(t, err.Error(), "SECRET")
+				}
+
+				require.Equal(t, 1, f.deletes)
+			})
 		})
 	}
 }
