@@ -43,6 +43,7 @@ jobs:
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
       forge-ci-repository: examplescope/forge-ci
       forge-ci-sha: b369db7d70af68fa93a4b404841c4ce2ddbf90c0
+      signer-image: forge.example/examplescope/forge-ci-signer@sha256:9a51d9f761cd269cadb2066710c9d2dd293f4e1020e229ff4f47ee1e6bce6234
       bot-name: Hello CLI Release Bot
       bot-email: hello-release-bot@lab.invalid
       release-git-url: ${{ vars.RELEASE_GIT_URL }}
