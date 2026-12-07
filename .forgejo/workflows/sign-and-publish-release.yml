@@ -360,9 +360,9 @@ jobs:
           run_forge_ci validate dist --dist-dir "${ARTIFACT_PATH}" --expected-digest "${EXPECTED_DIGEST:?}"
           if [ -n "${RELEASE_IMAGES_ARTIFACT}" ]; then
             run_forge_ci release assemble-dist --artifact-names "${RELEASE_IMAGES_ARTIFACT}" \
-              --dist-dir "${ARTIFACT_PATH}" --prune-dirs=false
+              --dist-dir "${ARTIFACT_PATH}"
           else
-            run_forge_ci release prepare-dist --dist-dir "${ARTIFACT_PATH}" --prune-dirs=false
+            run_forge_ci release prepare-dist --dist-dir "${ARTIFACT_PATH}"
           fi
 
       - name: Upload the unsigned hand-off

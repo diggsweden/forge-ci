@@ -40,7 +40,7 @@ EXAMPLE:
 			&cli.StringFlag{Name: "ledger-files", Sources: planfile.Vars(planScopeAssembleDist, "ledger-files", "LEDGER_FILES"), Usage: "newline-separated ledger files or directories to merge after artifact download"},
 			&cli.IntFlag{Name: "ledger-expected-count", Sources: planfile.Vars(planScopeAssembleDist, "ledger-expected-count", "LEDGER_EXPECTED_COUNT"), Usage: "when greater than zero, require the merged release image ledger to contain exactly this many entries"},
 			&cli.StringFlag{Name: "ledger", Sources: planfile.Vars(planScopeAssembleDist, "ledger", "RELEASE_IMAGES_PATH"), Usage: "merged release image ledger path (default: <dist-dir>/release-images.json)"},
-			&cli.BoolFlag{Name: "prune-dirs", Sources: planfile.Vars(planScopeAssembleDist, "prune-dirs", "PRUNE_DIRS"), Usage: "remove top-level directories before digesting"},
+			&cli.BoolFlag{Name: "prune-dirs", Sources: planfile.Vars(planScopeAssembleDist, "prune-dirs"), Usage: "remove top-level directories before digesting"},
 			&cli.StringFlag{Name: "run-id", Sources: planfile.Chain(planScopeAssembleDist, "run-id", cienv.RunID()), Usage: "run the artifact belongs to (default: current run)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {

@@ -3185,7 +3185,7 @@ EXAMPLE:
 | `--ledger-files` | newline-separated ledger files or directories to merge after artifact download | string | `""` | `$LEDGER_FILES` |
 | `--ledger-expected-count` | when greater than zero, require the merged release image ledger to contain exactly this many entries | int | `0` | `$LEDGER_EXPECTED_COUNT` |
 | `--ledger` | merged release image ledger path (default: <dist-dir>/release-images.json) | string | `""` | `$RELEASE_IMAGES_PATH` |
-| `--prune-dirs` | remove top-level directories before digesting | bool | `false` | `$PRUNE_DIRS` |
+| `--prune-dirs` | remove top-level directories before digesting | bool | `false` | n/a |
 | `--run-id` | run the artifact belongs to (default: current run) | string | `""` | `$CI_RUN_ID`, `$FORGEJO_RUN_ID`, `$GITHUB_RUN_ID` |
 
 ### `forge-ci release asset-retention`
@@ -3571,8 +3571,8 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--dist-dir` | directory to prepare for upload | string | `"dist/"` | `$DIST_DIR`, `$UPLOAD_DIST_PATH` |
-| `--prune-dirs` | remove top-level directories before digesting | bool | `false` | `$PRUNE_DIRS`, `$UPLOAD_DIST_PRUNE` |
+| `--dist-dir` | directory to prepare for upload | string | `"dist/"` | `$DIST_DIR` |
+| `--prune-dirs` | remove top-level directories before digesting | bool | `false` | n/a |
 
 ### `forge-ci release provenance`
 

@@ -25,8 +25,8 @@ digest, writes digest=<sha256> to the CI output sink, and logs the digest.
 EXAMPLE:
    forge-ci release prepare-dist --dist-dir dist/`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagDistDir, Value: defaultDistPath, Sources: cli.EnvVars("DIST_DIR", "UPLOAD_DIST_PATH"), Usage: "directory to prepare for upload"},
-			&cli.BoolFlag{Name: "prune-dirs", Sources: cli.EnvVars("PRUNE_DIRS", "UPLOAD_DIST_PRUNE"), Usage: "remove top-level directories before digesting"},
+			&cli.StringFlag{Name: flagDistDir, Value: defaultDistPath, Sources: cli.EnvVars("DIST_DIR"), Usage: "directory to prepare for upload"},
+			&cli.BoolFlag{Name: "prune-dirs", Usage: "remove top-level directories before digesting"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
