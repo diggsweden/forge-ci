@@ -604,8 +604,8 @@ jobs:
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"
-          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_SIGNING_FINGERPRINT GPG_SIGNING_KEY \
-            GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_TOKEN REGISTRY_USER
+          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_FINGERPRINT GPG_PRIVATE_KEY \
+            GPG_PASSPHRASE MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_TOKEN REGISTRY_USER
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           ledger="${DIST_DIR:?}/release-images.json"
@@ -681,17 +681,17 @@ jobs:
       - name: GPG-sign distro packages
         if: ${{ inputs['sign-distro-packages'] == 'true' }}
         env:
-          GPG_SIGNING_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
-          GPG_SIGNING_FINGERPRINT: ${{ secrets.RELEASE_GPG_FINGERPRINT }}
-          GPG_SIGNING_PASSWORD: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+          GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+          GPG_FINGERPRINT: ${{ secrets.RELEASE_GPG_FINGERPRINT }}
+          GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"
-          gpg_key="${GPG_SIGNING_KEY:?}"
-          gpg_fingerprint="${GPG_SIGNING_FINGERPRINT:?}"
-          gpg_password="${GPG_SIGNING_PASSWORD:?}"
-          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_SIGNING_FINGERPRINT GPG_SIGNING_KEY \
-            GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_TOKEN REGISTRY_USER
+          gpg_key="${GPG_PRIVATE_KEY:?}"
+          gpg_fingerprint="${GPG_FINGERPRINT:?}"
+          gpg_password="${GPG_PASSPHRASE:?}"
+          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_FINGERPRINT GPG_PRIVATE_KEY \
+            GPG_PASSPHRASE MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_TOKEN REGISTRY_USER
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           GPG_PRIVATE_KEY="${gpg_key}" GPG_PASSPHRASE="${gpg_password}" \
@@ -712,8 +712,8 @@ jobs:
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"
-          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_SIGNING_FINGERPRINT GPG_SIGNING_KEY \
-            GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_TOKEN REGISTRY_USER
+          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_FINGERPRINT GPG_PRIVATE_KEY \
+            GPG_PASSPHRASE MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_TOKEN REGISTRY_USER
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           FORGE_CI_PROVIDER=forgejo \
@@ -740,8 +740,8 @@ jobs:
           cd "${CONSUMER_WORKSPACE:?}"
           cosign_key="${COSIGN_KEY:?}"
           cosign_password="${COSIGN_PASSWORD:?}"
-          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_SIGNING_FINGERPRINT GPG_SIGNING_KEY \
-            GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_TOKEN REGISTRY_USER
+          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_FINGERPRINT GPG_PRIVATE_KEY \
+            GPG_PASSPHRASE MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_TOKEN REGISTRY_USER
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           COSIGN_KEY="${cosign_key}" COSIGN_PASSWORD="${cosign_password}" \
@@ -758,18 +758,18 @@ jobs:
       - name: GPG-sign checksums and release files
         if: ${{ steps.file-signing.outputs.release-file-signing == 'gpg' }}
         env:
-          GPG_SIGNING_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
-          GPG_SIGNING_FINGERPRINT: ${{ secrets.RELEASE_GPG_FINGERPRINT }}
-          GPG_SIGNING_PASSWORD: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+          GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+          GPG_FINGERPRINT: ${{ secrets.RELEASE_GPG_FINGERPRINT }}
+          GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
           SIGN_ADMIN_SWAP_PROTECTION: ${{ inputs['enforce-swap-protection'] }}
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"
-          gpg_key="${GPG_SIGNING_KEY:?}"
-          gpg_fingerprint="${GPG_SIGNING_FINGERPRINT:?}"
-          gpg_password="${GPG_SIGNING_PASSWORD:?}"
-          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_SIGNING_FINGERPRINT GPG_SIGNING_KEY \
-            GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_TOKEN REGISTRY_USER
+          gpg_key="${GPG_PRIVATE_KEY:?}"
+          gpg_fingerprint="${GPG_FINGERPRINT:?}"
+          gpg_password="${GPG_PASSPHRASE:?}"
+          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_FINGERPRINT GPG_PRIVATE_KEY \
+            GPG_PASSPHRASE MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_TOKEN REGISTRY_USER
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           # Before it reads the key, the engine reports a runner whose job
@@ -811,8 +811,8 @@ jobs:
           # The unset leaves it no other variable to take a password from.
           registry_token="${REGISTRY_TOKEN}"
           registry_user="${REGISTRY_USER}"
-          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_SIGNING_FINGERPRINT GPG_SIGNING_KEY \
-            GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_PASSWORD REGISTRY_TOKEN REGISTRY_USER
+          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_FINGERPRINT GPG_PRIVATE_KEY \
+            GPG_PASSPHRASE MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_PASSWORD REGISTRY_TOKEN REGISTRY_USER
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           COSIGN_KEY="${cosign_key}" \
@@ -836,8 +836,8 @@ jobs:
           cd "${CONSUMER_WORKSPACE:?}"
           cosign_key="${COSIGN_KEY:?}"
           cosign_password="${COSIGN_PASSWORD:?}"
-          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_SIGNING_FINGERPRINT GPG_SIGNING_KEY \
-            GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_TOKEN REGISTRY_USER
+          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_FINGERPRINT GPG_PRIVATE_KEY \
+            GPG_PASSPHRASE MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_TOKEN REGISTRY_USER
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           COSIGN_KEY="${cosign_key}" COSIGN_PASSWORD="${cosign_password}" \
@@ -1058,8 +1058,8 @@ jobs:
           # The unset leaves it no other variable to take a password from.
           registry_token="${REGISTRY_TOKEN}"
           registry_user="${REGISTRY_USER}"
-          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_SIGNING_FINGERPRINT GPG_SIGNING_KEY \
-            GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_PASSWORD REGISTRY_TOKEN REGISTRY_USER
+          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_FINGERPRINT GPG_PRIVATE_KEY \
+            GPG_PASSPHRASE MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_PASSWORD REGISTRY_TOKEN REGISTRY_USER
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           REGISTRY_TOKEN="${registry_token}" \
@@ -1238,8 +1238,8 @@ jobs:
           registry_token="${REGISTRY_TOKEN}"
           registry_user="${REGISTRY_USER}"
           provider_token="${FORGE_CI_PACKAGE_API_TOKEN}"
-          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GITEA_TOKEN GPG_SIGNING_FINGERPRINT GPG_SIGNING_KEY \
-            GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_PASSWORD REGISTRY_TOKEN \
+          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GITEA_TOKEN GPG_FINGERPRINT GPG_PRIVATE_KEY \
+            GPG_PASSPHRASE MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN REGISTRY_PASSWORD REGISTRY_TOKEN \
             REGISTRY_USER FORGE_CI_PACKAGE_API_TOKEN
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
@@ -1424,8 +1424,8 @@ jobs:
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"
           forgejo_token="${PUBLISH_RELEASE_TOKEN_INPUT:?}"
-          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_SIGNING_FINGERPRINT GPG_SIGNING_KEY \
-            GITEA_TOKEN GITHUB_TOKEN GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN \
+          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_FINGERPRINT GPG_PRIVATE_KEY \
+            GITEA_TOKEN GITHUB_TOKEN GPG_PASSPHRASE MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN \
             PUBLISH_RELEASE_TOKEN_INPUT REGISTRY_TOKEN REGISTRY_USER RELEASE_TOKEN
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
@@ -1448,8 +1448,8 @@ jobs:
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"
           forgejo_token="${PUBLISH_RELEASE_TOKEN_INPUT:?}"
-          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_SIGNING_FINGERPRINT GPG_SIGNING_KEY \
-            GITEA_TOKEN GITHUB_TOKEN GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN \
+          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_FINGERPRINT GPG_PRIVATE_KEY \
+            GITEA_TOKEN GITHUB_TOKEN GPG_PASSPHRASE MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN \
             PUBLISH_RELEASE_TOKEN_INPUT REGISTRY_TOKEN REGISTRY_USER RELEASE_TOKEN
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
@@ -1471,8 +1471,8 @@ jobs:
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"
           forgejo_token="${READBACK_TOKEN_INPUT:?}"
-          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_SIGNING_FINGERPRINT GPG_SIGNING_KEY \
-            GITEA_TOKEN GITHUB_TOKEN GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN \
+          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_FINGERPRINT GPG_PRIVATE_KEY \
+            GITEA_TOKEN GITHUB_TOKEN GPG_PASSPHRASE MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN \
             PUBLISH_RELEASE_TOKEN_INPUT READBACK_TOKEN_INPUT REGISTRY_TOKEN REGISTRY_USER RELEASE_TOKEN
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
@@ -1686,8 +1686,8 @@ jobs:
           # empty one again before it sends a package. The unset leaves it no
           # other variable to take a token from.
           package_token="${PACKAGE_TOKEN_INPUT}"
-          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_SIGNING_FINGERPRINT GPG_SIGNING_KEY \
-            GITEA_TOKEN GITHUB_TOKEN GPG_SIGNING_PASSWORD MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN \
+          unset COSIGN_KEY COSIGN_PASSWORD FORGEJO_TOKEN GPG_FINGERPRINT GPG_PRIVATE_KEY \
+            GITEA_TOKEN GITHUB_TOKEN GPG_PASSPHRASE MISE_FORGEJO_TOKEN MISE_GITHUB_TOKEN \
             PACKAGE_TOKEN_INPUT REGISTRY_PASSWORD REGISTRY_TOKEN REGISTRY_USER RELEASE_TOKEN
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"

@@ -13,7 +13,7 @@ import (
 func TestIsolate_CredentialSourcesAreClearedAndRestored(t *testing.T) {
 	keys := append(runcontext.Token().Keys(), runcontext.ReleaseToken().Keys()...)
 
-	keys = append(keys, "NPM_TOKEN", "SIGN_KEY", "SIGSTORE_ID_TOKEN", "GPG_SIGNING_PASSWORD", "COSIGN_PASSWORD")
+	keys = append(keys, "NPM_TOKEN", "SIGN_KEY", "SIGSTORE_ID_TOKEN", "GPG_PASSPHRASE", "COSIGN_PASSWORD")
 	for _, key := range keys {
 		t.Run(key, func(t *testing.T) {
 			t.Setenv(key, "synthetic-canary")

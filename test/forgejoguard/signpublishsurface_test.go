@@ -282,9 +282,9 @@ func credentialWiring() map[string]string {
 	return map[string]string{
 		"COSIGN_KEY":                  "secrets.RELEASE_COSIGN_PRIVATE_KEY",
 		"COSIGN_PASSWORD":             "secrets.RELEASE_COSIGN_PASSPHRASE",
-		"GPG_SIGNING_KEY":             "secrets.RELEASE_GPG_PRIVATE_KEY",
-		"GPG_SIGNING_PASSWORD":        "secrets.RELEASE_GPG_PASSPHRASE",
-		"GPG_SIGNING_FINGERPRINT":     "secrets.RELEASE_GPG_FINGERPRINT",
+		"GPG_PRIVATE_KEY":             "secrets.RELEASE_GPG_PRIVATE_KEY",
+		"GPG_PASSPHRASE":              "secrets.RELEASE_GPG_PASSPHRASE",
+		"GPG_FINGERPRINT":             "secrets.RELEASE_GPG_FINGERPRINT",
 		"REGISTRY_TOKEN":              "secrets.RELEASE_REGISTRY_TOKEN",
 		"REGISTRY_USER":               "inputs['registry-username'] || vars.RELEASE_REGISTRY_USER",
 		"FORGE_CI_PACKAGE_API_TOKEN":  "secrets.RELEASE_REGISTRY_TOKEN",
@@ -703,7 +703,7 @@ func TestPackagesJob_PublishesTheVerifiedSignedHandOff(t *testing.T) {
 		}
 
 		unset := run[strings.Index(run, "unset "):strings.Index(run, "source ")]
-		for _, name := range []string{"FORGEJO_TOKEN", "GITEA_TOKEN", "GITHUB_TOKEN", "PACKAGE_TOKEN_INPUT", "RELEASE_TOKEN", "REGISTRY_TOKEN", "COSIGN_KEY", "GPG_SIGNING_KEY"} {
+		for _, name := range []string{"FORGEJO_TOKEN", "GITEA_TOKEN", "GITHUB_TOKEN", "PACKAGE_TOKEN_INPUT", "RELEASE_TOKEN", "REGISTRY_TOKEN", "COSIGN_KEY", "GPG_PRIVATE_KEY"} {
 			if !strings.Contains(unset, " "+name) {
 				t.Errorf("the package publish step does not unset %s before the engine runs", name)
 			}

@@ -124,9 +124,9 @@ func TestGPGReleaseFileSigning_ThroughTheEngine(t *testing.T) {
 		{name: "enforced swap-free runner signs", key: armored, fingerprint: key.Fingerprint, password: passphrase, enforce: true},
 		{name: "missing policy binding refuses", key: armored, fingerprint: key.Fingerprint, password: passphrase, missingPolicy: true, refused: "SIGN_ADMIN_SWAP_PROTECTION"},
 		{name: "invalid policy refuses", key: armored, fingerprint: key.Fingerprint, password: passphrase, policy: "invalid", refused: "must be exactly true or false"},
-		{name: "refuses a missing key", fingerprint: key.Fingerprint, password: passphrase, refused: "GPG_SIGNING_KEY"},
-		{name: "refuses a missing fingerprint", key: armored, password: passphrase, refused: "GPG_SIGNING_FINGERPRINT"},
-		{name: "refuses a missing passphrase", key: armored, fingerprint: key.Fingerprint, refused: "GPG_SIGNING_PASSWORD"},
+		{name: "refuses a missing key", fingerprint: key.Fingerprint, password: passphrase, refused: "GPG_PRIVATE_KEY"},
+		{name: "refuses a missing fingerprint", key: armored, password: passphrase, refused: "GPG_FINGERPRINT"},
+		{name: "refuses a missing passphrase", key: armored, fingerprint: key.Fingerprint, refused: "GPG_PASSPHRASE"},
 		{name: "refuses a key that is not the pinned one", key: armored, fingerprint: other, password: passphrase, refused: "not the pinned --fingerprint " + other},
 	} {
 		t.Run(test.name, func(t *testing.T) {

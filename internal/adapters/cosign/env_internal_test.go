@@ -17,7 +17,7 @@ func TestFilterEnv_KeepsRuntimeAndAllowedSecretsOnly(t *testing.T) {
 		"COSIGN_KEY=-----BEGIN-----",    // allowed secret → kept
 		"COSIGN_PASSWORD=hunter2",       // allowed secret → kept
 		"FORGEJO_TOKEN=should-not-leak", // other secret → dropped
-		"GPG_SIGNING_KEY=nope",          // other secret → dropped
+		"GPG_PRIVATE_KEY=nope",          // other secret → dropped
 		"REGISTRY_TOKEN=nope",           // other secret → dropped
 		"malformed-no-equals",           // skipped
 	}
@@ -34,7 +34,7 @@ func TestFilterEnv_KeepsRuntimeAndAllowedSecretsOnly(t *testing.T) {
 	}
 
 	for _, kv := range got {
-		if kv == "FORGEJO_TOKEN=should-not-leak" || kv == "GPG_SIGNING_KEY=nope" || kv == "REGISTRY_TOKEN=nope" {
+		if kv == "FORGEJO_TOKEN=should-not-leak" || kv == "GPG_PRIVATE_KEY=nope" || kv == "REGISTRY_TOKEN=nope" {
 			t.Errorf("secret leaked into isolated env: %q", kv)
 		}
 	}

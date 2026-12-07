@@ -469,7 +469,7 @@ func TestPackageCredential_BelongsToThePackageJobAlone(t *testing.T) {
 	for _, secret := range []string{
 		"RELEASE_SSH_SIGNING_KEY", "RELEASE_COSIGN_PRIVATE_KEY", "RELEASE_COSIGN_PASSPHRASE", "RELEASE_GPG_PRIVATE_KEY",
 		"RELEASE_GPG_PASSPHRASE", "RELEASE_TOKEN", "RELEASE_REGISTRY_TOKEN", "SSH_SIGNING_KEY", "COSIGN_KEY", "COSIGN_PASSWORD",
-		"GPG_SIGNING_KEY", "GPG_SIGNING_PASSWORD", "GITLAB_TOKEN",
+		"GPG_PRIVATE_KEY", "GPG_PASSPHRASE", "GITLAB_TOKEN",
 	} {
 		if !refused(t, "packages", secret) {
 			t.Errorf("the package job may hold %s", secret)

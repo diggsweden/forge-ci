@@ -397,13 +397,15 @@ func TestGPGReleaseFileSigning_HoldsNoOtherSecret(t *testing.T) {
 
 	secrets := []string{"RELEASE_SSH_SIGNING_KEY", "RELEASE_COSIGN_PRIVATE_KEY", "RELEASE_COSIGN_PASSPHRASE",
 		"RELEASE_TOKEN", "RELEASE_REGISTRY_USER", "RELEASE_REGISTRY_TOKEN", "RELEASE_PACKAGE_TOKEN",
-		"SSH_SIGNING_KEY", "COSIGN_KEY", "COSIGN_PASSWORD", "GPG_SIGNING_KEY", "GPG_SIGNING_PASSWORD",
+		"SSH_SIGNING_KEY", "COSIGN_KEY", "COSIGN_PASSWORD",
 		"GITLAB_TOKEN", "REGISTRY_USER", "REGISTRY_TOKEN", "CI_JOB_TOKEN", "CI_REGISTRY_PASSWORD",
 		"CI_DEPENDENCY_PROXY_PASSWORD", "CI_DEPLOY_PASSWORD"}
 
-	env := make([]string, 0, 6+len(secrets))
+	env := make([]string, 0, 8+len(secrets))
 	env = append(env, "RELEASE_SHA="+release, "DIST_DIR=dist", "RELEASE_FILES_MANIFEST=dist/release-files.json",
-		"RELEASE_GPG_PRIVATE_KEY=gpg-key", "RELEASE_GPG_PASSPHRASE=gpg-passphrase", "RELEASE_GPG_FINGERPRINT=fingerprint")
+		"RELEASE_GPG_PRIVATE_KEY=gpg-key", "RELEASE_GPG_PASSPHRASE=gpg-passphrase", "RELEASE_GPG_FINGERPRINT=fingerprint",
+		// A stray engine-named key is replaced by the release key, not inherited.
+		"GPG_PRIVATE_KEY=stray", "GPG_PASSPHRASE=stray")
 
 	for _, secret := range secrets {
 		env = append(env, secret+"=fixture-secret")

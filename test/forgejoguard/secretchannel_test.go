@@ -38,22 +38,22 @@ func secretChannels() []struct {
 		{
 			step:  "Sign and attest container images",
 			allow: []string{"COSIGN_KEY", "REGISTRY_TOKEN"},
-			deny:  []string{"FORGEJO_TOKEN", "GPG_SIGNING_KEY", "MISE_GITHUB_TOKEN"},
+			deny:  []string{"FORGEJO_TOKEN", "GPG_PRIVATE_KEY", "MISE_GITHUB_TOKEN"},
 		},
 		{
 			step:  "Promote signed images",
 			allow: []string{"REGISTRY_TOKEN"},
-			deny:  []string{"COSIGN_KEY", "FORGEJO_TOKEN", "GPG_SIGNING_KEY"},
+			deny:  []string{"COSIGN_KEY", "FORGEJO_TOKEN", "GPG_PRIVATE_KEY"},
 		},
 		{
 			step:  "Publish release assets and signatures",
 			allow: []string{"PUBLISH_RELEASE_TOKEN_INPUT"},
-			deny:  []string{"COSIGN_KEY", "GPG_SIGNING_KEY", "REGISTRY_TOKEN"},
+			deny:  []string{"COSIGN_KEY", "GPG_PRIVATE_KEY", "REGISTRY_TOKEN"},
 		},
 		{
 			step:  "Publish distro packages to the package registries",
 			allow: []string{"PACKAGE_TOKEN_INPUT"},
-			deny:  []string{"COSIGN_KEY", "GPG_SIGNING_KEY", "REGISTRY_TOKEN"},
+			deny:  []string{"COSIGN_KEY", "GPG_PRIVATE_KEY", "REGISTRY_TOKEN"},
 		},
 	}
 }
@@ -341,10 +341,10 @@ func TestReleaseFileSigningSteps_HoldOnlyTheirOwnKey(t *testing.T) {
 	for step, channel := range map[string]struct{ allow, deny []string }{
 		"Cosign sign-blob checksums and release files": {
 			allow: []string{"COSIGN_KEY", "COSIGN_PASSWORD"},
-			deny:  []string{"GPG_SIGNING_KEY", "GPG_SIGNING_FINGERPRINT", "GPG_SIGNING_PASSWORD", "REGISTRY_TOKEN", "FORGEJO_TOKEN"},
+			deny:  []string{"GPG_PRIVATE_KEY", "GPG_FINGERPRINT", "GPG_PASSPHRASE", "REGISTRY_TOKEN", "FORGEJO_TOKEN"},
 		},
 		"GPG-sign checksums and release files": {
-			allow: []string{"GPG_SIGNING_KEY", "GPG_SIGNING_FINGERPRINT", "GPG_SIGNING_PASSWORD"},
+			allow: []string{"GPG_PRIVATE_KEY", "GPG_FINGERPRINT", "GPG_PASSPHRASE"},
 			deny:  []string{"COSIGN_KEY", "COSIGN_PASSWORD", "REGISTRY_TOKEN", "FORGEJO_TOKEN"},
 		},
 	} {
@@ -391,7 +391,7 @@ func TestProvenanceStatement_IsSignedByTheFileSigner(t *testing.T) {
 	}
 
 	keys, _ := parsed.stepChannelKeys(statementStep)
-	for _, name := range []string{"COSIGN_KEY", "COSIGN_PASSWORD", "GPG_SIGNING_KEY", "GPG_SIGNING_FINGERPRINT", "GPG_SIGNING_PASSWORD", "REGISTRY_TOKEN", "FORGEJO_TOKEN"} {
+	for _, name := range []string{"COSIGN_KEY", "COSIGN_PASSWORD", "GPG_PRIVATE_KEY", "GPG_FINGERPRINT", "GPG_PASSPHRASE", "REGISTRY_TOKEN", "FORGEJO_TOKEN"} {
 		if keys[name] {
 			t.Errorf("step %q must not receive %s: it signs nothing", statementStep, name)
 		}

@@ -180,9 +180,7 @@ func TestPresetPassphrase_StdinAndEnvironmentBoundary(t *testing.T) {
 			// not to newly export the supplied argument, not to scrub the parent.
 			parentEnv := slices.Concat(runtimeEnv, []string{
 				"GPG_PRIVATE_KEY=owned-canonical-key",
-				"GPG_SIGNING_KEY=owned-legacy-key",
 				"GPG_PASSPHRASE=owned-preexisting-passphrase",
-				"GPG_SIGNING_PASSWORD=owned-preexisting-password",
 				"P018_UNRELATED=owned-unrelated-value",
 			})
 			if tc.isolated {
@@ -198,7 +196,6 @@ func TestPresetPassphrase_StdinAndEnvironmentBoundary(t *testing.T) {
 
 			if tc.isolated {
 				t.Setenv("GPG_PASSPHRASE", testPassphrase)
-				t.Setenv("GPG_SIGNING_PASSWORD", testPassphrase)
 
 				wantEnv = slices.Clone(runtimeEnv)
 			}
@@ -252,8 +249,8 @@ func TestPresetPassphrase_StdinAndEnvironmentBoundary(t *testing.T) {
 func TestNewIsolated_SubprocessDoesNotSeeSigningSecrets(t *testing.T) {
 	gnupgHome := t.TempDir()
 	t.Setenv("GNUPGHOME", gnupgHome)
-	t.Setenv("GPG_SIGNING_KEY", "-----BEGIN PGP PRIVATE KEY BLOCK-----\nsecret\n")
-	t.Setenv("GPG_SIGNING_PASSWORD", testPassphrase)
+	t.Setenv("GPG_PRIVATE_KEY", "-----BEGIN PGP PRIVATE KEY BLOCK-----\nsecret\n")
+	t.Setenv("GPG_PASSPHRASE", testPassphrase)
 	t.Setenv("COSIGN_PASSWORD", "another-secret")
 	t.Setenv("REGISTRY_TOKEN", "a-registry-token")
 
@@ -290,7 +287,7 @@ func TestNewIsolated_SubprocessDoesNotSeeSigningSecrets(t *testing.T) {
 			env := string(body)
 
 			for _, secret := range []string{
-				"GPG_SIGNING_KEY", "GPG_SIGNING_PASSWORD", "COSIGN_PASSWORD", "REGISTRY_TOKEN",
+				"GPG_PRIVATE_KEY", "GPG_PASSPHRASE", "COSIGN_PASSWORD", "REGISTRY_TOKEN",
 			} {
 				if strings.Contains(env, secret+"=") {
 					t.Errorf("%s reached the gpg subprocess", secret)
