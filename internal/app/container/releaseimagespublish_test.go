@@ -745,6 +745,8 @@ func TestNativeImageSBOMs_JoinTheSBOMBundleJourney(t *testing.T) {
 			}
 
 			args := nativeImageManifestArguments(t, fixture.in.OutputDir)
+			// The GitLab job names its project; the engine reads it there.
+			t.Setenv("CI_PROJECT_PATH", "org/app")
 			command := rootcli.New(rootcli.BuildInfo{Version: "dev"})
 
 			err = command.Run(t.Context(), append([]string{"forge-ci", "--provider", "gitlab"}, args...))
@@ -855,9 +857,9 @@ DIST_DIR=dist RELEASE_FILES_MANIFEST=dist/release-files.json CI_PROJECT_PATH=org
 	require.NoError(t, err)
 
 	args := strings.Split(strings.TrimSuffix(string(output), "\x00"), "\x00")
-	require.Equal(t, []string{"release", "files", "manifest", "--unsigned", "--manifest", "dist/release-files.json", "--dist-dir", "dist", "--release-images-ledger", "dist/release-images.json", "--repository", "org/app", "--version", "v1.2.3"}, args[:14])
+	require.Equal(t, []string{"release", "files", "manifest", "--unsigned", "--manifest", "dist/release-files.json", "--dist-dir", "dist", "--release-images-ledger", "dist/release-images.json", "--version", "v1.2.3"}, args[:12])
 
-	for i := 14; i < len(args); i += 2 {
+	for i := 12; i < len(args); i += 2 {
 		require.Equal(t, "--image-sbom", args[i])
 	}
 
