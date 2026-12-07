@@ -92,7 +92,7 @@ func admittedFinalImageRun(run *githubapi.WorkflowRun, org, repo string, reposit
 
 	return repositoryID > 0 && runID > 0 && fixtureObjectID(source) &&
 		run.GetID() == runID && run.GetRunAttempt() == 1 && run.GetHeadSHA() == source &&
-		run.GetEvent() == "push" && run.GetStatus() == "completed" && run.GetConclusion() == "success" &&
+		run.GetEvent() == "push" && run.GetStatus() == runCompleted && run.GetConclusion() == runSuccess &&
 		run.GetPath() == ".github/workflows/"+workflow && r.GetID() == repositoryID &&
 		r.GetFullName() == org+"/"+repo && r.GetOwner().GetLogin() == org
 }

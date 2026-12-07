@@ -52,7 +52,7 @@ func (settings *TrialSettings) DirectParentBuilds() ([]pipeline.BuildRow, error)
 func requireUniqueParentBuilds(expected []pipeline.BuildRow) error {
 	seen := map[pipeline.BuildRow]bool{}
 	for _, row := range expected {
-		if row.Name == "" || strings.ContainsAny(row.Name, " ,()\r\n\t") || (row.Arch != matrixArchRow && row.Arch != "arm64") || seen[row] {
+		if row.Name == "" || strings.ContainsAny(row.Name, " ,()\r\n\t") || (row.Arch != matrixArchRow && row.Arch != archARM64) || seen[row] {
 			return fmt.Errorf("DIRECT_PARENT_BUILDS_JSON requires unique named children with amd64 or arm64 architectures: %w", errs.ErrValidation)
 		}
 

@@ -316,6 +316,8 @@ func TestLenderExampleLends_InventoryRefusesUnavailableWorkers(t *testing.T) {
 		{"incomplete inventory", table, `{"total_count":2,"runners":[` + worker + `]}`, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			receipt := filepath.Join(t.TempDir(), "output")
 			// No network or real credentials: curl is replaced before invoking the unchanged step.
 			cmd := exec.CommandContext(t.Context(), "bash", "--noprofile", "--norc", "-c", `curl() { IFS= read -r header; [[ "$header" == 'Authorization: Bearer fake_token' ]] || return 1; printf '%s\n' "$INVENTORY"; }`+"\n"+step)

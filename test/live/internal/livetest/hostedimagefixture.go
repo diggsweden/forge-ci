@@ -107,7 +107,7 @@ func validateHostedVariantDeclaration(result []byte, variant string) error {
 		}
 	}
 
-	if _, err := pipeline.PlanReleaseImages(pipeline.NewConfigPlan(parsed).Containers.All, pipeline.ReleaseImagesInput{ImageRepository: "ghcr.io/fixture/consumer", Repository: "fixture/consumer", ReleaseTag: "v1.2.3", ReleasePlatforms: "linux/amd64"}); err != nil {
+	if _, err := pipeline.PlanReleaseImages(pipeline.NewConfigPlan(parsed).Containers.All, pipeline.ReleaseImagesInput{ImageRepository: "ghcr.io/fixture/consumer", Repository: "fixture/consumer", ReleaseTag: "v1.2.3", ReleasePlatforms: githubDefaultPlatforms}); err != nil {
 		return err
 	}
 

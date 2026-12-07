@@ -64,7 +64,7 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 	tb.Helper()
 	requireAcceptedTarget(tb, target)
 
-	if target.Forge != provider.ForgeForgejo || target.Owner != labAccount || labcontract.Disposable(target.Host) != nil {
+	if !localLendingTarget(target) {
 		tb.Fatalf("local lending requires the accepted forgeci lab Forgejo target")
 
 		return
@@ -79,16 +79,7 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 
 	ctx := Context(tb)
 
-	var binary []byte
-
-	if scenario == lendingArtifact {
-		var err error
-
-		binary, err = os.ReadFile(runnerBinary(tb))
-		if err != nil {
-			tb.Fatalf("local lending: cannot read the launcher-built runner binary: %v", err)
-		}
-	}
+	binary := lendingArtifactBinary(tb, scenario)
 
 	podman := requireLendingEngine(tb, ctx)
 	Admitted(tb)
@@ -120,11 +111,12 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 	credential := worker.configure(tb, ctx)
 	worker.observeOnline(tb, ctx)
 
-	if scenario == lendingScope {
-		worker.checkRepositoryScope(tb, ctx)
-	} else if runsJob {
+	switch {
+	case scenario == lendingScope:
+		worker.checkRepositoryScope(tb)
+	case runsJob:
 		worker.runJob(tb, scenario == lendingArtifact)
-	} else {
+	default:
 		worker.interrupt(tb, ctx, scenario)
 
 		if runs := WorkflowRuns(tb, target, repo); len(runs) != 0 {
@@ -144,8 +136,9 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 	worker.observeRetirement(tb, ctx)
 }
 
-func (worker *lendingWorker) checkRepositoryScope(tb TB, ctx context.Context) {
+func (worker *lendingWorker) checkRepositoryScope(tb TB) {
 	tb.Helper()
+	ctx := Context(tb)
 
 	const workflow = "lending-scope-check"
 
@@ -163,35 +156,7 @@ func (worker *lendingWorker) checkRepositoryScope(tb TB, ctx context.Context) {
 
 	var runID, jobID int64
 
-	observe := func() (bool, error) {
-		runs := WorkflowRuns(tb, worker.target, other)
-		if len(runs) == 0 {
-			return false, nil
-		}
-
-		if len(runs) != 1 || runs[0].ID <= 0 || runID != 0 && runs[0].ID != runID {
-			return false, fmt.Errorf("local lending: expected exactly the unrelated workflow run: %w", errLendingObservation)
-		}
-
-		jobs := RunJobs(tb, worker.target, other, runs[0].ID)
-		if len(jobs) == 0 {
-			return false, nil
-		}
-
-		if len(jobs) != 1 {
-			return false, fmt.Errorf("local lending: unrelated run has %d jobs, want one: %w", len(jobs), errLendingObservation)
-		}
-
-		job := jobs[0]
-		if job.ID <= 0 || jobID != 0 && job.ID != jobID ||
-			!slices.Equal(job.RunsOn, []string{worker.name}) || job.Started() || job.Status != runWaiting {
-			return false, fmt.Errorf("local lending: unrelated job %d must be waiting unclaimed on the exact worker label (status %q, started=%t): %w", job.ID, job.Status, job.Started(), errLendingObservation)
-		}
-
-		runID, jobID = runs[0].ID, job.ID
-
-		return true, nil
-	}
+	observe := func() (bool, error) { return worker.unclaimedScopeJob(tb, other, &runID, &jobID) }
 	if err := lendingPoll(ctx, 30*time.Second, observe); err != nil {
 		tb.Fatalf("local lending: unrelated job did not queue unclaimed: %v", err)
 	}
@@ -593,4 +558,57 @@ func lendingPoll(ctx context.Context, budget time.Duration, observe func() (bool
 		case <-time.After(time.Second):
 		}
 	}
+}
+
+func lendingArtifactBinary(tb TB, scenario string) []byte {
+	tb.Helper()
+
+	var binary []byte
+
+	if scenario == lendingArtifact {
+		var err error
+
+		binary, err = os.ReadFile(runnerBinary(tb))
+		if err != nil {
+			tb.Fatalf("local lending: cannot read the launcher-built runner binary: %v", err)
+		}
+	}
+
+	return binary
+}
+
+func (worker *lendingWorker) unclaimedScopeJob(tb TB, other string, runID, jobID *int64) (bool, error) {
+	tb.Helper()
+
+	runs := WorkflowRuns(tb, worker.target, other)
+	if len(runs) == 0 {
+		return false, nil
+	}
+
+	if len(runs) != 1 || runs[0].ID <= 0 || *runID != 0 && runs[0].ID != *runID {
+		return false, fmt.Errorf("local lending: expected exactly the unrelated workflow run: %w", errLendingObservation)
+	}
+
+	jobs := RunJobs(tb, worker.target, other, runs[0].ID)
+	if len(jobs) == 0 {
+		return false, nil
+	}
+
+	if len(jobs) != 1 {
+		return false, fmt.Errorf("local lending: unrelated run has %d jobs, want one: %w", len(jobs), errLendingObservation)
+	}
+
+	job := jobs[0]
+	if job.ID <= 0 || *jobID != 0 && job.ID != *jobID ||
+		!slices.Equal(job.RunsOn, []string{worker.name}) || job.Started() || job.Status != runWaiting {
+		return false, fmt.Errorf("local lending: unrelated job %d must be waiting unclaimed on the exact worker label (status %q, started=%t): %w", job.ID, job.Status, job.Started(), errLendingObservation)
+	}
+
+	*runID, *jobID = runs[0].ID, job.ID
+
+	return true, nil
+}
+
+func localLendingTarget(target Target) bool {
+	return target.Forge == provider.ForgeForgejo && target.Owner == labAccount && labcontract.Disposable(target.Host) == nil
 }

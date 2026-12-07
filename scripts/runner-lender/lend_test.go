@@ -178,6 +178,8 @@ func TestLendScript_RequiresTaskClaimEvenAfterCleanExit(t *testing.T) {
 		{name: "task then failure", log: "single task poller successfully fetched one task from https://forge.example", status: "3", want: "runner exited with status 3"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			path := filepath.Join(t.TempDir(), "runner.log")
 			cmd := exec.CommandContext(t.Context(), "bash", "-c", `
 source ./lend-forgejo-runner.sh

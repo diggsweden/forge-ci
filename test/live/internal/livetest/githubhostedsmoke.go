@@ -10,9 +10,9 @@ import (
 	"debug/elf"
 	"debug/macho"
 	"encoding/json"
-	"errors"
 	"fmt"
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
+	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"io"
 	"net/http"
 	"net/url"
@@ -28,7 +28,9 @@ import (
 	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
+// Inputs and limits for the hosted runner verification.
 const (
+	// GitHubHostedSmokeCommitEnv pins the reviewed workflow revision for the live smoke test.
 	GitHubHostedSmokeCommitEnv = "FORGE_CI_LIVE_HOSTED_SMOKE_COMMIT"
 	GitHubHostedSmokeTargetEnv = "FORGE_CI_LIVE_HOSTED_SMOKE_TARGET"
 	GitHubHostedSmokeRepoEnv   = "FORGE_CI_LIVE_HOSTED_SMOKE_REPO"
@@ -46,10 +48,10 @@ type hostedTarget struct {
 func nativeHostedTarget(target string) (hostedTarget, bool) {
 	switch target {
 	case "darwin/arm64":
-		return hostedTarget{"arm64", "Darwin", "macos-15", macho.CpuArm64}, true
+		return hostedTarget{archARM64, "Darwin", "macos-15", macho.CpuArm64}, true
 	case "darwin/amd64":
 		return hostedTarget{"x86_64", "Darwin", "macos-15-intel", macho.CpuAmd64}, true
-	case "linux/amd64":
+	case githubDefaultPlatforms:
 		return hostedTarget{arch: "x86_64", kernel: "Linux", label: "ubuntu-latest"}, true
 	default:
 		return hostedTarget{}, false
@@ -82,10 +84,7 @@ func (trial *GitHubTrial) RunGitHubHostedSmoke(name string, repoID int64, commit
 	ctx, cancel := context.WithTimeout(Context(tb), 12*time.Minute)
 	defer cancel()
 
-	repo, _, err := trial.api.Repositories.Get(ctx, trial.org, name)
-	if err != nil || repo.GetID() != repoID || !repo.GetPrivate() || !strings.EqualFold(repo.GetFullName(), repository) {
-		tb.Fatalf("hosted smoke requires the exact private lender in the authorized organization; no dispatch: %v", err)
-	}
+	trial.requirePrivateSmokeLender(ctx, name, repoID)
 
 	receipt, err := githubadapter.DispatchHostedSmoke(ctx, dispatch, runcontext.OperatorCredential(trial.token))
 	if err != nil {
@@ -99,21 +98,8 @@ func (trial *GitHubTrial) RunGitHubHostedSmoke(name string, repoID int64, commit
 		tb.Fatalf("%v", err)
 	}
 
-	jobs, res, err := trial.api.Actions.ListWorkflowJobsAttempt(ctx, trial.org, name, id, 1, &github.ListOptions{PerPage: 2})
-	if err != nil || res == nil || res.NextPage != 0 || jobs.GetTotalCount() != 1 || len(jobs.Jobs) != 1 || !matchesHostedSmokeJob(jobs.Jobs[0], id, platform.label) {
-		tb.Fatalf("hosted smoke run %d did not report one successful hosted build job: %v", id, err)
-	}
-
-	artifacts, res, err := trial.api.Actions.ListWorkflowRunArtifacts(ctx, trial.org, name, id, &github.ListOptions{PerPage: 2})
-	if err != nil || res == nil || res.NextPage != 0 || artifacts.GetTotalCount() != 1 || len(artifacts.Artifacts) != 1 {
-		tb.Fatalf("hosted smoke run %d did not report exactly one artifact: %v", id, err)
-	}
-
-	artifact := artifacts.Artifacts[0]
-	if artifact == nil || artifact.GetID() <= 0 || artifact.GetName() != "hosted-smoke-"+request || artifact.Expired == nil || artifact.GetExpired() ||
-		artifact.GetSizeInBytes() <= 0 || artifact.GetSizeInBytes() > hostedSmokeArtifactLimit || !domaincontainer.ValidDigest(artifact.GetDigest()) {
-		tb.Fatalf("hosted smoke run %d artifact receipt is invalid", id)
-	}
+	jobID := trial.hostedSmokeJobID(ctx, name, id, platform.label)
+	artifact := trial.hostedSmokeArtifact(ctx, name, id, request)
 
 	archive, err := readHostedSmokeArchive(ctx, trial.api, trial.org, name, artifact)
 	if err != nil {
@@ -130,7 +116,7 @@ func (trial *GitHubTrial) RunGitHubHostedSmoke(name string, repoID int64, commit
 		tb.Fatalf("hosted smoke artifact %d digest mismatch", artifact.GetID())
 	}
 
-	jobID, artifactID := jobs.Jobs[0].GetID(), artifact.GetID()
+	artifactID := artifact.GetID()
 	if root := trial.evidenceRoot(); root != "" {
 		dir := filepath.Join(root, fmt.Sprintf("hosted-smoke-%d-%d", id, artifactID))
 
@@ -163,12 +149,12 @@ func readHostedSmokeArchive(ctx context.Context, api *github.Client, owner, name
 	location, _, err := api.Actions.DownloadArtifact(ctx, owner, name, artifact.GetID(), 0)
 	if err != nil || !allowedHostedSmokeBlob(location) {
 		// SDK/transport errors can contain the private, presigned URL.
-		return nil, errors.New("GitHub did not return an approved HTTPS artifact location")
+		return nil, fmt.Errorf("GitHub did not return an approved HTTPS artifact location: %w", errs.ErrValidation)
 	}
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, location.String(), nil)
 	if err != nil {
-		return nil, errors.New("could not prepare the artifact download")
+		return nil, fmt.Errorf("could not prepare the artifact download: %w", errs.ErrValidation)
 	}
 
 	client := *hostedReads
@@ -176,25 +162,25 @@ func readHostedSmokeArchive(ctx context.Context, api *github.Client, owner, name
 
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, errors.New("artifact download failed")
+		return nil, fmt.Errorf("artifact download failed: %w", errs.ErrDependencyUnavailable)
 	}
 
 	defer func() { _ = response.Body.Close() }()
 
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("artifact download returned HTTP %d", response.StatusCode)
+		return nil, fmt.Errorf("artifact download returned HTTP %d: %w", response.StatusCode, errs.ErrValidation)
 	}
 
 	archive, err := io.ReadAll(io.LimitReader(response.Body, hostedSmokeArtifactLimit+1))
 	if err != nil || len(archive) > hostedSmokeArtifactLimit || int64(len(archive)) != artifact.GetSizeInBytes() {
-		return nil, errors.New("artifact download did not match the bounded size in GitHub metadata")
+		return nil, fmt.Errorf("artifact download did not match the bounded size in GitHub metadata: %w", errs.ErrValidation)
 	}
 
 	return archive, nil
 }
 
 func allowedHostedSmokeBlob(location *url.URL) bool {
-	if location == nil || location.Scheme != "https" || location.User != nil || location.Port() != "" || location.Opaque != "" {
+	if location == nil || location.Scheme != httpsScheme || location.User != nil || location.Port() != "" || location.Opaque != "" {
 		return false
 	}
 
@@ -216,18 +202,18 @@ func waitHostedSmokeRun(ctx context.Context, api *github.Client, owner, name str
 		}
 
 		if run.GetID() != id || run.GetRunAttempt() > 1 {
-			return fmt.Errorf("hosted smoke run %d returned a different run or a rerun", id)
+			return fmt.Errorf("hosted smoke run %d returned a different run or a rerun: %w", id, errs.ErrValidation)
 		}
 
-		if run.GetStatus() == "completed" {
+		if run.GetStatus() == runCompleted {
 			// GitHub can populate run metadata asynchronously after dispatch.
 			// Require the full identity before using any job or artifact result.
 			if !matchesHostedSmokeRun(run, receipt) {
-				return fmt.Errorf("hosted smoke run %d does not match the reviewed first dispatch", id)
+				return fmt.Errorf("hosted smoke run %d does not match the reviewed first dispatch: %w", id, errs.ErrValidation)
 			}
 
-			if run.GetConclusion() != "success" {
-				return fmt.Errorf("hosted smoke run %d concluded %s", id, run.GetConclusion())
+			if run.GetConclusion() != runSuccess {
+				return fmt.Errorf("hosted smoke run %d concluded %s: %w", id, run.GetConclusion(), errs.ErrValidation)
 			}
 
 			return nil
@@ -242,14 +228,14 @@ func waitHostedSmokeRun(ctx context.Context, api *github.Client, owner, name str
 }
 
 func matchesHostedSmokeRun(run *github.WorkflowRun, receipt githubadapter.HostedSmokeReceipt) bool {
-	return run.GetID() == receipt.RunID && run.GetRunAttempt() == 1 && run.GetEvent() == "workflow_dispatch" && run.GetHeadSHA() == receipt.Commit &&
+	return run.GetID() == receipt.RunID && run.GetRunAttempt() == 1 && run.GetEvent() == EventWorkflowDispatch && run.GetHeadSHA() == receipt.Commit &&
 		run.GetWorkflowID() == receipt.WorkflowID && run.GetPath() == ".github/workflows/"+hostedSmokeWorkflow &&
 		run.GetDisplayTitle() == "Forge CI hosted smoke "+receipt.RequestID && run.GetRepository().GetID() == receipt.RepositoryID
 }
 
 func matchesHostedSmokeJob(job *github.WorkflowJob, id int64, label string) bool {
 	return job.GetID() > 0 && job.GetRunID() == id && job.GetRunAttempt() == 1 && job.GetName() == hostedSmokeJob &&
-		job.GetStatus() == "completed" && job.GetConclusion() == "success" && slices.Contains(job.Labels, label)
+		job.GetStatus() == runCompleted && job.GetConclusion() == runSuccess && slices.Contains(job.Labels, label)
 }
 
 func verifyHostedSmokeArchive(archive []byte, id int64, commit, request string, platform hostedTarget) (string, error) {
@@ -259,28 +245,81 @@ func verifyHostedSmokeArchive(archive []byte, id int64, commit, request string, 
 	}
 
 	if len(files) != 3 || string(files["payload.txt"]) != "forge-ci hosted artifact smoke\n" {
-		return "", errors.New("hosted smoke artifact does not contain the exact expected payload and runner evidence")
+		return "", fmt.Errorf("hosted smoke artifact does not contain the exact expected payload and runner evidence: %w", errs.ErrValidation)
 	}
 
 	prefix := fmt.Sprintf("request=%s\nrun=%d\nattempt=1\ncommit=%s\nhosting=github-hosted\narch=%s\nkernel=%s\nversion=", request, id, commit, platform.arch, platform.kernel)
 
 	version, ok := strings.CutPrefix(string(files["runner.txt"]), prefix)
 	if !ok {
-		return "", errors.New("hosted smoke runner evidence does not match the request, attempt or selected platform")
+		return "", fmt.Errorf("hosted smoke runner evidence does not match the request, attempt or selected platform: %w", errs.ErrValidation)
 	}
 
-	if platform.kernel == "Linux" {
-		binary, err := elf.NewFile(bytes.NewReader(files["smoke"]))
-		if !hostedSmokeUbuntuVersion.MatchString(version) || err != nil || binary.Class != elf.ELFCLASS64 || binary.Machine != elf.EM_X86_64 ||
-			(binary.Type != elf.ET_EXEC && binary.Type != elf.ET_DYN) || binary.Entry == 0 {
-			return "", errors.New("hosted smoke artifact is not an Ubuntu amd64 executable")
-		}
-	} else {
-		binary, err := macho.NewFile(bytes.NewReader(files["smoke"]))
-		if !hostedSmokeMacVersion.MatchString(version) || err != nil || binary.Cpu != platform.cpu || binary.Type != macho.TypeExec {
-			return "", errors.New("hosted smoke artifact does not contain a Mach-O executable for the selected architecture")
-		}
+	if err := checkSmokeExecutable(files["smoke"], version, platform); err != nil {
+		return "", err
 	}
 
 	return fmt.Sprintf("%x", sha256.Sum256(files["smoke"])), nil
+}
+
+func (trial *GitHubTrial) hostedSmokeJobID(ctx context.Context, name string, id int64, label string) int64 {
+	tb := trial.tb
+	tb.Helper()
+
+	jobs, res, err := trial.api.Actions.ListWorkflowJobsAttempt(ctx, trial.org, name, id, 1, &github.ListOptions{PerPage: 2})
+	if err != nil || res == nil || res.NextPage != 0 || jobs.GetTotalCount() != 1 || len(jobs.Jobs) != 1 || !matchesHostedSmokeJob(jobs.Jobs[0], id, label) {
+		tb.Fatalf("hosted smoke run %d did not report one successful hosted build job: %v", id, err)
+	}
+
+	return jobs.Jobs[0].GetID()
+}
+
+func (trial *GitHubTrial) hostedSmokeArtifact(ctx context.Context, name string, id int64, request string) *github.Artifact {
+	tb := trial.tb
+	tb.Helper()
+
+	artifacts, res, err := trial.api.Actions.ListWorkflowRunArtifacts(ctx, trial.org, name, id, &github.ListOptions{PerPage: 2})
+	if err != nil || res == nil || res.NextPage != 0 || artifacts.GetTotalCount() != 1 || len(artifacts.Artifacts) != 1 {
+		tb.Fatalf("hosted smoke run %d did not report exactly one artifact: %v", id, err)
+	}
+
+	artifact := artifacts.Artifacts[0]
+	if !validSmokeArtifact(artifact, request) {
+		tb.Fatalf("hosted smoke run %d artifact receipt is invalid", id)
+	}
+
+	return artifact
+}
+
+func checkSmokeExecutable(smoke []byte, version string, platform hostedTarget) error {
+	if platform.kernel == "Linux" {
+		binary, err := elf.NewFile(bytes.NewReader(smoke))
+		if !hostedSmokeUbuntuVersion.MatchString(version) || err != nil || binary.Class != elf.ELFCLASS64 || binary.Machine != elf.EM_X86_64 ||
+			(binary.Type != elf.ET_EXEC && binary.Type != elf.ET_DYN) || binary.Entry == 0 {
+			return fmt.Errorf("hosted smoke artifact is not an Ubuntu amd64 executable: %w", errs.ErrValidation)
+		}
+	} else {
+		binary, err := macho.NewFile(bytes.NewReader(smoke))
+		if !hostedSmokeMacVersion.MatchString(version) || err != nil || binary.Cpu != platform.cpu || binary.Type != macho.TypeExec {
+			return fmt.Errorf("hosted smoke artifact does not contain a Mach-O executable for the selected architecture: %w", errs.ErrValidation)
+		}
+	}
+
+	return nil
+}
+
+func validSmokeArtifact(artifact *github.Artifact, request string) bool {
+	return artifact != nil && artifact.GetID() > 0 && artifact.GetName() == "hosted-smoke-"+request && artifact.Expired != nil && !artifact.GetExpired() && artifact.GetSizeInBytes() > 0 && artifact.GetSizeInBytes() <= hostedSmokeArtifactLimit && domaincontainer.ValidDigest(artifact.GetDigest())
+}
+
+func (trial *GitHubTrial) requirePrivateSmokeLender(ctx context.Context, name string, repoID int64) {
+	tb := trial.tb
+	tb.Helper()
+
+	repository := trial.org + "/" + name
+
+	repo, _, err := trial.api.Repositories.Get(ctx, trial.org, name)
+	if err != nil || repo.GetID() != repoID || !repo.GetPrivate() || !strings.EqualFold(repo.GetFullName(), repository) {
+		tb.Fatalf("hosted smoke requires the exact private lender in the authorized organization; no dispatch: %v", err)
+	}
 }

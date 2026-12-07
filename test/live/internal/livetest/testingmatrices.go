@@ -874,7 +874,7 @@ func (data matrices) architectureRows() []matrixRow {
 		amd64.cells = append(amd64.cells, data.bestOf(provider, data.demos))
 	}
 
-	arm64 := matrixRow{axis: "architecture", value: "arm64"}
+	arm64 := matrixRow{axis: "architecture", value: archARM64}
 	for range matrixProviders {
 		arm64.cells = append(arm64.cells, markNotApply+" D-5")
 	}

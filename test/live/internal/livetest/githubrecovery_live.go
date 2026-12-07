@@ -168,7 +168,7 @@ func RunGitHubPrimitiveRecovery(t *testing.T, trial *GitHubTrial, engine GitHubE
 	trial.waitWorkflows(repo, filepath.Join(root, ".github", "workflows"))
 	t.Cleanup(func() { settlePrimitiveRuns(t, trial, repo, source) })
 	trial.DispatchDevelopment(repo, "recovery.yml", nil)
-	run := trial.WaitRun(repo, "recovery.yml", "workflow_dispatch", source, 35*time.Minute)
+	run := trial.WaitRun(repo, "recovery.yml", EventWorkflowDispatch, source, 35*time.Minute)
 	trial.ReportRun(repo, run)
 	require.Equal(t, "failure", run.GetConclusion())
 	require.Equal(t, 1, run.GetRunAttempt())
@@ -227,7 +227,7 @@ func RunGitHubPrimitiveRecovery(t *testing.T, trial *GitHubTrial, engine GitHubE
 	run, err = trial.waitPrimitiveRetry(ctx, repo, source, originalRunID)
 	require.NoError(t, err)
 	trial.ReportRun(repo, run)
-	require.Equal(t, "success", run.GetConclusion())
+	require.Equal(t, runSuccess, run.GetConclusion())
 	jobs, err = trial.listRunJobs(Context(t), repo, run)
 	require.NoError(t, err)
 
@@ -251,9 +251,9 @@ func RunGitHubPrimitiveRecovery(t *testing.T, trial *GitHubTrial, engine GitHubE
 	_, afterCheckpoint, _ := recoveryArtifact(t, trial, repo, run.GetID(), "checkpoint")
 	require.Equal(t, checkpointZIP, afterCheckpoint)
 	trial.DispatchDevelopment(repo, "rollback.yml", map[string]any{"original-run": strconv.FormatInt(run.GetID(), 10), "checkpoint-digest": digest})
-	rolled := trial.WaitRun(repo, "rollback.yml", "workflow_dispatch", source, 20*time.Minute)
+	rolled := trial.WaitRun(repo, "rollback.yml", EventWorkflowDispatch, source, 20*time.Minute)
 	trial.ReportRun(repo, rolled)
-	require.Equal(t, "success", rolled.GetConclusion())
+	require.Equal(t, runSuccess, rolled.GetConclusion())
 	recoveryReadbacks(t, previous, options)
 	recoveryReadbacks(t, retained, options)
 	recoveryReferrersUnchanged(t, evidence, repository, ledger, options)
@@ -671,7 +671,7 @@ func recoveryWaitNewRun(t *testing.T, trial *GitHubTrial, repo, source string, p
 	var found *github.WorkflowRun
 
 	err := retry.Run(ctx, nil, 600, 2*time.Second, func() error {
-		list, _, err := trial.api.Actions.ListWorkflowRunsByFileName(ctx, trial.org, repo, "recovery.yml", &github.ListWorkflowRunsOptions{HeadSHA: source, Event: "workflow_dispatch", PerPage: 100})
+		list, _, err := trial.api.Actions.ListWorkflowRunsByFileName(ctx, trial.org, repo, "recovery.yml", &github.ListWorkflowRunsOptions{HeadSHA: source, Event: EventWorkflowDispatch, PerPage: 100})
 		if err != nil {
 			return retry.Permanent(err)
 		}

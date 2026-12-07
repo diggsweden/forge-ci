@@ -1627,7 +1627,7 @@ func (trial *GitHubTrial) engineRun(repo, commit string, rerunFailed bool) *gith
 		// The run keeps its ID; until GitHub has started the new attempt it
 		// still answers with the finished one.
 		again, _, err := trial.api.Actions.GetWorkflowRunByID(ctx, trial.org, repo, run.GetID())
-		if err == nil && again.GetRunAttempt() > run.GetRunAttempt() && again.GetStatus() == "completed" {
+		if err == nil && again.GetRunAttempt() > run.GetRunAttempt() && again.GetStatus() == runCompleted {
 			trial.tb.Logf("engine build run %d attempt %d ended %s", again.GetID(), again.GetRunAttempt(), again.GetConclusion())
 
 			return again

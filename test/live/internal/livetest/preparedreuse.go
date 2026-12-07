@@ -547,7 +547,7 @@ type ownedReuseTransport struct {
 }
 
 func (t ownedReuseTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.URL.Scheme != "https" || req.URL.Host != t.host || req.URL.User != nil || (req.Method != http.MethodGet && req.Method != http.MethodHead) {
+	if req.URL.Scheme != httpsScheme || req.URL.Host != t.host || req.URL.User != nil || (req.Method != http.MethodGet && req.Method != http.MethodHead) {
 		return nil, fmt.Errorf("registry observation left the owned HTTPS read route: %w", errs.ErrValidation)
 	}
 

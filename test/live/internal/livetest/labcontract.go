@@ -43,7 +43,7 @@ func requireLiveCapabilities(endpoint labcontract.Endpoint) error {
 // every URL it decoded; this is for the URLs a Target carries as plain strings.
 func hostOf(value string) (string, error) {
 	parsed, err := url.Parse(value)
-	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+	if err != nil || parsed.Scheme != httpsScheme || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", fmt.Errorf("%q is not a plain https URL: %w", value, errs.ErrValidation)
 	}
 

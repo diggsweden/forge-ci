@@ -20,6 +20,11 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
 
+const (
+	archARM64   = "arm64"
+	httpsScheme = "https"
+)
+
 // The hosted GitHub consumer trial: a consumer's GitHub fixture workflows run
 // in a disposable repository of a Forge Lab test organization, against the
 // engine this checkout pushed to that organization. These are its pure parts;
@@ -353,7 +358,7 @@ func githubPlatforms(value string) bool {
 	seen := map[string]bool{}
 
 	for platform := range strings.SplitSeq(value, ",") {
-		if (platform != "linux/amd64" && platform != "linux/arm64") || seen[platform] {
+		if (platform != githubDefaultPlatforms && platform != "linux/arm64") || seen[platform] {
 			return false
 		}
 
