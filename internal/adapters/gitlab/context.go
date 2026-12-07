@@ -17,8 +17,7 @@ import (
 // Another project/server or incomplete context still needs metadata discovery
 // or an explicit format. This selects no ref and grants no checkout authority.
 func CurrentProjectObjectFormat(repo, server string, getenv func(string) string) string {
-	if getenv("GITLAB_CI") != "true" || repo != getenv("CI_PROJECT_PATH") ||
-		strings.TrimRight(server, "/") != strings.TrimRight(getenv("CI_SERVER_URL"), "/") {
+	if getenv("GITLAB_CI") != "true" || !jobProject(repo, server, getenv) {
 		return ""
 	}
 
@@ -32,6 +31,13 @@ func CurrentProjectObjectFormat(repo, server string, getenv func(string) string)
 	}
 
 	return "sha1"
+}
+
+// jobProject reports that repo on server is the project the job runs in, as
+// the job's $CI_PROJECT_PATH and $CI_SERVER_URL name it.
+func jobProject(repo, server string, getenv func(string) string) bool {
+	return repo == getenv("CI_PROJECT_PATH") &&
+		strings.TrimRight(server, "/") == strings.TrimRight(getenv("CI_SERVER_URL"), "/")
 }
 
 // ResolveContext reads the canonical GitLab CI env vars and returns a

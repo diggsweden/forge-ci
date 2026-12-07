@@ -133,7 +133,9 @@ A command that acts for another repository or server, on another forge
 included, says so with the global flags. A token the runner injected is sent
 only to the runner's own server; an explicit token, such as `--token-file`,
 goes to the resolved server. Source identity used for provenance still comes
-from runner-attested context.
+from runner-attested context. GitLab's package registries are the exception:
+they take the job's own project, which the job token verifies, so a
+`--repository` or `--server-url` naming another project is refused there.
 
 Names are never silently changed. Source spelling is kept, and a name with
 empty or relative segments, URL escapes or control characters is refused.

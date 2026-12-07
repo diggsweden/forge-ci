@@ -547,7 +547,7 @@ func providerForWithEnv(forge provider.ForgeAPI, env func(string) string, to tar
 	case provider.ForgeGitHub:
 		return &github.Provider{Env: env, ServerURL: to.server, Repository: to.repository}, nil
 	case provider.ForgeGitLab:
-		return &gitlab.Provider{Env: env, ServerURL: to.server}, nil
+		return &gitlab.Provider{Env: env, ServerURL: to.server, Repository: to.repository}, nil
 	case provider.ForgeForgejo:
 		return &forgejo.Provider{Env: env, ServerURL: to.server, Repository: to.repository}, nil
 	case provider.ForgeLocal:

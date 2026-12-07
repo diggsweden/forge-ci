@@ -217,3 +217,40 @@ func TestVerifyForgeProject_GitLab(t *testing.T) {
 		})
 	}
 }
+
+// The registry is the job's own project. A target the global --repository or
+// --server-url move to another project is refused, not silently replaced by
+// the job's: the job token cannot address another project's registry.
+func TestResolveForgeRegistries_GitLab_FollowTheRunTarget(t *testing.T) {
+	t.Parallel()
+
+	env := map[string]string{
+		"CI_API_V4_URL": "https://gl.example.com/api/v4", "CI_PROJECT_ID": "42", "CI_JOB_TOKEN": "jt",
+		"CI_PROJECT_PATH": "group/app", "CI_SERVER_URL": "https://gl.example.com",
+	}
+
+	for _, tc := range []struct {
+		name, server, repository string
+		want                     error
+	}{
+		{name: "the job's own", server: "https://gl.example.com/", repository: "group/app"},
+		{name: "another project", server: "https://gl.example.com", repository: "group/other", want: errs.ErrUnsupported},
+		{name: "another server", server: "https://gl.other.example", repository: "group/app", want: errs.ErrUnsupported},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			gitlabProvider := &gitlab.Provider{Env: func(k string) string { return env[k] }, ServerURL: tc.server, Repository: tc.repository}
+
+			maven, err := gitlabProvider.ResolveForgeMavenRegistry()
+			if !errors.Is(err, tc.want) || (tc.want == nil) != (maven.URL == "https://gl.example.com/api/v4/projects/42/packages/maven") {
+				t.Errorf("maven = (%+v, %v), want %v", maven, err, tc.want)
+			}
+
+			npm, err := gitlabProvider.ResolveForgeNPMRegistry()
+			if !errors.Is(err, tc.want) || (tc.want == nil) != (npm.Registry != "") {
+				t.Errorf("npm = (%+v, %v), want %v", npm, err, tc.want)
+			}
+		})
+	}
+}

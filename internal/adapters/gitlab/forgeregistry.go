@@ -4,6 +4,7 @@
 package gitlab
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -63,8 +64,19 @@ func (p *Provider) ResolveForgeNPMRegistry() (provider.ForgeNPMRegistry, error) 
 // packageProject is the API root of the job's project,
 // <CI_API_V4_URL>/projects/<CI_PROJECT_ID>. The ID is a number: any other
 // value would be read as a path of the URL the token is sent to.
+//
+// The registry is the job's own project, addressed by its ID and verified
+// with the job's token (VerifyForgeProject), and GitLab admits no job token
+// to the Projects API that would tie another project's path to its ID. A
+// target the global --repository / --server-url move elsewhere is therefore
+// refused, not ignored.
 func (p *Provider) packageProject(operation string) (string, error) {
 	env := p.envFunc()
+
+	if repo, server := cmp.Or(p.Repository, env("CI_PROJECT_PATH")), cmp.Or(p.ServerURL, env("CI_SERVER_URL")); !jobProject(repo, server, env) {
+		return "", fmt.Errorf("%s publishes to the job's own project only ($CI_PROJECT_PATH on $CI_SERVER_URL), not %q on %q: %w",
+			operation, repo, server, errs.ErrUnsupported)
+	}
 
 	api := strings.TrimRight(strings.TrimSpace(env("CI_API_V4_URL")), "/")
 	projectID := strings.TrimSpace(env("CI_PROJECT_ID"))

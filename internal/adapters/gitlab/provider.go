@@ -43,11 +43,13 @@ type Provider struct {
 	// httptest-backed client; production leaves it nil.
 	HTTPClient *http.Client
 
-	// ServerURL is the GitLab base URL the adapter calls. deps sets it from
-	// the run's one resolution (the global --server-url, else the runner's
-	// own $CI_SERVER_URL); empty reads $CI_SERVER_URL, then gitlab.com.
-	// Tests point it at an httptest URL.
-	ServerURL string
+	// ServerURL and Repository are the run target: the GitLab base URL the
+	// adapter calls and the project the command acts for. deps sets both from
+	// the run's one resolution (the global --server-url / --repository, else
+	// GitLab's own, runcontext.GitLab); an empty ServerURL reads
+	// $CI_SERVER_URL, then gitlab.com. Tests point it at an httptest URL.
+	ServerURL  string
+	Repository string
 }
 
 // headerPrivateToken is the GitLab API auth header this adapter sets.
