@@ -277,7 +277,7 @@ func setupMiseEnvCmd() *cli.Command {
 		Description: `Every flag may also be fed from the $FORGE_CI_PLAN plan file under
 the "toolchain setup-mise-env" scope (flag > plan > env > default).`,
 		Flags: []cli.Flag{
-			&cli.BoolFlag{Name: "cache", Value: true, Sources: planfile.Vars(planScopeSetupMiseEnv, "cache", "SETUP_CACHE"), Usage: "setup-toolchain cache mode; false isolates the mise directories"},
+			&cli.BoolFlag{Name: "cache", Value: true, Sources: planfile.Chain(planScopeSetupMiseEnv, "cache", cli.ValueSourceChain{}), Usage: "setup-toolchain cache mode; false isolates the mise directories"},
 			&cli.StringFlag{Name: flagPathFile, Required: true, Sources: planfile.Vars(planScopeSetupMiseEnv, flagPathFile, "FORGEJO_PATH", "GITHUB_PATH"), Usage: "runner path file to append PATH entries to"},
 			&cli.StringFlag{Name: flagEnvFile, Required: true, Sources: planfile.Vars(planScopeSetupMiseEnv, flagEnvFile, "FORGEJO_ENV", "GITHUB_ENV"), Usage: "runner env file receiving MISE_* directory exports"},
 			&cli.StringFlag{Name: flagTempDir, Sources: planfile.Chain(planScopeSetupMiseEnv, flagTempDir, cienv.TempDir()), Usage: "scratch directory for the isolated mise dirs"},

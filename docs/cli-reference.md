@@ -4642,7 +4642,7 @@ the "toolchain setup-mise-env" scope (flag > plan > env > default).
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--cache` | setup-toolchain cache mode; false isolates the mise directories | bool | `true` | `$SETUP_CACHE` |
+| `--cache` | setup-toolchain cache mode; false isolates the mise directories | bool | `true` | n/a |
 | `--path-file` | runner path file to append PATH entries to (required) | string | `""` | `$FORGEJO_PATH`, `$GITHUB_PATH` |
 | `--env-file` | runner env file receiving MISE_* directory exports (required) | string | `""` | `$FORGEJO_ENV`, `$GITHUB_ENV` |
 | `--temp-dir` | scratch directory for the isolated mise dirs | string | `""` | `$CI_TEMP_DIR`, `$RUNNER_TEMP` |
