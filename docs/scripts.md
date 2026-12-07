@@ -10,6 +10,28 @@ For the **CLI surface** available to workflows, see
 from the binary's urfave/cli command tree by `cmd/gen-cli-reference`;
 run `just gen-cli-reference` after any CLI change.
 
+## Conventions
+
+- **Shebang.** A script starts with `#!/usr/bin/env bash`. The trusted-boundary
+  scripts (`scripts/ci/trusted-bootstrap.sh`, `trusted-runtime-tools.sh`,
+  `canonical-cli-delivery.sh` and `canonical-consumer.sh`) start with
+  `#!/bin/bash` and replace `PATH` with fixed directories before they run
+  anything: they run before the caller's `PATH` is trusted, and `env` would
+  look `bash` up on that `PATH`.
+- **Sourced libraries.** `lib-*.sh` and `scripts/bootstrap/install-*.sh` run in
+  their caller's shell. They set no shell options at top level, and their
+  functions `return` a status rather than `exit`.
+- **Failing.** A script's `fail()` prints its message to stderr and exits. The
+  status says who must act: 1 when a check failed, 78 (`EX_CONFIG`) when the
+  job's own setup or input is refused, as in the trusted-boundary scripts and
+  `.engine/bin/lib-forge-ci.sh`, and 69 only where another attempt may pass.
+  A workflow `run:` step that needs one defines its own one-line `fail()`,
+  since a step's script stands alone.
+
+`scripts/shellscripts_test.go` holds the first two: an absolute shebang without
+a fixed `export PATH=/...`, and a top-level `set -e`, `set -u` or
+`set -o pipefail` in a library, fail it.
+
 ## Delivery layers
 
 These run in consumer jobs from a checkout of this repository and are part of
@@ -34,7 +56,7 @@ called. Renovate-managed pinning lives here where applicable.
 
 | Path | Purpose |
 |------|---------|
-| `scripts/bootstrap/install-common.sh` | Shared helpers (install directory, OS and architecture normalization) sourced by the other installers. |
+| `scripts/bootstrap/install-common.sh` | Shared helpers sourced by the other installers: install directory, OS and architecture normalization, verified download, and `ci_install_pinned`, which installs a tool from its script's `<TOOL>_VERSION` and `<TOOL>_PINS` table (one row per platform: asset, SHA-256, binary path). |
 | `scripts/bootstrap/install-buildah.sh` | Makes buildah and podman available for `forge-ci container build`; a no-op where they are pre-installed. |
 | `scripts/bootstrap/install-cargo-cyclonedx.sh` | Installs the pinned cargo-cyclonedx, the Cargo Build SBOM generator. |
 | `scripts/bootstrap/install-cosign.sh` | The one pin of cosign: the runtime Containerfile bakes it, and the engine's own bootstrap chain, which cannot run in the images it produces (Self Runtime Container, build-cli, release-binary, the self-release and self-pullrequest gates), installs it on the host. Every consumer route runs the cosign baked into the runtime images. |

@@ -21,6 +21,60 @@ import (
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
 )
 
+// TestShellSources_FollowTheShebangAndLibraryConventions walks every shell
+// source for the conventions shellConventionFindings checks.
+func TestShellSources_FollowTheShebangAndLibraryConventions(t *testing.T) {
+	t.Parallel()
+
+	var findings []string
+
+	_, err := walkShellSources(reporoot.Path(t), func(path string, body []byte) error {
+		found, checkErr := shellConventionFindings(path, body)
+		findings = append(findings, found...)
+
+		return checkErr
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(findings) > 0 {
+		t.Fatalf("shell sources breaking the conventions in docs/scripts.md:\n%s", strings.Join(findings, "\n"))
+	}
+}
+
+// The fixture half: each convention is seen to fail.
+func TestShellConventionFindings_SeeEachBreach(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, path, script string
+		want               bool
+	}{
+		{"absolute shebang with a fixed PATH", "scripts/ci/trusted.sh", "#!/bin/bash\nset -euo pipefail\nexport PATH=/usr/bin:/bin\n", false},
+		{"absolute shebang without one", "scripts/ci/plain.sh", "#!/bin/bash\nset -euo pipefail\n", true},
+		{"absolute shebang extending the caller's PATH", "scripts/ci/plain.sh", "#!/bin/bash\nexport PATH=/opt/bin:$PATH\n", true},
+		{"env shebang", "scripts/ci/plain.sh", "#!/usr/bin/env bash\nset -euo pipefail\n", false},
+		{"library without shell options", "scripts/bootstrap/install-tool.sh", "#!/usr/bin/env bash\ninstall_tool() { set -e; }\n", false},
+		{"library setting errexit", "scripts/bootstrap/install-tool.sh", "#!/usr/bin/env bash\nset -euo pipefail\n", true},
+		{"library setting pipefail by name", ".engine/bin/lib-x.sh", "#!/usr/bin/env bash\nset -o pipefail\n", true},
+		{"library leaving tracing alone", ".engine/bin/lib-x.sh", "#!/usr/bin/env bash\nset +x\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			found, err := shellConventionFindings(tc.path, []byte(tc.script))
+			if err != nil {
+				t.Fatalf("check: %v", err)
+			}
+
+			if got := len(found) > 0; got != tc.want {
+				t.Errorf("found %v, want a finding: %v", found, tc.want)
+			}
+		})
+	}
+}
+
 // TestPrintfFormats_CannotBeEatenAsOptions is the parsed replacement for the
 // old lexical tripwire. shellsafety_test.go explains what it looks for and why
 // a regex could not; this test is the walk over the repository's own scripts.

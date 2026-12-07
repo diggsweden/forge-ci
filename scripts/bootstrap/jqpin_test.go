@@ -26,8 +26,8 @@ func TestJQPinMatchesTheSignerImage(t *testing.T) {
 
 	for _, tc := range []struct{ script, image string }{
 		{`readonly JQ_VERSION="([^"]+)"`, `(?m)^ARG JQ_VERSION=(\S+)$`},
-		{`readonly JQ_SHA256_LINUX_AMD64="([^"]+)"`, `(?m)^ARG JQ_SHA256_AMD64=(\S+)$`},
-		{`readonly JQ_SHA256_LINUX_ARM64="([^"]+)"`, `(?m)^ARG JQ_SHA256_ARM64=(\S+)$`},
+		{`(?m)^linux/amd64\s+\S+\s+([0-9a-f]{64})\s`, `(?m)^ARG JQ_SHA256_AMD64=(\S+)$`},
+		{`(?m)^linux/arm64\s+\S+\s+([0-9a-f]{64})\s`, `(?m)^ARG JQ_SHA256_ARM64=(\S+)$`},
 	} {
 		own := regexp.MustCompile(tc.script).FindSubmatch(script)
 		image := regexp.MustCompile(tc.image).FindSubmatch(containerfile)

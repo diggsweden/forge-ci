@@ -220,7 +220,7 @@
       "managerFilePatterns": [
         "/(^|/)scripts/bootstrap/install-[^/]+\\.sh$/"
       ],
-      "description": "Propose version bumps of the bootstrap helpers' pinned tools, which the runtime image installs. Renovate cannot update the SHA-256 constants beside each version: in the same pull request, replace them from the release's published checksums file (verify by downloading where cheap); scripts/bootstrap/installers_test.go holds the same pins and must change with them.",
+      "description": "Propose version bumps of the bootstrap helpers' pinned tools, which the runtime image installs. Asset names write {version}, so the version line is the only version literal. Renovate cannot update the SHA-256 column of the <TOOL>_PINS table beside each version: in the same pull request, replace it from the release's published checksums file (verify by downloading where cheap); scripts/bootstrap/installers_test.go reads the pins from the scripts. install-jq.sh's Linux digests also sit in containers/signer/Containerfile, and install-syft.sh's syft_is_pinned_binary holds the extracted binaries' digests.",
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?(?: extractVersion=(?<extractVersion>\\S+))?\\s*\\n(?:#.*\\n)*readonly \\w+_VERSION=\"(?<currentValue>[^\"]+)\""
       ]

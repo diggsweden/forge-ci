@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
 # SPDX-License-Identifier: CC0-1.0
-# Shared helpers (install directory, OS and architecture normalization),
-# sourced by the other bootstrap installers; not run on its own.
+# Shared helpers (install directory, OS and architecture normalization,
+# verified download, pinned release install), sourced by the other bootstrap
+# installers; not run on its own.
 
 # ci_install_dir creates and prints tool's install directory under the job's
 # temporary directory: a real directory the job's user owns, with mode 0700
@@ -142,4 +143,100 @@ ci_print_installed() {
   local label="$1"
   local version="$2"
   printf '%s installed successfully: %s\n\n' "$label" "$version"
+}
+
+# Pinned release tables. Each install-<tool>.sh holds <TOOL>_VERSION, the pin
+# Renovate bumps, and <TOOL>_PINS, one row per supported platform:
+#
+#   <os>/<arch>  <release asset>  <SHA-256 of the asset>  <binary in it>
+#
+# os/arch are ci_normalize_os/ci_normalize_arch spellings. The binary column
+# is the path of the executable inside the archive, or - when the asset is
+# the bare executable. {version} in the asset and binary columns, and in the
+# download URL, stands for the version without its leading v, so a version
+# bump edits the version and the checksum column and nothing else. A .tar.gz
+# or .zip is unpacked whole; a .tar.xz is unpacked by the verified engine
+# (run_forge_ci, from .engine/bin/lib-forge-ci.sh), which drops the archive's
+# top directory.
+
+# ci_pinned_asset prints this machine's row of a pins table as
+# "<asset> <sha256> <binary>", {version} filled in; OS and ARCH override
+# uname. A platform without a row, or a row without a well-formed SHA-256
+# and binary, is refused.
+#   ci_pinned_asset tool "$TOOL_VERSION" "$TOOL_PINS"
+ci_pinned_asset() {
+  local tool="$1" version="${2#v}" pins="$3" raw_os raw_arch platform key asset sha256 binary
+  raw_os="${OS:-$(uname -s)}"
+  raw_arch="${ARCH:-$(uname -m)}"
+  platform="$(ci_normalize_os "$raw_os")/$(ci_normalize_arch "$raw_arch")" || true
+
+  while read -r key asset sha256 binary; do
+    [[ "$key" == "$platform" ]] || continue
+    asset="${asset//'{version}'/"$version"}"
+    binary="${binary//'{version}'/"$version"}"
+    if [[ ! "$sha256" =~ ^[0-9a-f]{64}$ || -z "$binary" ]]; then
+      printf 'ERROR: no pinned SHA-256 and binary for %s asset %s\n' "$tool" "$asset" >&2
+      return 1
+    fi
+    printf '%s %s %s' "$asset" "$sha256" "$binary"
+    return 0
+  done <<<"$pins"
+
+  printf 'ERROR: unsupported %s platform: %s/%s\n' "$tool" "$raw_os" "$raw_arch" >&2
+  return 1
+}
+
+# ci_install_pinned downloads this machine's pinned asset of tool, verifies it
+# against its pin before anything else, and installs its binary as
+# <install dir>/<tool>, first on PATH. url is the download URL with {version}
+# and {asset} to fill in. A failure at any step leaves nothing behind.
+#   ci_install_pinned tool "$TOOL_VERSION" "https://.../v{version}/{asset}" "$TOOL_PINS"
+ci_install_pinned() {
+  local tool="$1" version="$2" url="$3" pins="$4" row asset sha256 binary install_dir download unpacked
+  row="$(ci_pinned_asset "$tool" "$version" "$pins")" || return 1
+  read -r asset sha256 binary <<<"$row"
+  install_dir="$(ci_install_dir "$tool")" || return 1
+  url="${url//'{version}'/"${version#v}"}"
+  url="${url//'{asset}'/"$asset"}"
+  download="$install_dir/.download.$asset"
+  unpacked="$install_dir/.unpacked"
+
+  printf 'Installing %s (version: %s)...\n' "$tool" "$version"
+  rm -rf "$unpacked"
+  if ! ci_download_verified "$url" "$download" "$sha256" ||
+    ! ci_unpack_binary "$download" "$asset" "$binary" "$unpacked" "$install_dir/$tool"; then
+    rm -rf "$download" "$unpacked" "${install_dir:?}/$tool"
+    printf 'ERROR: Failed to install %s %s from %s\n' "$tool" "$version" "$url" >&2
+    return 1
+  fi
+  rm -rf "$download" "$unpacked"
+
+  ci_prepend_path "$install_dir"
+  ci_require_command "$tool" "$tool"
+}
+
+# ci_unpack_binary installs the verified download's binary (see the pins
+# table above) as target, mode 0755.
+ci_unpack_binary() {
+  local download="$1" asset="$2" binary="$3" unpacked="$4" target="$5"
+  if [[ "$binary" == - ]]; then
+    install -m 0755 "$download" "$target"
+    return
+  fi
+
+  case "$asset" in
+  *.tar.gz) mkdir "$unpacked" && tar -xzf "$download" -C "$unpacked" ;;
+  *.zip) mkdir "$unpacked" && unzip -q "$download" -d "$unpacked" ;;
+  *.tar.xz) run_forge_ci platform extract-archive --archive "$download" --destination "$unpacked" ;;
+  *)
+    printf 'ERROR: %s is neither a .tar.gz, .zip nor .tar.xz\n' "$asset" >&2
+    false
+    ;;
+  esac || return 1
+
+  if [[ -L "$unpacked/$binary" || ! -f "$unpacked/$binary" ]]; then
+    printf 'ERROR: %s holds no file %s\n' "$asset" "$binary" >&2
+    return 1
+  fi
+  mv "$unpacked/$binary" "$target" && chmod 0755 "$target"
 }

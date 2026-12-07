@@ -215,3 +215,67 @@ func renderShellTemplate(body []byte) []byte {
 
 	return []byte(strings.Join(lines, "\n"))
 }
+
+// The shebang and library conventions docs/scripts.md states, as a check a
+// walk can run over every shell source.
+//
+// A script runs under `#!/usr/bin/env bash`. `#!/bin/bash` belongs to a
+// trusted-boundary script that replaces the caller's PATH with fixed
+// directories before it runs anything: env would look bash up on the very PATH
+// the script distrusts. Such a script without a fixed `export PATH=/...` has
+// the absolute shebang for no reason, or has lost its PATH reset.
+//
+// A sourced library (lib-*.sh, scripts/bootstrap/install-*.sh) runs in its
+// caller's shell, so a top-level `set -e`, `set -u` or `set -o pipefail` in it
+// would change the caller's options behind its back.
+
+// fixedPathExport matches a PATH replaced by literal absolute directories.
+var fixedPathExport = regexp.MustCompile(`(?m)^\s*export PATH=/[^$\s]*$`)
+
+// isShellLibrary reports a source that is sourced, not run.
+func isShellLibrary(path string) bool {
+	base := path[strings.LastIndex(path, "/")+1:]
+
+	return strings.HasSuffix(base, ".sh") &&
+		(strings.HasPrefix(base, "lib-") || strings.HasPrefix(path, "scripts/bootstrap/install-"))
+}
+
+// shellConventionFindings returns what path, a repository-relative shell
+// source, breaks of the conventions above.
+func shellConventionFindings(path string, body []byte) ([]string, error) {
+	var findings []string
+
+	first, _, _ := bytes.Cut(body, []byte("\n"))
+	if string(first) == "#!/bin/bash" && !fixedPathExport.Match(body) {
+		findings = append(findings, path+": #!/bin/bash without a fixed `export PATH=/...`; use #!/usr/bin/env bash")
+	}
+
+	if !isShellLibrary(path) {
+		return findings, nil
+	}
+
+	file, err := syntax.NewParser(syntax.KeepComments(false), syntax.Variant(syntax.LangBash)).
+		Parse(bytes.NewReader(body), path)
+	if err != nil {
+		return nil, fmt.Errorf("parse %s: %w", path, err)
+	}
+
+	for _, stmt := range file.Stmts {
+		call, ok := stmt.Cmd.(*syntax.CallExpr)
+		if !ok || len(call.Args) == 0 || commandName(call.Args[0]) != "set" {
+			continue
+		}
+
+		for _, arg := range call.Args[1:] {
+			text, _ := wordText(arg)
+			if text == "errexit" || text == "nounset" || text == "pipefail" ||
+				strings.HasPrefix(text, "-") && !strings.HasPrefix(text, "--") && strings.ContainsAny(text, "eu") {
+				findings = append(findings, fmt.Sprintf("%s:%d: a sourced library sets the caller's shell options; drop the top-level set", path, stmt.Pos().Line()))
+
+				break
+			}
+		}
+	}
+
+	return findings, nil
+}

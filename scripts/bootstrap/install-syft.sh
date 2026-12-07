@@ -13,20 +13,24 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/install-common.sh"
 
 # renovate: datasource=github-releases depName=anchore/syft
 readonly SYFT_VERSION="v1.57.0"
-# Archive hashes are independently pinned here rather than downloaded beside
-# the archive. Source: the upstream v1.57.0 release checksums asset.
-readonly SYFT_SHA256_LINUX_AMD64="9c077a7d43029b3b13e98a8db720661e700c4d58db6352153a06395ae4a2a704"
-readonly SYFT_SHA256_LINUX_ARM64="410cbfa0ae0f63246bc0057843760b1de2833cd23919e025e368fd7681308cdb"
-readonly SYFT_SHA256_DARWIN_AMD64="f0e8568a9429ac1c8e4ae9e9c399fede5fcd09e4a7348b47b0532baf1c6500c1"
-readonly SYFT_SHA256_DARWIN_ARM64="17012a5a110323bb1069e513a8665f1ae445905c56b4e3f9a9df4f95c5bb6161"
+# Columns as install-common.sh describes them above ci_pinned_asset. The
+# hashes are pinned here, from the release's checksums asset, rather than
+# downloaded beside the archive.
+readonly SYFT_PINS='
+linux/amd64   syft_{version}_linux_amd64.tar.gz   9c077a7d43029b3b13e98a8db720661e700c4d58db6352153a06395ae4a2a704  syft
+linux/arm64   syft_{version}_linux_arm64.tar.gz   410cbfa0ae0f63246bc0057843760b1de2833cd23919e025e368fd7681308cdb  syft
+darwin/amd64  syft_{version}_darwin_amd64.tar.gz  f0e8568a9429ac1c8e4ae9e9c399fede5fcd09e4a7348b47b0532baf1c6500c1  syft
+darwin/arm64  syft_{version}_darwin_arm64.tar.gz  17012a5a110323bb1069e513a8665f1ae445905c56b4e3f9a9df4f95c5bb6161  syft
+'
 
-# These hashes are for the executable extracted from the verified Linux archives.
-# An unknown platform or different binary uses the verified installer instead.
+# These hashes are for the executable extracted from the verified Linux
+# archives of SYFT_VERSION; move them with it. An unknown platform or a
+# different binary uses the verified installer instead.
 syft_is_pinned_binary() {
   local binary expected actual
-  case "$SYFT_VERSION/$(uname -s)/$(ci_normalize_arch "$(uname -m)")" in
-  v1.57.0/Linux/amd64) expected=103469021520fc36c94fe5d2139bb45506f520a8043c61b8dcb161053933ba9e ;;
-  v1.57.0/Linux/arm64) expected=16681d296eb9d4c89ffb9556609a8e4b31e370b3b7b4027829338c4190b254e5 ;;
+  case "$(uname -s)/$(ci_normalize_arch "$(uname -m)")" in
+  Linux/amd64) expected=103469021520fc36c94fe5d2139bb45506f520a8043c61b8dcb161053933ba9e ;;
+  Linux/arm64) expected=16681d296eb9d4c89ffb9556609a8e4b31e370b3b7b4027829338c4190b254e5 ;;
   *) return 1 ;;
   esac
   binary=$(command -v syft) || return 1
@@ -36,52 +40,6 @@ syft_is_pinned_binary() {
 }
 
 install_syft() {
-  local install_dir raw_os raw_arch platform os arch asset sha256 archive version
-  install_dir="$(ci_install_dir syft)" || return 1
-  version="${SYFT_VERSION#v}"
-  raw_os="${OS:-$(uname -s)}"
-  raw_arch="${ARCH:-$(uname -m)}"
-  platform="$(ci_normalize_os "$raw_os")/$(ci_normalize_arch "$raw_arch")" || true
-
-  case "$platform" in
-  linux/amd64)
-    os=linux
-    arch=amd64
-    sha256="$SYFT_SHA256_LINUX_AMD64"
-    ;;
-  linux/arm64)
-    os=linux
-    arch=arm64
-    sha256="$SYFT_SHA256_LINUX_ARM64"
-    ;;
-  darwin/amd64)
-    os=darwin
-    arch=amd64
-    sha256="$SYFT_SHA256_DARWIN_AMD64"
-    ;;
-  darwin/arm64)
-    os=darwin
-    arch=arm64
-    sha256="$SYFT_SHA256_DARWIN_ARM64"
-    ;;
-  *)
-    printf 'ERROR: unsupported platform for Syft: %s/%s\n' "$raw_os" "$raw_arch" >&2
-    return 1
-    ;;
-  esac
-  asset="syft_${version}_${os}_${arch}.tar.gz"
-  archive="$install_dir/$asset"
-
-  printf "Installing Syft SBOM generator (version: %s)...\n" "${SYFT_VERSION}"
-  if ! ci_download_verified "https://github.com/anchore/syft/releases/download/${SYFT_VERSION}/${asset}" "$archive" "$sha256" ||
-    ! tar -xzf "$archive" -C "$install_dir" syft; then
-    rm -f "$archive" "$install_dir/syft"
-    printf "ERROR: Failed to install Syft %s\n" "${SYFT_VERSION}" >&2
-    return 1
-  fi
-  rm -f "$archive"
-
-  ci_prepend_path "$install_dir"
-  ci_require_command syft Syft || return 1
-  ci_print_installed "Syft" "$(syft version --output json 2>/dev/null | grep -o '"version":[[:space:]]*"[^"]*"' | cut -d'"' -f4)"
+  ci_install_pinned syft "$SYFT_VERSION" "https://github.com/anchore/syft/releases/download/v{version}/{asset}" "$SYFT_PINS" || return 1
+  ci_print_installed Syft "$(syft version --output json 2>/dev/null | grep -o '"version":[[:space:]]*"[^"]*"' | cut -d'"' -f4)"
 }
