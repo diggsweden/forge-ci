@@ -36,7 +36,8 @@ go test -tags=live -exec=/bin/true ./test/live/internal/livetest/... \
 
 This is compilation evidence, not live proof.
 
-Live execution stays behind the guarded launcher in `scripts/ci`; see
+Live execution stays behind the guarded launcher, `scripts/ci/run-live-tests.sh`
+and the Go command it runs, `test/live/cmd/liverun`; see
 [testing](../../docs/testing.md) and [live runs](../../docs/live-runs.md).
 Production planners, adapters and CLI remain under `internal` and `cmd/forge-ci`.
 

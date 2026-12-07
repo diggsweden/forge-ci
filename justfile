@@ -1046,94 +1046,11 @@ test-live-image kind forge_lab budget="" cpus="" memory_mib="" compiler_jobs="":
 test-live-consumer forge repo event *settings:
     #!/usr/bin/env bash
     set -euo pipefail
-    forge=$1 event=$3
-    export FORGE_CI_LIVE_CONSUMER="$2" FORGE_CI_LIVE_CONSUMER_EVENT="$3"
-    shift 3
-    # Only what this command line names counts: a value left in the shell must
-    # not stand in for the organization or an image archive. The lint archive
-    # keeps its FORGE_CI_LIVE_LINT_IMAGE_ARCHIVE default.
-    unset FORGE_CI_LIVE_GITHUB_ORG_ID FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE \
-        FORGE_CI_LIVE_BUILD_IMAGE_ARCHIVE FORGE_CI_LIVE_SIGNER_IMAGE_ARCHIVE
-    settings=()
-    for word in "$@"; do
-        case "$forge:$word" in
-        gitlab:job-archive=*) export FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE="${word#*=}" ;;
-        gitlab:build-archive=*) export FORGE_CI_LIVE_BUILD_IMAGE_ARCHIVE="${word#*=}" ;;
-        gitlab:signer-archive=*) export FORGE_CI_LIVE_SIGNER_IMAGE_ARCHIVE="${word#*=}" ;;
-        gitlab:lint-archive=*) export FORGE_CI_LIVE_LINT_IMAGE_ARCHIVE="${word#*=}" ;;
-        github:org=*) export FORGE_CI_LIVE_GITHUB_ORG_ID="${word#*=}" ;;
-        *) settings+=("$word") ;;
-        esac
-    done
-    FORGE_CI_LIVE_CONSUMER_SETTINGS="$(printf '%s\n' "${settings[@]}")"
-    export FORGE_CI_LIVE_CONSUMER_SETTINGS
-    case "$forge:$event" in
-    forgejo:lifecycle | forgejo:snapshot)
-        # Only lifecycle probes the demo's service; snapshot judges publication
-        # regardless of image count and needs no readiness configuration.
-        scenario=TestForgejoLayer_Snapshot
-        if [[ $event == lifecycle ]]; then
-            export FORGE_CI_LIVE_SERVICE_READINESS_URL=http://127.0.0.1:8080/health FORGE_CI_LIVE_SERVICE_FIXTURE=''
-            scenario=TestForgejoLayer_ConsumerLifecycle
-        fi
-        exec bash scripts/ci/run-live-tests.sh focused "^${scenario}$"
-        ;;
-    forgejo:*)
-        exec bash scripts/ci/run-live-tests.sh focused '^TestForgejoLayer_ConsumerTrial$'
-        ;;
-    gitlab:pull-request)
-        if [[ -z "${FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE:-}" || -n "${FORGE_CI_LIVE_BUILD_IMAGE_ARCHIVE:-}${FORGE_CI_LIVE_SIGNER_IMAGE_ARCHIVE:-}" ||
-            ${#settings[@]} != 0 ]]; then
-            printf 'a GitLab merge request takes job-archive=<path> and lint-archive=<path> alone\n' >&2
-            exit 2
-        fi
-        export FORGE_CI_LIVE_CONSUMER_IMAGE_ARCHIVE="$FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE"
-        unset FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE
-        exec bash scripts/ci/run-live-tests.sh focused '^TestGitLabLayer_ConsumerTrial$'
-        ;;
-    gitlab:snapshot)
-        # The trial itself refuses a setting other than snapshot-declaration=.
-        if [[ -z "${FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE:-}" || -n "${FORGE_CI_LIVE_BUILD_IMAGE_ARCHIVE:-}${FORGE_CI_LIVE_SIGNER_IMAGE_ARCHIVE:-}" ]]; then
-            printf 'a GitLab snapshot takes job-archive=<path> and no other archive\n' >&2
-            exit 2
-        fi
-        exec bash scripts/ci/run-live-tests.sh focused '^TestGitLabLayer_Snapshot$'
-        ;;
-    gitlab:release | gitlab:lifecycle)
-        for name in job build signer; do
-            variable="FORGE_CI_LIVE_${name^^}_IMAGE_ARCHIVE"
-            [[ -n "${!variable:-}" ]] || { printf 'a GitLab %s needs %s-archive=<path>\n' "$event" "$name" >&2; exit 2; }
-        done
-        if [[ $event == release ]]; then
-            scenario=$(go run ./test/live/internal/livetest/preflight gitlab-consumer-scenario)
-        else
-            go run ./test/live/internal/livetest/preflight gitlab-lifecycle-settings
-            scenario=TestGitLabLayer_ConsumerLifecycle
-        fi
-        exec bash scripts/ci/run-live-tests.sh focused "^${scenario}$"
-        ;;
-    github:*)
-        [[ -n "${FORGE_CI_LIVE_GITHUB_ORG_ID:-}" ]] || { printf 'a GitHub trial needs org=<numeric organization ID>\n' >&2; exit 2; }
-        if [[ -n "${FORGE_LAB_GITHUB_CONTEXT:-}" && "$FORGE_LAB_GITHUB_CONTEXT" != /* ]]; then
-            export FORGE_LAB_GITHUB_CONTEXT="{{ invocation_directory() }}/$FORGE_LAB_GITHUB_CONTEXT"
-        fi
-        # The image oracle keeps its evidence outside the checkouts.
-        FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR=$(go run ./test/live/internal/livetest/preflight evidence-dir)
-        export FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR
-        scenario=TestGitHubLayer_ConsumerTrial
-        [[ $event != lifecycle ]] || scenario=TestGitHubLayer_ConsumerLifecycle
-        GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off exec go test -tags=live -count=1 -buildvcs=false -timeout=5h -parallel=2 -v \
-            -run="^${scenario}$" ./test/live/githubconsumer/
-        ;;
-    gitlab:*)
-        printf 'a GitLab trial event is pull-request, release, lifecycle or snapshot, got %q\n' "$event" >&2
-        exit 2
-        ;;
-    *)
-        printf 'forge must be forgejo, gitlab or github, got %q\n' "$forge" >&2
-        exit 2
-        ;;
-    esac
+    # A relative GitHub context is the caller's; the launcher (test/live/cmd/liverun) does the rest.
+    if [[ $1 == github && -n "${FORGE_LAB_GITHUB_CONTEXT:-}" && "$FORGE_LAB_GITHUB_CONTEXT" != /* ]]; then
+        export FORGE_LAB_GITHUB_CONTEXT="{{ invocation_directory() }}/$FORGE_LAB_GITHUB_CONTEXT"
+    fi
+    exec bash scripts/ci/run-live-tests.sh consumer "$@"
 
 # Show a consumer and keep it: a demo. `just demo-list` finds demos and
 # `just demo-delete` removes one.
@@ -1188,110 +1105,11 @@ test-live-consumer forge repo event *settings:
 demo forge name *settings:
     #!/usr/bin/env bash
     set -euo pipefail
-    forge=$1 name=$2
-    shift 2
-    case "$forge" in
-    forgejo) scenario='^TestForgejoLayer_ConsumerTrial$' ;;
-    gitlab) scenario='^TestGitLabRelease_ConsumerTrial$' ;;
-    github) scenario='^TestGitHubLayer_ConsumerTrial$' ;;
-    *) printf 'forge must be forgejo, gitlab or github, got %q\n' "$forge" >&2 && exit 2 ;;
-    esac
-    if [[ ! "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
-        printf 'demo name must be lowercase letters, digits and hyphens, got %q\n' "$name" >&2
-        exit 2
-    fi
-    checkout='' event=release settings=()
-    for word in "$@"; do
-        case "$forge:$word" in
-            *:checkout=*) checkout="${word#*=}" ;;
-            *:event=pull-request) event=pull-request ;;
-            *:event=lifecycle) event=lifecycle ;;
-        gitlab:job-archive=*) export FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE="${word#*=}" ;;
-        gitlab:build-archive=*) export FORGE_CI_LIVE_BUILD_IMAGE_ARCHIVE="${word#*=}" ;;
-        gitlab:signer-archive=*) export FORGE_CI_LIVE_SIGNER_IMAGE_ARCHIVE="${word#*=}" ;;
-        gitlab:lint-archive=*) export FORGE_CI_LIVE_LINT_IMAGE_ARCHIVE="${word#*=}" ;;
-        gitlab:buildah-archive=*) export FORGE_CI_LIVE_BUILDAH_JOB_IMAGE_ARCHIVE="${word#*=}" ;;
-        gitlab:job-archive-*=*)
-            key=${word%%=*}
-            key=${key#job-archive-}
-            if [[ ! "$key" =~ ^[a-z][a-z0-9]*$ ]]; then
-                printf 'want job-archive-<name>=, name lowercase letters and digits, got %q\n' "$word" >&2
-                exit 2
-            fi
-            export "FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE_${key^^}=${word#*=}"
-            ;;
-        github:org=*) export FORGE_CI_LIVE_GITHUB_ORG_ID="${word#*=}" ;;
-        *) settings+=("$word") ;;
-        esac
-    done
-    # A built-in demo becomes a repository of one commit, which the trial
-    # reads like any consumer checkout and the run removes when it ends.
-    if [[ -z "$checkout" ]]; then
-        if [[ ! -d test/live/fixtures/consumers/"$name"/consumer ]]; then
-            printf 'no demo %q in test/live/fixtures/consumers; name another consumer with checkout=/absolute/path\n' "$name" >&2
-            exit 2
-        fi
-        checkout=$(mktemp -d "${TMPDIR:-/tmp}/forge-ci-demo.XXXXXXXX")
-        trap 'rm -rf -- "$checkout"' EXIT
-        go run ./test/live/internal/livetest/preflight demo-checkout "$name" "$checkout"
-    fi
-    if [[ "$event" == pull-request ]]; then
-        if [[ "$forge" == gitlab ]]; then
-            # Only this command line names the archives, as for
-            # `just test-live-consumer gitlab <checkout> pull-request`.
-            job_archive=''
-            for word in "$@"; do
-                case "$word" in
-                job-archive=*) job_archive="${word#*=}" ;;
-                build-archive=* | signer-archive=* | buildah-archive=*) settings+=("$word") ;;
-                esac
-            done
-            if [[ -z "$job_archive" || ${#settings[@]} != 0 ]]; then
-                printf 'a GitLab merge request demo takes job-archive=<path>, lint-archive=<path> and job-archive-<name>=<path> alone\n' >&2
-                exit 2
-            fi
-            unset FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE FORGE_CI_LIVE_BUILD_IMAGE_ARCHIVE \
-                FORGE_CI_LIVE_SIGNER_IMAGE_ARCHIVE FORGE_CI_LIVE_BUILDAH_JOB_IMAGE_ARCHIVE
-            export FORGE_CI_LIVE_CONSUMER_IMAGE_ARCHIVE="$job_archive"
-            scenario='^TestGitLabLayer_ConsumerTrial$'
-        fi
-        export FORGE_CI_LIVE_CONSUMER_VISIBILITY=public
-    fi
-    if [[ "$event" == lifecycle ]]; then
-        case "$forge" in
-        forgejo)
-            # As `just test-live-consumer forgejo <checkout> lifecycle`.
-            export FORGE_CI_LIVE_SERVICE_READINESS_URL=http://127.0.0.1:8080/health FORGE_CI_LIVE_SERVICE_FIXTURE=''
-            scenario='^TestForgejoLayer_ConsumerLifecycle$'
-            ;;
-        gitlab)
-            for archive in job build signer; do
-                variable="FORGE_CI_LIVE_${archive^^}_IMAGE_ARCHIVE"
-                [[ -n "${!variable:-}" ]] || { printf 'a GitLab lifecycle demo needs %s-archive=<path>\n' "$archive" >&2; exit 2; }
-            done
-            scenario='^TestGitLabLayer_ConsumerLifecycle$'
-            ;;
-        github) scenario='^TestGitHubLayer_ConsumerLifecycle$' ;;
-        esac
-        export FORGE_CI_LIVE_CONSUMER_VISIBILITY=public
-    fi
-    export FORGE_CI_LIVE_DEMO="$name" FORGE_CI_LIVE_CONSUMER="$checkout" FORGE_CI_LIVE_CONSUMER_EVENT="$event"
-    FORGE_CI_LIVE_CONSUMER_SETTINGS="$(printf '%s\n' "${settings[@]}")"
-    export FORGE_CI_LIVE_CONSUMER_SETTINGS
-    if [[ "$forge" != github ]]; then
-        # A demo drives one endpoint, so it takes the lab lock shared and a
-        # demo on another forge can run beside it; LAB_ENDPOINTS may name
-        # another Forgejo endpoint, such as arbinel.
-        LAB_ENDPOINTS="${LAB_ENDPOINTS:-$forge}" bash scripts/ci/run-live-tests.sh focused "$scenario"
-        exit
-    fi
-    if [[ -n "${FORGE_LAB_GITHUB_CONTEXT:-}" && "$FORGE_LAB_GITHUB_CONTEXT" != /* ]]; then
+    # A relative GitHub context is the caller's; the launcher (test/live/cmd/liverun) does the rest.
+    if [[ $1 == github && -n "${FORGE_LAB_GITHUB_CONTEXT:-}" && "$FORGE_LAB_GITHUB_CONTEXT" != /* ]]; then
         export FORGE_LAB_GITHUB_CONTEXT="{{ invocation_directory() }}/$FORGE_LAB_GITHUB_CONTEXT"
     fi
-    FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR=$(go run ./test/live/internal/livetest/preflight evidence-dir)
-    export FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR
-    GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test -tags=live -count=1 -buildvcs=false -timeout=5h -v \
-        -run="$scenario" ./test/live/githubconsumer/
+    exec bash scripts/ci/run-live-tests.sh demo "$@"
 
 # Build one runtime image of this tree for this machine's architecture and
 # save it as <directory>/forge-ci-runtime-<target>.tar, the archive a GitLab

@@ -389,7 +389,7 @@ func (r GitHubCellsRun) trial(groups *trialGroups, mode string, cell gitHubCell)
 	command.Env = slices.DeleteFunc(os.Environ(), func(variable string) bool {
 		name, _, _ := strings.Cut(variable, "=")
 
-		return slices.Contains([]string{"FORGE_CI_LIVE_ENGINE_MODE", "FORGE_CI_LIVE_CONSUMER_VISIBILITY", "FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", "FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR"}, name)
+		return slices.Contains([]string{"FORGE_CI_LIVE_ENGINE_MODE", "FORGE_CI_LIVE_CONSUMER_VISIBILITY", "FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR"}, name)
 	})
 	// A trial's own process group cannot read the terminal: a git credential
 	// prompt would stop it silently, so git fails at once instead.

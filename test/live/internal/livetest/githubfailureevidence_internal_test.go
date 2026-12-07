@@ -152,7 +152,6 @@ func TestGitHubFailureEvidence_BoundsAndOptIn(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := filepath.Join(t.TempDir(), "evidence")
 			t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
-			t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", "")
 
 			if tc.optIn {
 				t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", root)
@@ -208,7 +207,6 @@ func TestGitHubFailureEvidence_BoundsAndOptIn(t *testing.T) {
 
 func TestGitHubFailureEvidenceDisabled_KeepsLegacyBudget(t *testing.T) {
 	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
-	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", "")
 
 	for _, size := range []int{9 << 20, 31 << 20} {
 		t.Run(strconv.Itoa(size), func(t *testing.T) {

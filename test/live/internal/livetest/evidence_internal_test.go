@@ -199,17 +199,16 @@ func TestJobLogEvidenceDestination_Refusals(t *testing.T) {
 }
 
 func TestJobLog_EvidenceEnvironment(t *testing.T) {
-	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", "/fallback")
 	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
 
-	if snapshotEvidenceRoot() != "/fallback" {
-		t.Fatal("lost legacy evidence environment")
+	if snapshotEvidenceRoot() != "" {
+		t.Fatal("evidence retained without FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR")
 	}
 
-	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "/preferred")
+	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "/named")
 
-	if snapshotEvidenceRoot() != "/preferred" {
-		t.Fatal("preferred evidence environment was not selected")
+	if snapshotEvidenceRoot() != "/named" {
+		t.Fatal("the named evidence directory was not selected")
 	}
 }
 
@@ -318,8 +317,7 @@ func TestEvidenceDir_NamedOrANewRunUnderTheRoot(t *testing.T) {
 		env  map[string]string
 		want string
 	}{
-		"named":          {map[string]string{"FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR": named, "FORGE_CI_LIVE_SNAPSHOT_EVIDENCE": "/old"}, named},
-		"old_name":       {map[string]string{"FORGE_CI_LIVE_SNAPSHOT_EVIDENCE": named}, named},
+		"named":          {map[string]string{"FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR": named}, named},
 		"named_existing": {map[string]string{"FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR": existing}, existing},
 		"evidence_root":  {map[string]string{"FORGE_CI_LIVE_EVIDENCE_ROOT": filepath.Join(state, "root")}, run(filepath.Join(state, "root"))},
 		"xdg_state_home": {map[string]string{"XDG_STATE_HOME": state}, run(filepath.Join(state, "forge-ci", "live-runs"))},

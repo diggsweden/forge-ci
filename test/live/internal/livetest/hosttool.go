@@ -19,7 +19,7 @@ import (
 
 // LauncherHostTools are the pinned host tools the live launcher checks before
 // it builds anything; the scenarios run them on this host.
-var LauncherHostTools = []string{"base64", "cosign", "flock", "jq", "syft", "buildah", "git", "sha256sum"}
+var LauncherHostTools = []string{"base64", "cosign", "jq", "syft", "buildah", "git", "sha256sum"}
 
 // miseWhichTimeout bounds `mise which`, which only reads local state.
 const miseWhichTimeout = 30 * time.Second

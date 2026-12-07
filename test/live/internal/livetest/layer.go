@@ -54,7 +54,7 @@ const (
 
 	// layerChecksum is the tracked line that names the binary the layer runs
 	// on the lab's AMD64 runners: `<sha256>  bin/forge-ci`. The launcher
-	// builds that architecture (scripts/ci/run-live-tests.sh).
+	// builds that architecture (test/live/cmd/liverun).
 	layerChecksum = ".engine/bin/forge-ci-linux-amd64.sha256"
 
 	// The generic package a job downloads the binary from, under the sha256

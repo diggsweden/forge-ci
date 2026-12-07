@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: EUPL-1.2 OR GPL-3.0-or-later
 
 // Command preflight validates the live tier's inputs without touching a
-// provider: the contract for this suite's lab account and its CA. The run
-// script calls it before building anything, so a missing or stale contract is
+// provider: the contract for this suite's lab account and its CA. The live
+// launcher (test/live/cmd/liverun) calls it before building anything, so a missing or stale contract is
 // reported in seconds with where the suite looked, and an accepted one is
 // explained: endpoints, capabilities, credential lifetime and the run identity
 // the suite's prefix derives.
@@ -51,8 +51,6 @@ func main() {
 		os.Exit(runGitHubCells(rest))
 	case mode == "rerun-rows" && len(rest) == 1:
 		exitOnError("rerun-rows", printRerunRows(rest[0]))
-	case mode == "demo-checkout" && len(rest) == 2:
-		exitOnError(mode, demoCheckout(rest[0], rest[1]))
 	// This options mode also resolves an empty list from inherited settings.
 	case len(rest) > 0 || mode == imageBuildSettingsOptionsMode:
 		exitOnError(mode, withArguments(mode, rest))
@@ -86,17 +84,6 @@ func verifyPrepared(args []string) error {
 	return prepare.VerifyReuse(ctx)
 }
 
-// demoCheckout makes the built-in demo name, of the repository in the
-// working directory, a one-commit repository at destination.
-func demoCheckout(name, destination string) error {
-	repo, err := os.Getwd()
-	if err != nil {
-		return err
-	}
-
-	return livetest.DemoCheckout(context.Background(), nil, os.Stderr, repo, name, destination)
-}
-
 // exitOnError ends the process with status 2 on err, saying it after prefix.
 func exitOnError(prefix string, err error) {
 	if err != nil {
@@ -122,7 +109,7 @@ func printRunClass(statusWord, output string) {
 	fmt.Printf("%d %s\n", result.ExitCode, result.Verdict)
 }
 
-// printRerunRows prints the rows of a run's retained log that the run script
+// printRerunRows prints the rows of a run's retained log that the launcher
 // runs once more, each as its package, its pattern and its cause
 // (livetest.RerunRows).
 func printRerunRows(path string) error {
@@ -228,7 +215,7 @@ func classifyRun(status int, path string) (livetest.LiveRunResult, error) {
 }
 
 // relativePackages names each package by its directory relative to the
-// repository, where the run script runs the classifier, not by the absolute
+// repository, where the launcher runs the classifier, not by the absolute
 // path the log has. A path it cannot relate is kept as it is.
 func relativePackages(verdict *livetest.LiveRunVerdict) {
 	root, err := os.Getwd()
@@ -303,7 +290,7 @@ func prepared(mode string, args []string) error {
 
 // focused runs a mode of `just test-live-prepared`'s pattern run.
 // `focused-rows <go test -run pattern>` prints the pattern of each table
-// row it selects, which the run script runs a process each, then the log
+// row it selects, which the launcher runs a process each, then the log
 // line of each row it leaves out, which opens with FORGE_CI_LIVE_LEFT_OUT;
 // `focused-scenarios <go test -run pattern>` prints the pattern of what the
 // run set runs beside them, empty for nothing, and `focused-skip <go test
@@ -547,7 +534,7 @@ func runWithEffects(ctx context.Context, mode, repo string, args []string) error
 }
 
 // `preflight runner-arch` prints only the architecture the lab's runners
-// execute, which the run script builds the runner binaries for.
+// execute, which the launcher builds the runner binaries for.
 // `preflight consumer-trial-layer` prints only the URL a Forgejo consumer
 // trial serves the layer under test from, which the lab's kaniko job image
 // names as its source. `preflight github-kaniko-job-target` prints only
@@ -559,19 +546,6 @@ func runWithEffects(ctx context.Context, mode, repo string, args []string) error
 // says the host lacks the disk a full release run needs.
 var preflightFacts = map[string]func() (string, error){
 	"test-timeout": func() (string, error) { return livetest.ProcessTimeout(os.Getenv) },
-	"gitlab-consumer-scenario": func() (string, error) {
-		settings, err := livetest.ParseGitLabReleaseSettings(os.Getenv("FORGE_CI_LIVE_CONSUMER_SETTINGS"))
-		if err != nil {
-			return "", err
-		}
-
-		return livetest.GitLabConsumerReleaseScenario(settings.Scenario)
-	},
-	"gitlab-lifecycle-settings": func() (string, error) {
-		_, err := livetest.ParseGitLabLifecycleSettings(os.Getenv("FORGE_CI_LIVE_CONSUMER_SETTINGS"))
-
-		return "lifecycle settings accepted", err
-	},
 	"signing-inputs": func() (string, error) {
 		err := livetest.CheckReusedSigningInputs(os.Getenv("FORGE_CI_LIVE_SIGNING_KEY_DIR"))
 
@@ -583,14 +557,6 @@ var preflightFacts = map[string]func() (string, error){
 	"consumer-trial-layer":     livetest.ConsumerTrialLayerURL,
 	"github-kaniko-job-target": func() (string, error) { return livetest.GitHubKanikoJobTarget(os.Getenv) },
 	"full-release-headroom":    func() (string, error) { return livetest.CheckFullReleaseHeadroom(context.Background()) },
-	"evidence-dir": func() (string, error) {
-		dir, err := livetest.EvidenceDir(os.Getenv, time.Now())
-		if err == nil {
-			fmt.Fprintf(os.Stderr, "live: evidence in %s\n", dir)
-		}
-
-		return dir, err
-	},
 	"host-tools": func() (string, error) {
 		return "host tools resolved: " + strings.Join(livetest.LauncherHostTools, " "), livetest.CheckHostTools(context.Background(), livetest.LauncherHostTools)
 	},
@@ -616,16 +582,13 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "       preflight focused-skip <go-test-run-pattern> (the pattern of the scenarios a delta run of the full set leaves out; empty for none)")
 	fmt.Fprintln(os.Stderr, "       preflight affected-rows <forgejo|gitlab|github> <small|medium|full> (changed paths on standard input; the rows of the run set they can affect)")
 	fmt.Fprintln(os.Stderr, "       preflight github-cells <small|medium|full> [setting...] (reads FORGE_CI_LIVE_AFTER; the hosted GitHub cells of the run set, as <visibility><tab><demo><tab><event><tab><settings>)")
-	fmt.Fprintln(os.Stderr, "       preflight demo-checkout <demo name> <destination> (the built-in demo as a repository of one commit; the destination empty or absent)")
 	fmt.Fprintln(os.Stderr, "       preflight rerun-rows <retained-log> (the rows that failed on an unreached host alone, as <package><tab><pattern><tab><cause>)")
-	fmt.Fprintln(os.Stderr, "       preflight gitlab-consumer-scenario | gitlab-lifecycle-settings (validates FORGE_CI_LIVE_CONSUMER_SETTINGS)")
 	fmt.Fprintln(os.Stderr, "       preflight prepared-runtime-targets <repository> <forgejo|gitlab|lane>... [flavor=<flavor>...]")
 	fmt.Fprintln(os.Stderr, "       preflight testing-matrices <repository> | testing-evidence <live-runs>")
 	fmt.Fprintln(os.Stderr, "       preflight run-github-cells <prepared dir> <org id> <set=small|medium|full> [after=small|medium] [setting ...] (inside Forge Lab's hosted session)")
 	fmt.Fprintln(os.Stderr, "       preflight prepare <forge-lab checkout> <dir> <forgejo|gitlab|lane>... [job-image=<flavor>:<local image>...] [build-budget=... build-cpus=... build-memory-mib=... compiler-jobs=...]")
 	fmt.Fprintln(os.Stderr, "       preflight verify-prepared <dir> <forgejo|gitlab|lane>... [job-image=<flavor>:<local image>...]")
 	fmt.Fprintln(os.Stderr, "       preflight publish-image <signer|kaniko-job|buildah-job> <forge-lab checkout> [<archive>] | publish-image kaniko-job github [<archive>] (prints the digest reference)")
-	fmt.Fprintln(os.Stderr, "       preflight evidence-dir (creates and prints the hosted GitHub trial's evidence directory)")
 	fmt.Fprintln(os.Stderr, "       preflight github-kaniko-job-target (inside `just github run`; checks FORGE_CI_LIVE_EXTERNAL_REGISTRY_TOKEN_FILE and _USER)")
 	fmt.Fprintln(os.Stderr, "usage: preflight [signing-inputs | runner-arch | run-scope | forgejo-account | consumer-trial-layer | host-tools | full-release-headroom] (signing-inputs checks only FORGE_CI_LIVE_SIGNING_KEY_DIR; host-tools checks only this host; full-release-headroom asks forge-labctl host verify --full-release before a full round; other modes read the forgeci lab contract)")
 	os.Exit(2)

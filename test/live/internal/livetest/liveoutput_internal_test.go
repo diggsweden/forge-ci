@@ -102,7 +102,7 @@ func TestReadLiveFocusedRun_RequiresAPassingLeafOfEachScenario(t *testing.T) {
 	}
 }
 
-// The run script marks the process of a table row it ran alone. There the
+// The launcher marks the process of a table row it ran alone. There the
 // row's case is a subtest of the scenario, so a scenario that passed with
 // its case alone, the pattern or the visibility having left the case no
 // leaf, is not covered, and neither is a row that ran no scenario. Without

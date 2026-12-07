@@ -79,7 +79,7 @@ func ClassifyLiveRun(log io.Reader, exitCode int) (LiveRunResult, error) {
 // LiveRunVerdict is the machine-readable account of one live run that
 // verdict.json holds beside the run's log. Its run header is what the run
 // script hands over, limited to the inputs the log's header records; the rest
-// is read from the retained log, which the run script has already redacted.
+// is read from the retained log, which the launcher has already redacted.
 // So it can hold no more than the log does.
 type LiveRunVerdict struct {
 	// Verdict is passed, failed, interrupted, skipped or infrastructure: the
@@ -106,7 +106,7 @@ type LiveRunVerdict struct {
 	AdminPolicy    []LiveAdminPolicyDecision   `json:"admin_policy,omitempty"`
 }
 
-// LiveRunHeader is what the run was asked to do, as the run script holds it
+// LiveRunHeader is what the run was asked to do, as the launcher holds it
 // and writes it into the log's header.
 type LiveRunHeader struct {
 	StartedAt    string `json:"started_at,omitempty"`
@@ -125,8 +125,8 @@ type LiveRunHeader struct {
 	AdminPolicy *LiveAdminPolicy `json:"admin_policy,omitempty"`
 }
 
-// LiveRunInputs are the consumer inputs a run records, the same names the run
-// script's header loop logs: each names a setting, a file or a user and never
+// LiveRunInputs are the consumer inputs a run records, in verdict.json and
+// in the launcher's log header alike: each names a setting, a file or a user and never
 // carries a secret. An external registry's token stays in its file.
 var LiveRunInputs = []string{
 	"FORGE_CI_LIVE_DEMO", "FORGE_CI_LIVE_CONSUMER", "FORGE_CI_LIVE_CONSUMER_EVENT",
@@ -357,7 +357,7 @@ func WriteLiveRunVerdict(dir string, verdict LiveRunVerdict) error {
 	return nil
 }
 
-// Result is the verdict as the run script prints it: its exit status, and
+// Result is the verdict as the launcher prints it: its exit status, and
 // the Live result line's wording.
 func (verdict LiveRunVerdict) Result() LiveRunResult {
 	switch verdict.Verdict {

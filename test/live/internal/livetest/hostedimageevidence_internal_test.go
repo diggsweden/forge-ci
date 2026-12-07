@@ -244,7 +244,6 @@ func TestHostedCheckpointRetainedBeforeFailuresAndCleanup(t *testing.T) {
 }
 
 func TestHostedImageEvidenceAdmission(t *testing.T) {
-	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", "")
 	t.Setenv("FORGE_CI_LIVE_CONSUMER", "")
 	t.Setenv("FORGE_CI_LIVE_ENGINE_CHECKOUT", "")
 

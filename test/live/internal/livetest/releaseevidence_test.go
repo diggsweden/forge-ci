@@ -140,7 +140,6 @@ func TestLiveTest_ReleaseEvidenceProviderCoordinates(t *testing.T) {
 
 func TestLiveTest_ReleaseEvidenceExistingEnvironment(t *testing.T) {
 	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
-	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", "")
 
 	e, err := NewReleaseEvidence(Target{}, "repo", "v1", "", []string{"a"})
 	if err != nil || e.Enabled() {
@@ -149,13 +148,6 @@ func TestLiveTest_ReleaseEvidenceExistingEnvironment(t *testing.T) {
 
 	if err := e.Retain("a", []byte("public")); err != nil {
 		t.Fatal(err)
-	}
-
-	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", t.TempDir())
-
-	e, err = NewReleaseEvidence(Target{}, "repo", "v1", "", []string{"a"})
-	if err != nil || !e.Enabled() {
-		t.Fatalf("legacy evidence environment not honored: %v", err)
 	}
 }
 
@@ -166,7 +158,6 @@ func TestLiveTest_ReleaseEvidenceCaptureReadback(t *testing.T) {
 
 			if defect == "disabled" {
 				t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
-				t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", "")
 			}
 
 			evidence, err := NewReleaseEvidence(Target{Token: "inert-private-token"}, "repo", "v1", "request", []string{"a", "b"})
@@ -234,7 +225,6 @@ func TestLiveTest_ReleaseEvidenceCaptureReadback(t *testing.T) {
 
 func TestReleaseEvidenceCaptureOnce_WithoutRetention(t *testing.T) {
 	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
-	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", "")
 
 	evidence, err := NewReleaseEvidence(Target{}, "repo", "v1", "request", []string{"a", "b"})
 	if err != nil {
@@ -368,10 +358,9 @@ func TestReleaseEvidence_RejectsCheckoutDestinations(t *testing.T) {
 	t.Setenv("FORGE_CI_LIVE_CONSUMER", consumer)
 
 	for _, repository := range []struct{ name, root string }{{"engine", engine}, {"consumer", consumer}} {
-		for _, variable := range []string{"FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "FORGE_CI_LIVE_SNAPSHOT_EVIDENCE"} {
+		for _, variable := range []string{"FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR"} {
 			t.Run(repository.name+"/"+variable, func(t *testing.T) {
 				t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
-				t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", "")
 				// Neither existing nor not-yet-created directories may receive
 				// the initial receipt (or subsequently any public payload).
 				existing, err := os.MkdirTemp(repository.root, "existing-") //nolint:usetesting // the directory must sit inside the checkout under test.
@@ -402,10 +391,9 @@ func TestLiveTest_ReleaseEvidenceExternalDestinationOverrides(t *testing.T) {
 	consumer := t.TempDir()
 	t.Setenv("FORGE_CI_LIVE_CONSUMER", consumer)
 
-	for _, variable := range []string{"FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "FORGE_CI_LIVE_SNAPSHOT_EVIDENCE"} {
+	for _, variable := range []string{"FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR"} {
 		t.Run(variable, func(t *testing.T) {
 			t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
-			t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", consumer)
 			root := filepath.Join(t.TempDir(), "new", "evidence")
 			t.Setenv(variable, root)
 

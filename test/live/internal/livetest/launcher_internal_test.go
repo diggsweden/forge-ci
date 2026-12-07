@@ -24,9 +24,12 @@ import (
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 )
 
-// Exercise the actual launcher with inert build/preflight collaborators and
-// the signal fixture in this test executable. No provider or container is used.
+// Exercise the actual launcher, run-live-tests.sh and the Go launcher it
+// builds, with inert build/preflight collaborators and the signal fixture in
+// this test executable. No provider or container is used.
 func TestLiveLauncher_WaitsForCleanupAndReleasesLock(t *testing.T) {
+	liverun := buildLiveLauncher(t)
+
 	for _, mode := range []string{"launcher signal", "process-group signal", "just recipe signal", "just release recipe signal", "provider-scoped signal", "just interruption recipe group interrupt"} {
 		t.Run(mode, func(t *testing.T) {
 			root := t.TempDir()
@@ -41,7 +44,7 @@ func TestLiveLauncher_WaitsForCleanupAndReleasesLock(t *testing.T) {
 			command.Env = []string{"PATH=" + filepath.Join(root, "tools") + ":" + testenv.ToolPath(t, "flock", "jq") + ":" + gnu + ":/usr/bin:/bin", "HOME=" + root,
 				"XDG_STATE_HOME=" + filepath.Join(root, "state"), "TMPDIR=" + root,
 				"FORGE_CI_LIVE_LAUNCHER_FIXTURE=" + root, "FORGE_CI_LIVE_FIXTURE_BINARY=" + os.Args[0], "FORGE_CI_LIVE_PACKAGE_DIR=" + packageDir,
-				"FORGE_CI_LIVE_CLEANUP_HANDSHAKE=1"}
+				"FORGE_CI_LIVE_CLEANUP_HANDSHAKE=1", "INERT_LIVE_PREFLIGHT=" + inertLivePreflight, "INERT_LIVERUN=" + liverun}
 			if mode == "provider-scoped signal" {
 				command.Env = append(command.Env, labcontract.EndpointsEnv+"=forgejo", "FORGE_CI_LIVE_TEST_TIMEOUT=8h0m0s")
 			}
@@ -241,20 +244,20 @@ set -eu
 mode=$1
 shift
 case "$mode" in
-  run)
-    if [[ "${2:-}" = classify-run ]]; then
-      if [[ "$3" = 130 ]]; then printf '130 interrupted\n'; else printf '%s failed\n' "$3"; fi
-    elif [[ "${2:-}" = run-scope ]]; then if [[ -n "${LAB_ENDPOINTS:-}" ]]; then printf 'forgejo %s forgeci\n' "$LAB_ENDPOINTS"; else printf 'all\n'; fi
-    elif [[ "${2:-}" = test-timeout ]]; then printf '%s\n' "${FORGE_CI_LIVE_TEST_TIMEOUT:-3h0m0s}"
-    else printf 'inert preflight\n'; fi
-    ;;
+  # The recipes run the live tools with go run.
+  run) shift; exec bash -c "$INERT_LIVE_PREFLIGHT" inert-preflight "$@" ;;
   list) printf '%s\n' "$FORGE_CI_LIVE_PACKAGE_DIR" ;;
   build|test)
+    package="${*: -1}"
     while [[ "$1" != -o ]]; do shift; done
     output=$2
     if [[ "$mode" = test ]]; then
       output="${output%/}/livetest.test"
       printf '#!/bin/bash\necho "$*" > "$FORGE_CI_LIVE_LAUNCHER_FIXTURE/test-flags"\nexec "$FORGE_CI_LIVE_FIXTURE_BINARY" -test.run=^TestLiveLauncher_LifecycleFixture$\n' > "$output"
+    elif [[ "$package" = ./test/live/cmd/liverun ]]; then
+      cp -- "$INERT_LIVERUN" "$output"
+    elif [[ "$package" = ./test/live/internal/livetest/preflight ]]; then
+      printf '%s' "$INERT_LIVE_PREFLIGHT" > "$output"
     else
       printf '#!/bin/sh\nexit 0\n' > "$output"
     fi
@@ -263,3 +266,41 @@ case "$mode" in
   *) exit 90 ;;
 esac
 `
+
+// inertLivePreflight stands in for the live tools' command the launcher
+// builds through the inert go.
+const inertLivePreflight = `#!/bin/bash
+set -eu
+case "${1:-}" in
+  classify-run) if [[ "$2" = 130 ]]; then printf '130 interrupted\n'; else printf '%s failed\n' "$2"; fi ;;
+  run-scope) if [[ -n "${LAB_ENDPOINTS:-}" ]]; then printf 'forgejo %s forgeci\n' "$LAB_ENDPOINTS"; else printf 'all\n'; fi ;;
+  test-timeout) printf '%s\n' "${FORGE_CI_LIVE_TEST_TIMEOUT:-3h0m0s}" ;;
+  *) printf 'inert preflight\n' ;;
+esac
+`
+
+// buildLiveLauncher builds the Go launcher with real Go, offline, for the
+// inert go to hand to run-live-tests.sh.
+func buildLiveLauncher(t *testing.T) string {
+	t.Helper()
+
+	goBin, err := exec.LookPath("go")
+	if err != nil {
+		t.Skip("the launcher check requires go")
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+
+	output := filepath.Join(t.TempDir(), "liverun")
+	command := exec.CommandContext(ctx, goBin, "build", "-buildvcs=false", "-o", output, "./test/live/cmd/liverun")
+	command.Dir = reporoot.Path(t)
+
+	command.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOPROXY=off", "GOSUMDB=off")
+
+	if body, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("build the launcher: %v\n%s", err, body)
+	}
+
+	return output
+}

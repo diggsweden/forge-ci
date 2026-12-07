@@ -143,7 +143,6 @@ func TestReportRun_RetainsPassingJobLogsOnlyWithEvidence(t *testing.T) {
 			dir := t.TempDir()
 
 			t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
-			t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", "")
 
 			if evidence {
 				t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", dir)

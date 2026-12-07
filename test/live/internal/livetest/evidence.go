@@ -32,11 +32,7 @@ var (
 )
 
 func snapshotEvidenceRoot() string {
-	if root := os.Getenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR"); root != "" {
-		return root
-	}
-
-	return os.Getenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE")
+	return os.Getenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR")
 }
 
 // LiveRunDir creates and returns a new run directory under the live runs'
@@ -64,10 +60,10 @@ func LiveRunDir(getenv func(string) string, now time.Time) (string, error) {
 }
 
 // EvidenceDir creates and returns the directory a hosted GitHub trial keeps
-// its evidence in: FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR (or its old name), or
-// a new LiveRunDir's evidence/.
+// its evidence in: FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR, or a new
+// LiveRunDir's evidence/.
 func EvidenceDir(getenv func(string) string, now time.Time) (string, error) {
-	dir := cmp.Or(getenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR"), getenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE"))
+	dir := getenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR")
 	if dir == "" {
 		run, err := LiveRunDir(getenv, now)
 		if err != nil {

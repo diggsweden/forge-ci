@@ -18,7 +18,6 @@ func TestReleaseReadback_AuthenticatesCapturedChecksums(t *testing.T) {
 		for _, substitute := range []bool{false, true} {
 			t.Run(fmt.Sprintf("retain=%t/substitute=%t", retain, substitute), func(t *testing.T) {
 				t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
-				t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", "")
 
 				if retain {
 					t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", t.TempDir())
@@ -118,7 +117,6 @@ func TestReleaseReadback_RetainsFailedVerification(t *testing.T) {
 // the checksums omit is refused, and so is a signature file of nothing.
 func TestReleaseReadback_RefusesAnUnboundFile(t *testing.T) {
 	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
-	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", "")
 
 	checksums := fmt.Appendf(nil, "%x  app.jar\n%x  app.deb\n", sha256.Sum256([]byte("app.jar")), sha256.Sum256([]byte("app.deb")))
 	bound := []string{"app.jar", "app.jar.bundle", "app.deb", "app.deb.sig", "checksums.sha256", "checksums.sha256.bundle", "provenance.json", "provenance.json.bundle"}
@@ -160,7 +158,6 @@ func TestReleaseReadback_RefusesAnUnboundFile(t *testing.T) {
 // package with its detached .sig is held to that signature elsewhere.
 func TestReleaseReadback_RefusesAFileWithoutItsOwnSignature(t *testing.T) {
 	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
-	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", "")
 
 	checksums := fmt.Appendf(nil, "%x  app.jar\n%x  app.deb\n%x  app-1.0.0-sboms.tar.gz\n",
 		sha256.Sum256([]byte("app.jar")), sha256.Sum256([]byte("app.deb")), sha256.Sum256([]byte("app-1.0.0-sboms.tar.gz")))
@@ -206,7 +203,6 @@ func noOpenPGP([]byte, []byte) error {
 // never sees an .asc.
 func TestReleaseReadbackAuthenticates_OpenPGPChecksums(t *testing.T) {
 	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
-	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE", "")
 
 	checksums := fmt.Appendf(nil, "%x  app.jar\n%x  app-1.0.0-sboms.tar.gz\n", sha256.Sum256([]byte("app.jar")), sha256.Sum256([]byte("app-1.0.0-sboms.tar.gz")))
 	names := []string{"app.jar", "app.jar.asc", "app-1.0.0-sboms.tar.gz", "app-1.0.0-sboms.tar.gz.asc", "checksums.sha256", "checksums.sha256.asc", "provenance.json", "provenance.json.bundle"}

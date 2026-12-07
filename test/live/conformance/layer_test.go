@@ -215,7 +215,7 @@ func (s layerScenario) logJobs(t *testing.T, jobs []livetest.RunJob, secrets ...
 	t.Helper()
 
 	for _, job := range jobs {
-		// The status first: the run script redacts by shape, and a job named
+		// The status first: the launcher redacts by shape, and a job named
 		// for a token followed by a colon and a word has that shape.
 		// A job that calls a reusable workflow runs nowhere: its status is
 		// that of the called jobs, which the forge lists themselves. It is

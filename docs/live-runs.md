@@ -125,7 +125,7 @@ overrides the path.
    per road, give each its own `LAB_TARGETS_FILE`, both when minting and when
    running.
 2. Here, provide the pinned Go toolchain and the launcher's host tools:
-   `base64`, `cosign`, `flock`, `jq`, `syft`, `buildah`, `git` and `sha256sum`.
+   `base64`, `cosign`, `jq`, `syft`, `buildah`, `git` and `sha256sum`.
    A Mise shim counts only when `mise which` resolves it to an installed tool;
    otherwise run `mise install && mise reshim`. Buildah must work for the
    current user.
@@ -360,7 +360,8 @@ FORGE_CI_LIVE_PREFLIGHT=1 just test-live-prepared ~/prepared/k3s gitlab '^TestGi
 ```
 
 `FORGE_CI_LIVE_PREFLIGHT=1` reaches the launcher, `scripts/ci/run-live-tests.sh`,
-which every recipe above ends in. The launcher reads the real lab contract the
+which every recipe above ends in; it builds the launcher's Go command,
+`test/live/cmd/liverun`, and hands it the run. The launcher reads the real lab contract the
 run would use and checks it, its CA, the host tools and the build as for the
 run. Each scenario then runs up to its admission boundary: everything it
 checks before its first effect, such as the runner capabilities the contract
@@ -4006,5 +4007,5 @@ regression test.
   succeeded on. Only HTTP 401, 403 or 404 counts as denial.
 - Registry redirects never forward credentials, and a login page is never
   accepted as an artifact.
-- Strip ANSI sequences before redacting credentials, under a fixed byte
-  locale (`scripts/ci/livescript_test.go`).
+- Strip ANSI sequences before redacting credentials, whatever the locale
+  (`livetest.RedactLogLine`).

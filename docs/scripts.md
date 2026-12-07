@@ -83,7 +83,7 @@ contract.
 | `scripts/ci/canonical-consumer.sh` | Receiver glue for the `consume-canonical-cli` action, run from a fresh administrator-pinned engine checkout; see [GitHub](github.md#images-and-the-engine-binary). |
 | `scripts/ci/image-build-settings.sh` | Sourced by the image-building recipes (`just test-live-image`, `just runtime-image-archive`, `just buildah-job-image-archive`): turns their optional resource settings into build arguments; Go does the validation. |
 | `scripts/ci/engine-binary.sh` | The shared delivery-binary build, checksum and publisher: behind `just refresh-engine-binary`, `just check-engine-binary`, and Forgejo/GitLab generic package publication. See [GitLab bootstrap](gitlab.md#checksum-bound-engine-bootstrap) for GitLab coordinates and token types. |
-| `scripts/ci/run-live-tests.sh` | The live conformance tier's entry, behind `just test-live` and `just test-live-consumer forgejo`. |
+| `scripts/ci/run-live-tests.sh` | The live conformance tier's entry, behind `just test-live`, `just test-live-consumer` and `just demo`: builds the Go launcher `test/live/cmd/liverun` and runs it in its place. |
 | `scripts/ci/runtime-evidence.sh` | Uploads a runtime image's evidence directory under its artifact name and retention; called by `runtime-images.sh`. |
 | `scripts/ci/runtime-images.sh` | Runtime image publication orchestration for `.forgejo/workflows/runtime-images.yml`: binds the runtime roster to the source commit, registry namespace, run and artifact names. |
 | `scripts/ci/runtime-smoke.sh` | Smoke test run inside a candidate runtime image, without publication credentials; the caller passes the Go version from the source Containerfile. |
