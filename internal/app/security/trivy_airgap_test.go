@@ -62,14 +62,14 @@ func TestTrivyAirgapFinding(t *testing.T) {
 
 	files := appsecurity.ScanContainerInput{
 		ImageRef: "local acceptance fixture", OCILayout: layout, Severity: "HIGH",
-		JSONFile: "scan.json", SARIFFile: "scan.sarif", GitLabReportFile: "gitlab.json",
+		JSONFile: "scan.json", SARIFFile: "scan.sarif", GitLabReportFile: "gitlab.json", TempRoot: t.TempDir(),
 	}
 
 	var diagnostic bytes.Buffer
 
 	err = appsecurity.ScanContainer(ctx, scanner, &diagnostic, &diagnostic, output.Annotator{}, files)
 	require.ErrorIs(t, err, errs.ErrValidation, diagnostic.String())
-	require.ErrorContains(t, err, "blocking container vulnerabilit", diagnostic.String())
+	require.Regexp(t, `blocking container (vulnerability|vulnerabilities)\b`, err.Error(), diagnostic.String())
 	raw, err := os.ReadFile(files.JSONFile)
 	require.NoError(t, err, diagnostic.String())
 	report, err := domainsecurity.ParseTrivyReport(raw)
