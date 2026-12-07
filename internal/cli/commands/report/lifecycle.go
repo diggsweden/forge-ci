@@ -182,11 +182,11 @@ func releaseCmd() *cli.Command {
 		Description: `GitHub's release orchestrator hands its summary job's needs over as
 --job-results (JOB_RESULTS), a {job:{result,outputs}} map of only the
 results and outputs read: each job's result, the stage plans and the stage
-calls' result-json come from there. Each per-job
-flag stays an override: set, or fed by the plan file under the "report
-release" scope or its variable, it replaces that job's value. GitLab and
-Forgejo name their own jobs with --job instead. Every flag but --job may
-also be fed from the $FORGE_CI_PLAN plan file (flag > plan > env > default).
+calls' result-json come from there. Each per-job flag stays an override,
+taken from the command line only: set, it replaces that job's value, and no
+variable or plan entry can rewrite a row. GitLab and Forgejo name their own
+jobs with --job instead. The other flags may also be fed from the
+$FORGE_CI_PLAN plan file (flag > plan > env > default).
 
 EXAMPLE:
    forge-ci report release --release-version v1.2.3 --release-branch main \
@@ -197,28 +197,28 @@ EXAMPLE:
 			&cli.StringFlag{Name: "release-commit", Sources: planfile.Vars(planScopeRelease, "release-commit", "RELEASE_COMMIT"), Usage: "commit SHA the release was cut from"},
 			&cli.StringFlag{Name: "release-actor", Sources: planfile.Vars(planScopeRelease, "release-actor", "RELEASE_ACTOR"), Usage: "user who triggered the release"},
 			&cli.StringFlag{Name: "run-url", Sources: planfile.Chain(planScopeRelease, "run-url", cienv.RunURL()), Usage: "URL of the CI run linked from the summary"},
-			&cli.StringFlag{Name: "create-release-result", Sources: planfile.Vars(planScopeRelease, "create-release-result", "CREATE_RELEASE_RESULT"), Usage: "outcome of the create-release step (success/failure/skipped); overrides --job-results"},
-			&cli.StringFlag{Name: "setup-result", Sources: planfile.Vars(planScopeRelease, "setup-result", "SETUP_RESULT"), Usage: "outcome of the engine build (success/failure/skipped); overrides --job-results"},
-			&cli.StringFlag{Name: "plan-result", Sources: planfile.Vars(planScopeRelease, "plan-result", "PLAN_RESULT"), Usage: "outcome of the release plan job (success/failure/skipped); overrides --job-results"},
-			&cli.StringFlag{Name: "request-result", Sources: planfile.Vars(planScopeRelease, "request-result", "REQUEST_RESULT"), Usage: "outcome of the release request check (success/failure/skipped); overrides --job-results"},
-			&cli.StringFlag{Name: "release-tag-result", Sources: planfile.Vars(planScopeRelease, "release-tag-result", "RELEASE_TAG_RESULT"), Usage: "outcome of the final tag check (success/failure/skipped); overrides --job-results"},
-			&cli.StringFlag{Name: "build-stage-plan-json", Sources: planfile.Vars(planScopeRelease, "build-stage-plan-json", "BUILD_STAGE_PLAN_JSON"), Usage: "inline JSON of the build-stage plan; a planned target stays listed when skipped; overrides --job-results"},
-			&cli.StringFlag{Name: "publish-stage-plan-json", Sources: planfile.Vars(planScopeRelease, "publish-stage-plan-json", "PUBLISH_STAGE_PLAN_JSON"), Usage: "inline JSON of the publish-stage plan; a planned target stays listed when skipped; overrides --job-results"},
+			&cli.StringFlag{Name: "create-release-result", Usage: "outcome of the create-release step (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "setup-result", Usage: "outcome of the engine build (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "plan-result", Usage: "outcome of the release plan job (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "request-result", Usage: "outcome of the release request check (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "release-tag-result", Usage: "outcome of the final tag check (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "build-stage-plan-json", Usage: "inline JSON of the build-stage plan; a planned target stays listed when skipped; overrides --job-results"},
+			&cli.StringFlag{Name: "publish-stage-plan-json", Usage: "inline JSON of the publish-stage plan; a planned target stays listed when skipped; overrides --job-results"},
 			&cli.StringFlag{Name: "job-results", Sources: planfile.Vars(planScopeRelease, "job-results", "JOB_RESULTS"), Usage: "JSON {job:{result,outputs}} map of the GitHub release orchestrator's jobs in needs' shape, holding only the fields read: their results, stage plans and stage results; a per-job flag overrides its value"},
 			&cli.StringFlag{Name: "failed-at", Sources: planfile.Vars(planScopeRelease, "failed-at"), Usage: "the failure, when the caller knows the release failed but not which job did"},
-			&cli.StringFlag{Name: "sign-images-result", Sources: planfile.Vars(planScopeRelease, "sign-images-result", "SIGN_IMAGES_RESULT"), Usage: "outcome of the image sign-images job (success/failure/skipped); overrides --job-results"},
-			&cli.StringFlag{Name: "promote-final-result", Sources: planfile.Vars(planScopeRelease, "promote-final-result", "PROMOTE_FINAL_RESULT"), Usage: "outcome of the first promotion rung, the release (success/failure/skipped); overrides --job-results"},
-			&cli.StringFlag{Name: "promote-dev-result", Sources: planfile.Vars(planScopeRelease, "promote-dev-result", "PROMOTE_DEV_RESULT"), Usage: "outcome of the dev promotion rung (success/failure/skipped); overrides --job-results"},
-			&cli.StringFlag{Name: "promote-staging-result", Sources: planfile.Vars(planScopeRelease, "promote-staging-result", "PROMOTE_STAGING_RESULT"), Usage: "outcome of the staging promotion rung (success/failure/skipped); overrides --job-results"},
-			&cli.StringFlag{Name: "promote-release-result", Sources: planfile.Vars(planScopeRelease, "promote-release-result", "PROMOTE_RELEASE_RESULT"), Usage: "outcome of the production promotion rung (success/failure/skipped); overrides --job-results"},
-			&cli.StringFlag{Name: "promote-result", Sources: planfile.Vars(planScopeRelease, "promote-result", "PROMOTE_RESULT"), Usage: "outcome of the promotion call; a failure no rung reported fails the release; overrides --job-results"},
-			&cli.BoolFlag{Name: "promote-ladder", Sources: planfile.Vars(planScopeRelease, "promote-ladder", "PROMOTE_LADDER"), Usage: "the promotion call climbs dev, staging and production after the release rung; overrides --job-results"},
-			&cli.StringFlag{Name: "prepare-stage-result", Sources: planfile.Vars(planScopeRelease, "prepare-stage-result", "PREPARE_STAGE_RESULT"), Usage: "outcome of the prepare-stage call; a failure before its summary reported fails the release; overrides --job-results"},
-			&cli.StringFlag{Name: "build-stage-result", Sources: planfile.Vars(planScopeRelease, "build-stage-result", "BUILD_STAGE_RESULT"), Usage: "outcome of the build-stage call; a failure before its summary reported fails the release; overrides --job-results"},
-			&cli.StringFlag{Name: "publish-stage-result", Sources: planfile.Vars(planScopeRelease, "publish-stage-result", "PUBLISH_STAGE_RESULT"), Usage: "outcome of the publish-stage call; a failure before its summary reported fails the release; overrides --job-results"},
-			&cli.StringFlag{Name: "prepare-stage-result-json", Sources: planfile.Vars(planScopeRelease, "prepare-stage-result-json", "PREPARE_STAGE_RESULT_JSON"), Usage: "inline JSON of the prepare-stage result table; overrides --job-results"},
-			&cli.StringFlag{Name: flagBuildStageResultJSON, Sources: planfile.Vars(planScopeRelease, flagBuildStageResultJSON, "BUILD_STAGE_RESULT_JSON"), Usage: "inline JSON of the build-stage result table; overrides --job-results"},
-			&cli.StringFlag{Name: flagPublishStageResultJSON, Sources: planfile.Vars(planScopeRelease, flagPublishStageResultJSON, "PUBLISH_STAGE_RESULT_JSON"), Usage: "inline JSON of the publish-stage result table; overrides --job-results"},
+			&cli.StringFlag{Name: "sign-images-result", Usage: "outcome of the image sign-images job (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "promote-final-result", Usage: "outcome of the first promotion rung, the release (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "promote-dev-result", Usage: "outcome of the dev promotion rung (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "promote-staging-result", Usage: "outcome of the staging promotion rung (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "promote-release-result", Usage: "outcome of the production promotion rung (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "promote-result", Usage: "outcome of the promotion call; a failure no rung reported fails the release; overrides --job-results"},
+			&cli.BoolFlag{Name: "promote-ladder", Usage: "the promotion call climbs dev, staging and production after the release rung; overrides --job-results"},
+			&cli.StringFlag{Name: "prepare-stage-result", Usage: "outcome of the prepare-stage call; a failure before its summary reported fails the release; overrides --job-results"},
+			&cli.StringFlag{Name: "build-stage-result", Usage: "outcome of the build-stage call; a failure before its summary reported fails the release; overrides --job-results"},
+			&cli.StringFlag{Name: "publish-stage-result", Usage: "outcome of the publish-stage call; a failure before its summary reported fails the release; overrides --job-results"},
+			&cli.StringFlag{Name: "prepare-stage-result-json", Usage: "inline JSON of the prepare-stage result table; overrides --job-results"},
+			&cli.StringFlag{Name: flagBuildStageResultJSON, Usage: "inline JSON of the build-stage result table; overrides --job-results"},
+			&cli.StringFlag{Name: flagPublishStageResultJSON, Usage: "inline JSON of the publish-stage result table; overrides --job-results"},
 			&cli.StringSliceFlag{Name: "job", Usage: "job outcome as \"Name=result\" (repeatable); lists these jobs in the status table instead of GitHub's stage targets, for GitLab and Forgejo"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -257,8 +257,8 @@ EXAMPLE:
 	}
 }
 
-// overrideReleaseJobResults lets a per-job flag, from the command line, the
-// plan file or its variable, replace the value --job-results gave.
+// overrideReleaseJobResults lets a per-job flag, from the command line only,
+// replace the value --job-results gave.
 func overrideReleaseJobResults(cmd *cli.Command, in *appsummary.ReleaseSummaryInput) {
 	for name, field := range map[string]*string{
 		"setup-result": &in.SetupResult, "plan-result": &in.PlanResult, "request-result": &in.RequestResult,

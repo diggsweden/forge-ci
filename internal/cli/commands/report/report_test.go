@@ -100,7 +100,8 @@ func TestStageResultCmd_WritesOutputsAndManifest(t *testing.T) {
 }
 
 // The job-results map is the normal source of `report release`; a per-job
-// flag, set on the command line or in the plan file, still overrides it.
+// flag on the command line still overrides it, and a stray variable or plan
+// entry of the same name cannot rewrite the row.
 func TestReleaseCmd_PerJobFlagOverridesTheJobResults(t *testing.T) {
 	const needs = `{"canonical-cli":{"result":"success"},"parse-config":{"result":"success","outputs":{}},` +
 		`"validate-prerequisites":{"result":"success"},"create-release":{"result":"success"}}`
@@ -108,17 +109,20 @@ func TestReleaseCmd_PerJobFlagOverridesTheJobResults(t *testing.T) {
 	for name, tc := range map[string]struct {
 		args []string
 		plan string
+		env  string
 		want string
 	}{
-		"map alone":     {want: "| `Publish: release` | ✓"},
-		"flag override": {args: []string{"--create-release-result", "failure"}, want: "| `Publish: release` | ✗"},
-		"plan override": {plan: `{"report release":{"create-release-result":"failure"}}`, want: "| `Publish: release` | ✗"},
+		"map alone":      {want: "| `Publish: release` | ✓"},
+		"flag override":  {args: []string{"--create-release-result", "failure"}, want: "| `Publish: release` | ✗"},
+		"plan ignored":   {plan: `{"report release":{"create-release-result":"failure"}}`, want: "| `Publish: release` | ✓"},
+		"stray variable": {env: "failure", want: "| `Publish: release` | ✓"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			env := ghaenv.Setup(t)
 			fsys := testfs.NewReal(t)
 
 			env.Setenv("JOB_RESULTS", needs)
+			env.Setenv("CREATE_RELEASE_RESULT", tc.env)
 
 			if tc.plan != "" {
 				env.Setenv("FORGE_CI_PLAN", fsys.WriteFile("plan.json", []byte(tc.plan)))
