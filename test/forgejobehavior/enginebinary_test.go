@@ -55,6 +55,10 @@ type builtEngine struct {
 
 var engines = map[string]*builtEngine{"amd64": {}, "arm64": {}}
 
+// swapEngine is the CLI of this tree built with the swapfixture tag, the one
+// build that reads its swap state from the file FORGE_CI_PROC_SWAPS names.
+var swapEngine builtEngine
+
 var engineBuildEnv []string
 
 func TestMain(m *testing.M) {
@@ -78,7 +82,7 @@ func TestMain(m *testing.M) {
 
 	cleanup()
 
-	for _, engine := range engines {
+	for _, engine := range append([]*builtEngine{&swapEngine}, engines["amd64"], engines["arm64"]) {
 		if engine.dir != "" {
 			_ = os.RemoveAll(engine.dir)
 		}
@@ -201,6 +205,49 @@ func forgeCIEngine(t *testing.T) string {
 	}
 
 	return engineBuild(t, runtime.GOARCH)
+}
+
+// swapFixtureEngine returns this tree's CLI built for the host with the
+// swapfixture tag, for tests that inject the runner's swap state: the delivery
+// build reads only the kernel's /proc/swaps.
+func swapFixtureEngine(t *testing.T) string {
+	t.Helper()
+
+	swapEngine.once.Do(func() {
+		// Not t.TempDir: the build outlives the test that first asks for it.
+		swapEngine.dir, swapEngine.err = os.MkdirTemp("", "forgejobehavior-swap-engine-") //nolint:usetesting // shared by the package; TestMain removes it.
+		if swapEngine.err != nil {
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+
+		swapEngine.path = filepath.Join(swapEngine.dir, "forge-ci")
+
+		compiler := "go"
+
+		for _, entry := range engineBuildEnv {
+			if path, ok := strings.CutPrefix(entry, "GO="); ok {
+				compiler = path
+			}
+		}
+
+		command := exec.CommandContext(ctx, compiler, "build", "-buildvcs=false", "-tags=swapfixture", "-o", swapEngine.path, "./cmd/forge-ci")
+		command.Dir = reporoot.Path(t)
+
+		command.Env = append(os.Environ(), engineBuildEnv...)
+
+		if out, err := command.CombinedOutput(); err != nil {
+			swapEngine.err = fmt.Errorf("%w\n%s", err, out)
+		}
+	})
+
+	if swapEngine.err != nil {
+		t.Fatalf("build the swapfixture engine from this tree: %v", swapEngine.err)
+	}
+
+	return swapEngine.path
 }
 
 // engineBuild returns the path of the engine build for arch without executing

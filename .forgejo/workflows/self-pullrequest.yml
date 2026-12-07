@@ -123,7 +123,6 @@ jobs:
         env:
           FORGE_CI_TEST_SOURCE: ${{ forgejo.workspace }}
           FORGE_CI_BLACKBOX_PROFILE: strict
-          FORGE_CI_PROC_SWAPS: /dev/null
           TMPDIR: ${{ runner.temp }}
           GOTOOLCHAIN: auto
         run: |

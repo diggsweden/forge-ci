@@ -37,18 +37,12 @@ func reportedSwapWarning() string {
 	return "swap is enabled on this runner and enforce-swap-protection is false — signing proceeds, and decrypted key material may be paged to the runner's disk. Set enforce-swap-protection to true to refuse; see " + docslink.URL("verification.md#swap-policy") + "."
 }
 
-// undeterminedSwapNotice is emitted when swap state cannot be read, so the
-// skip is in the log rather than inferred from its absence. Deliberately a
-// Notice, not a Warning: on a restricted container or a non-Linux runner the
-// indeterminacy is structural and there is nothing for the operator to fix.
+// undeterminedSwapNotice is emitted when swap state cannot be read and
+// enforce-swap-protection is false, so the skip is in the log rather than
+// inferred from its absence. A Notice, not a Warning: on a restricted container
+// or a non-Linux runner the indeterminacy is structural.
 func undeterminedSwapNotice() string {
-	return "swap state could not be determined (/proc/swaps unreadable) — the swap policy did not run; signing proceeded with only the process hardening (RLIMIT_CORE, PR_SET_DUMPABLE), which does not keep memory out of swap. See " + docslink.URL("verification.md#swap-policy") + "."
-}
-
-// A Notice like the undetermined case: the black-box suite sets the override on
-// purpose, but the pass is not the kernel's answer and the log has to say so.
-func overriddenSwapNotice() string {
-	return "swap state was read from $FORGE_CI_PROC_SWAPS, not /proc/swaps — no active swap area was reported there, so the swap policy passed on an injected answer. See " + docslink.URL("verification.md#swap-policy") + "."
+	return "swap state could not be determined (/proc/swaps unreadable) and enforce-swap-protection is false — signing proceeded with only the process hardening (RLIMIT_CORE, PR_SET_DUMPABLE), which does not keep memory out of swap. See " + docslink.URL("verification.md#swap-policy") + "."
 }
 
 // A Notice, not silence: the host has swap, and the pass rests on the job's
@@ -57,17 +51,24 @@ func cgroupSwapNotice(cgroup string) string {
 	return "swap is active on the host, but " + cgroup + "/memory.swap.max is 0, so this process's memory cannot be swapped out; the swap policy passed on the cgroup limit. See " + docslink.URL("verification.md#swap-policy") + "."
 }
 
+// requireNoSwap is the swap policy gate; tests replace it to inject the
+// runner's swap state.
+var requireNoSwap = safeexec.RequireNoSwap
+
 // requireNoSwapWithWarning wraps the policy gate and narrates the outcome, so
 // every way of proceeding past the swap policy is visible in the CI log except
 // the one that needs no explanation.
 //
-// An unreadable /proc/swaps is a Notice: it is not a
-// misconfiguration and there may be nothing to fix, but the policy did not run
-// and the operator did not ask for that — previously it passed in complete
-// silence, which is the wrong way round, since the person least likely to know
-// the check was skipped is the one who never chose to skip it.
+// Usable swap and unreadable swap state are both findings of
+// enforce-swap-protection: neither shows that key pages stay off disk. Enforced,
+// both refuse; reported, usable swap is a Warning and unreadable state a Notice.
 func requireNoSwapWithWarning(ctx context.Context, cmd *cli.Command, errOut io.Writer) error {
-	state, cgroup, err := safeexec.RequireNoSwap()
+	state, cgroup, err := requireNoSwap()
+	if err == nil && state == safeexec.SwapUndetermined {
+		err = fmt.Errorf("swap state could not be determined (/proc/swaps unreadable); refusing to handle private-key material without knowing it stays off disk. See %s: %w",
+			docslink.URL("verification.md#swap-policy"), errs.ErrInvalidConfig)
+	}
+
 	if err != nil {
 		policy, policyErr := appenforcement.Resolve(ctx)
 		if policyErr != nil {
@@ -78,19 +79,17 @@ func requireNoSwapWithWarning(ctx context.Context, cmd *cli.Command, errOut io.W
 			return fmt.Errorf("%w\n\n%s", err, "enforce-swap-protection is true; false reports this and signs.")
 		}
 
-		deps.Annotator(cmd).Warningf("%s", reportedSwapWarning())
+		if state == safeexec.SwapUndetermined {
+			deps.Annotator(cmd).Noticef("%s", undeterminedSwapNotice())
+		} else {
+			deps.Annotator(cmd).Warningf("%s", reportedSwapWarning())
+		}
 
 		return nil
 	}
 
-	switch state {
-	case safeexec.SwapUndetermined:
-		deps.Annotator(cmd).Noticef("%s", undeterminedSwapNotice())
-	case safeexec.SwapOverridden:
-		deps.Annotator(cmd).Noticef("%s", overriddenSwapNotice())
-	case safeexec.SwapCgroupDisabled:
+	if state == safeexec.SwapCgroupDisabled {
 		deps.Annotator(cmd).Noticef("%s", cgroupSwapNotice(cgroup))
-	case safeexec.SwapAbsent:
 	}
 
 	return nil

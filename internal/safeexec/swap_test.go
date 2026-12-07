@@ -17,13 +17,11 @@ import (
 )
 
 // writeProcSwaps creates a fake /proc/swaps body and points the kernel reader
-// at it, with the override variable cleared so the result is kernel state. The
-// cgroup reader points at nothing, so the test host's own cgroup cannot pass a
-// swap-enabled fixture.
+// at it. The cgroup reader points at nothing, so the test host's own cgroup
+// cannot pass a swap-enabled fixture.
 func writeProcSwaps(t *testing.T, body string) {
 	t.Helper()
 
-	t.Setenv("FORGE_CI_PROC_SWAPS", "")
 	safeexec.UseProcSwapsFixture(t, writeSwapsFile(t, body))
 
 	missing := filepath.Join(t.TempDir(), "missing")
@@ -70,7 +68,6 @@ func TestSwapEnabled_ActiveSwapAreaIsTrue(t *testing.T) {
 }
 
 func TestSwapEnabled_ReadErrorIsIndeterminate(t *testing.T) {
-	t.Setenv("FORGE_CI_PROC_SWAPS", "")
 	safeexec.UseProcSwapsFixture(t, filepath.Join(t.TempDir(), "does-not-exist"))
 
 	on, err := safeexec.SwapEnabled()
@@ -128,54 +125,30 @@ func TestRequireNoSwap_PassesWhenSwapOff(t *testing.T) {
 	}
 }
 
-func TestRequireNoSwap_SoftPassesOnReadError(t *testing.T) {
-	// Indeterminate state — refusing here would block legitimate
-	// restricted-container deployments where /proc/swaps is hidden.
-	t.Setenv("FORGE_CI_PROC_SWAPS", "")
+func TestRequireNoSwap_ReportsReadErrorAsUndetermined(t *testing.T) {
 	safeexec.UseProcSwapsFixture(t, filepath.Join(t.TempDir(), "does-not-exist"))
 
 	state, _, err := safeexec.RequireNoSwap()
 	if err != nil {
-		t.Errorf("expected soft-pass on indeterminate state, got %v", err)
+		t.Errorf("unreadable swap state is the caller's to apply the setting to, got %v", err)
 	}
 
-	// The soft-pass must be distinguishable from a clean run: this is the
-	// bypass the operator did not choose, and the CLI turns this state into
-	// the Notice that says the policy did not run.
+	// Distinguishable from a clean run: the CLI applies the
+	// enforce-swap-protection setting to this state, refusing when enforced.
 	if state != safeexec.SwapUndetermined {
 		t.Errorf("unreadable /proc/swaps reported %s, want undetermined — the skip would pass silently", state)
 	}
 }
 
-// TestRequireNoSwap_OverrideIsReportedNotTakenAsKernelState sets
-// FORGE_CI_PROC_SWAPS while the kernel reader points at a file with an
-// active swap area. The override decides the answer, as the black-box suite
-// needs, but a pass read from it is SwapOverridden rather than SwapAbsent, so
-// fixture bytes are never reported as measured kernel state. An override that
-// reports swap still refuses, and an unreadable override is undetermined.
-func TestRequireNoSwap_OverrideIsReportedNotTakenAsKernelState(t *testing.T) {
-	kernelOn := writeSwapsFile(t, "Filename\tType\tSize\tUsed\tPriority\n/dev/sda2\tpartition\t2097148\t0\t-2\n")
+// TestRequireNoSwap_IgnoresTheEnvironment: the job's environment cannot
+// replace the kernel's answer. FORGE_CI_PROC_SWAPS, the old test hook, names
+// a swap-free file while the kernel reports swap; the policy still refuses.
+func TestRequireNoSwap_IgnoresTheEnvironment(t *testing.T) {
+	writeProcSwaps(t, "Filename\tType\tSize\tUsed\tPriority\n/dev/sda2\tpartition\t2097148\t0\t-2\n")
+	t.Setenv("FORGE_CI_PROC_SWAPS", writeSwapsFile(t, "Filename\tType\tSize\tUsed\tPriority\n"))
 
-	for _, tc := range []struct {
-		name      string
-		override  string
-		wantState safeexec.SwapState
-		wantErr   error
-	}{
-		{"override reports no swap", writeSwapsFile(t, "Filename\tType\tSize\tUsed\tPriority\n"), safeexec.SwapOverridden, nil},
-		{"empty override file", writeSwapsFile(t, ""), safeexec.SwapOverridden, nil},
-		{"override reports swap", kernelOn, safeexec.SwapAbsent, errs.ErrInvalidConfig},
-		{"unreadable override", filepath.Join(t.TempDir(), "missing"), safeexec.SwapUndetermined, nil},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			safeexec.UseProcSwapsFixture(t, kernelOn)
-			t.Setenv("FORGE_CI_PROC_SWAPS", tc.override)
-
-			state, _, err := safeexec.RequireNoSwap()
-			if state != tc.wantState || !errors.Is(err, tc.wantErr) || (tc.wantErr == nil && err != nil) {
-				t.Fatalf("state = %s, err = %v; want %s, %v", state, err, tc.wantState, tc.wantErr)
-			}
-		})
+	if state, _, err := safeexec.RequireNoSwap(); !errors.Is(err, errs.ErrInvalidConfig) {
+		t.Fatalf("an environment-named swaps file passed as %s, %v; want the refusal", state, err)
 	}
 }
 
@@ -215,7 +188,6 @@ func TestRequireNoSwap_CgroupSwapLimit(t *testing.T) {
 		{"empty v2 path", active, "0::\n", map[string]string{".": "0\n"}, safeexec.SwapAbsent, "", errs.ErrInvalidConfig},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("FORGE_CI_PROC_SWAPS", "")
 			safeexec.UseProcSwapsFixture(t, writeSwapsFile(t, tc.swaps))
 
 			root := filepath.Join(t.TempDir(), "cgroup")
@@ -244,23 +216,6 @@ func TestRequireNoSwap_CgroupSwapLimit(t *testing.T) {
 				t.Fatalf("state = %s, cgroup = %q, err = %v; want %s, %q, %v", state, cgroup, err, tc.wantState, wantCgroup, tc.wantErr)
 			}
 		})
-	}
-}
-
-// TestRequireNoSwap_OverrideIgnoresCgroup: an injected answer that reports
-// swap refuses even where the cgroup forbids swap, so the black-box suite's
-// refusal does not depend on the host that runs it.
-func TestRequireNoSwap_OverrideIgnoresCgroup(t *testing.T) {
-	root := t.TempDir()
-	writeFixtureFile(t, filepath.Join(root, "memory.swap.max"), "0\n")
-
-	selfCgroup := filepath.Join(t.TempDir(), "cgroup")
-	writeFixtureFile(t, selfCgroup, "0::/\n")
-	safeexec.UseCgroupFixture(t, selfCgroup, root)
-	t.Setenv("FORGE_CI_PROC_SWAPS", writeSwapsFile(t, "Filename\tType\tSize\tUsed\tPriority\n/dev/sda2\tpartition\t1\t0\t-2\n"))
-
-	if state, _, err := safeexec.RequireNoSwap(); !errors.Is(err, errs.ErrInvalidConfig) {
-		t.Fatalf("override reporting swap passed as %s, %v; want the refusal", state, err)
 	}
 }
 

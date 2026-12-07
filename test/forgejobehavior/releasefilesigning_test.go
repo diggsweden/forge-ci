@@ -79,7 +79,7 @@ func TestReleaseFileSigning_MethodThroughTheEngine(t *testing.T) {
 // pinned one the engine refuses it; neither signs anything. The throwaway keys set the test's
 // environment, so it runs serially.
 func TestGPGReleaseFileSigning_ThroughTheEngine(t *testing.T) {
-	engine := forgeCIEngine(t)
+	engine := swapFixtureEngine(t)
 	lib := string(reporoot.ReadFile(t, ".engine/bin/lib-forge-ci.sh"))
 	selected := workflowStep(t, "sign-and-publish-release.yml", "sign", "GPG-sign checksums and release files")
 
@@ -144,7 +144,8 @@ func TestGPGReleaseFileSigning_ThroughTheEngine(t *testing.T) {
 				`{"path":"dist/checksums.sha256","name":"checksums.sha256","source":"producer"}],`+
 				`"checksums":[{"path":"dist/checksums.sha256","name":"checksums.sha256","source":"producer"}],`+
 				`"sboms":[{"path":"dist/app-1.2.3-sboms.tar.gz","name":"app-1.2.3-sboms.tar.gz","source":"sbom_bundle"}],"evidence":[],"provenance":[]}`, 0o600)
-			// Inject swap independently of the test host's state.
+			// Inject swap independently of the test host's state, through
+			// the swapfixture build.
 			swapState := "Filename\tType\tSize\tUsed\tPriority\n"
 			if test.swap {
 				swapState += "/swapfile\tfile\t1024\t0\t-2\n"

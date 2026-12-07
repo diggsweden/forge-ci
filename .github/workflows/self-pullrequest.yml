@@ -253,7 +253,6 @@ jobs:
       - name: Run the black-box suite against this checkout
         env:
           FORGE_CI_BLACKBOX_PROFILE: strict
-          FORGE_CI_PROC_SWAPS: "/dev/null"
           FORGE_CI_TEST_BINARY: ${{ runner.temp }}/forge-ci-candidate
         run: mise exec -- go test -tags=blackbox -count=1 -timeout 45m ./tests/blackbox/...
         working-directory: forge-ci-blackbox-tests

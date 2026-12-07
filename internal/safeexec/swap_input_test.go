@@ -29,7 +29,7 @@ func TestSwapEnabled_RejectsOversizedInput(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Setenv("FORGE_CI_PROC_SWAPS", path)
+	safeexec.UseProcSwapsFixture(t, path)
 
 	on, err := safeexec.SwapEnabled()
 	if on || !errors.Is(err, errs.ErrMalformedInput) {
@@ -64,7 +64,7 @@ func TestSwapEnabled_RefusesFIFOWithoutAWriter(t *testing.T) {
 	// Wait reaps it on timeout. No writer, host proc file or other tool is used.
 	cmd := exec.CommandContext(ctx, binary, "-test.v", "-test.run=^TestSafeExec_SwapInputFIFOChild$")
 	cmd.Dir = root
-	cmd.Env = []string{"HOME=" + root, "TMPDIR=" + root, "FORGE_CI_SWAP_INPUT_CHILD=1", "FORGE_CI_PROC_SWAPS=" + path}
+	cmd.Env = []string{"HOME=" + root, "TMPDIR=" + root, "FORGE_CI_SWAP_INPUT_CHILD=" + path}
 	cmd.WaitDelay = time.Second
 
 	output, err := cmd.CombinedOutput()
@@ -79,9 +79,12 @@ func TestSwapEnabled_RefusesFIFOWithoutAWriter(t *testing.T) {
 }
 
 func TestSafeExec_SwapInputFIFOChild(t *testing.T) {
-	if os.Getenv("FORGE_CI_SWAP_INPUT_CHILD") != "1" {
+	path := os.Getenv("FORGE_CI_SWAP_INPUT_CHILD")
+	if path == "" {
 		return
 	}
+
+	safeexec.UseProcSwapsFixture(t, path)
 
 	on, err := safeexec.SwapEnabled()
 	if on || !errors.Is(err, errs.ErrMissingInput) {
@@ -122,7 +125,7 @@ func TestSwapEnabled_PreservesLiteralPathsAndRegularAliases(t *testing.T) {
 	})
 
 	for _, path := range []string{"-", "alias"} {
-		t.Setenv("FORGE_CI_PROC_SWAPS", path)
+		safeexec.UseProcSwapsFixture(t, path)
 
 		on, readErr := safeexec.SwapEnabled()
 		if readErr != nil || !on {

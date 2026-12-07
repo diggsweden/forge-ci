@@ -169,8 +169,9 @@ func TestGPGReleaseFileSigning_ThroughTheEngine(t *testing.T) {
 				`{"path":"dist/checksums.sha256","name":"checksums.sha256","source":"producer"}],`+
 				`"checksums":[{"path":"dist/checksums.sha256","name":"checksums.sha256","source":"producer"}],`+
 				`"sboms":[{"path":"dist/app-1.2.3-sboms.tar.gz","name":"app-1.2.3-sboms.tar.gz","source":"sbom_bundle"}],"evidence":[],"provenance":[]}`)
-			// The runner's swap state, injected: the engine refuses to load a
-			// GPG key while swap is on, and this host's is not the test's.
+			// The runner's swap state, injected through the swapfixture
+			// build: the engine refuses to load a GPG key while swap is on,
+			// and this host's is not the test's.
 			swaps := filepath.Join(work, "swaps")
 			writeFixture(t, swaps, "Filename\tType\tSize\tUsed\tPriority\n")
 			release := gpgkey.CommitAt(t, work, committed)
@@ -205,7 +206,8 @@ func TestGPGReleaseFileSigning_ThroughTheEngine(t *testing.T) {
 }
 
 // treeEngine builds the CLI from this tree into the test's directory, so a
-// change to a verb and to release.sh, which calls it, are tested together.
+// change to a verb and to release.sh, which calls it, are tested together. It
+// is the swapfixture build, which reads swap state from FORGE_CI_PROC_SWAPS.
 func treeEngine(t *testing.T) string {
 	t.Helper()
 
@@ -214,7 +216,7 @@ func treeEngine(t *testing.T) string {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	defer cancel()
 
-	command := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", engine, "./cmd/forge-ci")
+	command := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-tags=swapfixture", "-o", engine, "./cmd/forge-ci")
 	command.Dir = reporoot.Path(t)
 
 	if out, err := command.CombinedOutput(); err != nil {

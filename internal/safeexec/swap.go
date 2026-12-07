@@ -3,11 +3,10 @@
 
 package safeexec
 
-// SwapState is why the swap policy let a run proceed.
+// SwapState is what the swap policy found when it did not refuse.
 //
-// The gate has four ways of saying yes and they are not equivalent to an
-// operator, so it reports which one applied instead of collapsing them into a
-// bare nil. Rendering is the caller's job: safeexec stays free of output
+// The three states are not equivalent to an operator, so the gate reports
+// which one applied instead of collapsing them into a bare nil. Rendering is the caller's job: safeexec stays free of output
 // concerns, and the CLI layer already owns the annotations.
 type SwapState int
 
@@ -17,18 +16,11 @@ const (
 	SwapAbsent SwapState = iota
 
 	// SwapUndetermined means swap state could not be read at all — a
-	// restricted container, a jail without /proc, a non-Linux runner. The
-	// policy did not run. This is a deliberate soft-pass (refusing would
-	// block many legitimate deployments for a defence-in-depth check), but
-	// it is a bypass the operator did not choose, so it is worth saying out
-	// loud.
+	// restricted container, a jail without /proc, a non-Linux runner. Swap
+	// cannot be shown to be off, so the caller treats it as a finding of the
+	// enforce-swap-protection setting: reported, it says so out loud;
+	// enforced, it refuses.
 	SwapUndetermined
-
-	// SwapOverridden means no swap area was reported, but by the file named in
-	// FORGE_CI_PROC_SWAPS rather than by the kernel. Whoever set it chose
-	// the answer, so the pass is not measured kernel state and the caller says
-	// so.
-	SwapOverridden
 
 	// SwapCgroupDisabled means the kernel has an active swap area, but the
 	// cgroup v2 memory controller forbids this process to use it:
@@ -45,8 +37,6 @@ func (s SwapState) String() string {
 		return "absent"
 	case SwapUndetermined:
 		return "undetermined"
-	case SwapOverridden:
-		return "overridden"
 	case SwapCgroupDisabled:
 		return "cgroup-disabled"
 	}

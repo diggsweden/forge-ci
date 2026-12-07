@@ -19,7 +19,8 @@ import (
 )
 
 // procSwapsPath is the kernel-published list of active swap areas. Unit tests
-// in this package point it at a fixture; nothing else changes it.
+// in this package point it at a fixture, and so does the swapfixture build
+// (swapPaths); a release build reads only the kernel's file.
 var procSwapsPath = "/proc/swaps"
 
 // procSelfCgroupPath names this process's cgroup and cgroupRoot is where the
@@ -30,12 +31,22 @@ var (
 	cgroupRoot         = "/sys/fs/cgroup"
 )
 
-// procSwapsOverrideEnv names a file read instead of /proc/swaps. It is the
-// swap-state injection point of the black-box suite, which drives the real
-// binary. It used to be treated as the kernel's answer; a pass read from it is
-// now reported as SwapOverridden, so a job that sets it cannot present fixture
-// bytes as measured kernel state without the log saying so.
-const procSwapsOverrideEnv = "FORGE_CI_PROC_SWAPS"
+// swapPaths names the swap list, then this process's cgroup file, to read.
+// The swapfixture build is the black-box suites' engine, which they drive as
+// a binary and so cannot hand a fixture in process. It reads swap state from
+// the file FORGE_CI_PROC_SWAPS names and skips the cgroup rule, so an injected
+// swap area is a finding whatever the test host's cgroup says. In a release
+// build swapFixtureBuild is false and the job's environment cannot replace
+// /proc/swaps.
+func swapPaths() (string, string) {
+	if swapFixtureBuild {
+		if path := os.Getenv("FORGE_CI_PROC_SWAPS"); path != "" {
+			return path, os.DevNull
+		}
+	}
+
+	return procSwapsPath, procSelfCgroupPath
+}
 
 // SwapEnabled reports whether the running kernel has any active swap
 // area, by reading /proc/swaps. /proc/swaps always has a header line;
@@ -47,14 +58,11 @@ const procSwapsOverrideEnv = "FORGE_CI_PROC_SWAPS"
 // off requires positive evidence, and the inverse claim requires
 // positive evidence too.
 func SwapEnabled() (bool, error) {
-	path := procSwapsPath
-	if override := os.Getenv(procSwapsOverrideEnv); override != "" {
-		path = override
-	}
+	// Share the regular-file and size guards so a FIFO cannot block the check
+	// or a huge file exhaust memory.
+	swaps, _ := swapPaths()
 
-	// The override is a file path, never stdin. Share the regular-file and
-	// size guards so a FIFO cannot block the check or a huge file exhaust memory.
-	body, err := cliio.ReadRegularFile(path)
+	body, err := cliio.ReadRegularFile(swaps)
 	if err != nil {
 		return false, err
 	}
@@ -78,7 +86,9 @@ func SwapEnabled() (bool, error) {
 // or a path outside the cgroup namespace.
 // Only positive evidence lets the caller rely on it.
 func swapDisabledCgroup() (string, bool) {
-	body, err := cliio.ReadRegularFile(procSelfCgroupPath)
+	_, selfCgroup := swapPaths()
+
+	body, err := cliio.ReadRegularFile(selfCgroup)
 	if err != nil {
 		return "", false
 	}
@@ -146,15 +156,12 @@ func swapDisabledCgroup() (string, bool) {
 //   - SwapAbsent: swap state was read and no swap area is active.
 //   - SwapCgroupDisabled: a swap area is active, but memory.swap.max is 0
 //     for the returned cgroup directory, this process's or an ancestor's.
-//   - SwapOverridden: no swap area was reported by the FORGE_CI_PROC_SWAPS
-//     file rather than by /proc/swaps.
-//   - SwapUndetermined: /proc/swaps is unreadable — we can't assert swap is
-//     on without positive evidence, and refusing would block legitimate
-//     restricted-container deployments where the indeterminacy is
-//     structural. The policy did not run; the caller says so.
+//   - SwapUndetermined: /proc/swaps is unreadable — swap cannot be shown
+//     to be on or off. The caller applies the enforce-swap-protection
+//     setting to it as to usable swap: reported, signing proceeds with a
+//     Notice; enforced, it is refused.
 //
-// The cgroup is returned only with SwapCgroupDisabled. It is not consulted
-// when FORGE_CI_PROC_SWAPS reports swap: an injected answer stays the answer.
+// The cgroup is returned only with SwapCgroupDisabled.
 //
 // Returns errs.ErrInvalidConfig (exit code EX_CONFIG = 78) when
 // swap can be used; the caller applies the enforce-swap-protection setting
@@ -162,33 +169,19 @@ func swapDisabledCgroup() (string, bool) {
 func RequireNoSwap() (SwapState, string, error) {
 	on, err := SwapEnabled()
 	if err != nil {
-		// Deliberate fail-open: when /proc/swaps isn't readable
+		// Not an error of its own: when /proc/swaps isn't readable
 		// (containerless test runs, locked-down jail, /proc not mounted)
-		// we can't determine swap state. The defensive posture would be
-		// to block, but that would refuse to run a great many legitimate
-		// CI setups for a check that is a defence-in-depth layer. Nothing
-		// else keeps key material out of swap: the process hardening
-		// (RLIMIT_CORE, PR_SET_DUMPABLE) covers core files and debuggers, and
-		// no memory is mlocked. Adopters in strict-posture environments can
-		// surface the underlying error via a separate `SwapEnabled()`
-		// call if they want hard guarantees.
+		// swap state is unknown, and the caller decides by the
+		// enforce-swap-protection setting whether that refuses.
 		return SwapUndetermined, "", nil //nolint:nilerr // see comment above
 	}
 
-	overridden := os.Getenv(procSwapsOverrideEnv) != ""
-
 	if !on {
-		if overridden {
-			return SwapOverridden, "", nil
-		}
-
 		return SwapAbsent, "", nil
 	}
 
-	if !overridden {
-		if cgroup, ok := swapDisabledCgroup(); ok {
-			return SwapCgroupDisabled, cgroup, nil
-		}
+	if cgroup, ok := swapDisabledCgroup(); ok {
+		return SwapCgroupDisabled, cgroup, nil
 	}
 
 	return SwapAbsent, "", fmt.Errorf(

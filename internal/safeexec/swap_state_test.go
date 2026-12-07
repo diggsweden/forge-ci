@@ -21,7 +21,6 @@ func TestSwapState_NamesEveryState(t *testing.T) {
 	}{
 		{safeexec.SwapAbsent, "absent"},
 		{safeexec.SwapUndetermined, "undetermined"},
-		{safeexec.SwapOverridden, "overridden"},
 		{safeexec.SwapCgroupDisabled, "cgroup-disabled"},
 	} {
 		if got := tc.state.String(); got != tc.want {
@@ -31,7 +30,7 @@ func TestSwapState_NamesEveryState(t *testing.T) {
 
 	seen := map[string]bool{}
 
-	for _, state := range []safeexec.SwapState{safeexec.SwapAbsent, safeexec.SwapUndetermined, safeexec.SwapOverridden, safeexec.SwapCgroupDisabled} {
+	for _, state := range []safeexec.SwapState{safeexec.SwapAbsent, safeexec.SwapUndetermined, safeexec.SwapCgroupDisabled} {
 		label := state.String()
 		if seen[label] {
 			t.Errorf("two states render the same label %q", label)

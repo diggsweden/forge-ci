@@ -6,6 +6,7 @@ package release
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	appenforcement "github.com/diggsweden/forge-ci/internal/app/enforcement"
 	"github.com/diggsweden/forge-ci/internal/domain/enforcement"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
+	"github.com/diggsweden/forge-ci/internal/safeexec"
 	"github.com/diggsweden/forge-ci/internal/testutil/isolatedenv"
 	"github.com/diggsweden/forge-ci/internal/testutil/mockbinary"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
@@ -202,17 +204,21 @@ func TestWithEphemeralGNUPGHome_CleansUpAfterAFailedCallback(t *testing.T) {
 	}
 }
 
-// Swap protection is applied before key loading: enforcement refuses, while
-// the report-only default proceeds to the missing key.
+// useSwapState replaces the swap policy gate for one test.
+func useSwapState(t *testing.T, state safeexec.SwapState, err error) {
+	t.Helper()
+
+	previous := requireNoSwap
+	requireNoSwap = func() (safeexec.SwapState, string, error) { return state, "", err }
+
+	t.Cleanup(func() { requireNoSwap = previous })
+}
+
+// Swap protection is applied before key loading. Usable swap and unreadable
+// swap state are both refused when enforced; the report-only default proceeds
+// to the missing key.
 func TestGPGSigning_AppliesSwapProtectionBeforeReadingTheKey(t *testing.T) {
 	t.Chdir(t.TempDir())
-
-	swaps := filepath.Join(t.TempDir(), "swaps")
-	if err := os.WriteFile(swaps, []byte("Filename\tType\tSize\tUsed\tPriority\n/swapfile\tfile\t1024\t0\t-2\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	t.Setenv("FORGE_CI_PROC_SWAPS", swaps)
 
 	if err := os.WriteFile("app.tgz", []byte("fixture"), 0o600); err != nil {
 		t.Fatal(err)
@@ -221,20 +227,32 @@ func TestGPGSigning_AppliesSwapProtectionBeforeReadingTheKey(t *testing.T) {
 	t.Setenv("GPG_PRIVATE_KEY", "")
 	enforced := appenforcement.WithAdmin(t.Context(), enforcement.Admin{enforcement.SwapProtection: "true"})
 
-	for _, command := range []string{
-		"sign --method gpg --file app.tgz",
-		"sbom-bundle --sign-artifacts --method gpg --project-name app --version 1.2.3 --sbom-dir .",
+	for _, swap := range []struct {
+		name    string
+		state   safeexec.SwapState
+		err     error
+		refusal string
+	}{
+		{"usable swap", safeexec.SwapAbsent, fmt.Errorf("swap is enabled on this runner: %w", errs.ErrInvalidConfig), "swap is enabled on this runner"},
+		{"unreadable swap state", safeexec.SwapUndetermined, nil, "swap state could not be determined"},
 	} {
-		args := append([]string{New().Name}, strings.Fields(command)...)
+		useSwapState(t, swap.state, swap.err)
 
-		err := New().Run(enforced, args)
-		if !errors.Is(err, errs.ErrInvalidConfig) || !strings.Contains(err.Error(), "swap is enabled on this runner") {
-			t.Errorf("%s, enforced: err = %v, want the swap refusal before the key is read", command, err)
-		}
+		for _, command := range []string{
+			"sign --method gpg --file app.tgz",
+			"sbom-bundle --sign-artifacts --method gpg --project-name app --version 1.2.3 --sbom-dir .",
+		} {
+			args := append([]string{New().Name}, strings.Fields(command)...)
 
-		err = New().Run(t.Context(), args)
-		if !errors.Is(err, errs.ErrPermissionDenied) || strings.Contains(err.Error(), "swap is enabled") {
-			t.Errorf("%s, reported: err = %v, want the missing key read past the swap check", command, err)
+			err := New().Run(enforced, args)
+			if !errors.Is(err, errs.ErrInvalidConfig) || !strings.Contains(err.Error(), swap.refusal) {
+				t.Errorf("%s, %s, enforced: err = %v, want the swap refusal before the key is read", swap.name, command, err)
+			}
+
+			err = New().Run(t.Context(), args)
+			if !errors.Is(err, errs.ErrPermissionDenied) || strings.Contains(err.Error(), swap.refusal) {
+				t.Errorf("%s, %s, reported: err = %v, want the missing key read past the swap check", swap.name, command, err)
+			}
 		}
 	}
 }
