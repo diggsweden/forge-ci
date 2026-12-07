@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/urfave/cli/v3"
@@ -49,7 +50,7 @@ func prCmd() *cli.Command {
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "compact", Sources: cli.EnvVars("PR_COMPACT"), Usage: "show the check verdict and submitting change without the legacy metadata table"},
 			&cli.BoolFlag{Name: "merge-request", Usage: "in compact mode, use GitLab merge request and pipeline labels; the report covers quality only"},
-			&cli.StringFlag{Name: "pr-number", Sources: cli.EnvVars("PR_NUMBER"), Usage: "pull request number"},
+			&cli.IntFlag{Name: "pr-number", Sources: cli.EnvVars("PR_NUMBER"), Usage: "pull request number"},
 			&cli.StringFlag{Name: "pr-url", Sources: cli.EnvVars("PR_URL"), Usage: "URL of the pull request"},
 			&cli.StringFlag{Name: "pr-author", Sources: cli.EnvVars("PR_AUTHOR"), Usage: "author of the change, not the run actor"},
 			&cli.StringFlag{Name: "source-repository", Sources: cli.EnvVars("PR_SOURCE_REPOSITORY"), Usage: "repository submitting the change"},
@@ -141,13 +142,22 @@ func changeCommits(ctx context.Context, cmd *cli.Command) []domaingit.Commit {
 	return commits
 }
 
+// prNumber renders a pull request number for the summary; none is empty.
+func prNumber(number int) string {
+	if number <= 0 {
+		return ""
+	}
+
+	return strconv.Itoa(number)
+}
+
 func compactChange(cmd *cli.Command) *appsummary.PRChange {
 	if !cmd.Bool("compact") {
 		return nil
 	}
 
 	return &appsummary.PRChange{
-		Number: cmd.String("pr-number"), URL: cmd.String("pr-url"), Author: cmd.String("pr-author"),
+		Number: prNumber(cmd.Int("pr-number")), URL: cmd.String("pr-url"), Author: cmd.String("pr-author"),
 		SourceRepository: cmd.String("source-repository"), TargetRepository: cmd.String("target-repository"),
 		TargetBranch: cmd.String("target-branch"), SourceCommit: cmd.String("source-commit"),
 		NanolinterURL: cmd.String("nanolinter-job-url"), ResultsUnavailable: cmd.Bool("results-unavailable"),

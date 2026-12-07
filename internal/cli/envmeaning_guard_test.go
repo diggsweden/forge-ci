@@ -4,6 +4,7 @@
 package cli_test
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -44,6 +45,7 @@ func TestEnvVar_HasOneMeaningAcrossCommands(t *testing.T) {
 	}
 
 	readers := map[string]map[string][]string{} // env key -> flag name -> sites
+	types := map[string]map[string][]string{}   // env key -> flag type -> sites
 
 	var walk func(path string, cmd *urfavecli.Command)
 
@@ -60,6 +62,13 @@ func TestEnvVar_HasOneMeaningAcrossCommands(t *testing.T) {
 
 				name := flagName(flag)
 				readers[key][name] = append(readers[key][name], path+" --"+name)
+
+				if types[key] == nil {
+					types[key] = map[string][]string{}
+				}
+
+				kind := flagType(flag)
+				types[key][kind] = append(types[key][kind], path+" --"+name)
 			}
 		}
 
@@ -83,16 +92,36 @@ func TestEnvVar_HasOneMeaningAcrossCommands(t *testing.T) {
 			t.Errorf("$%s is read under %d flag names:%s\n"+
 				"    One environment name, one flag name. If these are the same setting, give every reader "+
 				"the same flag name. If they are different settings, give the odd one out its own "+
-				"environment name, or no env binding.", key, len(byName), listReaders(byName))
+				"environment name, or no env binding.", key, len(byName), listReaders("--", byName))
+		}
+
+		// The same flag name is not proof of the same meaning: BUILD_TYPES
+		// was Android build types to one --build-types and library or
+		// application to another. Meaning is not machine-readable; the type
+		// is, and a value one reader parses as a number and another as text
+		// is not one setting.
+		if byType := types[key]; len(byType) > 1 {
+			t.Errorf("$%s is read as %d flag types:%s\n"+
+				"    One environment name, one type. Give every reader the same type, or give the odd one "+
+				"out its own environment name.", key, len(byType), listReaders("", byType))
 		}
 	}
 }
 
-func listReaders(byName map[string][]string) string {
+// flagType names the value type a flag parses, as the CLI reference shows it.
+func flagType(flag urfavecli.Flag) string {
+	if doc, ok := flag.(urfavecli.DocGenerationFlag); ok && doc.TypeName() != "" {
+		return doc.TypeName()
+	}
+
+	return fmt.Sprintf("%T", flag)
+}
+
+func listReaders(prefix string, byName map[string][]string) string {
 	var b strings.Builder
 
 	for _, name := range slices.Sorted(maps.Keys(byName)) {
-		b.WriteString("\n      --" + name + ": " + strings.Join(byName[name], ", "))
+		b.WriteString("\n      " + prefix + name + ": " + strings.Join(byName[name], ", "))
 	}
 
 	return b.String()

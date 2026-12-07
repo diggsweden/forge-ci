@@ -4179,7 +4179,7 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--compact` | show the check verdict and submitting change without the legacy metadata table | bool | `false` | `$PR_COMPACT` |
 | `--merge-request` | in compact mode, use GitLab merge request and pipeline labels; the report covers quality only | bool | `false` | n/a |
-| `--pr-number` | pull request number | string | `""` | `$PR_NUMBER` |
+| `--pr-number` | pull request number | int | `0` | `$PR_NUMBER` |
 | `--pr-url` | URL of the pull request | string | `""` | `$PR_URL` |
 | `--pr-author` | author of the change, not the run actor | string | `""` | `$PR_AUTHOR` |
 | `--source-repository` | repository submitting the change | string | `""` | `$PR_SOURCE_REPOSITORY` |
