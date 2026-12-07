@@ -10,6 +10,7 @@ import (
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	gitdomain "github.com/diggsweden/forge-ci/internal/domain/git"
+	"github.com/diggsweden/forge-ci/internal/domain/version"
 )
 
 // RuntimeImage is a product-owned build target and its declared native legs.
@@ -60,7 +61,9 @@ func SameRunCandidate(tag, other string) bool {
 	return a != nil && b != nil && a[1] == b[1] && a[2] == b[2]
 }
 
-// RuntimePublicationBranch resolves the one branch selected by publication policy.
+// RuntimePublicationBranch resolves the one branch selected by publication
+// policy. The GitHub alias policy moves a tag named after the branch, so a
+// branch whose tag would be a release alias (v1, 1.2) or latest is refused.
 func RuntimePublicationBranch(branch string) (string, error) {
 	if branch == "" {
 		branch = "main"
@@ -68,6 +71,10 @@ func RuntimePublicationBranch(branch string) (string, error) {
 
 	if !gitdomain.ValidRefName("refs/heads/" + branch) {
 		return "", fmt.Errorf("runtime publication branch must be a valid Git branch name: %w", errs.ErrValidation)
+	}
+
+	if tag := RefTag(branch); version.IsReleaseAlias(tag) || tag == "latest" {
+		return "", fmt.Errorf("runtime publication branch %q would move the release alias %q; publish from a branch named otherwise: %w", branch, tag, errs.ErrValidation)
 	}
 
 	return branch, nil

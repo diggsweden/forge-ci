@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/diggsweden/forge-ci/internal/domain/container"
+	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/stretchr/testify/require"
 )
 
@@ -96,6 +97,25 @@ func TestRuntimePublicationPlan_AcceptsSelectedBranch(t *testing.T) {
 		in.Ref = "refs/tags/" + branch
 		_, err = container.PlanRuntimePublication(in)
 		require.Error(t, err)
+	}
+}
+
+// The GitHub alias policy moves a tag named after the publication branch, so
+// a branch whose tag would be a release alias or latest is refused; a branch
+// that only contains one is not.
+func TestRuntimePublicationBranch_RefusesAReleaseAliasName(t *testing.T) {
+	t.Parallel()
+
+	for _, branch := range []string{"v1", "v1.2", "1", "2.0", "latest"} {
+		_, err := container.RuntimePublicationBranch(branch)
+		require.ErrorIs(t, err, errs.ErrValidation, branch)
+		require.ErrorContains(t, err, "release alias", branch)
+	}
+
+	for _, branch := range []string{"v1-maintenance", "release/v1", "v1.2.3", "latest-fixes"} {
+		got, err := container.RuntimePublicationBranch(branch)
+		require.NoError(t, err, branch)
+		require.Equal(t, branch, got)
 	}
 }
 
