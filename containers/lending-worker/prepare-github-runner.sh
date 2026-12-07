@@ -5,15 +5,15 @@
 set -eu
 
 fail() {
-    printf 'prepare-github-runner: %s\n' "$1" >&2
-    exit 1
+  printf 'prepare-github-runner: %s\n' "$1" >&2
+  exit 1
 }
 
 [ "$#" -eq 0 ] || fail 'takes no arguments'
 [ "$(id -u):$(id -g)" = '1001:1001' ] || fail 'must run as 1001:1001'
 state=/run/forge-ci-worker
 mountpoint -q "$state" && [ ! -L "$state" ] && [ -w "$state" ] ||
-    fail 'requires a writable disposable mount at /run/forge-ci-worker'
+  fail 'requires a writable disposable mount at /run/forge-ci-worker'
 
 # GitHub Runner resolves _diag and its configuration relative to its
 # executable. Write those to the disposable mount, not the image.

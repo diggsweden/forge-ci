@@ -198,9 +198,12 @@ write_vm_runner_config() {
 
 main() {
   case "$#:${1:-}" in
-    1:--container) main_container; return ;;
-    0:) ;;
-    *) fail 'expected no arguments (VM) or --container' ;;
+  1:--container)
+    main_container
+    return
+    ;;
+  0:) ;;
+  *) fail 'expected no arguments (VM) or --container' ;;
   esac
   validate_lend_environment
   [[ $(id -u) -eq 0 ]] || fail 'run as root: the lender user is created once, the runner then runs as that user'
@@ -268,7 +271,7 @@ run_container_loan() (
   token=$FORGEJO_RUNNER_REGISTRATION_TOKEN
   unset FORGEJO_RUNNER_REGISTRATION_TOKEN
   cd -- "$workroot"
-  runner_config "$workroot" > "$workroot/config.yml"
+  runner_config "$workroot" >"$workroot/config.yml"
   env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$workroot" "$runner_bin" register --no-interactive --ephemeral \
     --config config.yml --instance "$FORGEJO_INSTANCE_URL" --token "$token" --name "$name" --labels "$labels" ||
     fail 'registration refused'
