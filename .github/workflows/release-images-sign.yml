@@ -22,7 +22,7 @@ on:
       registry-username: {type: string, default: ''}
       artifact-name: {type: string, default: release-image-checkpoint}
     secrets:
-      registry-password: {required: false}
+      image-registry-password: {required: false}
       RELEASE_COSIGN_PRIVATE_KEY: {required: false}
       RELEASE_COSIGN_PASSPHRASE: {required: false}
     outputs:
@@ -169,7 +169,7 @@ jobs:
         env:
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
           USE_CI_TOKEN: ${{ inputs['use-ci-token'] }}
-          REGISTRY_PASSWORD: ${{ secrets['registry-password'] }}
+          REGISTRY_PASSWORD: ${{ secrets['image-registry-password'] }}
         run: forge-ci validate auth registry --registry "${IMAGE_REPOSITORY%%/*}" --use-ci-token="$USE_CI_TOKEN"
       - name: Sign this image or record explicit unsigned policy
         env:
@@ -185,7 +185,7 @@ jobs:
           FORGE_CI_COSIGN_TRANSPARENCY: ${{ fromJSON(inputs['config-plan-json']).sign.transparency }}
           COSIGN_KEY: ${{ inputs['sign-artifacts'] && matrix['sign-image'] && fromJSON(inputs['config-plan-json']).sign.uses_key_secret && secrets.RELEASE_COSIGN_PRIVATE_KEY || '' }}
           COSIGN_PASSWORD: ${{ inputs['sign-artifacts'] && matrix['sign-image'] && fromJSON(inputs['config-plan-json']).sign.uses_key_secret && secrets.RELEASE_COSIGN_PASSPHRASE || '' }}
-          REGISTRY_PASSWORD: ${{ inputs['use-ci-token'] && github.token || secrets['registry-password'] }}
+          REGISTRY_PASSWORD: ${{ inputs['use-ci-token'] && github.token || secrets['image-registry-password'] }}
           REGISTRY_USER: ${{ inputs['registry-username'] || github.actor }}
         run: |
           forge-ci container release-images sign --dist-dir evidence/dist --ledger "evidence/dist/$IMAGE-release-images.json" \

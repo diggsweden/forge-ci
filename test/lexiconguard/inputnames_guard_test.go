@@ -23,7 +23,8 @@ var retiredInputs = map[string]string{
 	"registry-user":                        "registry-username",
 	"parent-registry-user":                 "parent-registry-username",
 	"container-registry-user":              "registry-username",
-	"container-registry-password":          "registry-password",
+	"container-registry-password":          "image-registry-password",
+	"registry-password":                    "image-registry-password (OCI) or npm-token (npm): the old name meant either",
 	"artifact-job-image-":                  "runtime-image-<family>",
 	"canonical-artifact-id":                "canonical-delivery-json",
 	"canonical-artifact-name":              "canonical-delivery-json",
@@ -34,12 +35,6 @@ var retiredInputs = map[string]string{
 	"canonical-producer-result":            "canonical-delivery-json",
 	"forge-ci-binary-ref":                  "none: the uses: line pins the engine",
 	"engine-sha":                           "forge-ci-sha",
-}
-
-// npmPublishers take the npm token, which is not a registry password.
-var npmPublishers = map[string]bool{
-	".github/workflows/publish-snapshot-npm.yml":          true,
-	".github/workflows/release-snapshot-publish-stage.yml": true,
 }
 
 // TestInputNames_AreTheGlossaryNames: no workflow, action or component
@@ -57,10 +52,6 @@ func TestInputNames_AreTheGlossaryNames(t *testing.T) {
 
 				if retired, current := retiredName(name); retired {
 					t.Errorf("%s declares %s, a retired name; use %s (docs/components.md, Input names)", path, name, current)
-				}
-
-				if name == "registry-password" && npmPublishers[path] {
-					t.Errorf("%s declares registry-password for an npm token; use npm-token", path)
 				}
 			}
 		}

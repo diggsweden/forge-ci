@@ -123,7 +123,7 @@ write permission; authentication requests read permission and builders have none
 
 ## Registry reads
 
-For external registries, `registry-password` is publication-only. Private parent
+For external registries, `image-registry-password` is publication-only. Private parent
 or cache reads additionally require `registry-read-username` and the separate
 pull-only `registry-read-password` secret, scoped to the required repositories.
 Omit both read credentials for public external inputs. Set `use-ci-token: false`

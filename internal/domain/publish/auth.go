@@ -46,7 +46,7 @@ func ValidateRegistryAuth(in RegistryAuthInput) RegistryAuthResult {
 
 	var res RegistryAuthResult
 	if !in.UseCIToken && !in.HasPassword {
-		res.Errors = append(res.Errors, "a registry credential is required when use-ci-token=false: the registry-password secret for images, npm-token for npm")
+		res.Errors = append(res.Errors, "a registry credential is required when use-ci-token=false: the image-registry-password secret for images, npm-token for npm")
 	}
 
 	if in.Registry != expected && in.UseCIToken {

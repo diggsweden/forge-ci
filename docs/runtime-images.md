@@ -525,7 +525,7 @@ jobs:
       contents: read
       packages: write
     # GitHub Packages publication uses the automatic GITHUB_TOKEN; pass
-    # registry-password explicitly only for another registry.
+    # image-registry-password explicitly only for another registry.
 ```
 
 Push the selected test branch to trigger that configured snapshot workflow:

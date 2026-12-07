@@ -210,7 +210,7 @@ on:
     # GITHUB_TOKEN auto-provided + the external npm-token).
     # All `required: false`: a caller passes by name only what it uses.
     secrets:
-      registry-password:
+      image-registry-password:
         description: "OCI registry credential; GitHub token is used for GHCR when omitted"
         required: false
       MAVEN_CENTRAL_USERNAME:
@@ -473,7 +473,7 @@ jobs:
       runtime-image-node: ${{ inputs['runtime-image-node'] }}
       runtime-image-rust: ${{ inputs['runtime-image-rust'] }}
     secrets:
-      registry-password: ${{ secrets['registry-password'] }}
+      image-registry-password: ${{ secrets['image-registry-password'] }}
 
   # ===== Stage 3: Summary =====
   snapshot-release-summary:

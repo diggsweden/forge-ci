@@ -64,7 +64,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | GitHub | `canonical-artifact-id`, `canonical-artifact-name`, `canonical-producer-run-id`, `canonical-producer-run-attempt`, `canonical-producer-engine-repository`, `canonical-producer-engine-commit`, `canonical-producer-result` | `canonical-delivery-json`, one JSON object |
 | GitHub | `engine-repository`, `engine-commit` of `canonical-cli-bootstrap.yml` | none: delete them, the `uses:` line pins the engine |
 | GitHub | secret `registry-password` of `release-snapshot-orchestrator.yml` and `publish-snapshot-npm.yml`, the npm token | `npm-token` |
-| GitHub | secret `container-registry-password` of `release-snapshot-orchestrator.yml` | `registry-password` |
+| GitHub | secret `container-registry-password` of `release-snapshot-orchestrator.yml`, and the OCI secret `registry-password` of `snapshot-images.yml` and the `release-images-*.yml` helpers | `image-registry-password`; an old caller's `registry-password` is refused as an unknown secret, so an npm token never reaches the image registry |
 | Forgejo | variable `FORGE_CI_REPOSITORY` | the `forge-ci-repository` input, now required |
 | GitHub | `project-type` of `pullrequest-orchestrator.yml` | none: delete it; `nanolinter-image` names the flavour |
 | GitHub | `project-type` of `release-snapshot-orchestrator.yml` (also the `--project-type` flag of `plan snapshot-release`) | none: delete it; the plan reads it from `artifacts.yml` |
@@ -538,12 +538,12 @@ the same run's uploads. Its snapshot inputs:
 | `publish-files` | Boolean, default `false`; `true` keeps [snapshot files](#snapshot-files), built by their own job |
 | `image-repository` | Optional base OCI repository; defaults to `<registry>/<owner>/<repository>` |
 | `registry-username` | Optional registry username; defaults to the GitHub actor |
-| secret `registry-password` | Optional OCI credential; GHCR uses the GitHub token when omitted |
+| secret `image-registry-password` | Optional OCI credential; GHCR uses the GitHub token when omitted |
 | output `container-images-json` | The collected image inventory, with source, platforms and digest refs |
 
 Called on its own, `snapshot-images.yml` takes a required `branch` and
 optional `source-sha`, `image-repository`, `registry` (default `ghcr.io`),
-`registry-username`, secret `registry-password`, and the `runtime-image-go`,
+`registry-username`, secret `image-registry-password`, and the `runtime-image-go`,
 `-java`, `-node` and `-rust` toolchain images. Without `source-sha` it
 resolves the branch once; with it, it builds that commit and keeps the branch
 for naming. Its `use-build-artifacts` defaults to `false`, so it builds the

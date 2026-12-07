@@ -2446,8 +2446,8 @@
       "PROVISIONING_PROFILE_BASE64",
       "SECRETS_PROPERTIES_BASE64",
       "XCCONFIG_BASE64",
-      "npm-token",
-      "registry-password"
+      "image-registry-password",
+      "npm-token"
     ],
     "required_secrets": [],
     "outputs": {

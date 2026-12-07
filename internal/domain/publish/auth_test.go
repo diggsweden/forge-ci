@@ -31,7 +31,7 @@ func TestValidateRegistryAuth_ErrorsWhenCustomAuthNoPassword(t *testing.T) {
 		t.Fatal("expected error when use-ci-token=false and no password")
 	}
 
-	if !strings.Contains(res.Errors[0], "registry-password") {
+	if !strings.Contains(res.Errors[0], "image-registry-password") {
 		t.Errorf("error message = %q", res.Errors[0])
 	}
 }

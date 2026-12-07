@@ -111,7 +111,7 @@ on:
         default: snapshot-images
         type: string
     secrets:
-      registry-password:
+      image-registry-password:
         required: false
     outputs:
       source-sha:
@@ -574,7 +574,7 @@ jobs:
         env:
           IMAGE_NAME: ${{ matrix.image.name }}
           REGISTRY_USER: ${{ inputs['registry-username'] || github.actor }}
-          REGISTRY_PASSWORD: ${{ secrets.registry-password || github.token }}
+          REGISTRY_PASSWORD: ${{ secrets.image-registry-password || github.token }}
           ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
         run: |
           mkdir -p snapshot-receipts

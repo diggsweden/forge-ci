@@ -59,7 +59,7 @@ on:
         type: string
         default: '["ubuntu-26.04-arm"]'
     secrets:
-      registry-password:
+      image-registry-password:
         required: false
       registry-read-password:
         required: false
@@ -461,7 +461,7 @@ jobs:
       - name: Admit all layouts, scan all images, then publish the aggregate
         id: publish
         env:
-          REGISTRY_PASSWORD: ${{ inputs['use-ci-token'] && github.token || secrets['registry-password'] }}
+          REGISTRY_PASSWORD: ${{ inputs['use-ci-token'] && github.token || secrets['image-registry-password'] }}
           REGISTRY_USER: ${{ inputs['registry-username'] || github.actor }}
           USE_CI_TOKEN: ${{ inputs['use-ci-token'] }}
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
