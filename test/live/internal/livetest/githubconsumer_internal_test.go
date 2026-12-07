@@ -356,8 +356,16 @@ func TestRenderGitHubConsumer_RefusesAStaleEngineCommitInput(t *testing.T) {
 	t.Parallel()
 
 	stale := strings.Replace(fixturePullRequest, "    with:\n", "    with:\n      forge-ci-sha: v0.90.0\n", 1)
-	if _, _, err := RenderGitHubConsumer("pullrequest-workflow.yml", stale, trialEngine, nil); !errors.Is(err, errs.ErrValidation) {
+	if _, _, err := RenderGitHubConsumer("pullrequest-workflow.yml", stale, trialEngine, nil); !errors.Is(err, errs.ErrValidation) ||
+		!strings.Contains(err.Error(), "forge-ci-sha") {
 		t.Errorf("a fixture passing forge-ci-sha: got %v, want a validation error", err)
+	}
+
+	// The consume-canonical-cli action still declares forge-ci-sha.
+	action := fixturePullRequest + "  consume:\n    runs-on: ubuntu-24.04\n    steps:\n" +
+		"      - uses: ./_forge_ci_bootstrap/.github/actions/consume-canonical-cli\n        with:\n          forge-ci-sha: v0.90.0\n"
+	if _, _, err := RenderGitHubConsumer("pullrequest-workflow.yml", action, trialEngine, nil); err != nil {
+		t.Errorf("an action step passing forge-ci-sha: %v", err)
 	}
 }
 

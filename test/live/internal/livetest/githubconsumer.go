@@ -85,7 +85,6 @@ func (engine GitHubEngine) KeylessIdentityRegexp() string {
 
 var (
 	githubWorkflowUse = regexp.MustCompile(`(uses:[ \t]*['"]?)[A-Za-z0-9_.-]+/forge-ci(/\.github/workflows/[^@\s'"]+)@[^\s'"#]+`)
-	githubStaleCommit = regexp.MustCompile(`(?m)^[ \t]*forge-ci-sha:`)
 	githubRuntimeRef  = regexp.MustCompile(`ghcr\.io/[A-Za-z0-9_.-]+/(forge-ci-runtime[a-z0-9.-]*)(?::[A-Za-z0-9._-]+|@sha256:[0-9a-f]{64})`)
 	githubLeftover    = regexp.MustCompile(`uses:[ \t]*['"]?([^\s'"#]+/\.github/workflows/[^\s'"#]+)`)
 )
@@ -112,10 +111,6 @@ func RenderGitHubConsumer(name, text string, engine GitHubEngine, overrides map[
 
 	if err := requireOrchestratorImages(name, text); err != nil {
 		return "", nil, err
-	}
-
-	if githubStaleCommit.MatchString(text) {
-		return "", nil, fmt.Errorf("%s passes forge-ci-sha, which the GitHub layer no longer declares; delete it, the uses: pin names the engine: %w", name, errs.ErrValidation)
 	}
 
 	rendered := githubWorkflowUse.ReplaceAllString(text, "${1}"+engine.Owner+"/"+engine.Repository+"${2}@"+engine.Commit)
@@ -217,7 +212,8 @@ func requireOrchestratorImages(name, text string) error {
 
 // requireAdmittedImages refuses a rendered call of an engine workflow that
 // passes a runtime image other than by digest: the callee's first job would
-// refuse it, after the push.
+// refuse it, after the push. It refuses forge-ci-sha on such a call too,
+// as GitHub does; the consume-canonical-cli action still takes it.
 func requireAdmittedImages(name, rendered string) error {
 	var workflow struct {
 		Jobs map[string]struct {
@@ -236,6 +232,11 @@ func requireAdmittedImages(name, rendered string) error {
 
 		if !strings.Contains(workflowPath, "/.github/workflows/") {
 			continue
+		}
+
+		if _, stale := call.With["forge-ci-sha"]; stale {
+			return fmt.Errorf("%s passes forge-ci-sha to %s, which the GitHub layer no longer declares; delete it, the uses: pin names the engine: %w",
+				name, workflowPath, errs.ErrValidation)
 		}
 
 		for _, input := range slices.Sorted(maps.Keys(call.With)) {

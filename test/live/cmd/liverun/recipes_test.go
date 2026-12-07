@@ -225,3 +225,26 @@ func TestPlanConsumer_PicksTheScenario(t *testing.T) {
 		}
 	}
 }
+
+// A demo, as a consumer trial, takes the organization and the image
+// archives from its command line alone, whatever the shell left set.
+func TestPlanDemo_IgnoresWhatTheShellLeftSet(t *testing.T) {
+	t.Parallel()
+
+	stale := shell("FORGE_CI_LIVE_GITHUB_ORG_ID=1", "FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE=/stale/job.tar",
+		"FORGE_CI_LIVE_BUILD_IMAGE_ARCHIVE=/stale/build.tar", "FORGE_CI_LIVE_SIGNER_IMAGE_ARCHIVE=/stale/signer.tar")
+
+	plan, err := planDemo("github", "hello-go-cli", nil, stale)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	requireEnv(t, plan.env, nil, commandLineOnly...)
+
+	plan, err = planDemo("github", "hello-go-cli", []string{"org=42"}, stale)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	requireEnv(t, plan.env, map[string]string{"FORGE_CI_LIVE_GITHUB_ORG_ID": "42"})
+}

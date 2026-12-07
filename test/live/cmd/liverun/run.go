@@ -5,7 +5,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -82,7 +81,8 @@ func (l *launcher) ended(err error) int {
 // command is a command of the launcher's, in the repository, with the
 // launcher's environment and streams; extra settings override it.
 func (l *launcher) command(name string, args []string, extra ...string) *exec.Cmd {
-	command := exec.CommandContext(context.Background(), name, args...) //nolint:gosec // G204: the launcher's own tools.
+	// No context: the supervisor, not a cancellation, ends what it runs.
+	command := exec.Command(name, args...) //nolint:gosec,noctx // G204,G702: go, git, bash or a tool the run built.
 	command.Dir = l.repo
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, l.stdout, l.stderr
 
@@ -846,7 +846,7 @@ func (l *launcher) execSuite(run *runFacts, log *runLog, pkg string, rerun bool,
 
 	flags := append([]string{"-test.paniconexit0", "-test.count=1", "-test.timeout=" + run.testTimeout, "-test.v"}, args...)
 
-	command := exec.CommandContext(context.Background(), l.suiteBinary(pkg), flags...) //nolint:gosec // G204: the run's own compiled suite.
+	command := exec.Command(l.suiteBinary(pkg), flags...) //nolint:gosec,noctx // G204,G702: the suite the run compiled; the supervisor ends it.
 	command.Dir = pkg
 	command.Stdout, command.Stderr = log.pipe, log.pipe
 

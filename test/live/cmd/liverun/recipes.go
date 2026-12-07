@@ -91,12 +91,27 @@ const (
 	eventLifecycle = "lifecycle"
 )
 
+// The image archive and organization variables the recipes set.
+const (
+	envGitHubOrgID        = "FORGE_CI_LIVE_GITHUB_ORG_ID"
+	envJobImageArchive    = "FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE"
+	envBuildImageArchive  = "FORGE_CI_LIVE_BUILD_IMAGE_ARCHIVE"
+	envSignerImageArchive = "FORGE_CI_LIVE_SIGNER_IMAGE_ARCHIVE"
+)
+
+// commandLineOnly are the variables only a demo's or consumer trial's
+// command line sets: a value left in the shell must not stand in for the
+// organization or an image archive. The lint archive keeps its
+// FORGE_CI_LIVE_LINT_IMAGE_ARCHIVE default.
+var commandLineOnly = []string{envGitHubOrgID, envJobImageArchive,
+	envBuildImageArchive, envSignerImageArchive}
+
 // gitLabArchives are the variables a GitLab recipe's image archive words
 // set, by key; a demo also takes buildah-archive and job-archive-<name>.
 var gitLabArchives = map[string]string{
-	"job-archive":    "FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE",
-	"build-archive":  "FORGE_CI_LIVE_BUILD_IMAGE_ARCHIVE",
-	"signer-archive": "FORGE_CI_LIVE_SIGNER_IMAGE_ARCHIVE",
+	"job-archive":    envJobImageArchive,
+	"build-archive":  envBuildImageArchive,
+	"signer-archive": envSignerImageArchive,
 	"lint-archive":   "FORGE_CI_LIVE_LINT_IMAGE_ARCHIVE",
 }
 
@@ -136,6 +151,9 @@ func planDemo(forge, name string, words []string, getenv func(string) string) (d
 	if !demoName.MatchString(name) {
 		return plan, refuse("demo name must be lowercase letters, digits and hyphens, got %q", name)
 	}
+
+	// As for a consumer trial, only what this command line names counts.
+	env.unset(commandLineOnly...)
 
 	event, settings, err := plan.readWords(words)
 	if err != nil {
@@ -232,7 +250,7 @@ func demoVariable(forge, key, word string) (string, error) {
 		}
 	case forgeGitHub:
 		if key == "org" {
-			return "FORGE_CI_LIVE_GITHUB_ORG_ID", nil
+			return envGitHubOrgID, nil
 		}
 	}
 
@@ -252,9 +270,9 @@ func (plan *demoPlan) gitLabMergeRequest(words, settings []string) error {
 		}
 
 		switch variable := gitLabArchives[key]; {
-		case variable == "FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE":
+		case variable == envJobImageArchive:
 			jobArchive = value
-		case variable == "FORGE_CI_LIVE_BUILD_IMAGE_ARCHIVE", variable == "FORGE_CI_LIVE_SIGNER_IMAGE_ARCHIVE", key == "buildah-archive":
+		case variable == envBuildImageArchive, variable == envSignerImageArchive, key == "buildah-archive":
 			settings = append(settings, word)
 		}
 	}
@@ -263,8 +281,8 @@ func (plan *demoPlan) gitLabMergeRequest(words, settings []string) error {
 		return refuse("a GitLab merge request demo takes job-archive=<path>, lint-archive=<path> and job-archive-<name>=<path> alone")
 	}
 
-	plan.env.unset("FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE", "FORGE_CI_LIVE_BUILD_IMAGE_ARCHIVE",
-		"FORGE_CI_LIVE_SIGNER_IMAGE_ARCHIVE", "FORGE_CI_LIVE_BUILDAH_JOB_IMAGE_ARCHIVE")
+	plan.env.unset(envJobImageArchive, envBuildImageArchive,
+		envSignerImageArchive, "FORGE_CI_LIVE_BUILDAH_JOB_IMAGE_ARCHIVE")
 	plan.env.set("FORGE_CI_LIVE_CONSUMER_IMAGE_ARCHIVE", jobArchive)
 
 	plan.scenario = "^TestGitLabLayer_ConsumerTrial$"
@@ -372,11 +390,7 @@ func planConsumer(forge, repo, event string, words []string, getenv func(string)
 
 	env.set("FORGE_CI_LIVE_CONSUMER", repo)
 	env.set("FORGE_CI_LIVE_CONSUMER_EVENT", event)
-	// Only what this command line names counts: a value left in the shell
-	// must not stand in for the organization or an image archive. The lint
-	// archive keeps its FORGE_CI_LIVE_LINT_IMAGE_ARCHIVE default.
-	env.unset("FORGE_CI_LIVE_GITHUB_ORG_ID", "FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE",
-		"FORGE_CI_LIVE_BUILD_IMAGE_ARCHIVE", "FORGE_CI_LIVE_SIGNER_IMAGE_ARCHIVE")
+	env.unset(commandLineOnly...)
 
 	var settings []string
 
@@ -413,7 +427,7 @@ func consumerVariable(forge, key string) string {
 	case forge == forgeGitLab:
 		return gitLabArchives[key]
 	case forge == forgeGitHub && key == "org":
-		return "FORGE_CI_LIVE_GITHUB_ORG_ID"
+		return envGitHubOrgID
 	default:
 		return ""
 	}
@@ -442,8 +456,8 @@ func (plan *consumerPlan) gitLab(event string, settings []string) error {
 	env := plan.env
 	// jobArchiveAlone is whether the words name the job archive and
 	// neither the build nor the signer archive.
-	jobArchiveAlone := env.get("FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE") != "" &&
-		env.get("FORGE_CI_LIVE_BUILD_IMAGE_ARCHIVE")+env.get("FORGE_CI_LIVE_SIGNER_IMAGE_ARCHIVE") == ""
+	jobArchiveAlone := env.get(envJobImageArchive) != "" &&
+		env.get(envBuildImageArchive)+env.get(envSignerImageArchive) == ""
 
 	switch event {
 	case "pull-request":
@@ -451,8 +465,8 @@ func (plan *consumerPlan) gitLab(event string, settings []string) error {
 			return refuse("a GitLab merge request takes job-archive=<path> and lint-archive=<path> alone")
 		}
 
-		env.set("FORGE_CI_LIVE_CONSUMER_IMAGE_ARCHIVE", env.get("FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE"))
-		env.unset("FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE")
+		env.set("FORGE_CI_LIVE_CONSUMER_IMAGE_ARCHIVE", env.get(envJobImageArchive))
+		env.unset(envJobImageArchive)
 
 		plan.scenario = "^TestGitLabLayer_ConsumerTrial$"
 	case "snapshot":
@@ -480,7 +494,7 @@ func (plan *consumerPlan) gitLab(event string, settings []string) error {
 
 // gitHub plans the hosted GitHub consumer trial of event.
 func (plan *consumerPlan) gitHub(event string) error {
-	if plan.env.get("FORGE_CI_LIVE_GITHUB_ORG_ID") == "" {
+	if plan.env.get(envGitHubOrgID) == "" {
 		return refuse("a GitHub trial needs org=<numeric organization ID>")
 	}
 

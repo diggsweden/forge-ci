@@ -721,6 +721,8 @@ func TestLauncher_RerunsARowThatFailedOnAnUnavailableDependencyOnce(t *testing.T
 
 			run := newRun(t, "FAKE_REAL_CLASSIFIER="+classifier, "FORGE_CI_LIVE_PREPARED="+preparedDir(t),
 				"FAKE_FOCUSED_ROWS="+strings.Join(rows, "\n"), "FAKE_GO_SUITE="+fakeRerunSuite)
+			run.repo = t.TempDir()
+			run.checkout(t)
 
 			stdout, stderr, status := run.exec(t, "focused", "TestTrial")
 			if output := stdout + stderr; status != tc.status || !strings.Contains(output, tc.result) {
@@ -768,6 +770,8 @@ func TestLauncher_ARefusedPatternIsAUsageError(t *testing.T) {
 	t.Parallel()
 
 	run := newRun(t, "FORGE_CI_LIVE_PREPARED="+preparedDir(t), "FAKE_FOCUSED_ROWS_REFUSED=1")
+	run.repo = t.TempDir()
+	run.checkout(t)
 	run.repo = t.TempDir()
 	run.checkout(t)
 
@@ -912,7 +916,9 @@ func requireNothingBuilt(t *testing.T, calls []string) {
 }
 
 // checkout makes the run's repository a git checkout of one commit and an
-// untracked file, with the run's environment, and returns the commit.
+// untracked file, with the run's environment, and returns the commit. A
+// prepared run reads the git state of its repository, which is then this
+// one and never the operator's; its scripts are this repository's.
 func (run e2eRun) checkout(t *testing.T) string {
 	t.Helper()
 
@@ -920,11 +926,15 @@ func (run e2eRun) checkout(t *testing.T) string {
 		t.Fatal(err)
 	}
 
+	if err := os.Symlink(filepath.Join(reporoot.Path(t), "scripts"), filepath.Join(run.repo, "scripts")); err != nil {
+		t.Fatal(err)
+	}
+
 	var head string
 
 	for _, args := range [][]string{
 		{"init", "--quiet", "--initial-branch=main"},
-		{"add", "tracked"},
+		{"add", "tracked", "scripts"},
 		{"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "test"},
 		{"rev-parse", "--verify", "HEAD"},
 	} {

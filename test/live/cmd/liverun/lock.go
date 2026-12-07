@@ -14,7 +14,7 @@ import (
 // a lock that excludes it. The lock lasts until the file is closed, or the
 // process ends; the file is never unlinked, and is not inherited.
 func flock(path string, shared bool) (*os.File, bool, error) {
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600) //nolint:gosec // The live tier's fixed lock path.
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE, 0o600) //nolint:gosec // G304,G703: a live lock under XDG_STATE_HOME, by a matched name.
 	if err != nil {
 		return nil, false, err
 	}
