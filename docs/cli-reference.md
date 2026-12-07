@@ -4947,7 +4947,7 @@ secrets: inherit, every actions/checkout step must set
 persist-credentials: false, every setup-toolchain step cache: false, and a
 job that references any secret but the job token and read-only DEPENDENCY_*
 credentials, in its steps, its env or the workflow env it inherits, may run
-only the subject's actions that run the engine alone (assemble-release-dist, check-l3-isolation, check-restricted-profile, guard-release-tag, pr-check-results, prune-base-images, publish-forge-packages, registry-login, setup-forge-ci, upload-dist, verify-forgejo-token;
+only the subject's actions that run the engine alone (check-l3-isolation, check-restricted-profile, guard-release-tag, pr-check-results, prune-base-images, publish-forge-packages, registry-login, setup-forge-ci, upload-dist, verify-forgejo-token;
 publish-forge-packages not as a Maven mvn deploy): no run: step, local
 action, checkout or other action, and none that runs the project's code or
 the caller's commands. A call

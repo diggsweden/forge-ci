@@ -350,7 +350,7 @@ alone. Each `action.yml` documents its own inputs and outputs.
 | `build-maven` | The build step of a Maven consumer's job: tests, the jar and the Build SBOM, as GitHub's `build-maven` workflow builds them, after checking that the POM declares the release version. |
 | `guard-release-tag`, `generate-changelog`, `prepare-release` | The steps `prepare-release.yml` is made of, with rendering and signing in separate jobs. Call the workflow; see [The prepare job](#the-prepare-job). |
 | `publish-forge-packages` | The publish step of a consumer's own job after the release is signed and published: a Maven project, the packed npm tarball or exported Gradle publications to the owner's package registry. See [Maven, npm and Gradle packages in the owner's registry](#maven-npm-and-gradle-packages-in-the-owners-registry). |
-| `upload-dist`, `assemble-release-dist` | Hand `dist/` to the signer with its digest, from one producer or several. |
+| `upload-dist` | Hand `dist/` to the signer with its digest. |
 | `registry-login`, `setup-buildah` | Registry login and Buildah preparation for native image jobs. Shared `container release-images publish` admits retained layouts, scans them and writes the pinned image ledger. |
 | `setup-image-builder` | Prepares Buildah, or checks the kaniko job image, before an image build. The calling workflow selects the job container; setup does not launch one. |
 | `prune-base-images` | Base-image maintenance on a schedule: deletes promoted base images that no supported release image's attestation names. A dry run unless told otherwise. |
@@ -1123,7 +1123,6 @@ the digest `upload-dist` reported as `dist-digest`, and the artifact
 images artifact to them, digests the joined tree and uploads it; every job
 that holds a key verifies that tree against the `handoff` job's digest. See
 [`examples/go-service/forgejo/release-workflow.yml`](../examples/go-service/forgejo/release-workflow.yml).
-`assemble-release-dist` remains for a hand-off joined from other parts.
 [Checked multi-architecture images](multiarch-images.md) covers images whose
 job graph you write yourself.
 
@@ -2137,7 +2136,7 @@ A job of a release workflow that holds any secret but the job token
 `DEPENDENCY_*` credentials of
 [the dependency token](#the-dependency-token-of-your-own-jobs), in any step,
 env level or `with:`, or through the workflow env, may run only the layer's
-actions that run the engine alone: `assemble-release-dist`,
+actions that run the engine alone:
 `check-l3-isolation`, `check-restricted-profile`, `guard-release-tag`, `pr-check-results`,
 `prune-base-images`, `publish-forge-packages` (not a Maven `mvn deploy`:
 publish the build's hand-off with `from-build: true`),

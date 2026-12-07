@@ -18,7 +18,6 @@ import (
 // classified before it ships, and the isolation rule refuses an action this
 // list does not name.
 var layerActions = map[string]bool{
-	"assemble-release-dist":    true,  // downloads artifacts, merges ledgers and digests them with the engine
 	"build-cargo":              false, // builds and tests the project
 	"build-go":                 false, // builds and tests the project
 	"build-goreleaser":         false, // runs GoReleaser on the project's config and hooks
