@@ -819,6 +819,7 @@ Release, reads these variables as well:
 | Variable | Default | Used for |
 |---|---|---|
 | `FORGE_CI_PRERELEASE_BRANCH` | `main` | the branch whose pushes publish runtime images and the pre-release CLI |
+| `FORGE_CI_PRERELEASE_REPOSITORY` | the run's own repository | the repository allowed to publish the pre-release CLI |
 | `RELEASE_PLATFORMS` | `linux/amd64,linux/arm64` | the runtime images' platforms; an explicit value may narrow them |
 | `FORGE_CI_IMAGE_NAMESPACE` | `ghcr.io/<repository owner>`, lowercased | where the runtime images are published and read from; a lowercase, tag-free GHCR path under the owner, such as `ghcr.io/owner/scratch-repo`, keeps a scratch engine's packages apart |
 | `RUNTIME_IMAGE_RETENTION` | unset: nothing is deleted | how many of the newest `sha-*` images of each runtime image to keep after publishing; release and pre-release tags, and everything a kept image needs, stay. `forge-ci container package-retention --dry-run` shows what a value would delete |

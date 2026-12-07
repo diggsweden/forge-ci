@@ -392,7 +392,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.build-cli.outputs.version }}
           SHA: ${{ github.sha }}
-          FORGE_CI_REPOSITORY: ${{ vars.FORGE_CI_REPOSITORY || github.repository }}
+          FORGE_CI_PRERELEASE_REPOSITORY: ${{ vars.FORGE_CI_PRERELEASE_REPOSITORY || github.repository }}
           FORGE_CI_PRERELEASE_BRANCH: ${{ vars.FORGE_CI_PRERELEASE_BRANCH || 'main' }}
         run: |
           set -euo pipefail
@@ -410,4 +410,5 @@ jobs:
           mkdir -p cli-publish
           tar -xzf "$archive" -C cli-publish forge-ci
           ./cli-publish/forge-ci release publish-self-runtime-cli \
-            --source-ref "$GITHUB_REF" --commit "$SHA" --assets-dir "$assets_dir"
+            --source-ref "$GITHUB_REF" --commit "$SHA" --assets-dir "$assets_dir" \
+            --allowed-repository "$FORGE_CI_PRERELEASE_REPOSITORY"

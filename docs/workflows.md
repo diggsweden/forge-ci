@@ -75,6 +75,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | GitLab | `request-tag` (`publish-maven-central`) | `release-request-tag` |
 | CLI | `--forge-ci-binary-ref`, `FORGE_CI_BINARY_REF` | `--forge-ci-sha`, `FORGE_CI_SHA` |
 | A fork's own pipeline | variable `RUNTIME_IMAGE_NAMESPACE` | `FORGE_CI_IMAGE_NAMESPACE` |
+| A fork's own pipeline | variable `FORGE_CI_REPOSITORY` (Self Runtime Container) | `FORGE_CI_PRERELEASE_REPOSITORY` |
 
 Names that stay apart, on purpose: `runs-on` on GitHub and Forgejo and
 `runner-tags` on GitLab are each forge's own word for its own mechanism.
