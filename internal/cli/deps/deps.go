@@ -316,7 +316,7 @@ type target struct{ server, repository string }
 // targetOf resolves the target of cmd: its global --server-url and
 // --repository, else the selected forge's own (cienv.ResolveServerURL). It
 // refuses a forge other than the runner's own without --server-url. A nil cmd
-// (Build) resolves the detected forge's own.
+// (the test-only Build) resolves the detected forge's own.
 func targetOf(cmd *cli.Command) (target, error) {
 	server, err := cienv.ResolveServerURL(cmd)
 	if err != nil {
@@ -417,7 +417,7 @@ func providerAt(forge provider.ForgeAPI, to target, token string) (provider.Prov
 }
 
 // ParseRepository performs the detected forge's pure path preflight before
-// token resolution or Build (which wires output sinks). Adapter construction
+// token resolution or FromCmd (which wires output sinks). Adapter construction
 // only stores environment getters; ParseRepository never invokes them.
 func ParseRepository(cmd *cli.Command, raw string) (repository.Path, error) {
 	p, err := providerForWithEnv(Forge(cmd), os.Getenv, target{})

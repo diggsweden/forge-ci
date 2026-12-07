@@ -39,7 +39,6 @@ type accessorBinding struct {
 
 func accessorBindings() []accessorBinding {
 	return []accessorBinding{
-		{"Repository", cienv.Repository, runcontext.Repository()},
 		{"RepositoryOwner", cienv.RepositoryOwner, runcontext.RepositoryOwner()},
 		{"RefName", cienv.RefName, runcontext.RefName()},
 		{"Ref", cienv.Ref, runcontext.Ref()},
@@ -50,7 +49,6 @@ func accessorBindings() []accessorBinding {
 		{"RunID", cienv.RunID, runcontext.RunID()},
 		{"RunURL", cienv.RunURL, runcontext.RunURL()},
 		{"Actor", cienv.Actor, runcontext.Actor()},
-		{"ServerURL", cienv.ServerURL, runcontext.ServerURL()},
 		{"TempDir", cienv.TempDir, runcontext.TempDir()},
 		{"Workspace", cienv.Workspace, runcontext.Workspace()},
 		{"Tag", cienv.Tag, runcontext.Tag()},

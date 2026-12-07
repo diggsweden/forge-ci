@@ -69,10 +69,10 @@ const (
 	RuntimeSHATagPrefix = "sha-"
 )
 
-// IsRuntimePolicyTag reports whether the runtime promotion policy gives tag a
+// isRuntimePolicyTag reports whether the runtime promotion policy gives tag a
 // meaning of its own: an exact release tag (v1.2.3), a release alias (v1,
 // 1.2), latest, weekly or a sha- commit tag.
-func IsRuntimePolicyTag(tag string) bool {
+func isRuntimePolicyTag(tag string) bool {
 	_, release := version.ParseSemverTag(tag)
 
 	return release || version.IsReleaseAlias(tag) || tag == "latest" || tag == RuntimeWeeklyTag || strings.HasPrefix(tag, RuntimeSHATagPrefix)
@@ -90,7 +90,7 @@ func RuntimePublicationBranch(branch string) (string, error) {
 		return "", fmt.Errorf("runtime publication branch must be a valid Git branch name: %w", errs.ErrValidation)
 	}
 
-	if tag := RefTag(branch); IsRuntimePolicyTag(tag) {
+	if tag := RefTag(branch); isRuntimePolicyTag(tag) {
 		return "", fmt.Errorf("runtime publication branch %q would move the policy tag %q; publish from a branch named otherwise: %w", branch, tag, errs.ErrValidation)
 	}
 

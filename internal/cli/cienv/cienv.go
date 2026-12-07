@@ -3,7 +3,7 @@
 
 // Package cienv binds the run-context concepts declared in
 // internal/runcontext to urfave/cli flag sources, so a command declares
-// `Sources: cienv.Repository()` instead of an inline cli.EnvVars(...) chain.
+// `Sources: cienv.Commit()` instead of an inline cli.EnvVars(...) chain.
 //
 // This package owns NO variable names. It owns the BINDING only: which
 // names mean "the repository", and in what precedence, is runcontext's job.
@@ -88,9 +88,6 @@ func Sources(v runcontext.Var) cli.ValueSourceChain {
 // One binding per run-context concept. Each is a thin delegation: the names
 // and their order are documented on the corresponding runcontext function.
 
-// Repository resolves "owner/repo".
-func Repository() cli.ValueSourceChain { return Sources(runcontext.Repository()) }
-
 // RepositoryOwner resolves the owning org/user.
 func RepositoryOwner() cli.ValueSourceChain { return Sources(runcontext.RepositoryOwner()) }
 
@@ -120,9 +117,6 @@ func RunURL() cli.ValueSourceChain { return Sources(runcontext.RunURL()) }
 
 // Actor resolves the triggering user.
 func Actor() cli.ValueSourceChain { return Sources(runcontext.Actor()) }
-
-// ServerURL resolves the forge base URL (e.g. https://forge.example).
-func ServerURL() cli.ValueSourceChain { return Sources(runcontext.ServerURL()) }
 
 // TempDir resolves the runner scratch directory.
 func TempDir() cli.ValueSourceChain { return Sources(runcontext.TempDir()) }

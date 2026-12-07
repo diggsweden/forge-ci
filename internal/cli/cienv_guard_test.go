@@ -48,7 +48,7 @@ func runContextFlagViolations(t *testing.T, root *urfavecli.Command, exemptions 
 		}
 	}
 	// Compare actual type identity, not a printable package-name substring.
-	cienvType := reflect.TypeOf(cienv.Repository().Chain[0])
+	cienvType := reflect.TypeOf(cienv.Sources(runcontext.Repository()).Chain[0])
 	used := make(map[runContextFlagKey]bool)
 
 	var (

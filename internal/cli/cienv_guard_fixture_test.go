@@ -58,7 +58,7 @@ func TestCLI_RunContextFlagExemptionFixtures(t *testing.T) {
 		{name: "unjustified exemption", command: "sign", flag: "expected-tag", sources: urfavecli.EnvVars("RELEASE_TAG"), exemptions: map[runContextFlagKey]string{key: " \t"}, want: []string{path + " --expected-tag reads $RELEASE_TAG via an inline chain", unused}},
 		{name: "non-owned", command: "sign", flag: "value", sources: urfavecli.EnvVars("DOCKER_CONFIG", "SOURCE_DATE_EPOCH")},
 		{name: "tag family not exempt", command: "sign", flag: "tag", sources: urfavecli.EnvVars("RELEASE_TAG", "TAG_NAME"), want: []string{path + " --tag reads $RELEASE_TAG via an inline chain", path + " --tag reads $TAG_NAME via an inline chain"}},
-		{name: "mixed cienv and inline", command: "sign", flag: "value", sources: urfavecli.NewValueSourceChain(append(cienv.Repository().Chain, urfavecli.EnvVars("GITHUB_ACTOR").Chain...)...), want: []string{path + " --value reads $GITHUB_ACTOR via an inline chain"}},
+		{name: "mixed cienv and inline", command: "sign", flag: "value", sources: urfavecli.NewValueSourceChain(append(cienv.Sources(runcontext.Repository()).Chain, urfavecli.EnvVars("GITHUB_ACTOR").Chain...)...), want: []string{path + " --value reads $GITHUB_ACTOR via an inline chain"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

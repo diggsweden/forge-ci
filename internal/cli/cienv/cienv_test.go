@@ -11,6 +11,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
+	"github.com/diggsweden/forge-ci/internal/runcontext"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 )
 
@@ -38,11 +39,11 @@ func TestNonEmptyEnvSource_FirstNonEmptyWins(t *testing.T) {
 	t.Setenv("REPOSITORY", "owner/explicit")
 	t.Setenv("GITHUB_REPOSITORY", "owner/other")
 
-	chain := cienv.Repository()
+	chain := cienv.Sources(runcontext.Repository())
 
 	got, ok := chain.Lookup()
 	if !ok || got != "owner/explicit" {
-		t.Fatalf("Repository() = %q; want explicit project-neutral var to win", got)
+		t.Fatalf("repository chain = %q; want explicit project-neutral var to win", got)
 	}
 }
 
@@ -62,14 +63,14 @@ func TestRepositoryAndServer_OnlyTheRunnersOwnNamesCount(t *testing.T) {
 	t.Setenv("CI_PROJECT_PATH", "evil/repo")
 	t.Setenv("CI_SERVER_URL", "https://evil.example")
 
-	repository, server := cienv.Repository(), cienv.ServerURL()
+	repository, server := cienv.Sources(runcontext.Repository()), cienv.Sources(runcontext.ServerURL())
 
 	if got, _ := repository.Lookup(); got != "owner/own" {
-		t.Errorf("Repository() = %q, want the runner's owner/own", got)
+		t.Errorf("repository chain = %q, want the runner's owner/own", got)
 	}
 
 	if got, _ := server.Lookup(); got != "https://forge.example" {
-		t.Errorf("ServerURL() = %q, want the runner's https://forge.example", got)
+		t.Errorf("server chain = %q, want the runner's https://forge.example", got)
 	}
 }
 
@@ -139,11 +140,11 @@ func TestServerURL_ForgeFallbacks(t *testing.T) {
 		t.Setenv("FORGEJO_SERVER_URL", "https://forge.example")
 		t.Setenv("GITHUB_SERVER_URL", "https://github.com")
 
-		chain := cienv.ServerURL()
+		chain := cienv.Sources(runcontext.ServerURL())
 
 		got, ok := chain.Lookup()
 		if !ok || got != "https://forge.example" {
-			t.Fatalf("ServerURL() = %q, ok=%v; want forgejo URL", got, ok)
+			t.Fatalf("server chain = %q, ok=%v; want forgejo URL", got, ok)
 		}
 	})
 
@@ -152,11 +153,11 @@ func TestServerURL_ForgeFallbacks(t *testing.T) {
 		t.Setenv("FORGEJO_SERVER_URL", "")
 		t.Setenv("GITHUB_SERVER_URL", "https://github.com")
 
-		chain := cienv.ServerURL()
+		chain := cienv.Sources(runcontext.ServerURL())
 
 		got, ok := chain.Lookup()
 		if !ok || got != "https://github.com" {
-			t.Fatalf("ServerURL() = %q, ok=%v; want github URL", got, ok)
+			t.Fatalf("server chain = %q, ok=%v; want github URL", got, ok)
 		}
 	})
 }
@@ -195,7 +196,7 @@ func TestCheckoutRef_ExplicitOverrideWinsOverCommit(t *testing.T) {
 // TestChains_ExposeEnvKeys proves the custom source still advertises its keys
 // to --help / the generated reference (implements cli.EnvValueSource).
 func TestChains_ExposeEnvKeys(t *testing.T) {
-	chain := cienv.Repository()
+	chain := cienv.Sources(runcontext.Repository())
 
 	keys := chain.EnvKeys()
 	for _, want := range []string{"REPOSITORY", "CI_REPO", "GITHUB_REPOSITORY"} {
@@ -221,7 +222,7 @@ func TestChains_RepositoryPrecedenceIsPinnedLiterally(t *testing.T) {
 	// Explicit names first, then native GitLab/Forgejo names and the GitHub
 	// spelling (also Forgejo's compatibility alias).
 	want := []string{"REPOSITORY", "CI_REPO", "CI_PROJECT_PATH", "FORGEJO_REPOSITORY", "FORGEJO_REPO", "GITHUB_REPOSITORY"}
-	chain := cienv.Repository()
+	chain := cienv.Sources(runcontext.Repository())
 
 	if got := chain.EnvKeys(); !slices.Equal(got, want) {
 		t.Errorf("Repository EnvKeys() = %v, want %v (order is precedence)", got, want)
