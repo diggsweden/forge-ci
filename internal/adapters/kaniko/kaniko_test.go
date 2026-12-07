@@ -147,7 +147,6 @@ func TestBuildToLayout_ArgvShape(t *testing.T) {
 		"--reproducible",
 		"--snapshot-mode=full",
 		"--image-download-retry 5",
-		"--compressed-caching=false",
 		"--cache=true --cache-repo ghcr.io/org/cache --no-push-cache",
 		`CONFIG {"auths":{"ghcr.io":{"auth":"Y2FuYXJ5"}}}`,
 	} {
@@ -158,6 +157,10 @@ func TestBuildToLayout_ArgvShape(t *testing.T) {
 
 	if strings.Contains(log.String(), "DOCKER_CONFIG=<unset>") {
 		t.Error("kaniko was not given the registry credentials")
+	}
+
+	if got := strings.Count(log.String(), "--compressed-caching=false"); got != 1 {
+		t.Errorf("want one compressed-caching setting with a registry cache, got %d", got)
 	}
 
 	if !strings.Contains(log.String(), "replaces this container's root filesystem") {
@@ -177,7 +180,11 @@ func TestBuildToLayout_WithoutCredentialsOrCacheStaysMinimal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, absent := range []string{"--dockerfile", "--custom-platform", "--reproducible", "--cache", "--compressed-caching", "--target", "CONFIG "} {
+	if got := strings.Count(log.String(), "--compressed-caching=false"); got != 1 {
+		t.Errorf("want one compressed-caching setting without a registry cache, got %d", got)
+	}
+
+	for _, absent := range []string{"--dockerfile", "--custom-platform", "--reproducible", "--cache", "--target", "CONFIG "} {
 		if strings.Contains(log.String(), absent) {
 			t.Errorf("unexpected %q:\n%s", absent, log.String())
 		}
@@ -620,6 +627,7 @@ func TestBuildArch_StartsFromTheVerifiedParentInTheBaseImageCache(t *testing.T) 
 	bins := mockbinary.New(t)
 	bins.Add("executor", `printf 'ARGV %s\n' "$*"
 printf 'ENV DOCKER_CONFIG=%s FF=%s\n' "${DOCKER_CONFIG:-<unset>}" "${FF_KANIKO_REPRODUCIBLE_PRESERVE_BASE_LAYERS:-<unset>}"
+printf 'ALIGN_HISTORY=%s SKIP_BASE_REWRITE=%s\n' "${FF_KANIKO_ALIGN_HISTORY:-<unset>}" "${FF_KANIKO_REPRODUCIBLE_SKIP_BASE_REWRITE:-<unset>}"
 cache= out= from=
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -678,6 +686,7 @@ if [ -n "$cache" ]; then cp -R "$cache/${from#*@}/." "$out" || exit 97; fi`)
 		"--build-arg PARENT=localhost/forge-ci-input@" + image.Digest,
 		"--cache-dir " + cache + " --ignore-path " + cache + " --cache=true --no-push-cache --cache-run-layers=false --cache-copy-layers=false",
 		"ENV DOCKER_CONFIG=<unset> FF=1",
+		"ALIGN_HISTORY=1 SKIP_BASE_REWRITE=1",
 	} {
 		if !strings.Contains(logs[0].String(), want) {
 			t.Errorf("child build lacks %q:\n%s", want, logs[0].String())
@@ -696,6 +705,10 @@ if [ -n "$cache" ]; then cp -R "$cache/${from#*@}/." "$out" || exit 97; fi`)
 		if strings.Contains(logs[1].String(), absent) {
 			t.Errorf("the next build inherits the parent's %q:\n%s", absent, logs[1].String())
 		}
+	}
+
+	if got := logs[1].String(); !strings.Contains(got, "ALIGN_HISTORY=<unset> SKIP_BASE_REWRITE=<unset>") {
+		t.Errorf("the next build inherits the prepared-parent flags:\n%s", got)
 	}
 }
 

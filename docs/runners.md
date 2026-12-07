@@ -636,7 +636,11 @@ engine copies it into kaniko's base-image cache (`--cache-dir`, the format
 `localhost/forge-ci-input@<digest>`. kaniko finds a `FROM` pinned to a
 digest there before it would ask a registry, so it pulls nothing, and the
 child keeps the parent's layers byte for byte
-(`FF_KANIKO_REPRODUCIBLE_PRESERVE_BASE_LAYERS`). Its layer cache stays off
+(`FF_KANIKO_REPRODUCIBLE_PRESERVE_BASE_LAYERS`). For this verified-parent
+path Forge CI also enables aligned history and skips timestamp rewriting of
+inherited layers on Kaniko v1.29.2 when their media types are compatible.
+Full-content snapshots and disabled compressed-layer buffering are unchanged.
+Its layer cache stays off
 (`--cache-run-layers=false --cache-copy-layers=false`), so the parent is the
 one thing it looks up there. A parent it does not find fails the build as a
 missing prerequisite, not as a registry that may answer next time. So a

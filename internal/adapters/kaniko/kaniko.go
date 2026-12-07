@@ -469,9 +469,14 @@ func (a *Adapter) arguments(spec build, layoutDir string) ([]string, func(), []s
 
 	if spec.BaseCache != "" {
 		args = append(args, baseCacheArguments(spec.BaseCache)...)
-		// --reproducible would rewrite the parent's layers as well; the child
-		// carries the verified parent's layers byte for byte, as with Buildah.
-		env = append(env, "FF_KANIKO_REPRODUCIBLE_PRESERVE_BASE_LAYERS=1")
+		// Preserve the verified parent's bytes and, when its layer media types
+		// are compatible, skip rewriting them in the first place. Kaniko
+		// requires aligned history for skipping the rewrite.
+		env = append(env,
+			"FF_KANIKO_REPRODUCIBLE_PRESERVE_BASE_LAYERS=1",
+			"FF_KANIKO_ALIGN_HISTORY=1",
+			"FF_KANIKO_REPRODUCIBLE_SKIP_BASE_REWRITE=1",
+		)
 	}
 
 	if spec.AuthFile == "" {
@@ -583,6 +588,9 @@ func layoutArguments(spec build, containerfile, layoutDir string) ([]string, err
 		"--cleanup",
 		// Content changes with unchanged mtime/size must still reach the image.
 		"--snapshot-mode=full",
+		// Kaniko also buffers newly built compressed layers in memory when
+		// the registry cache is disabled. Stream them for OCI layouts instead.
+		"--compressed-caching=false",
 		// A base image is fetched again when the registry cannot be reached.
 		"--image-download-retry", strconv.Itoa(container.RegistryRetries),
 		"--oci-layout-path", layout,
@@ -679,9 +687,7 @@ func imageArguments(spec build) []string {
 	}
 
 	if spec.CacheRepo != "" {
-		// Kaniko recommends this for lower cache-compression memory pressure.
-		// Keep full content snapshots: redo/time can miss same-metadata edits.
-		args = append(args, "--compressed-caching=false", "--cache=true", "--cache-repo", spec.CacheRepo)
+		args = append(args, "--cache=true", "--cache-repo", spec.CacheRepo)
 		if !spec.CachePush {
 			args = append(args, "--no-push-cache")
 		}
