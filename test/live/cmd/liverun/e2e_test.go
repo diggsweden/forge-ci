@@ -44,7 +44,7 @@ const liveCommandBound = 2 * time.Minute
 // live lock under XDG_STATE_HOME.
 const noRunLock = `noRunLock() {
   local fd
-  for fd in /proc/$$/fd/*; do
+  for fd in "/proc/$$/fd"/*; do
     if [[ "$(readlink -- "$fd")" == "$XDG_STATE_HOME"/forge-ci/live*.lock ]]; then
       printf '%s: a run lock descriptor (%s) reached it\n' "$0" "${fd##*/}" >&2
       exit 98
