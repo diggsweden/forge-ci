@@ -72,8 +72,13 @@ jobs:
         run: |
           set -euo pipefail
           source .engine/bin/lib-forge-ci.sh
-          run_forge_ci release dist-digest --dist-dir source --manifest-root .
-          run_forge_ci artifact upload --name kaniko-bootstrap-source --dir source --include-hidden --if-no-files error --retention-days 1
+          # Forgejo downloads artifact entries individually. Transfer the
+          # snapshot as one entry and authenticate it before extraction.
+          mkdir source-bundle
+          tar -czf source-bundle/source.tar.gz -C source .
+          digest=$(run_forge_ci release dist-digest --dist-dir source-bundle --manifest-root .)
+          printf 'digest=%s\n' "${digest:?missing source snapshot digest}" >>"$FORGEJO_OUTPUT"
+          run_forge_ci artifact upload --name kaniko-bootstrap-source --dir source-bundle --if-no-files error --retention-days 1
   build:
     name: Build the kaniko job image (${{ matrix.arch }})
     needs: prepare
@@ -93,6 +98,8 @@ jobs:
         shell: sh
     env:
       SSL_CERT_FILE: /kaniko-bootstrap/ssl/certs/ca-certificates.crt
+      # The debug image may lack /tmp, and Kaniko cleanup can remove it.
+      TMPDIR: /kaniko-bootstrap/tmp
       CI_IMAGE_BUILDER: kaniko
       ARCH: ${{ matrix.arch }}
       EXPECTED_ENGINE_SHA256: ${{ needs.prepare.outputs[matrix.arch] }}
@@ -104,17 +111,25 @@ jobs:
           set -eu
           case "$(uname -m)/$ARCH" in x86_64/amd64|aarch64/arm64) ;; *) exit 1 ;; esac
           cp -a /kaniko /kaniko-bootstrap
+          mkdir -p -m 700 "$TMPDIR"
           # Content-addressed public package; expected digest comes from the
           # authenticated engine checkout, not from this download or a builder.
           wget -O /kaniko-bootstrap/forge-ci "https://FORGE_HOST/api/packages/OWNER/generic/forge-ci/$EXPECTED_ENGINE_SHA256/forge-ci-linux-$ARCH"
           printf '%s  %s\n' "$EXPECTED_ENGINE_SHA256" /kaniko-bootstrap/forge-ci | sha256sum -c -
           chmod 700 /kaniko-bootstrap/forge-ci
-      - name: Verify context and build retained native layout
+      - name: Verify and unpack source snapshot
         run: |
           set -eu
           engine=/kaniko-bootstrap/forge-ci
-          "$engine" artifact download --name kaniko-bootstrap-source --dir source
-          "$engine" validate dist --dist-dir source --manifest-root . --expected-digest "$CONTEXT_DIGEST"
+          : "${CONTEXT_DIGEST:?prepare did not publish the source snapshot digest}"
+          "$engine" artifact download --name kaniko-bootstrap-source --dir source-bundle
+          "$engine" validate dist --dist-dir source-bundle --manifest-root . --expected-digest "$CONTEXT_DIGEST"
+          mkdir source
+          tar -xzf source-bundle/source.tar.gz -C source
+      - name: Build retained native layout
+        run: |
+          set -eu
+          engine=/kaniko-bootstrap/forge-ci
           "$engine" container release-images build --image-plan source/custom-plan.json --recipe-sha "$CUSTOM_RECIPE_SHA" \
             --kaniko-executor /kaniko-bootstrap/executor \
             --kaniko-bootstrap-runtime-dir /kaniko-bootstrap \

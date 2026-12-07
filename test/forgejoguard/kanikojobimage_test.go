@@ -6,6 +6,7 @@ package forgejoguard
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -13,6 +14,8 @@ import (
 	"testing"
 
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
+	"github.com/goccy/go-yaml/ast"
+	"github.com/stretchr/testify/require"
 )
 
 const (
@@ -72,6 +75,14 @@ func TestKanikoJobImageExample_BootstrapsNativelyPerArchitectureThenMerges(t *te
 
 	if image := build.containerImage(); !pinnedKaniko.MatchString(image) {
 		t.Errorf("build runs in %q, want kaniko's debug image pinned by digest", image)
+	}
+
+	if got, ok := build.env("TMPDIR"); !ok || got != "/kaniko-bootstrap/tmp" {
+		t.Errorf("build TMPDIR = %q, want a directory inside the preserved bootstrap runtime", got)
+	}
+
+	if !jobRunsStep(build, `mkdir -p -m 700 "$TMPDIR"`) {
+		t.Error("bootstrap must create TMPDIR before invoking the engine")
 	}
 
 	if got := scalarString(mappingValue(parsed.env, "FORGE_CI_COMMIT_SHA")); got != enginePinPlaceholder {
@@ -143,6 +154,70 @@ func TestKanikoJobImageExample_BootstrapsNativelyPerArchitectureThenMerges(t *te
 			t.Errorf("%s lacks %q: the steps after a kaniko build depend on it", kanikoJobContainerfile, want)
 		}
 	}
+}
+
+func TestKanikoJobImageExample_HandsOffOneDigestBoundArchive(t *testing.T) {
+	t.Parallel()
+
+	w := loadWorkflow(t, kanikoJobImageExample)
+	prepare := w.jobs["prepare"]
+	step, ok := prepare.stepByID("context")
+	require.True(t, ok)
+	literal, ok := mappingValue(step, "run").(*ast.LiteralNode)
+	require.True(t, ok)
+	require.Equal(t, "${{ steps.context.outputs.digest }}", scalarString(mappingValue(mappingValue(prepare.node, "outputs"), "context-digest")))
+
+	input, ok := w.jobs[kanikoBuildJob].env("CONTEXT_DIGEST")
+	require.True(t, ok)
+	require.Equal(t, "${{ needs.prepare.outputs.context-digest }}", input)
+
+	verify, ok := w.findStep("Verify and unpack source snapshot")
+	require.True(t, ok)
+	body, ok := mappingValue(verify, "run").(*ast.LiteralNode)
+	require.True(t, ok)
+
+	script := body.Value.Value
+	downloadAt := strings.Index(script, `artifact download --name kaniko-bootstrap-source --dir source-bundle`)
+	verifyAt := strings.Index(script, `validate dist --dist-dir source-bundle --manifest-root . --expected-digest "$CONTEXT_DIGEST"`)
+	unpackAt := strings.Index(script, `tar -xzf source-bundle/source.tar.gz -C source`)
+	require.True(t, downloadAt >= 0 && verifyAt > downloadAt && unpackAt > verifyAt, "verify archive bytes before unpacking")
+
+	root := t.TempDir()
+	output := filepath.Join(root, "step-outputs")
+	library := filepath.Join(root, ".engine/bin/lib-forge-ci.sh")
+	require.NoError(t, os.MkdirAll(filepath.Dir(library), 0o700))
+	require.NoError(t, os.Mkdir(filepath.Join(root, "source"), 0o700))
+	fixture := filepath.Join(root, "source", ".fixture")
+	require.NoError(t, os.WriteFile(fixture, []byte("source context\n"), 0o600))
+
+	const digest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	// Run the actual workflow step without downloading an engine or uploading
+	// an artifact. Stdout alone must not satisfy the step output contract.
+	require.NoError(t, os.WriteFile(library, []byte(`run_forge_ci() {
+  case "$1 $2" in
+    'release dist-digest') test "$4" = source-bundle && test -s source-bundle/source.tar.gz && printf '%s\n' "${TEST_DIGEST:?}" ;;
+    'artifact upload') test "$6" = source-bundle && IFS= read -r line < "$FORGEJO_OUTPUT" && test "$line" = "digest=$TEST_DIGEST" ;;
+    *) return 1 ;;
+  esac
+}
+`), 0o600))
+	cmd := exec.CommandContext(t.Context(), testBash(t), "-c", literal.Value.Value)
+	cmd.Dir = root
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "FORGEJO_OUTPUT=" + output, "TEST_DIGEST=" + digest}
+	log, err := cmd.CombinedOutput()
+	require.NoError(t, err, "%s", log)
+	got, err := os.ReadFile(output)
+	require.NoError(t, err)
+	require.Equal(t, "digest="+digest+"\n", string(got))
+
+	entries, err := os.ReadDir(filepath.Join(root, "source-bundle"))
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	require.Equal(t, "source.tar.gz", entries[0].Name())
+	unpack := exec.CommandContext(t.Context(), "tar", "-xOf", filepath.Join(root, "source-bundle/source.tar.gz"), "./.fixture")
+	contents, err := unpack.CombinedOutput()
+	require.NoError(t, err, "%s", contents)
+	require.Equal(t, "source context\n", string(contents))
 }
 
 // The builder is a type, buildah by default: the signer build job runs in the
