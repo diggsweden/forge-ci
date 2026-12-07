@@ -202,14 +202,14 @@ func TestGitHubKanikoEntrypoint_PreservesGatesAndExitStatus(t *testing.T) {
 				if actionOperation == "base" {
 					scanDir = in.Workspace
 
-					stage := "root-base"
 					if operation == "base-child" {
-						stage = "child-base"
-
+						require.Contains(t, string(args), "--parent-base-json\n")
 						require.Contains(t, string(args), "--inputs-dir\nregistry-inputs\n")
+					} else {
+						require.NotContains(t, string(args), "--parent-base-json")
 					}
 
-					require.Contains(t, string(args), "container\nbase-images\n"+stage+"\nbuild\n")
+					require.Contains(t, string(args), "container\nbase-images\nbuild\n")
 				}
 
 				info, statErr := os.Stat(filepath.Join(scanDir, "trivy-results.sarif"))

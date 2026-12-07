@@ -40,16 +40,15 @@ snapshot)
   ;;
 base)
   base_args=(--image-plan /kaniko/tools/plan.json --stage-flavors "${STAGE_FLAVORS:?}"
-    --image-repository "${IMAGE_REPOSITORY:?}" --release-tag v0.0.0
+    --image-repository "${IMAGE_REPOSITORY:?}"
     --release-sha "${RELEASE_SHA:?}" --server-url "$GITHUB_SERVER_URL"
     --repository "$GITHUB_REPOSITORY" --image "${IMAGE_NAME:?}" --arch "${IMAGE_ARCH:?}"
     --created "${IMAGE_CREATED:?}" --source-dir source --metadata-dir "$output" --image-builder kaniko)
+  # A parent makes the stage a child stage, built from its prepared inputs.
   if [[ -n "${PARENT_BASE_JSON:-}" ]]; then
-    exec forge-ci container base-images child-base build "${base_args[@]}" \
-      --parent-base-json "$PARENT_BASE_JSON" --inputs-dir registry-inputs
-  else
-    exec forge-ci container base-images root-base build "${base_args[@]}"
+    base_args+=(--parent-base-json "$PARENT_BASE_JSON" --inputs-dir registry-inputs)
   fi
+  exec forge-ci container base-images build "${base_args[@]}"
   ;;
 *) exit 64 ;;
 esac

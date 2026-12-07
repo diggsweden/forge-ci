@@ -11,7 +11,7 @@ import (
 )
 
 func TestConsumerParentPullActualWorkflow(t *testing.T) {
-	// Captures the failing child-base call's credential bindings from consumer622.
+	// Captures the failing child base stage call's credential bindings from consumer622.
 	workflow := `on: push
 jobs:
   root:

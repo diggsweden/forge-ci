@@ -677,14 +677,16 @@ EXAMPLES:
 
 ### `forge-ci container base-images`
 
-sign, verify, and promote base-image caches
+plan, build and publish base-image stages; sign, verify, and promote base-image caches
 
 ```
-Workflow-facing base-image boundary. The commands validate
-flavor/base-input metadata, verify Cosign signatures plus CycloneDX and SLSA
-lineage attestations, sign digest-pinned base images, and promote verified
-candidate images to immutable final base tags. Checkout and pinned-binary
-bootstrap remain owned by the caller.
+Workflow-facing base-image boundary. The stage verbs plan, fetch-inputs,
+build and publish one native base stage: a root stage, or with
+--parent-base-json a child stage on that one caller-verified parent. The
+other commands validate flavor/base-input metadata, verify Cosign signatures
+plus CycloneDX and SLSA lineage attestations, sign digest-pinned base images,
+and promote verified candidate images to immutable final base tags. Checkout
+and pinned-binary bootstrap remain owned by the caller.
 ```
 
 #### `forge-ci container base-images authenticate-promoted`
@@ -717,31 +719,23 @@ approval of a child plan. Does not build, sign or promote.
 | `--promoted-json` | JSON array of each flavor with its exact digest-pinned ref, such as the base_images_json output of base-images promote (required) | string | `""` | n/a |
 | `--base-inputs-json` | each flavor's expected base_input_id and optional immediate parent_base {ref,input_id}; not producer-declared authority (required) | string | `""` | n/a |
 
-#### `forge-ci container base-images child-base`
+#### `forge-ci container base-images build`
 
-one cold child BASE stage: one image, or siblings on one parent; no graph scheduling or expected-parent promotion
-
-```
-The protected caller must independently verify the parent with Cosign, its trust key, source/workflow and input ID before supplying parent-base-json. The producer only binds that assertion to its registry input and unsigned lineage; it never authenticates the parent or traverses a graph.
-```
-
-##### `forge-ci container base-images child-base build`
-
-build the stage's child BASE images of one architecture using secret-free prepared parent inputs
+build the stage's base images of one architecture to staged layouts, with no registry write
 
 ```
-Requires --inputs-dir from the existing release-images fetch-inputs boundary. No registry fetch credentials or parent authentication run in the builder: Buildah imports the verified parent layout into its store, kaniko reads it from its base-image cache.
+Builds a plan admitted by base-images plan with the native builder. A root
+stage builds from no parent. A child stage requires --inputs-dir from
+base-images fetch-inputs: no registry fetch credentials or parent
+authentication run in the builder. Buildah imports the verified parent layout
+into its store, kaniko reads it from its base-image cache.
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
-| `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | plan file base-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
-| `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--cache-repo` | optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers | string | `""` | n/a |
 | `--arch` | architecture to build, the host's own: amd64 or arm64 (required) | string | `""` | n/a |
 | `--source-dir` | release checkout the plan's Containerfile and context paths are relative to | string | `"."` | n/a |
@@ -754,81 +748,7 @@ Requires --inputs-dir from the existing release-images fetch-inputs boundary. No
 | `--image-builder` | image builder type: buildah (default; rootless, needs user namespaces) or kaniko (for a pool that denies them; runs as root in the job image CI_IMAGE_BUILDER_JOB_IMAGE names, builds to a layout, exports a stage's files in local mode, no load mode, no build secrets). Set CI_IMAGE_BUILDER on the repository to select it. | string | `"buildah"` | `$CI_IMAGE_BUILDER` |
 | `--kaniko-executor` | path of the kaniko executor (default /kaniko/executor) | string | `""` | `$KANIKO_EXECUTOR` |
 | `--kaniko-bootstrap-runtime-dir` | explicit absolute kaniko-bootstrap tool directory, disjoint from context/layout; requires its executor and verified forge-ci; not read from ambient KANIKO_DIR | string | `""` | n/a |
-| `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}; not producer authentication (required) | string | `""` | n/a |
-| `--stage-flavors` | the stage's flavors, separated by commas; a plan with another set of flavors is refused | string | `""` | n/a |
-
-##### `forge-ci container base-images child-base fetch-inputs`
-
-fetch the pinned parent of every build of the stage on one architecture, without running consumer code
-
-```
-Admits the plan against --parent-base-json, then fetches the registry
-inputs of each build of --arch into <inputs-dir>/<name>-arch-<arch>, the
-directory child-base build --inputs-dir reads. --inputs-dir must not hold a
-build's directory yet. A stage with no build of --arch fetches nothing.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
-| `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
-| `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
-| `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
-| `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--retry-attempts` | registry attempts | int | `3` | n/a |
-| `--auth-file` | registry auth file for parent pulls; not with the parent-registry-* credential; omitted pulls anonymously | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
-| `--parent-registry-repository` | exact repository authorized for the pull-only credential | string | `""` | n/a |
-| `--parent-registry-auth-origin` | optional trusted HTTPS origin for a separate registry token service | string | `""` | n/a |
-| `--parent-registry-username` | username for the pull-only credential | string | `""` | n/a |
-| `--parent-registry-password-file` | pull-only credential file; - reads stdin | string | `""` | n/a |
-| `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}; not producer authentication (required) | string | `""` | n/a |
-| `--arch` | architecture whose builds are fetched, the native build job's own: amd64 or arm64 (required) | string | `""` | n/a |
-| `--inputs-dir` | relative run-scoped directory the builds' inputs are fetched under (required) | string | `""` | n/a |
-| `--stage-flavors` | the stage's flavors, separated by commas; a plan with another set of flavors is refused | string | `""` | n/a |
-
-##### `forge-ci container base-images child-base plan`
-
-admit one cold child BASE, or several siblings, against one explicit caller-verified parent
-
-```
-The layer passes its runner inputs with --runner-input, as release-images
-plan takes them; a build of a platform whose image build runner input has no
-value is refused here, before the plan is written. A base stage is never
-planned unchecked: without any --runner-input the plan is refused.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
-| `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
-| `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
-| `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
-| `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--retry-attempts` | registry attempts | int | `3` | n/a |
-| `--output` | admitted plan output file (required) | string | `""` | n/a |
-| `--runner-input` | runner input of the calling layer as it passed it, name=value, such as build-runs-on-linux-arm64=["arm64"] (repeatable, at least one); a planned build whose image build runner input has no value is refused | string | `""` | n/a |
-| `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}; not producer authentication (required) | string | `""` | n/a |
-| `--stage-flavors` | the stage's flavors, separated by commas; a plan with another set of flavors is refused | string | `""` | n/a |
-
-##### `forge-ci container base-images child-base publish`
-
-scan/gate every child layout of the stage and publish unsigned canonical evidence retaining parent lineage
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
-| `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
-| `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
-| `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
-| `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--retry-attempts` | registry attempts | int | `3` | n/a |
-| `--auth-file` | staging registry auth file; never signing/publication credentials | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
-| `--layout-source` | native job artifact root as amd64=PATH or arm64=PATH, one per built architecture (repeatable), as release-images publish takes them; admitted and read without copying | string | `""` | n/a |
-| `--output-dir` | new canonical payload directory with an existing parent (required) | string | `""` | n/a |
-| `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}; not producer authentication (required) | string | `""` | n/a |
+| `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}, not producer authentication; given, the stage is a child stage of it, left out, a root stage; an empty value is refused | string | `""` | n/a |
 | `--stage-flavors` | the stage's flavors, separated by commas; a plan with another set of flavors is refused | string | `""` | n/a |
 
 #### `forge-ci container base-images cleanup`
@@ -883,6 +803,61 @@ verified statement; it does not authenticate a parent.
 |------|-------------|------|---------|----------|
 | `--ledger` | base-image ledger to project (required) | string | `""` | n/a |
 | `--expected-repository` | exact base-image repository of every ledger ref and tag (required) | string | `""` | n/a |
+
+#### `forge-ci container base-images fetch-inputs`
+
+fetch the pinned parent of every build of a child stage on one architecture, without running consumer code
+
+```
+Admits the plan as a child stage of --parent-base-json, then fetches the
+registry inputs of each build of --arch into <inputs-dir>/<name>-arch-<arch>,
+the directory base-images build --inputs-dir reads. --inputs-dir must not hold
+a build's directory yet. A stage with no build of --arch fetches nothing. A
+root stage has no parent to fetch.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--image-plan` | plan file base-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
+| `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
+| `--auth-file` | registry auth file for parent pulls; not with the parent-registry-* credential; omitted pulls anonymously | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
+| `--parent-registry-repository` | exact repository authorized for the pull-only credential | string | `""` | n/a |
+| `--parent-registry-auth-origin` | optional trusted HTTPS origin for a separate registry token service | string | `""` | n/a |
+| `--parent-registry-username` | username for the pull-only credential | string | `""` | n/a |
+| `--parent-registry-password-file` | pull-only credential file; - reads stdin | string | `""` | n/a |
+| `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}, not producer authentication; given, the stage is a child stage of it, left out, a root stage; an empty value is refused (required) | string | `""` | n/a |
+| `--arch` | architecture whose builds are fetched, the native build job's own: amd64 or arm64 (required) | string | `""` | n/a |
+| `--inputs-dir` | relative run-scoped directory the builds' inputs are fetched under (required) | string | `""` | n/a |
+| `--stage-flavors` | the stage's flavors, separated by commas; a plan with another set of flavors is refused | string | `""` | n/a |
+
+#### `forge-ci container base-images plan`
+
+admit a resolved consumer base stage plan, freeze it for native jobs and emit its builds, build-matrix, builds-by-name and layouts outputs
+
+```
+Admits a root stage, one image built from no parent, or with
+--parent-base-json a child stage: one image, or siblings, on that one parent.
+The protected caller must independently verify the parent with Cosign, its
+trust key, source/workflow and input ID before it supplies --parent-base-json;
+the verbs only bind that assertion to the plan's registry input and unsigned
+lineage, never authenticate the parent or traverse a graph.
+
+The layer passes its runner inputs with --runner-input, as release-images
+plan takes them; a build of a platform whose image build runner input has no
+value is refused here, before the plan is written. A base stage is never
+planned unchecked: without any --runner-input the plan is refused.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--image-plan` | plan file base-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
+| `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
+| `--output` | admitted plan output file (required) | string | `""` | n/a |
+| `--runner-input` | runner input of the calling layer as it passed it, name=value, such as build-runs-on-linux-arm64=["arm64"] (repeatable, at least one); a planned build whose image build runner input has no value is refused | string | `""` | n/a |
+| `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}, not producer authentication; given, the stage is a child stage of it, left out, a root stage; an empty value is refused | string | `""` | n/a |
+| `--stage-flavors` | the stage's flavors, separated by commas; a plan with another set of flavors is refused | string | `""` | n/a |
 
 #### `forge-ci container base-images promote`
 
@@ -980,85 +955,27 @@ EXAMPLE:
 | `--local-registry` | list and delete through a plain OCI registry (bases kept beside the runner) instead of the forge package API | bool | `false` | `$BASE_IMAGES_LOCAL_REGISTRY` |
 | `--auth-file` | registry auth file for attestation verification and registry access | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 
-#### `forge-ci container base-images root-base`
+#### `forge-ci container base-images publish`
 
-single-root native BASE boundary; no parent or mixed graph support
-
-##### `forge-ci container base-images root-base build`
-
-build one admitted root base's native architecture without registry writes
+scan/gate every layout of the stage, publish unsigned candidates and write a canonical payload; a child keeps its parent lineage
 
 ```
-Builds a plan admitted by root-base plan using the existing native builder. Parents and mixed/multiple images are unsupported.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
-| `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
-| `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
-| `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
-| `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--retry-attempts` | registry attempts | int | `3` | n/a |
-| `--cache-repo` | optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers | string | `""` | n/a |
-| `--arch` | architecture to build, the host's own: amd64 or arm64 (required) | string | `""` | n/a |
-| `--source-dir` | release checkout the plan's Containerfile and context paths are relative to | string | `"."` | n/a |
-| `--created` | org.opencontainers.image.created value: the release commit's time, so the label names the source, not the build (required) | string | `""` | n/a |
-| `--metadata-dir` | directory the staged <name>-arch-<arch> layouts are written under, relative to and inside the working directory; keep it outside the build context by running from above the checkout with --source-dir (required) | string | `""` | n/a |
-| `--binaries-dir` | release asset root for declared binary paths; must not overlap metadata-dir | string | `"binaries"` | n/a |
-| `--inputs-dir` | secret-free prepared inputs root, with a <name>-arch-<arch> fetch-inputs directory for every build with registry inputs; the others build unprepared | string | `""` | n/a |
-| `--image` | build only this planned image of --arch, for a job per image; an image the plan does not build on --arch is refused | string | `""` | n/a |
-| `--build-secrets-file` | file holding the build-secrets envelope, a JSON object {"NAME":"value"} with every name the plan's builds declare ("-" reads stdin); the values never reach argv, a log or the layout | string | `""` | n/a |
-| `--image-builder` | image builder type: buildah (default; rootless, needs user namespaces) or kaniko (for a pool that denies them; runs as root in the job image CI_IMAGE_BUILDER_JOB_IMAGE names, builds to a layout, exports a stage's files in local mode, no load mode, no build secrets). Set CI_IMAGE_BUILDER on the repository to select it. | string | `"buildah"` | `$CI_IMAGE_BUILDER` |
-| `--kaniko-executor` | path of the kaniko executor (default /kaniko/executor) | string | `""` | `$KANIKO_EXECUTOR` |
-| `--kaniko-bootstrap-runtime-dir` | explicit absolute kaniko-bootstrap tool directory, disjoint from context/layout; requires its executor and verified forge-ci; not read from ambient KANIKO_DIR | string | `""` | n/a |
-| `--stage-flavors` | the stage's flavors, separated by commas; a plan with another set of flavors is refused | string | `""` | n/a |
-
-##### `forge-ci container base-images root-base plan`
-
-admit a resolved consumer base stage plan, freeze it for native jobs and emit its builds, build-matrix, builds-by-name and layouts outputs
-
-```
-The layer passes its runner inputs with --runner-input, as release-images
-plan takes them; a build of a platform whose image build runner input has no
-value is refused here, before the plan is written. A base stage is never
-planned unchecked: without any --runner-input the plan is refused.
+Output is a new workspace containing dist/base-images.json and premade-sboms/.
+Transport and verify the entire workspace with release dist-digest and
+validate dist --canonical-payload before trusted base-images sign/promote. No
+final tags or signatures are produced here.
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
-| `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | plan file base-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
-| `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
-| `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--retry-attempts` | registry attempts | int | `3` | n/a |
-| `--output` | admitted plan output file (required) | string | `""` | n/a |
-| `--runner-input` | runner input of the calling layer as it passed it, name=value, such as build-runs-on-linux-arm64=["arm64"] (repeatable, at least one); a planned build whose image build runner input has no value is refused | string | `""` | n/a |
-| `--stage-flavors` | the stage's flavors, separated by commas; a plan with another set of flavors is refused | string | `""` | n/a |
-
-##### `forge-ci container base-images root-base publish`
-
-scan/gate all root layouts, publish unsigned candidates and write a canonical payload
-
-```
-Output is a new workspace containing dist/base-images.json and premade-sboms/. Transport and verify the entire workspace with release dist-digest and validate dist --canonical-payload before trusted base-images sign/promote. No final tags or signatures are produced here.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
-| `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
-| `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
-| `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--auth-file` | staging registry auth file; never signing/publication credentials | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--layout-source` | native job artifact root as amd64=PATH or arm64=PATH, one per built architecture (repeatable), as release-images publish takes them; admitted and read without copying | string | `""` | n/a |
 | `--output-dir` | new canonical payload directory with an existing parent (required) | string | `""` | n/a |
+| `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}, not producer authentication; given, the stage is a child stage of it, left out, a root stage; an empty value is refused | string | `""` | n/a |
 | `--stage-flavors` | the stage's flavors, separated by commas; a plan with another set of flavors is refused | string | `""` | n/a |
 
 #### `forge-ci container base-images select-parent`
@@ -1389,10 +1306,10 @@ prepare the GitHub workflows' isolated native Kaniko Docker action; no build or 
 | `--base` | prepare an admitted root or child base plan | bool | `false` | n/a |
 | `--release-images` | prepare an admitted shared release-image plan with secret-free parent inputs | bool | `false` | n/a |
 | `--image-repository` | base image repository | string | `""` | n/a |
-| `--release-tag` | base plan release tag | string | `"v0.0.0"` | n/a |
+| `--release-tag` | release tag a --release-images plan was made for; a base plan has none | string | `""` | n/a |
 | `--release-sha` | independently retained source commit; required for source-publication plans | string | `""` | n/a |
 | `--stage-flavors` | the stage's flavors, separated by commas; a plan with another set of flavors is refused | string | `""` | n/a |
-| `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}; not producer authentication | string | `""` | n/a |
+| `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}, not producer authentication; given, the stage is a child stage of it, left out, a root stage; an empty value is refused | string | `""` | n/a |
 
 ### `forge-ci container ref`
 

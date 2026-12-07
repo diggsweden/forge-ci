@@ -64,14 +64,15 @@ type baseImagesCommon struct {
 func baseImagesGroup() *cli.Command {
 	return &cli.Command{
 		Name:  "base-images",
-		Usage: "sign, verify, and promote base-image caches",
-		Description: `Workflow-facing base-image boundary. The commands validate
-flavor/base-input metadata, verify Cosign signatures plus CycloneDX and SLSA
-lineage attestations, sign digest-pinned base images, and promote verified
-candidate images to immutable final base tags. Checkout and pinned-binary
-bootstrap remain owned by the caller.`,
-		Commands: []*cli.Command{
-			rootBaseGroup(),
+		Usage: "plan, build and publish base-image stages; sign, verify, and promote base-image caches",
+		Description: `Workflow-facing base-image boundary. The stage verbs plan, fetch-inputs,
+build and publish one native base stage: a root stage, or with
+--parent-base-json a child stage on that one caller-verified parent. The
+other commands validate flavor/base-input metadata, verify Cosign signatures
+plus CycloneDX and SLSA lineage attestations, sign digest-pinned base images,
+and promote verified candidate images to immutable final base tags. Checkout
+and pinned-binary bootstrap remain owned by the caller.`,
+		Commands: append(baseStageCommands(),
 			baseImagesSignCmd(),
 			baseImagesVerifyCmd(),
 			baseImagesAuthenticatePromotedCmd(),
@@ -80,7 +81,7 @@ bootstrap remain owned by the caller.`,
 			baseImagesDeclaredInputsCmd(),
 			baseImagesCleanupCmd(),
 			baseImagesPruneCmd(),
-		},
+		),
 	}
 }
 

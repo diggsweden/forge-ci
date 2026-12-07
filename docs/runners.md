@@ -292,8 +292,8 @@ The planning commands take each runner input of the calling layer with
 `--runner-input name=value`, as the layer passed it after its own defaults:
 `forge-ci plan release`, `plan snapshot-release`,
 `container release-images plan`, `container snapshot-images plan`,
-`container release-images plan --runtime-roster` and the base stage plans
-(`container base-images root-base plan` and `child-base plan`). The layers
+`container release-images plan --runtime-roster` and the base stage plan
+(`container base-images plan`). The layers
 pass them for you; a consumer that calls `forge-ci plan release` itself
 passes its runner inputs too, as the GitLab monorepo example does. The plan
 is refused when one of its jobs has no runner:
@@ -311,7 +311,7 @@ value or `[]` counts as missing, except for GitLab's `runner-tags` and
 runner availability, selects the platforms; build inputs of platforms that
 are not planned may stay empty.
 
-`plan release`, `container snapshot-images plan` and the base stage plans
+`plan release`, `container snapshot-images plan` and the base stage plan
 refuse a call with no `--runner-input` at all, except in a local run
 (`--provider local`), which has no runners. The GitLab release builds a base
 stage in one amd64 job, so an arm64 base is refused there.

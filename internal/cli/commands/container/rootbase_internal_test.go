@@ -16,8 +16,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// A root plan is refused by every verb on its own, also when the caller
+// names a parent: the caller's parent makes the stage a child stage, whose
+// rule a root plan, with no parent in its lineage, fails.
 func TestRootBaseVerbsIndependentlyRefuseUnsupported_Plans(t *testing.T) {
-	for _, defect := range []string{"parent", "parent lineage", "mixed", "prepared parent", "release", "partition"} {
+	for _, defect := range []string{"parent", "parent lineage", "mixed", "prepared parent", "release", "partition", "caller names a parent", "caller names an empty parent"} {
 		t.Run(defect, func(t *testing.T) {
 			writeReleaseJobsArtifacts(t)
 			require.NoError(t, cliroot.Run(t.Context(), releaseImagesPlanCmd(), releaseJobsPlanArgs("--output", "ordinary.json")))
@@ -67,7 +70,7 @@ func TestRootBaseVerbsIndependentlyRefuseUnsupported_Plans(t *testing.T) {
 			}
 
 			for _, verb := range []string{"plan", "build", "publish"} {
-				args := []string{"root-base", verb, "--image-plan", "planted.json", "--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3", "--release-sha", strings.Repeat("b", 40)}
+				args := []string{"base-images", verb, "--image-plan", "planted.json", "--image-repository", "registry.example/group/app", "--release-sha", strings.Repeat("b", 40)}
 				switch verb {
 				case "plan":
 					args = append(args, "--output", "never-plan.json", "--runner-input", `build-runs-on-linux-amd64=["builder"]`, "--runner-input", `build-runs-on-linux-arm64=["builder-arm"]`)
@@ -77,7 +80,16 @@ func TestRootBaseVerbsIndependentlyRefuseUnsupported_Plans(t *testing.T) {
 					args = append(args, "--layout-source", "amd64=missing-layouts", "--output-dir", "never-payload", "--auth-file", "missing-auth")
 				}
 
-				require.ErrorIs(t, cliroot.Run(t.Context(), rootBaseGroup(), args), errs.ErrInvalidConfig, verb)
+				want := errs.ErrInvalidConfig
+
+				switch defect {
+				case "caller names a parent":
+					args = append(args, "--parent-base-json", `{"ref":"registry.example/group/app@sha256:`+strings.Repeat("c", 64)+`","input_id":"`+strings.Repeat("d", 64)+`"}`)
+				case "caller names an empty parent":
+					args, want = append(args, "--parent-base-json", ""), errs.ErrUsage
+				}
+
+				require.ErrorIs(t, cliroot.Run(t.Context(), baseImagesGroup(), args), want, verb)
 			}
 
 			for _, tool := range []string{"buildah", "trivy", "syft", "cosign"} {

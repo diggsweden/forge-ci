@@ -219,7 +219,7 @@ func checkBaseParentPull(t *testing.T, file string) {
 			}
 		case strings.Contains(run, "artifact download"):
 			t.Fatal("a base build must not restore a parent artifact")
-		case strings.Contains(run, "container base-images child-base build"):
+		case strings.Contains(run, "container base-images build"):
 			build = stepIndex
 
 			if !strings.Contains(run, "--inputs-dir registry-inputs") || !strings.Contains(run, `--image "${IMAGE_NAME:?}"`) {

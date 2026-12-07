@@ -1105,12 +1105,16 @@ rc_base_stage() {
 # rc_base_stage_args are what every verb of the stage $1 takes, at the
 # release commit. The plan is the project's: each verb holds it to exactly
 # the flavors the policy names for the stage. Bases are content-addressed:
-# the plan names their tags, so the release tag the image verbs require
-# names no part of them.
+# the plan names their tags, and no release tag names any part of them. A
+# parent $2 makes the stage a child stage of the verified projection
+# rc_base_projection read; without one it is a root.
 rc_base_stage_args() {
   rc_base_args=(--image-plan "${CI_PROJECT_DIR}/_release-base-plan/plan.json" --stage-flavors "${1//+/,}"
     --image-repository "${rc_base_repository:?}"
-    --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}" --repository "${CI_PROJECT_PATH}")
+    --release-sha "${RELEASE_SHA:?}" --repository "${CI_PROJECT_PATH}")
+  if [ -n "$2" ]; then
+    rc_base_args+=(--parent-base-json "${rc_parent_json:?}")
+  fi
 }
 
 # rc_base_projection reads a {ref,input_id} parent projection a signer job
@@ -1169,19 +1173,14 @@ rc_base_plan() {
     export RELEASE_PLATFORMS="${RC_RELEASE_PLATFORMS?}"
     "${command[@]}" "${stage//+/,}" "${rc_base_repository}" "${parent_args[@]}"
   ) >"${handoff}/plan.json" || return
-  rc_base_stage_args "${stage}"
+  rc_base_stage_args "${stage}" "${parent}"
   # Each architecture the plan builds builds natively, in its own build
   # job on its runner input, as the release images do: an arm64 base is
   # refused when build-runner-tags-linux-arm64 is [].
   local -a admitted=(--output "${RC_WORK:?}/admitted-base-plan.json"
     --runner-input "build-runner-tags-linux-amd64=${RC_BUILD_RUNNER_TAGS_LINUX_AMD64?}"
     --runner-input "build-runner-tags-linux-arm64=${RC_BUILD_RUNNER_TAGS_LINUX_ARM64?}")
-  if [ -n "${parent}" ]; then
-    rc_engine container base-images child-base plan --parent-base-json "${rc_parent_json}" \
-      "${rc_base_args[@]}" "${admitted[@]}"
-  else
-    rc_engine container base-images root-base plan "${rc_base_args[@]}" "${admitted[@]}"
-  fi
+  rc_engine container base-images plan "${rc_base_args[@]}" "${admitted[@]}"
 }
 
 # rc_base_parent authenticates the promoted parent again, by its digest and
@@ -1236,7 +1235,7 @@ rc_base_build() {
   export CI_IMAGE_BUILDER="${RC_IMAGE_BUILDER?}" CI_IMAGE_BUILDER_JOB_IMAGE="${RC_BUILDER_JOB_IMAGE?}"
   rc_image_builder || return
   rc_release_checkout || return
-  rc_base_stage_args "${stage}"
+  rc_base_stage_args "${stage}" "${parent}"
   created=$(TZ=UTC0 git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)
   (
     cd -- "${RC_WORK}" || exit
@@ -1250,23 +1249,20 @@ rc_base_build() {
       fi
       # shellcheck source=.engine/bin/lib-parent-pull.sh
       source "${RC_HELPERS_DIR:?}/.engine/bin/lib-parent-pull.sh" || exit
-      forge_ci_pull_parent "${pull_token}" rc_engine container base-images child-base fetch-inputs "${rc_base_args[@]}" \
-        --parent-base-json "${rc_parent_json}" --arch "${arch}" --inputs-dir registry-inputs
+      forge_ci_pull_parent "${pull_token}" rc_engine container base-images fetch-inputs "${rc_base_args[@]}" \
+        --arch "${arch}" --inputs-dir registry-inputs
     fi
   ) || return
   unset pull_token
+  # A child builds from the parent the fetch prepared.
+  local -a inputs=()
+  if [ -n "${parent}" ]; then inputs=(--inputs-dir registry-inputs); fi
   (
     cd -- "${RC_WORK}" || exit
     # As the image builds: the job token is not handed to the engine.
     unset CI_JOB_TOKEN CI_REGISTRY_PASSWORD CI_DEPLOY_PASSWORD CI_DEPENDENCY_PROXY_PASSWORD
-    if [ -n "${parent}" ]; then
-      rc_engine container base-images child-base build --parent-base-json "${rc_parent_json}" \
-        --inputs-dir registry-inputs "${rc_base_args[@]}" --arch "${arch}" --created "${created}" \
-        --source-dir consumer --metadata-dir staged --image-builder "${CI_IMAGE_BUILDER}"
-    else
-      rc_engine container base-images root-base build "${rc_base_args[@]}" --arch "${arch}" --created "${created}" \
-        --source-dir consumer --metadata-dir staged --image-builder "${CI_IMAGE_BUILDER}"
-    fi
+    rc_engine container base-images build "${rc_base_args[@]}" "${inputs[@]}" --arch "${arch}" --created "${created}" \
+      --source-dir consumer --metadata-dir staged --image-builder "${CI_IMAGE_BUILDER}"
   ) || return
   if [ "${CI_IMAGE_BUILDER}" = kaniko ]; then export PATH="/kaniko/tools:/kaniko:${PATH}"; fi
   rc_new_handoff "${handoff}" || return
@@ -1289,10 +1285,10 @@ rc_base_publish() {
   }
   rc_base_stage "${stage}" "${parent}" || return
   rc_release_checkout || return
-  rc_base_stage_args "${stage}"
   if [ -n "${parent}" ]; then
     rc_base_projection "${CI_PROJECT_DIR}/_release-base-parent/parent-base.json" || return
   fi
+  rc_base_stage_args "${stage}" "${parent}"
   # shellcheck source=scripts/bootstrap/install-trivy.sh
   source "${RC_HELPERS_DIR}/scripts/bootstrap/install-trivy.sh"
   install_trivy
@@ -1300,15 +1296,8 @@ rc_base_publish() {
   local -a layouts=(--layout-source "amd64=${CI_PROJECT_DIR}/_release-base-build-amd64"
     --layout-source "arm64=${CI_PROJECT_DIR}/_release-base-build-arm64")
   # In the checkout's top level, where the gate reads .trivyignore.yaml.
-  if [ -n "${parent}" ]; then
-    rc_engine container base-images child-base publish --enforce vulnerabilities="${RC_ADMIN_VULNERABILITIES:?}" \
-      --parent-base-json "${rc_parent_json}" "${rc_base_args[@]}" \
-      "${layouts[@]}" --output-dir "${RC_WORK}/base-payload" --auth-file "${auth}" || return
-  else
-    rc_engine container base-images root-base publish --enforce vulnerabilities="${RC_ADMIN_VULNERABILITIES:?}" \
-      "${rc_base_args[@]}" \
-      "${layouts[@]}" --output-dir "${RC_WORK}/base-payload" --auth-file "${auth}" || return
-  fi
+  rc_engine container base-images publish --enforce vulnerabilities="${RC_ADMIN_VULNERABILITIES:?}" "${rc_base_args[@]}" \
+    "${layouts[@]}" --output-dir "${RC_WORK}/base-payload" --auth-file "${auth}" || return
   rm -f -- "${auth}"
   rc_new_handoff "${handoff}" || return
   cp -R -- "${RC_WORK}/base-payload" "${handoff}/payload" || return

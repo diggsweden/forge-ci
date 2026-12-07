@@ -22,7 +22,7 @@ const (
 )
 
 // The plan step names the stage by the parent input alone: a root runs the
-// root-base verb with no parent, a child the child-base verb with the
+// base-images plan verb with no parent flag, a child the same verb with the
 // caller's parent. The step decides no architecture itself: every runner
 // input reaches the engine's admission as the caller passed it, empty or not.
 func TestBaseImagesWorkflow_PlansTheStageItsParentNames(t *testing.T) {
@@ -42,11 +42,11 @@ func checkBaseStagePlanning(t *testing.T, file string) {
 	run := workflowStep(t, file, "plan", "Admit the base plan").Run
 
 	for _, tc := range []struct {
-		name, parent, amd64, arm64, stage string
+		name, parent, amd64, arm64 string
 	}{
-		{name: "root", amd64: `["builder"]`, stage: "root-base"},
-		{name: "child", parent: baseStageParent, amd64: `["builder", "x64"]`, arm64: `["builder-arm"]`, stage: "child-base"},
-		{name: "no build runner", arm64: "[]", stage: "root-base"},
+		{name: "root", amd64: `["builder"]`},
+		{name: "child", parent: baseStageParent, amd64: `["builder", "x64"]`, arm64: `["builder-arm"]`},
+		{name: "no build runner", arm64: "[]"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -58,7 +58,7 @@ func checkBaseStagePlanning(t *testing.T, file string) {
 				`RUNS_ON=["ordinary"]`, "BUILD_RUNS_ON_LINUX_AMD64="+tc.amd64, "BUILD_RUNS_ON_LINUX_ARM64="+tc.arm64)
 			argv := box.argv()
 
-			if got.status != 0 || len(argv) < 4 || argv[2] != tc.stage || argv[3] != "plan" {
+			if got.status != 0 || len(argv) < 3 || argv[1] != "base-images" || argv[2] != "plan" {
 				t.Fatalf("status=%d argv=%v stderr=%s", got.status, argv, got.stderr)
 			}
 
@@ -130,7 +130,7 @@ func checkBaseStageScanGate(t *testing.T, file string) {
 		t.Fatalf("the publication step does not read the input: %v", publish.Env)
 	}
 
-	for stage, parent := range map[string]string{"root-base": "", "child-base": baseStageParent} {
+	for stage, parent := range map[string]string{"root": "", "child": baseStageParent} {
 		t.Run(stage, func(t *testing.T) {
 			t.Parallel()
 
@@ -166,7 +166,8 @@ esac
 			got := box.run(publish.Run, slices.Concat(env, []string{"BASE_IMAGES_ADMIN_VULNERABILITIES=true"})...)
 			argv := box.argv()
 
-			if got.status != 65 || len(argv) < 4 || argv[2] != stage || argv[3] != "publish" || !strings.Contains(strings.Join(argv, " "), "--enforce vulnerabilities=true") {
+			if got.status != 65 || len(argv) < 3 || argv[2] != "publish" || !strings.Contains(strings.Join(argv, " "), "--enforce vulnerabilities=true") ||
+				slices.Contains(argv, "--parent-base-json") != (parent != "") {
 				t.Fatalf("status=%d argv=%v stderr=%s", got.status, argv, got.stderr)
 			}
 		})
@@ -269,7 +270,7 @@ func TestImageWorkflows_EmitTheLedgerOnOneLine(t *testing.T) {
 			engine: `case "$2 ${3:-}" in
 'login '*) cat >/dev/null ;;
 'base-images declared-inputs') printf '[]\n' ;;
-'base-images root-base')
+'base-images publish')
   while (($#)); do if [ "$1" = --output-dir ]; then mkdir -p "$2/dist" && printf '%s' "${LEDGER}" >"$2/dist/base-images.json"; fi; shift; done
   ;;
 *) exit 99 ;;

@@ -50,11 +50,12 @@ const (
 )
 
 func releaseImagesBuildCmd() *cli.Command {
-	return nativeImagesBuildCmd(readReleaseImagesPlanFile)
+	return nativeImagesBuildCmd(readReleaseImagesPlanFile, releaseImagesJobFlags())
 }
 
-// Both native boundaries share build execution, but retain distinct admission.
-func nativeImagesBuildCmd(readPlan func(*cli.Command) (pipeline.ReleaseImagesPlan, error)) *cli.Command {
+// Both native boundaries share build execution, but retain distinct admission
+// and the job flags it reads.
+func nativeImagesBuildCmd(readPlan func(*cli.Command) (pipeline.ReleaseImagesPlan, error), jobFlags []cli.Flag) *cli.Command {
 	return &cli.Command{
 		Name:  subCmdBuild,
 		Usage: "build every planned release image of one architecture to staged layouts, with no registry write",
@@ -82,7 +83,7 @@ holds build secrets.
 
 EXAMPLE:
    forge-ci container release-images build --image-plan plan.json --arch amd64 --image-repository registry.example.com/group/app --release-tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --created 2026-01-02T03:04:05Z --source-dir consumer --metadata-dir staged`,
-		Flags: append(append(releaseImagesJobFlags(),
+		Flags: append(append(jobFlags,
 			&cli.StringFlag{Name: "cache-repo", Usage: "optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers"},
 			&cli.StringFlag{Name: flagArch, Required: true, Usage: "architecture to build, the host's own: amd64 or arm64"},
 			&cli.StringFlag{Name: flagSourceDir, Value: ".", Usage: "release checkout the plan's Containerfile and context paths are relative to"},
@@ -287,8 +288,14 @@ func releaseImageBuildInput(cmd *cli.Command, build pipeline.ReleaseImageBuild) 
 	source := cmd.String(flagSourceDir)
 	sourceURL := strings.TrimRight(cienv.ServerURLOf(cmd), "/") + "/" + cienv.RepositoryOf(cmd)
 
-	labels := slices.Concat([]string{
-		"org.opencontainers.image.version=" + cmd.String(flagReleaseTag),
+	// A base has no release: its tag is content-addressed, so it is built
+	// with no version label.
+	var version []string
+	if tag := cmd.String(flagReleaseTag); tag != "" {
+		version = []string{"org.opencontainers.image.version=" + tag}
+	}
+
+	labels := slices.Concat(version, []string{
 		"org.opencontainers.image.url=" + sourceURL,
 		"org.opencontainers.image.documentation=" + sourceURL + "#readme",
 		"org.opencontainers.image.ref.name=" + build.FinalTagName,
@@ -461,15 +468,29 @@ func validateDigestOnlyFlags(cmd *cli.Command) error {
 }
 
 func releaseImagesJobFlags() []cli.Flag {
-	return []cli.Flag{
+	// The release tag follows the plan and its repository, before the source.
+	job := slices.Insert(imageJobFlags("release-images"), 2, cli.Flag(&cli.StringFlag{Name: flagReleaseTag, Required: true, Usage: "release tag the plan was made for, e.g. v1.2.3"}))
+
+	return slices.Concat([]cli.Flag{
 		&cli.StringFlag{Name: "recipe-sha", Usage: "independent workflow recipe commit expectation for an explicit custom-policy plan"},
 		&cli.StringFlag{Name: "runtime-target", Usage: "target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations"},
-		&cli.StringFlag{Name: flagPlan, Required: true, Usage: "plan file release-images plan --output wrote"},
+	}, job, []cli.Flag{registryRetryAttemptsFlag()})
+}
+
+// imageJobFlags are what every native image job verb takes: the plan file,
+// the repository it publishes to and the source the images are built from.
+// A base stage takes no more: its tags are content-addressed, so no release
+// tag names them. group is the command group whose plan verb wrote the plan.
+func imageJobFlags(group string) []cli.Flag {
+	return []cli.Flag{
+		&cli.StringFlag{Name: flagPlan, Required: true, Usage: "plan file " + group + " plan --output wrote"},
 		&cli.StringFlag{Name: flagImageRepository, Required: true, Usage: "the one repository the plan publishes to; the plan is checked against it"},
-		&cli.StringFlag{Name: flagReleaseTag, Required: true, Usage: "release tag the plan was made for, e.g. v1.2.3"},
 		&cli.StringFlag{Name: flagReleaseSHA, Required: true, Usage: "release commit the images are built from and labelled with, unless the plan names a revision"},
-		commonflags.RetryAttempts(appcontainer.DefaultSignerImageAttempts, "registry attempts", cli.ValueSourceChain{}),
 	}
+}
+
+func registryRetryAttemptsFlag() cli.Flag {
+	return commonflags.RetryAttempts(appcontainer.DefaultSignerImageAttempts, "registry attempts", cli.ValueSourceChain{})
 }
 
 // readReleaseImagesPlanFile reads the plan file and admits it again, against

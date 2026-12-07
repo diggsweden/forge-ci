@@ -95,7 +95,10 @@ func TestPrepareKanikoSharedReleaseAdmitsPlanBeforeWritingAction(t *testing.T) {
 }
 
 func TestPrepareKanikoBaseAction_AdmitsRootAndChildPlans(t *testing.T) {
-	for _, mode := range []string{"root", "child", "wrong parent", "wrong flavor", "mixed modes"} {
+	// The caller's --parent-base-json chooses the mode, never the plan: a
+	// child plan without it fails the root rule, a root plan with it fails
+	// the child rule, and an empty value is refused.
+	for _, mode := range []string{"root", "child", "wrong parent", "wrong flavor", "mixed modes", "child without parent", "root with parent", "empty parent"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("FORGE_CI_PROVIDER", "local")
 			t.Setenv("FORGE_CI_RUNNER", "github")
@@ -115,9 +118,11 @@ func TestPrepareKanikoBaseAction_AdmitsRootAndChildPlans(t *testing.T) {
 			args := []string{"prepare-kaniko-action", "--base", "--workspace", workspace,
 				"--image-plan", filepath.Join(workspace, "plan.json"), "--image-repository", repository,
 				"--job-image", "registry.invalid/kaniko@sha256:" + strings.Repeat("d", 64)}
-			if mode == "child" || mode == "wrong parent" {
-				ref := "registry.example/parent@sha256:" + strings.Repeat("b", 64)
-				parent := `{"ref":"` + ref + `","input_id":"` + strings.Repeat("c", 64) + `"}`
+			ref := "registry.example/parent@sha256:" + strings.Repeat("b", 64)
+			parent := `{"ref":"` + ref + `","input_id":"` + strings.Repeat("c", 64) + `"}`
+
+			switch mode {
+			case "child", "wrong parent", "child without parent":
 				plan.Images[0].ProvenanceJSON = `{"parent_base":` + parent + `}`
 				plan.Builds[0].BuildArgs = "PARENT=" + ref
 				plan.Builds[0].RegistryInputs = map[string]string{"PARENT": ref}
@@ -126,7 +131,13 @@ func TestPrepareKanikoBaseAction_AdmitsRootAndChildPlans(t *testing.T) {
 					parent = strings.ReplaceAll(parent, "/parent@", "/other@")
 				}
 
+				if mode != "child without parent" {
+					args = append(args, "--parent-base-json", parent)
+				}
+			case "root with parent":
 				args = append(args, "--parent-base-json", parent)
+			case "empty parent":
+				args = append(args, "--parent-base-json", "")
 			}
 
 			if mode == "wrong flavor" {

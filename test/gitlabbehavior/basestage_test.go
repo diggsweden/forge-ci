@@ -119,7 +119,7 @@ rc_engine() {
   *'base-images select-parent '*'parent-verified.json'*) cat -- "${CI_PROJECT_DIR}/_release-base-promote/base.json" ;;
   *'base-images select-parent '*) cat parent-bases.json ;;
   *'validate dist '*) mkdir -p verified-payload/dist && : >verified-payload/dist/base-images.json ;;
-  *'child-base fetch-inputs '*)
+  *'base-images fetch-inputs '*)
     if [[ "$*" = *'--parent-registry-password-file -'* ]]; then
       [ "$(cat)" = read-only-fixture ] || return 1
       printf 'scoped pull received credential on stdin\n' >>"${ENGINE_LOG}"
@@ -267,19 +267,19 @@ func TestBaseChild_IsPlannedAndBuiltOnlyOnItsVerifiedParent(t *testing.T) {
 			call: "rc_base_plan 'tools+debug' 'base'", given: map[string]string{"_release-base-promote/base.json": baseProjection},
 			calls: []string{
 				"planner: tools,debug " + baseRepository + " " + baseRepository + "@sha256:" + strings.Repeat("c", 64) + " " + strings.Repeat("d", 64) + " token=unset platforms=linux/amd64,linux/arm64",
-				"container base-images child-base plan --parent-base-json " + baseProjection + " --image-plan ",
-				" --stage-flavors tools,debug ", baseRunners,
+				"container base-images plan --image-plan ", " --stage-flavors tools,debug ",
+				" --parent-base-json " + baseProjection + " --output ", baseRunners,
 			},
 		},
-		"plan of the root":                    {call: "rc_base_plan 'base' ''", calls: []string{"planner: base " + baseRepository + " token=unset platforms=linux/amd64,linux/arm64", "container base-images root-base plan --image-plan ", " --stage-flavors base ", baseRunners}},
+		"plan of the root":                    {call: "rc_base_plan 'base' ''", calls: []string{"planner: base " + baseRepository + " token=unset platforms=linux/amd64,linux/arm64", "container base-images plan --image-plan ", " --stage-flavors base ", baseRunners}},
 		"build before the parent is verified": {call: "rc_base_build 'tools+debug' 'base' amd64", refused: "must be a regular file"},
 		"build pulls on the verified projection alone": {
 			call:  "rc_base_build 'tools+debug' 'base' arm64",
 			given: map[string]string{"_release-base-parent/parent-base.json": baseProjection},
 			calls: []string{
-				"container base-images child-base fetch-inputs --image-plan ", " --parent-base-json " + baseProjection + " --arch arm64 --inputs-dir registry-inputs",
-				"container base-images child-base build --parent-base-json " + baseProjection + " --inputs-dir registry-inputs --image-plan ", " --stage-flavors tools,debug ",
-				" --arch arm64 --created ",
+				"container base-images fetch-inputs --image-plan ", " --parent-base-json " + baseProjection + " --arch arm64 --inputs-dir registry-inputs",
+				"container base-images build --image-plan ", " --stage-flavors tools,debug ",
+				" --parent-base-json " + baseProjection + " --inputs-dir registry-inputs --arch arm64 --created ",
 			},
 		},
 	} {
@@ -362,7 +362,7 @@ func TestBaseStage_ReachesTheRegistryWithTheReleaseCredentialAlone(t *testing.T)
 			// A publication applies the administrator's vulnerability setting,
 			// and reads each native build job's root, as the release images' does.
 			roots := " --layout-source amd64=" + project + "/_release-base-build-amd64 --layout-source arm64=" + project + "/_release-base-build-arm64 "
-			if strings.HasPrefix(name, "publish") && (!strings.Contains(calls, "-base publish --enforce vulnerabilities=true ") || !strings.Contains(calls, roots)) {
+			if strings.HasPrefix(name, "publish") && (!strings.Contains(calls, "base-images publish --enforce vulnerabilities=true ") || !strings.Contains(calls, roots)) {
 				t.Errorf("the base publication does not pass the vulnerability setting and both build roots:\n%s", calls)
 			}
 

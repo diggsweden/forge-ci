@@ -55,16 +55,13 @@ const flagFlavor = "flavor"
 
 // New returns the `container` subgroup command tree.
 func New() *cli.Command {
-	bases := baseImagesGroup()
-	bases.Commands = append(bases.Commands, childBaseGroup())
-
 	return &cli.Command{
 		Name:  "container",
 		Usage: "container-image helpers (build, sign, release promotion, name resolution, manifests, namespace policy, …)",
 		Commands: slices.Concat(
 			cmdmeta.WithCategory("Build & sign", setupImageBuilderCmd(), buildCmd(), imageGroup(), loginCmd(), attestCmd()),
 			cmdmeta.WithCategory("Image metadata & manifests", builderIdentityCmd(), refGroup(), manifestGroup()),
-			cmdmeta.WithCategory("Release promotion", ledgerGroup(), releaseImagesGroup(), snapshotImagesGroup(), bases, packageRetentionCmd(), runtimeImagesCmd()),
+			cmdmeta.WithCategory("Release promotion", ledgerGroup(), releaseImagesGroup(), snapshotImagesGroup(), baseImagesGroup(), packageRetentionCmd(), runtimeImagesCmd()),
 			cmdmeta.WithCategory("Validation", validateGroup()),
 			cmdmeta.WithCategory("Workflow plumbing", prepareKanikoActionCmd(), suffixBinariesCmd()),
 		),

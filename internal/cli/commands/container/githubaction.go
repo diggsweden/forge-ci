@@ -17,7 +17,6 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
-	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
 )
 
 func prepareKanikoActionCmd() *cli.Command {
@@ -31,10 +30,10 @@ func prepareKanikoActionCmd() *cli.Command {
 			&cli.BoolFlag{Name: "base", Usage: "prepare an admitted root or child base plan"},
 			&cli.BoolFlag{Name: flagReleaseImages, Usage: "prepare an admitted shared release-image plan with secret-free parent inputs"},
 			&cli.StringFlag{Name: flagImageRepository, Usage: "base image repository"},
-			&cli.StringFlag{Name: flagReleaseTag, Value: "v0.0.0", Usage: "base plan release tag"},
+			&cli.StringFlag{Name: flagReleaseTag, Usage: "release tag a --release-images plan was made for; a base plan has none"},
 			&cli.StringFlag{Name: flagReleaseSHA, Usage: "independently retained source commit; required for source-publication plans"},
 			stageFlavorsFlag(),
-			parentBaseProjectionFlag(false),
+			parentBaseStageFlag(false),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			modes := 0
@@ -109,17 +108,7 @@ func kanikoActionPlan(cmd *cli.Command, workspace string, snapshot bool) ([]byte
 }
 
 func kanikoBaseActionPlan(cmd *cli.Command) ([]byte, error) {
-	var (
-		plan pipeline.ReleaseImagesPlan
-		err  error
-	)
-
-	if cmd.String(flagParentBaseJSON) == "" {
-		plan, err = readRootBasePlanFile(cmd)
-	} else {
-		plan, err = readChildBasePlanFile(cmd)
-	}
-
+	plan, err := readBaseStagePlanFile(cmd)
 	if err != nil {
 		return nil, err
 	}

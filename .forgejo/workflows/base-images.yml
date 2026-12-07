@@ -282,22 +282,21 @@ jobs:
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           cd "${GITHUB_WORKSPACE:?}"
           printf '%s' "${IMAGE_PLAN_JSON:?}" >base-plan.json
-          # Bases are content-addressed: the plan names their tags, so the
-          # release tag the image verbs require names no part of them.
+          # Bases are content-addressed: the plan names their tags, and no
+          # release tag names any part of them.
           stage_args=(--image-plan "${GITHUB_WORKSPACE}/base-plan.json" --image-repository "${IMAGE_REPOSITORY:?}"
-            --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}")
+            --release-sha "${RELEASE_SHA:?}")
           # An architecture builds on its own input's runner or not at all:
           # the engine refuses a plan that builds one whose input has no value.
           admitted=(--output "${RUNNER_TEMP:?}/admitted-base-plan.json"
             --runner-input "runs-on=${RUNS_ON}"
             --runner-input "build-runs-on-linux-amd64=${BUILD_RUNS_ON_LINUX_AMD64}"
             --runner-input "build-runs-on-linux-arm64=${BUILD_RUNS_ON_LINUX_ARM64}")
-          if [ -z "${PARENT_BASE_JSON}" ]; then
-            run_forge_ci container base-images root-base plan "${stage_args[@]}" "${admitted[@]}"
-          else
-            run_forge_ci container base-images child-base plan "${stage_args[@]}" "${admitted[@]}" \
-              --parent-base-json "${PARENT_BASE_JSON}"
+          # A parent makes the stage a child stage; without one it is a root.
+          if [ -n "${PARENT_BASE_JSON}" ]; then
+            admitted+=(--parent-base-json "${PARENT_BASE_JSON}")
           fi
+          run_forge_ci container base-images plan "${stage_args[@]}" "${admitted[@]}"
 
   # The matrix jobs' rows hold only an image's name and architecture:
   # Forgejo appends a row's values to the job's name, so "Build: base" reads
@@ -427,21 +426,20 @@ jobs:
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           cd "${GITHUB_WORKSPACE:?}"
           printf '%s' "${IMAGE_PLAN_JSON:?}" >base-plan.json
-          # Bases are content-addressed: the plan names their tags, so the
-          # release tag the image verbs require names no part of them.
+          # Bases are content-addressed: the plan names their tags, and no
+          # release tag names any part of them.
           stage_args=(--image-plan "${GITHUB_WORKSPACE}/base-plan.json" --image-repository "${IMAGE_REPOSITORY:?}"
-            --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}")
+            --release-sha "${RELEASE_SHA:?}")
           # The created time is the commit's, so it names the source, not
           # the build.
           created=$(TZ=UTC0 git -C source show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)
           # One job builds one image: a stage of siblings is a job for each.
           build=(--arch "${IMAGE_ARCH:?}" --image "${IMAGE_NAME:?}" --created "${created}" --source-dir source --metadata-dir staged)
-          if [ -z "${PARENT_BASE_JSON}" ]; then
-            run_forge_ci container base-images root-base build "${stage_args[@]}" "${build[@]}"
-          else
-            run_forge_ci container base-images child-base build "${stage_args[@]}" "${build[@]}" \
-              --parent-base-json "${PARENT_BASE_JSON}" --inputs-dir registry-inputs
+          # A parent makes the stage a child stage, built from its prepared inputs.
+          if [ -n "${PARENT_BASE_JSON}" ]; then
+            build+=(--parent-base-json "${PARENT_BASE_JSON}" --inputs-dir registry-inputs)
           fi
+          run_forge_ci container base-images build "${stage_args[@]}" "${build[@]}"
 
       - name: Upload ${{ matrix.arch }} layout
         env:
@@ -591,10 +589,10 @@ jobs:
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           cd "${GITHUB_WORKSPACE:?}"
           printf '%s' "${IMAGE_PLAN_JSON:?}" >base-plan.json
-          # Bases are content-addressed: the plan names their tags, so the
-          # release tag the image verbs require names no part of them.
+          # Bases are content-addressed: the plan names their tags, and no
+          # release tag names any part of them.
           stage_args=(--image-plan "${GITHUB_WORKSPACE}/base-plan.json" --image-repository "${IMAGE_REPOSITORY:?}"
-            --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}")
+            --release-sha "${RELEASE_SHA:?}")
           auth_file=$(mktemp "${RUNNER_TEMP:?}/registry-auth.XXXXXX")
           trap 'rm -f -- "${auth_file}"' EXIT
           printf '%s' "${registry_token}" | run_forge_ci container login \
@@ -608,12 +606,11 @@ jobs:
             --layout-source "amd64=${GITHUB_WORKSPACE}/layouts-amd64" --layout-source "arm64=${GITHUB_WORKSPACE}/layouts-arm64"
             --output-dir "${payload}" --auth-file "${auth_file}")
           cd source
-          if [ -z "${PARENT_BASE_JSON}" ]; then
-            run_forge_ci container base-images root-base publish "${stage_args[@]}" "${publish[@]}"
-          else
-            run_forge_ci container base-images child-base publish "${stage_args[@]}" "${publish[@]}" \
-              --parent-base-json "${PARENT_BASE_JSON}"
+          # A parent makes the stage a child stage; without one it is a root.
+          if [ -n "${PARENT_BASE_JSON}" ]; then
+            publish+=(--parent-base-json "${PARENT_BASE_JSON}")
           fi
+          run_forge_ci container base-images publish "${stage_args[@]}" "${publish[@]}"
           rm -f -- "${auth_file}"
           inputs=$(run_forge_ci container base-images declared-inputs \
             --ledger "${payload}/dist/base-images.json" --expected-repository "${IMAGE_REPOSITORY}")

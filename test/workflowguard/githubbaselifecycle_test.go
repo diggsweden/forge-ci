@@ -165,19 +165,19 @@ func TestGitHubBasePlan_SelectsOneStageAndNativeBuilder(t *testing.T) {
 	require.NotEmpty(t, script)
 
 	for _, tc := range []struct {
-		name, flavor, builder, parent, stage, image string
+		name, flavor, builder, parent, mode, image string
 	}{
-		{"root", "go", "buildah", "", "root-base", ""},
-		{"child", "java", "buildah", `{"ref":"verified","input_id":"independent"}`, "child-base", ""},
-		{"siblings", "go,java", "buildah", `{"ref":"verified","input_id":"independent"}`, "child-base", ""},
+		{"root", "go", "buildah", "", "root", ""},
+		{"child", "java", "buildah", `{"ref":"verified","input_id":"independent"}`, "child", ""},
+		{"siblings", "go,java", "buildah", `{"ref":"verified","input_id":"independent"}`, "child", ""},
 		{"missing flavor", "", "buildah", "", "", ""},
 		{"spaced flavors", "go, java", "buildah", "", "", ""},
 		{"empty flavor", "go,,java", "buildah", "", "", ""},
 		{"unsupported builder", "go", "other", "", "", ""},
 		{"missing Kaniko image", "go", "kaniko", "", "", ""},
 		{"mutable Kaniko image", "go", "kaniko", "", "", "registry.invalid/kaniko:latest"},
-		{"Kaniko root", "go", "kaniko", "", "root-base", "registry.invalid/kaniko@sha256:" + strings.Repeat("a", 64)},
-		{"Kaniko child", "java", "kaniko", `{"ref":"verified","input_id":"independent"}`, "child-base", "registry.invalid/kaniko@sha256:" + strings.Repeat("a", 64)},
+		{"Kaniko root", "go", "kaniko", "", "root", "registry.invalid/kaniko@sha256:" + strings.Repeat("a", 64)},
+		{"Kaniko child", "java", "kaniko", `{"ref":"verified","input_id":"independent"}`, "child", "registry.invalid/kaniko@sha256:" + strings.Repeat("a", 64)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -195,7 +195,7 @@ func TestGitHubBasePlan_SelectsOneStageAndNativeBuilder(t *testing.T) {
 			log, err := command.CombinedOutput()
 			body, readErr := os.ReadFile(calls)
 
-			if tc.stage == "" {
+			if tc.mode == "" {
 				require.Error(t, err)
 				require.ErrorIs(t, readErr, os.ErrNotExist, "invalid selection must fail before planning")
 
@@ -204,15 +204,19 @@ func TestGitHubBasePlan_SelectsOneStageAndNativeBuilder(t *testing.T) {
 
 			require.NoError(t, err, "%s", log)
 			require.NoError(t, readErr)
-			require.True(t, strings.HasPrefix(string(body), "container\nbase-images\n"+tc.stage+"\nplan\n"))
+			require.True(t, strings.HasPrefix(string(body), "container\nbase-images\nplan\n"))
 
 			for _, pair := range []string{"--stage-flavors\n" + tc.flavor, "--release-sha\napproved-source",
 				`build-runs-on-linux-amd64=["amd64"]`, `build-runs-on-linux-arm64=["arm64"]`} {
 				require.Contains(t, string(body), pair+"\n")
 			}
 
-			if tc.parent != "" {
+			// The caller's parent chooses the mode: a child stage names it, a
+			// root stage leaves the flag out rather than passing it empty.
+			if tc.mode == "child" {
 				require.Contains(t, string(body), "--parent-base-json\n"+tc.parent+"\n")
+			} else {
+				require.NotContains(t, string(body), "--parent-base-json")
 			}
 		})
 	}

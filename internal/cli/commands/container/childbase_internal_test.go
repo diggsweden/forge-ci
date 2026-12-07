@@ -10,14 +10,18 @@ import (
 	"testing"
 
 	appbaseimages "github.com/diggsweden/forge-ci/internal/app/baseimages"
+	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
 	"github.com/diggsweden/forge-ci/internal/testutil/mockbinary"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 	"github.com/stretchr/testify/require"
 )
 
+// Without --parent-base-json the stage is a root stage, whose rule a child
+// plan, with its registry input and parent lineage, fails: the plan never
+// makes a stage a child.
 func TestChildBaseVerbs_RefuseUnadmittedParentBeforeTools(t *testing.T) {
-	for _, defect := range []string{"missing projection", "malformed projection", "unknown projection field", "mutable ref", "same id", "wrong expected ref", "missing lineage", "missing registry inputs", "mixed", "moving tag", "no prepared inputs"} {
+	for _, defect := range []string{"missing projection", "empty projection", "malformed projection", "unknown projection field", "mutable ref", "same id", "wrong expected ref", "missing lineage", "missing registry inputs", "mixed", "moving tag", "no prepared inputs"} {
 		t.Run(defect, func(t *testing.T) {
 			env := testenv.New(t)
 			t.Chdir(env.Temp)
@@ -40,6 +44,8 @@ func TestChildBaseVerbs_RefuseUnadmittedParentBeforeTools(t *testing.T) {
 			switch defect {
 			case "missing projection":
 				projection = nil
+			case "empty projection":
+				projection = []byte{}
 			case "malformed projection":
 				projection = []byte(`not JSON`)
 			case "unknown projection field":
@@ -75,8 +81,8 @@ func TestChildBaseVerbs_RefuseUnadmittedParentBeforeTools(t *testing.T) {
 					continue
 				}
 
-				args := []string{"child-base", verb, "--image-plan", "plan.json", "--image-repository", "registry.example/org/base", "--release-tag", "v1.2.3", "--release-sha", strings.Repeat("d", 40)}
-				if len(projection) != 0 {
+				args := []string{"base-images", verb, "--image-plan", "plan.json", "--image-repository", "registry.example/org/base", "--release-sha", strings.Repeat("d", 40)}
+				if projection != nil {
 					args = append(args, "--parent-base-json", string(projection))
 				}
 
@@ -89,7 +95,16 @@ func TestChildBaseVerbs_RefuseUnadmittedParentBeforeTools(t *testing.T) {
 					args = append(args, "--layout-source", "amd64=missing-layouts", "--output-dir", "never-payload", "--auth-file", "missing-auth")
 				}
 
-				require.Error(t, childBaseGroup().Run(t.Context(), args), verb)
+				err := baseImagesGroup().Run(t.Context(), args)
+
+				switch defect {
+				case "missing projection":
+					require.ErrorIs(t, err, errs.ErrInvalidConfig, verb)
+				case "empty projection":
+					require.ErrorIs(t, err, errs.ErrUsage, verb)
+				default:
+					require.Error(t, err, verb)
+				}
 			}
 
 			for _, binary := range []string{"buildah", "syft", "trivy", "cosign"} {

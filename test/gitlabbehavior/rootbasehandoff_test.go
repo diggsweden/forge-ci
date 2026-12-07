@@ -57,7 +57,7 @@ else
 fi`
 
 			command := exec.CommandContext(t.Context(), componentBash(t), "--noprofile", "--norc", "-c", invocation,
-				"root-base-handoff", filepath.Join(reporoot.Path(t), ".gitlab", "bin", "release.sh"), mode)
+				"base-stage-handoff", filepath.Join(reporoot.Path(t), ".gitlab", "bin", "release.sh"), mode)
 			command.Dir = dir
 			command.Env = []string{"PATH=" + componentTools(t), "HOME=" + dir, "OWNER_CLI_BINARY=" + os.Args[0]}
 

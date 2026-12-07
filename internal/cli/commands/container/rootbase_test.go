@@ -145,7 +145,7 @@ func nativeBaseCLIJourney(t *testing.T, child bool) {
 	require.NoError(t, path.AppendImage(image))
 
 	parent := appbaseimages.BaseImageParent{}
-	stage, extra := "root-base", []string{}
+	extra := []string{}
 	checkoutSHA := revision
 
 	if child {
@@ -172,7 +172,7 @@ func nativeBaseCLIJourney(t *testing.T, child bool) {
 		projection, parentErr := json.Marshal(parent)
 		require.NoError(t, parentErr)
 
-		stage, extra = "child-base", []string{"--parent-base-json", string(projection)}
+		extra = []string{"--parent-base-json", string(projection)}
 	}
 
 	bins := mockbinary.New(t)
@@ -229,13 +229,13 @@ fi`, captured, captured+".sbom", captured))
 	}
 
 	job := make([]string, 0, 10+len(extra))
-	job = append(job, "--image-repository", repository, "--release-tag", "v1.2.3", "--release-sha", checkoutSHA,
+	job = append(job, "--image-repository", repository, "--release-sha", checkoutSHA,
 		"--server-url", "https://source.example", "--repository", "org/app")
 	job = append(job, extra...)
 
 	const amd64Runner = `build-runs-on-linux-amd64=["builder"]`
 	// The layer schedules its native build jobs from the builds output.
-	planned := run(append([]string{"container", "base-images", stage, "plan", "--image-plan", "consumer-plan.json", "--output", "plan.json", "--runner-input", amd64Runner}, job...)...)
+	planned := run(append([]string{"container", "base-images", "plan", "--image-plan", "consumer-plan.json", "--output", "plan.json", "--runner-input", amd64Runner}, job...)...)
 	require.Contains(t, planned, "builds")
 	require.Contains(t, planned, `"build-matrix": "{\"include\":[{\"name\":\"root\",\"arch\":\"amd64\"}]}"`)
 	require.Contains(t, planned, `"builds-by-name": "{\"root\":{\"amd64\":{`)
@@ -249,7 +249,7 @@ fi`, captured, captured+".sbom", captured))
 	dotenv := env.Temp + "/gitlab-outputs.env"
 	t.Setenv("CI_OUTPUT", dotenv)
 	require.NoError(t, rootcli.New(rootcli.BuildInfo{Version: "dev"}).Run(t.Context(), append([]string{
-		"forge-ci", "--provider", "gitlab", "--runner", "gitlab", "container", "base-images", stage, "plan", "--image-plan", "consumer-plan.json",
+		"forge-ci", "--provider", "gitlab", "--runner", "gitlab", "container", "base-images", "plan", "--image-plan", "consumer-plan.json",
 		"--output", "gitlab-plan.json", "--runner-input", `build-runner-tags-linux-amd64=["builder"]`,
 	}, job...)))
 
@@ -262,7 +262,7 @@ fi`, captured, captured+".sbom", captured))
 	// neither the ordinary runner nor another architecture's stands in, and
 	// a plan given no runner input is not planned unchecked.
 	refused := func(inputs ...string) error {
-		args := append([]string{"forge-ci", "--provider", "forgejo", "container", "base-images", stage, "plan", "--image-plan", "consumer-plan.json",
+		args := append([]string{"forge-ci", "--provider", "forgejo", "container", "base-images", "plan", "--image-plan", "consumer-plan.json",
 			"--output", "refused-plan.json"}, job...)
 		for _, input := range inputs {
 			args = append(args, "--runner-input", input)
@@ -284,7 +284,7 @@ fi`, captured, captured+".sbom", captured))
 	require.NoError(t, err)
 	write("arm64-plan.json", body)
 
-	arm64Args := append([]string{"forge-ci", "--provider", "forgejo", "container", "base-images", stage, "plan", "--image-plan", "arm64-plan.json",
+	arm64Args := append([]string{"forge-ci", "--provider", "forgejo", "container", "base-images", "plan", "--image-plan", "arm64-plan.json",
 		"--output", "refused-plan.json", "--runner-input", amd64Runner, "--runner-input", "build-runs-on-linux-arm64=[]"}, job...)
 	err = rootcli.New(rootcli.BuildInfo{Version: "dev"}).Run(t.Context(), arm64Args)
 	require.ErrorIs(t, err, errs.ErrUsage)
@@ -294,7 +294,7 @@ fi`, captured, captured+".sbom", captured))
 	// A caller that names the stage's flavors holds the plan to exactly them,
 	// and no plan gives a final tag another name than its content address.
 	planWith := func(file string, flavors string) error {
-		args := append([]string{"forge-ci", "--provider", "forgejo", "container", "base-images", stage, "plan", "--image-plan", file,
+		args := append([]string{"forge-ci", "--provider", "forgejo", "container", "base-images", "plan", "--image-plan", file,
 			"--output", "refused-plan.json", "--runner-input", amd64Runner, "--stage-flavors", flavors}, job...)
 
 		return rootcli.New(rootcli.BuildInfo{Version: "dev"}).Run(t.Context(), args)
@@ -320,7 +320,7 @@ fi`, captured, captured+".sbom", captured))
 	require.ErrorIs(t, err, errs.ErrInvalidConfig)
 	require.ErrorContains(t, err, "must be <base-input-id>-<flavor>")
 
-	buildArgs := append([]string{"container", "base-images", stage, "build", "--image-plan", "plan.json", "--arch", "amd64", "--image", "root", "--metadata-dir", "layouts", "--created", baseStartedOn}, job...)
+	buildArgs := append([]string{"container", "base-images", "build", "--image-plan", "plan.json", "--arch", "amd64", "--image", "root", "--metadata-dir", "layouts", "--created", baseStartedOn}, job...)
 
 	if child {
 		require.NoError(t, os.Mkdir("inputs", 0o700))
@@ -330,7 +330,7 @@ fi`, captured, captured+".sbom", captured))
 		// verb fetches the same. An architecture the stage does not build
 		// fetches nothing.
 		stageFetch := func(arch string) []string {
-			return append([]string{"container", "base-images", stage, "fetch-inputs", "--image-plan", "plan.json", "--inputs-dir", "stage-inputs", "--auth-file", "auth.json", "--arch", arch}, job...)
+			return append([]string{"container", "base-images", "fetch-inputs", "--image-plan", "plan.json", "--inputs-dir", "stage-inputs", "--auth-file", "auth.json", "--arch", arch}, job...)
 		}
 		run(stageFetch("arm64")...)
 		require.NoDirExists(t, "stage-inputs")
@@ -425,16 +425,23 @@ fi`, captured, captured+".sbom", captured))
 
 	run(buildArgs...)
 	require.Empty(t, bins.Invocations("syft"))
+
+	// A base has no release, so it is built with no version label.
+	for _, invocation := range bins.Invocations("buildah") {
+		for _, arg := range invocation.Args {
+			require.NotContains(t, arg, "org.opencontainers.image.version")
+		}
+	}
 	// Each native job's root is its own layout source, as release-images
 	// publish takes them; without one the publication is refused.
 	layouts := []string{"--layout-source", "amd64=layouts", "--layout-source", "arm64=absent-arm64-layouts"}
 
-	none := append([]string{"forge-ci", "--provider", "forgejo", "container", "base-images", stage, "publish", "--image-plan", "plan.json",
+	none := append([]string{"forge-ci", "--provider", "forgejo", "container", "base-images", "publish", "--image-plan", "plan.json",
 		"--output-dir", "never-payload", "--auth-file", "auth.json"}, job...)
 	require.ErrorIs(t, rootcli.New(rootcli.BuildInfo{Version: "dev"}).Run(t.Context(), none), errs.ErrUsage)
 	require.NoDirExists(t, "never-payload")
 
-	run(append(append([]string{"container", "base-images", stage, "publish", "--image-plan", "plan.json", "--output-dir", "payload", "--auth-file", "auth.json"}, layouts...), job...)...)
+	run(append(append([]string{"container", "base-images", "publish", "--image-plan", "plan.json", "--output-dir", "payload", "--auth-file", "auth.json"}, layouts...), job...)...)
 
 	digest := strings.TrimSpace(run("release", "dist-digest", "--canonical-payload", "--dist-dir", "payload"))
 	write("digest", []byte(digest))
