@@ -141,8 +141,8 @@ jobs:
         id: canonical-bootstrap
         uses: ./_forge_ci_bootstrap/.github/actions/consume-canonical-cli
         with:
-          engine-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
+          forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
+          forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
           canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           source: ${{ inputs['forge-ci-source'] }}

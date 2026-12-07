@@ -243,7 +243,7 @@ func TestBlobWorkflowConsumerPreparationContext(t *testing.T) {
 			// The action's gate admits the delivery; the job passes it whole.
 			receive := job.Steps[1].With
 			want := map[string]string{
-				"runtime-image": producer["runtime-image"], "engine-repository": engine, "engine-commit": commit,
+				"runtime-image": producer["runtime-image"], "forge-ci-repository": engine, "forge-ci-sha": commit,
 			}
 
 			for key, value := range want {

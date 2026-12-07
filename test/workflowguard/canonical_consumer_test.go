@@ -63,7 +63,7 @@ func TestWorkflowGuard_CanonicalConsumerActionOrder(t *testing.T) {
 	require.Empty(t, gate.If)
 	require.Equal(t, `/bin/bash -p "$GITHUB_ACTION_PATH/../../../scripts/ci/canonical-consumer.sh" gate`, gate.Run)
 	require.Equal(t, "${{ inputs.source }}", gate.Env["FORGE_CI_SOURCE"])
-	require.Equal(t, "${{ inputs.engine-commit }}", gate.Env["ENGINE_COMMIT"])
+	require.Equal(t, "${{ inputs.forge-ci-sha }}", gate.Env["ENGINE_COMMIT"])
 	require.Equal(t, "${{ fromJSON(inputs.canonical-delivery-json || '{}').result }}", gate.Env["CANONICAL_PRODUCER_RESULT"])
 
 	steps := action.Runs.Steps[1:]
@@ -178,8 +178,8 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 			require.Equal(t, false, checkout.With["persist-credentials"])
 			require.Equal(t, "./_forge_ci_bootstrap/.github/actions/consume-canonical-cli", receive.Uses)
 			require.Equal(t, "canonical-bootstrap", receive.ID)
-			require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}", receive.With["engine-commit"])
-			require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", receive.With["engine-repository"])
+			require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}", receive.With["forge-ci-sha"])
+			require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", receive.With["forge-ci-repository"])
 			require.NotEmpty(t, receive.With["runtime-image"])
 			require.NotEmpty(t, receive.With["canonical-delivery-json"])
 
@@ -278,7 +278,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 
 		callee := readCanonicalConsumerWorkflow(t, "lint-"+lint+".yml")
 		require.Contains(t, callee.Jobs, "resolve-bootstrap")
-		require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", callee.Jobs[lint+"-lint"].Steps[consumeIndex(t, callee.Jobs[lint+"-lint"].Steps)].With["engine-repository"])
+		require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", callee.Jobs[lint+"-lint"].Steps[consumeIndex(t, callee.Jobs[lint+"-lint"].Steps)].With["forge-ci-repository"])
 		require.NotContains(t, callee.On.Call.Inputs, "forge-ci-repository")
 	}
 

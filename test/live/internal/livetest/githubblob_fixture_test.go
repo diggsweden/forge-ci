@@ -216,8 +216,8 @@ jobs:
           persist-credentials: false
       - uses: ./_forge_ci_bootstrap/.github/actions/consume-canonical-cli
         with:
-          engine-repository: @ENGINE@
-          engine-commit: @COMMIT@
+          forge-ci-repository: @ENGINE@
+          forge-ci-sha: @COMMIT@
           runtime-image: @IMAGE@
           canonical-delivery-json: >-
             {"artifact-id":${{ toJSON(needs.canonical.outputs.artifact-id) }},"artifact-name":${{ toJSON(needs.canonical.outputs.artifact-name) }},"producer-run-id":${{ toJSON(needs.canonical.outputs.producer-run-id) }},"producer-run-attempt":${{ toJSON(needs.canonical.outputs.producer-run-attempt) }},"engine-repository":${{ toJSON(needs.canonical.outputs.engine-repository) }},"engine-commit":${{ toJSON(needs.canonical.outputs.engine-commit) }},"result":${{ toJSON(needs.canonical.result) }}}

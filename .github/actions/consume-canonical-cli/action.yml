@@ -7,10 +7,10 @@ inputs:
     description: "Where the CLI comes from: build, the artifact the run's canonical build job uploaded, or image, the CLI the pinned runtime image carries. Either is run only when it matches the checksum the pinned engine commit records. Any other value is refused."
     required: false
     default: build
-  engine-repository:
+  forge-ci-repository:
     description: "The engine as owner/name, the resolver's forge-ci-repository output unchanged"
     required: true
-  engine-commit:
+  forge-ci-sha:
     description: "The engine's 40-hex commit, the resolver's forge-ci-sha output unchanged"
     required: true
   runtime-image:
@@ -35,8 +35,8 @@ runs:
       shell: /bin/bash --noprofile --norc -peuo pipefail {0}
       env:
         FORGE_CI_SOURCE: ${{ inputs.source }}
-        ENGINE_REPOSITORY: ${{ inputs.engine-repository }}
-        ENGINE_COMMIT: ${{ inputs.engine-commit }}
+        ENGINE_REPOSITORY: ${{ inputs.forge-ci-repository }}
+        ENGINE_COMMIT: ${{ inputs.forge-ci-sha }}
         RUNTIME_IMAGE: ${{ inputs.runtime-image }}
         PRODUCER_ARTIFACT_ID: ${{ fromJSON(inputs.canonical-delivery-json || '{}')['artifact-id'] }}
         PRODUCER_ARTIFACT_NAME: ${{ fromJSON(inputs.canonical-delivery-json || '{}')['artifact-name'] }}
