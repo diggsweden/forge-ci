@@ -7,12 +7,12 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/urfave/cli/v3"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/ociregistry"
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
+	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
 )
@@ -57,8 +57,8 @@ manifests and multi-platform indexes alike.`,
 			&cli.StringFlag{Name: "digest-file", Sources: cli.EnvVars("MANIFEST_DIGEST_FILE"), Usage: "optional Buildah digestfile to verify against the registry digest; a named file that cannot be read or holds no digest fails the command"},
 			regflags.AuthFile(regflags.AuthFileOpts{Usage: "registry auth file for registry digest verification"}),
 			&cli.BoolFlag{Name: flagAnonymous, Usage: "read without credentials; do not consult auth-file, ambient logins or credential helpers"},
-			&cli.IntFlag{Name: flagRetryAttempts, Value: appcontainer.DefaultBuildPushRetryAttempts, Sources: cli.EnvVars("MANIFEST_DIGEST_RETRY_ATTEMPTS"), Usage: "registry digest read attempts"},
-			&cli.IntFlag{Name: flagRetryDelaySeconds, Value: int(appcontainer.DefaultBuildPushRetryDelay / time.Second), Sources: cli.EnvVars("MANIFEST_DIGEST_RETRY_DELAY_SECONDS"), Usage: "base delay between registry digest read attempts"},
+			commonflags.RetryAttempts(appcontainer.DefaultBuildPushRetryAttempts, "registry digest read attempts", cli.EnvVars("MANIFEST_DIGEST_RETRY_ATTEMPTS")),
+			commonflags.RetryDelay(appcontainer.DefaultBuildPushRetryDelay, "base delay between registry digest read attempts", cli.EnvVars("MANIFEST_DIGEST_RETRY_DELAY")),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
@@ -70,8 +70,8 @@ manifests and multi-platform indexes alike.`,
 				result, err := appcontainer.ResolvePushedManifestDigest(ctx, registry, dep.OutputSink, os.Stderr, appcontainer.PushedManifestDigestInput{
 					Ref:           cmd.String(flagImageRef),
 					DigestFile:    cmd.String("digest-file"),
-					RetryAttempts: cmd.Int(flagRetryAttempts),
-					RetryDelay:    time.Duration(cmd.Int(flagRetryDelaySeconds)) * time.Second,
+					RetryAttempts: cmd.Int(commonflags.FlagRetryAttempts),
+					RetryDelay:    cmd.Duration(commonflags.FlagRetryDelay),
 				})
 				if err != nil {
 					return err

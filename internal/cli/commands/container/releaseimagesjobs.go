@@ -23,6 +23,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/adapters/trivy"
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
+	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/dryrun"
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
@@ -313,7 +314,7 @@ func releaseImageBuildInput(cmd *cli.Command, build pipeline.ReleaseImageBuild) 
 		CacheRepo:         cmd.String("cache-repo"),
 		BinaryPaths:       slices.Clone(build.BinaryPaths),
 		BinariesDir:       cmd.String("binaries-dir"),
-		RetryAttempts:     cmd.Int(flagRetryAttempts),
+		RetryAttempts:     cmd.Int(commonflags.FlagRetryAttempts),
 		BuilderMaterialID: build.BuilderMaterialID,
 	}
 }
@@ -396,7 +397,7 @@ EXAMPLE:
 					ReleaseSHA:          cmd.String(flagReleaseSHA),
 					ServerURL:           cmd.String(flagServerURL),
 					Repository:          cmd.String(flagRepository),
-					RetryAttempts:       cmd.Int(flagRetryAttempts),
+					RetryAttempts:       cmd.Int(commonflags.FlagRetryAttempts),
 					Trivy:               scanner,
 					Syft:                syft.New(),
 					PrepublicationSBOMs: cmd.Bool("prepublication-sboms") || cmd.String("runtime-target") != "",
@@ -469,7 +470,7 @@ func releaseImagesJobFlags() []cli.Flag {
 		&cli.StringFlag{Name: flagReleaseSHA, Required: true, Usage: "release commit the images are built from and labelled with, unless the plan names a revision"},
 		&cli.StringFlag{Name: flagServerURL, Sources: cienv.ServerURL(), Usage: "forge server URL the source labels name"},
 		&cli.StringFlag{Name: flagRepository, Sources: cienv.Repository(), Usage: "owner/repo the source labels name"},
-		&cli.IntFlag{Name: flagRetryAttempts, Value: appcontainer.DefaultSignerImageAttempts, Usage: "registry attempts"},
+		commonflags.RetryAttempts(appcontainer.DefaultSignerImageAttempts, "registry attempts", cli.ValueSourceChain{}),
 	}
 }
 

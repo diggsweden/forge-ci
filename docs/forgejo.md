@@ -856,7 +856,7 @@ Other ecosystems keep their own build tools and end their build job with
 `RELEASE_TAG` in its environment when it passes `--sbom`: the SBOM bundle is
 named `<project>-<version>-sboms.tar.gz`, after the repository and that tag. A custom Cargo producer can fetch
 locked dependencies with retries, without compiling, through
-`build cargo fetch --attempts 5 --retry-delay 10s`.
+`build cargo fetch --retry-attempts 5 --retry-delay 10s`.
 
 `build cargo fetch --cache` opts into the Forgejo runner's Actions cache v1
 service through `ACTIONS_CACHE_URL` and `ACTIONS_RUNTIME_TOKEN`, without a

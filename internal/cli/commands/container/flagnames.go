@@ -56,8 +56,6 @@ const (
 	flagRegistryUsername        = regflags.FlagUsername
 	flagRefName                 = "ref-name"
 	flagRepository              = "repository"
-	flagRetryAttempts           = "retry-attempts"
-	flagRetryDelaySeconds       = "retry-delay-seconds"
 	flagRevision                = "revision"
 	flagSBOM                    = "sbom"
 	flagSBOMPathPattern         = "sbom-path-pattern"

@@ -181,7 +181,7 @@ Runs cargo fetch --locked once by default. Explicit bounded retries use cancella
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--working-dir` | directory containing the Cargo.toml file | string | `"."` | `$WORKING_DIRECTORY` |
-| `--attempts` | dependency fetch attempts (1–10) | int | `1` | n/a |
+| `--retry-attempts` | dependency fetch attempts (1–10) | int | `1` | n/a |
 | `--retry-delay` | linear retry delay (0–1m) | duration | `2s` | n/a |
 | `--cache` | reuse checksum-verified crates.io downloads via the Forgejo Actions v1 cache (best effort, no Node) | bool | `false` | n/a |
 
@@ -225,13 +225,13 @@ Runs once by default. Explicit retries use linear, cancellation-aware waits;
 only dependency reads are retried, never artifact publication or signing.
 
 EXAMPLE:
-   forge-ci build go download --working-dir . --attempts 3 --retry-delay 2s
+   forge-ci build go download --working-dir . --retry-attempts 3 --retry-delay 2s
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--working-dir` | directory containing the go.mod file | string | `"."` | `$WORKING_DIRECTORY` |
-| `--attempts` | dependency download attempts (1–10) | int | `1` | n/a |
+| `--retry-attempts` | dependency download attempts (1–10) | int | `1` | n/a |
 | `--retry-delay` | linear retry delay (0–1m) | duration | `2s` | n/a |
 
 #### `forge-ci build go metadata`
@@ -1348,7 +1348,7 @@ manifests and multi-platform indexes alike.
 | `--auth-file` | registry auth file for registry digest verification | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--anonymous` | read without credentials; do not consult auth-file, ambient logins or credential helpers | bool | `false` | n/a |
 | `--retry-attempts` | registry digest read attempts | int | `3` | `$MANIFEST_DIGEST_RETRY_ATTEMPTS` |
-| `--retry-delay-seconds` | base delay between registry digest read attempts | int | `15` | `$MANIFEST_DIGEST_RETRY_DELAY_SECONDS` |
+| `--retry-delay` | base delay between registry digest read attempts | duration | `15s` | `$MANIFEST_DIGEST_RETRY_DELAY` |
 
 #### `forge-ci container manifest tag`
 
@@ -4841,7 +4841,7 @@ scope (flag > plan > env > default).
 | `--tools` | whitespace-separated mise tool selectors to install instead of the full config | string | `""` | `$TOOLSET_TOOLS` |
 | `--mise-bin` | mise binary path (default: $HOME/.local/bin/mise when present, else mise from PATH) | string | `""` | `$MISE_BIN` |
 | `--retry-attempts` | attempts for each mise install and rustup toolchain download | int | `4` | `$MISE_INSTALL_RETRY_ATTEMPTS` |
-| `--retry-delay-seconds` | seconds before the first mise install retry; each later wait doubles, up to 30 seconds or this delay | int | `10` | `$MISE_INSTALL_RETRY_DELAY_SECONDS` |
+| `--retry-delay` | wait before the first mise install retry; each later wait doubles, up to 30 seconds or this delay; negative waits none | duration | `10s` | `$MISE_INSTALL_RETRY_DELAY` |
 | `--http-timeout-seconds` | seconds mise waits for a connection or between reads of a download (MISE_HTTP_TIMEOUT) | int | `120` | `$MISE_INSTALL_HTTP_TIMEOUT_SECONDS` |
 
 ### `forge-ci toolchain setup-go-env`

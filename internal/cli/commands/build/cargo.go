@@ -19,6 +19,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/adapters/cargocache"
 	appbuild "github.com/diggsweden/forge-ci/internal/app/build"
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
+	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/domain/build"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
@@ -42,12 +43,12 @@ func cargoFetchCmd() *cli.Command {
 		Description: "Runs cargo fetch --locked once by default. Explicit bounded retries use cancellation-aware linear waits; no compilation, artifact publication or signing is retried.",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagWorkingDir, Value: ".", Sources: cli.EnvVars("WORKING_DIRECTORY"), Usage: usageCargoDirectory},
-			&cli.IntFlag{Name: "attempts", Value: 1, Usage: "dependency fetch attempts (1–10)"},
-			&cli.DurationFlag{Name: "retry-delay", Value: 2 * time.Second, Usage: "linear retry delay (0–1m)"},
+			commonflags.RetryAttempts(1, "dependency fetch attempts (1–10)", cli.ValueSourceChain{}),
+			commonflags.RetryDelay(2*time.Second, "linear retry delay (0–1m)", cli.ValueSourceChain{}),
 			&cli.BoolFlag{Name: "cache", Usage: "reuse checksum-verified crates.io downloads via the Forgejo Actions v1 cache (best effort, no Node)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			in := appbuild.CargoFetchInput{Dir: cmd.String(flagWorkingDir), Attempts: cmd.Int("attempts"), RetryDelay: cmd.Duration("retry-delay")}
+			in := appbuild.CargoFetchInput{Dir: cmd.String(flagWorkingDir), Attempts: cmd.Int(commonflags.FlagRetryAttempts), RetryDelay: cmd.Duration(commonflags.FlagRetryDelay)}
 			if cmd.Bool("cache") {
 				cache, err := cargoFetchCache(ctx, in.Dir, cargo.New())
 				if err != nil {

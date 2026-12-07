@@ -16,6 +16,7 @@ import (
 
 	apptoolchain "github.com/diggsweden/forge-ci/internal/app/toolchain"
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
+	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/planfile"
 )
@@ -140,8 +141,8 @@ scope (flag > plan > env > default).`,
 			&cli.StringFlag{Name: flagLocked, Value: lockedDefault, Sources: planfile.Vars(planScopeInstallMiseTools, flagLocked, "MISE_LOCKED_INSTALL"), Usage: "whether mise install should use locked mode: true|false"},
 			&cli.StringFlag{Name: flagTools, Sources: planfile.Vars(planScopeInstallMiseTools, flagTools, "TOOLSET_TOOLS"), Usage: "whitespace-separated mise tool selectors to install instead of the full config"},
 			&cli.StringFlag{Name: "mise-bin", Sources: planfile.Vars(planScopeInstallMiseTools, "mise-bin", "MISE_BIN"), Usage: "mise binary path (default: $HOME/.local/bin/mise when present, else mise from PATH)"},
-			&cli.IntFlag{Name: "retry-attempts", Value: 4, Sources: planfile.Vars(planScopeInstallMiseTools, "retry-attempts", "MISE_INSTALL_RETRY_ATTEMPTS"), Usage: "attempts for each mise install and rustup toolchain download"},
-			&cli.IntFlag{Name: "retry-delay-seconds", Value: 10, Sources: planfile.Vars(planScopeInstallMiseTools, "retry-delay-seconds", "MISE_INSTALL_RETRY_DELAY_SECONDS"), Usage: "seconds before the first mise install retry; each later wait doubles, up to 30 seconds or this delay"},
+			commonflags.RetryAttempts(4, "attempts for each mise install and rustup toolchain download", planfile.Vars(planScopeInstallMiseTools, commonflags.FlagRetryAttempts, "MISE_INSTALL_RETRY_ATTEMPTS")),
+			commonflags.RetryDelay(10*time.Second, "wait before the first mise install retry; each later wait doubles, up to 30 seconds or this delay; negative waits none", planfile.Vars(planScopeInstallMiseTools, commonflags.FlagRetryDelay, "MISE_INSTALL_RETRY_DELAY")),
 			&cli.IntFlag{Name: "http-timeout-seconds", Value: 120, Sources: planfile.Vars(planScopeInstallMiseTools, "http-timeout-seconds", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS"), Usage: "seconds mise waits for a connection or between reads of a download (MISE_HTTP_TIMEOUT)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -152,8 +153,8 @@ scope (flag > plan > env > default).`,
 				Root:          cmd.String(flagMiseRoot),
 				Locked:        cmd.String(flagLocked),
 				Tools:         cmd.String(flagTools),
-				RetryAttempts: cmd.Int("retry-attempts"),
-				RetryDelay:    time.Duration(cmd.Int("retry-delay-seconds")) * time.Second,
+				RetryAttempts: cmd.Int(commonflags.FlagRetryAttempts),
+				RetryDelay:    cmd.Duration(commonflags.FlagRetryDelay),
 				HTTPTimeout:   time.Duration(cmd.Int("http-timeout-seconds")) * time.Second,
 			})
 		},

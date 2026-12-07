@@ -234,7 +234,7 @@ fi
 `, 0o700)
 
 	got := box.run(loadAction(t, "setup-toolchain").step(t, "Install tools (cache miss)").Run, append(env,
-		"MISE_LOCKED_INSTALL=false", "TOOLSET_TOOLS=", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS=120", "MISE_INSTALL_RETRY_DELAY_SECONDS=-1")...)
+		"MISE_LOCKED_INSTALL=false", "TOOLSET_TOOLS=", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS=120", "MISE_INSTALL_RETRY_DELAY=-1s")...)
 	if got.status != 0 {
 		t.Fatalf("status %d\nstdout %s\nstderr %s", got.status, got.stdout, got.stderr)
 	}
@@ -269,7 +269,7 @@ fi
 `, 0o700)
 
 	got := box.run(loadAction(t, "setup-toolchain").step(t, "Install tools (cache miss)").Run, append(env,
-		"MISE_LOCKED_INSTALL=false", "TOOLSET_TOOLS=", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS=120", "MISE_INSTALL_RETRY_DELAY_SECONDS=-1")...)
+		"MISE_LOCKED_INSTALL=false", "TOOLSET_TOOLS=", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS=120", "MISE_INSTALL_RETRY_DELAY=-1s")...)
 	if got.status != 0 {
 		t.Fatalf("status %d\nstdout %s\nstderr %s", got.status, got.stdout, got.stderr)
 	}

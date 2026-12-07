@@ -13,6 +13,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/adapters/gotool"
 	appbuild "github.com/diggsweden/forge-ci/internal/app/build"
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
+	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/domain/build"
 )
@@ -88,14 +89,14 @@ func goDownloadCmd() *cli.Command {
 only dependency reads are retried, never artifact publication or signing.
 
 EXAMPLE:
-   forge-ci build go download --working-dir . --attempts 3 --retry-delay 2s`,
+   forge-ci build go download --working-dir . --retry-attempts 3 --retry-delay 2s`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagWorkingDir, Value: ".", Sources: cli.EnvVars("WORKING_DIRECTORY"), Usage: usageGoModDirectory},
-			&cli.IntFlag{Name: "attempts", Value: 1, Usage: "dependency download attempts (1–10)"},
-			&cli.DurationFlag{Name: "retry-delay", Value: 2 * time.Second, Usage: "linear retry delay (0–1m)"},
+			commonflags.RetryAttempts(1, "dependency download attempts (1–10)", cli.ValueSourceChain{}),
+			commonflags.RetryDelay(2*time.Second, "linear retry delay (0–1m)", cli.ValueSourceChain{}),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			return appbuild.GoDownloadWithRetry(ctx, gotool.Go{}, os.Stderr, os.Stderr, appbuild.GoDownloadInput{Dir: cmd.String(flagWorkingDir), Attempts: cmd.Int("attempts"), RetryDelay: cmd.Duration("retry-delay")})
+			return appbuild.GoDownloadWithRetry(ctx, gotool.Go{}, os.Stderr, os.Stderr, appbuild.GoDownloadInput{Dir: cmd.String(flagWorkingDir), Attempts: cmd.Int(commonflags.FlagRetryAttempts), RetryDelay: cmd.Duration(commonflags.FlagRetryDelay)})
 		},
 	}
 }
