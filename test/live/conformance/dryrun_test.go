@@ -6,7 +6,8 @@
 
 package conformance_test
 
-// PAR-UX-2: --dry-run mutates nothing, on every destructive image verb.
+// PAR-UX-2: --dry-run mutates nothing, on every destructive image verb, and
+// the deleting verbs (cleanup, rollback) preview when given no --dry-run.
 //
 // release-images promote, cleanup and rollback all move or delete tags in a
 // real registry, and
@@ -57,6 +58,10 @@ func TestDryRun_DestructiveReleaseImageVerbs_MutateNothing(t *testing.T) {
 		// and rollback has it to remove.
 		promoteFirst bool
 
+		// deletes marks a verb that previews by default: run with no
+		// --dry-run at all, it must leave the registry as it is too.
+		deletes bool
+
 		args func(*testing.T, ledgerFixture) []string
 	}{
 		{
@@ -71,7 +76,8 @@ func TestDryRun_DestructiveReleaseImageVerbs_MutateNothing(t *testing.T) {
 		{
 			// cleanup deletes the candidate once the final tag serves the
 			// digest, which it does from the initial push.
-			verb: "release-images cleanup",
+			verb:    "release-images cleanup",
+			deletes: true,
 			args: func(t *testing.T, fixture ledgerFixture) []string {
 				t.Helper()
 
@@ -81,6 +87,7 @@ func TestDryRun_DestructiveReleaseImageVerbs_MutateNothing(t *testing.T) {
 		{
 			verb:         "release-images rollback",
 			promoteFirst: true,
+			deletes:      true,
 			args: func(t *testing.T, fixture ledgerFixture) []string {
 				t.Helper()
 
@@ -123,6 +130,19 @@ func TestDryRun_DestructiveReleaseImageVerbs_MutateNothing(t *testing.T) {
 					if !maps.Equal(before, after) {
 						t.Errorf("%s %s --dry-run mutated the registry\nbefore: %v\nafter:  %v",
 							forge, testCase.verb, before, after)
+					}
+
+					if testCase.deletes {
+						byDefault := fixture.run(t, args...)
+						if byDefault.ExitCode != 0 {
+							t.Fatalf("%s %s with no --dry-run exited %d\nstderr: %s",
+								forge, testCase.verb, byDefault.ExitCode, byDefault.Stderr)
+						}
+
+						if unflagged := livetest.RegistrySnapshot(t, target, fixture.repo); !maps.Equal(before, unflagged) {
+							t.Errorf("%s %s with no --dry-run deleted, but deletions preview by default\nbefore: %v\nafter:  %v",
+								forge, testCase.verb, before, unflagged)
+						}
 					}
 
 					// The control. Without it, a verb that did nothing at all
