@@ -106,13 +106,19 @@ func withEnv(env []string, settings ...string) []string {
 	return append(safeexec.EnvWithout(env, names...), settings...)
 }
 
-// run runs a command in the foreground.
+// run runs a command in the foreground. A command that ran has said why it
+// failed; one that could not start has not, so its failure says why.
 func (l *launcher) run(command *exec.Cmd) error {
-	if err := l.sv.foreground(command); err != nil {
+	err := l.sv.foreground(command)
+	if err == nil {
+		return nil
+	}
+
+	if _, ran := errors.AsType[*exec.ExitError](err); ran {
 		return failure{status: exitStatus(err)}
 	}
 
-	return nil
+	return failure{status: exitStatus(err), message: "live: " + err.Error()}
 }
 
 // output runs a command in the foreground and returns its standard output

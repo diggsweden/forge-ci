@@ -19,11 +19,10 @@ import (
 // environment. That matters more than convenience: scenarios for two forges run
 // in the same process, and a suite that reached them via os.Setenv could not
 // hold two targets at once without the providers reading each other's tokens.
-// The repo is bound at construction because the adapters disagree about where
-// it comes from: GitLab's UploadReleaseAsset reads $CI_PROJECT_PATH while its
-// CreateRelease takes the repo as an argument, and Forgejo's context reads
-// $FORGEJO_REPOSITORY. A scenario should not have to know that, so the kit
-// answers every spelling from one place.
+// The repo is bound at construction, as the adapters' run context reads it
+// ($CI_PROJECT_PATH, $FORGEJO_REPOSITORY and Forgejo's Repository), so a
+// scenario need not know each spelling; release calls still name it by
+// RepoSlug.
 func Provider(tb TB, target Target, repo string) provider.Provider {
 	tb.Helper()
 	requireAccepted(tb, target)

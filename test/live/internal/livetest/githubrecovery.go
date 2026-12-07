@@ -80,6 +80,11 @@ func githubRecoveryWorkflow(engine, commit, image, repository string, rollback b
 	// API with the registry token, as release-images-promote.yml does.
 	mutation := func(verb string) map[string]any {
 		script := `forge-ci container release-images ` + verb + ` --dist-dir evidence --ledger evidence/release-images.json --tag v0.0.2 --stage qa --expected-image-repository "$IMAGE_REPOSITORY" --registry-username "$REGISTRY_USER" --journal state/image-promotions.jsonl`
+		// Rollback previews by default; this fixture must really restore the tag.
+		if verb == "rollback" {
+			script += ` --dry-run=false`
+		}
+
 		if verb == recoveryPromoteJob {
 			script += `
 jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg source "$GITHUB_SHA" '{run:$run,attempt:$attempt,source:$source,command:"promotion-returned-success"}' > state/post-write.json

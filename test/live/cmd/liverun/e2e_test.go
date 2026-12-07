@@ -41,11 +41,13 @@ const liveCommandBound = 2 * time.Minute
 
 // noRunLock is the fakes' check that the launcher handed its child no copy
 // of a run lock, on any descriptor: none of the process's open files is a
-// live lock under XDG_STATE_HOME.
+// live lock under XDG_STATE_HOME. A descriptor's link is the resolved path,
+// so the state directory is resolved too.
 const noRunLock = `noRunLock() {
-  local fd
+  local fd state
+  state=$(readlink -f -- "$XDG_STATE_HOME")
   for fd in "/proc/$$/fd"/*; do
-    if [[ "$(readlink -- "$fd")" == "$XDG_STATE_HOME"/forge-ci/live*.lock ]]; then
+    if [[ "$(readlink -- "$fd")" == "$state"/forge-ci/live*.lock ]]; then
       printf '%s: a run lock descriptor (%s) reached it\n' "$0" "${fd##*/}" >&2
       exit 98
     fi
@@ -1052,5 +1054,45 @@ func TestLauncher_AMissingPackageDirectoryFailsInTheLog(t *testing.T) {
 
 	if _, log := run.logFile(t); !strings.Contains(log, "live: cannot run the suite of "+missing+": ") {
 		t.Errorf("the log does not say why the suite did not run:\n%s", log)
+	}
+}
+
+// A go that cannot start ends the run as a shell would, 127, and says why.
+func TestLauncher_SaysWhyACommandCouldNotStart(t *testing.T) {
+	t.Parallel()
+
+	missing := filepath.Join(t.TempDir(), "no-go")
+	run := newRun(t, "GO="+missing)
+
+	stdout, stderr, status := run.exec(t, "full")
+	if status != 127 || !strings.Contains(stderr, "live: ") || !strings.Contains(stderr, missing) {
+		t.Fatalf("status %d\nstdout:\n%s\nstderr:\n%s", status, stdout, stderr)
+	}
+}
+
+// The run removes its state directory when it ends, so a named one that
+// holds more than the launcher is refused and kept: --state=. names the
+// checkout. run-live-tests.sh's state, with the launcher in it, is
+// covered by livetest's TestLiveLauncher_WaitsForCleanupAndReleasesLock.
+func TestLauncher_RefusesAStateDirectoryItMayNotRemove(t *testing.T) {
+	t.Parallel()
+
+	full := t.TempDir()
+	file := filepath.Join(full, "keep")
+
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, state := range []string{full, file, filepath.Join(full, "missing")} {
+		var stdout, stderr strings.Builder
+
+		if status := launch([]string{"--state=" + state, "full"}, &stdout, &stderr); status != 2 || !strings.Contains(stderr.String(), "live: --state: ") {
+			t.Errorf("%s: status %d\n%s", state, status, stderr.String())
+		}
+	}
+
+	if _, err := os.Stat(file); err != nil {
+		t.Errorf("the refused state directory lost its file: %v", err)
 	}
 }

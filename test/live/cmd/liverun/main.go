@@ -15,16 +15,21 @@
 //
 // The repository defaults to the working directory. The state directory, a
 // private scratch directory for the run's builds, is removed when the
-// command ends; it defaults to a new one under TMPDIR.
+// command ends; it defaults to a new one under TMPDIR, and one named must
+// hold nothing but the launcher.
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"strings"
 	"syscall"
 )
+
+// errStateHoldsMore refuses a --state directory the run may not remove.
+var errStateHoldsMore = errors.New("holds more than the launcher; the run removes it when it ends")
 
 func main() {
 	syscall.Umask(0o077)
@@ -56,15 +61,47 @@ func launch(args []string, stdout, stderr io.Writer) int {
 
 			return 2
 		}
+	} else if err = scratchDir(state); err != nil {
+		_, _ = fmt.Fprintf(stderr, "live: --state: %v\n", err)
+
+		return 2
 	}
 
-	sv := newSupervisor(func() { _ = os.RemoveAll(state) }) //nolint:gosec // G703: the run's own state directory, named by its caller.
+	sv := newSupervisor(func() { _ = os.RemoveAll(state) }) //nolint:gosec // G703: scratchDir or MkdirTemp made it the run's own.
 	defer sv.stop()
 	defer sv.cleanup()
 
 	ln := &launcher{repo: repo, state: state, goBin: goCommand(), stdout: stdout, stderr: stderr, sv: sv}
 
 	return ln.dispatch(args)
+}
+
+// scratchDir refuses a --state the run may not remove when it ends: one
+// that is not a directory holding nothing but this launcher, as
+// run-live-tests.sh builds it into a fresh mktemp -d.
+func scratchDir(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+
+	selfInfo, err := os.Stat(self)
+	if err != nil {
+		return err
+	}
+
+	for _, entry := range entries {
+		if info, err := entry.Info(); err != nil || !os.SameFile(info, selfInfo) {
+			return fmt.Errorf("%s %w", dir, errStateHoldsMore)
+		}
+	}
+
+	return nil
 }
 
 // splitOptions takes the leading --repo= and --state= options off args.

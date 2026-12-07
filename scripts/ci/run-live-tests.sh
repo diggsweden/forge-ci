@@ -18,8 +18,11 @@ umask 077
 
 repo_root=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 state=$(mktemp -d "${TMPDIR:-/tmp}/forge-ci-live.XXXXXXXX")
-if ! (cd -- "$repo_root" && "${GO:-go}" build -buildvcs=false -o "$state/liverun" ./test/live/cmd/liverun); then
-  rm -rf -- "$state"
-  exit 1
-fi
+# Until the launcher takes over the state, a failed or interrupted build
+# leaves nothing behind.
+trap 'rm -rf -- "$state"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+(cd -- "$repo_root" && "${GO:-go}" build -buildvcs=false -o "$state/liverun" ./test/live/cmd/liverun)
+trap - EXIT INT TERM
 exec "$state/liverun" --repo="$repo_root" --state="$state" "$@"

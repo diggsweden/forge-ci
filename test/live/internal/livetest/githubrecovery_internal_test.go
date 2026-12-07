@@ -160,6 +160,12 @@ func TestGitHubPrimitiveRecoveryFixture_CanonicalAndAuthorityBoundaries(t *testi
 
 					require.NotContains(t, strings.Fields(step.Run), "--registry")
 				}
+
+				// Rollback previews unless told otherwise; a preview would leave
+				// the moving tag unrestored and fail the hosted trial.
+				if strings.Contains(step.Run, "release-images rollback") {
+					require.Contains(t, strings.Fields(step.Run), "--dry-run=false")
+				}
 			}
 		}
 
