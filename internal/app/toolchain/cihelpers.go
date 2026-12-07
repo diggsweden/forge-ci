@@ -229,7 +229,7 @@ func SetupMiseEnv(in SetupMiseEnvInput) error { //nolint:cyclop // plan both run
 		return fmt.Errorf("setup-mise-env: env-file is required: %w", errs.ErrUsage)
 	}
 
-	binHome, err := resolveBinHome(in.BinHome)
+	binHome, err := requireBinDir(in.BinHome)
 	if err != nil {
 		return err
 	}

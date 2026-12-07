@@ -233,7 +233,7 @@ func TestSetupMiseEnv_UsesCanonicalOSTempFallback(t *testing.T) {
 				}
 			}
 
-			in := SetupMiseEnvInput{Cache: false, PathFile: filepath.Join(root, runnerPathName), EnvFile: filepath.Join(root, "ENV")}
+			in := SetupMiseEnvInput{Cache: false, BinHome: filepath.Join(root, "bin"), PathFile: filepath.Join(root, runnerPathName), EnvFile: filepath.Join(root, "ENV")}
 			if err := SetupMiseEnv(in); err != nil {
 				t.Fatalf("OS temp fallback setup failed: %v", err)
 			}

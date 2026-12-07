@@ -15,7 +15,6 @@ import (
 
 	"github.com/diggsweden/forge-ci/internal/cliio"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
-	"github.com/diggsweden/forge-ci/internal/jobuser"
 	"github.com/diggsweden/forge-ci/internal/pathsafe"
 )
 
@@ -80,7 +79,7 @@ func ExposeMiseTools(ctx context.Context, runner MiseRunner, out io.Writer, in E
 
 	runner = rootedMiseRunner{MiseRunner: runner, root: root}
 
-	binHome, err := resolveBinHome(in.BinHome)
+	binHome, err := requireBinDir(in.BinHome)
 	if err != nil {
 		return err
 	}
@@ -128,17 +127,14 @@ func printInstalledTools(ctx context.Context, runner MiseRunner, out io.Writer) 
 	_, _ = fmt.Fprintln(out, "::endgroup::")
 }
 
-func resolveBinHome(value string) (string, error) {
-	if value != "" {
-		return value, nil
+// requireBinDir refuses an empty bin directory: the command names the job
+// user's ~/.local/bin, and the app never reads HOME for it.
+func requireBinDir(value string) (string, error) {
+	if value == "" {
+		return "", fmt.Errorf("the bin directory is required: %w", errs.ErrUsage)
 	}
 
-	home, err := jobuser.Home()
-	if err != nil {
-		return "", err
-	}
-
-	return filepath.Join(home, ".local", "bin"), nil
+	return value, nil
 }
 
 func resolveCargoBinDir(ctx context.Context, runner MiseRunner, root string, locked bool) (string, error) {

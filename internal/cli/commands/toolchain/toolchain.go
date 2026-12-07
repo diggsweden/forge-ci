@@ -19,7 +19,20 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/planfile"
+	"github.com/diggsweden/forge-ci/internal/jobuser"
 )
+
+// localBinDir is the job user's ~/.local/bin, where the toolchain verbs
+// install and expose binaries. The command reads HOME here, once; the app
+// takes the directory.
+func localBinDir() (string, error) {
+	home, err := jobuser.Home()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(home, ".local", "bin"), nil
+}
 
 // Plan-file scopes of the flag-heavy toolchain verbs in $FORGE_CI_PLAN
 // (flag > plan > env > default). One const per command; the scope string is
@@ -109,7 +122,13 @@ rust-toolchain.toml. Intended to run unconditionally after cache restore/install
 			&cli.StringFlag{Name: flagLocked, Value: lockedDefault, Sources: cli.EnvVars("MISE_LOCKED_INSTALL"), Usage: "whether rustup cargo exposure should use locked mise mode: true|false"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			binHome, err := localBinDir()
+			if err != nil {
+				return err
+			}
+
 			return apptoolchain.ExposeMiseTools(ctx, mise.New(), os.Stdout, apptoolchain.ExposeMiseToolsInput{
+				BinHome:  binHome,
 				Root:     cmd.String(flagMiseRoot),
 				PathFile: cmd.String(flagPathFile),
 				Locked:   cmd.String(flagLocked),
@@ -180,7 +199,13 @@ Every flag may also be fed from the $FORGE_CI_PLAN plan file under the
 			&cli.StringFlag{Name: flagPathFile, Required: true, Sources: planfile.Vars(planScopeInstallChangelogRenderer, flagPathFile, "FORGEJO_PATH", "GITHUB_PATH"), Usage: "runner path file to append the bin directory to"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			binHome, err := localBinDir()
+			if err != nil {
+				return err
+			}
+
 			return apptoolchain.InstallChangelogRenderer(ctx, nil, os.Stdout, apptoolchain.InstallChangelogRendererInput{
+				BinHome:          binHome,
 				Backend:          cmd.String("changelog-creator"),
 				Version:          cmd.String("version"),
 				LinuxX64SHA256:   cmd.String("linux-x64-sha256"),
@@ -283,7 +308,13 @@ the "toolchain setup-mise-env" scope (flag > plan > env > default).`,
 			&cli.StringFlag{Name: flagTempDir, Sources: planfile.Chain(planScopeSetupMiseEnv, flagTempDir, cienv.TempDir()), Usage: "scratch directory for the isolated mise dirs"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
+			binHome, err := localBinDir()
+			if err != nil {
+				return err
+			}
+
 			return apptoolchain.SetupMiseEnv(apptoolchain.SetupMiseEnvInput{
+				BinHome:    binHome,
 				Cache:      cmd.Bool("cache"),
 				PathFile:   cmd.String(flagPathFile),
 				EnvFile:    cmd.String(flagEnvFile),
@@ -342,7 +373,13 @@ Every flag may also be fed from the $FORGE_CI_PLAN plan file under the
 			&cli.StringFlag{Name: "base-url", Sources: planfile.Vars(planScopeInstallMise, "base-url", "MISE_RELEASE_BASE_URL"), Usage: "override release base URL for tests/mirrors (default: GitHub mise releases)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			_, err := apptoolchain.InstallMise(ctx, nil, os.Stderr, apptoolchain.InstallMiseInput{
+			destDir, err := localBinDir()
+			if err != nil {
+				return err
+			}
+
+			_, err = apptoolchain.InstallMise(ctx, nil, os.Stderr, apptoolchain.InstallMiseInput{
+				DestDir:          destDir,
 				Version:          cmd.String("version"),
 				LinuxX64SHA256:   cmd.String("linux-x64-sha256"),
 				LinuxARM64SHA256: cmd.String("linux-arm64-sha256"),

@@ -23,7 +23,6 @@ import (
 
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
-	"github.com/diggsweden/forge-ci/internal/jobuser"
 	"github.com/diggsweden/forge-ci/internal/retry"
 )
 
@@ -99,7 +98,7 @@ func InstallMise(ctx context.Context, client *http.Client, out io.Writer, in Ins
 		return "", err
 	}
 
-	destDir, err := resolveMiseDestDir(in.DestDir)
+	destDir, err := requireBinDir(in.DestDir)
 	if err != nil {
 		return "", err
 	}
@@ -162,20 +161,6 @@ func validateReleaseBaseURL(tool, baseURL string) error {
 	}
 
 	return nil
-}
-
-// resolveMiseDestDir defaults an empty destination to ~/.local/bin.
-func resolveMiseDestDir(destDir string) (string, error) {
-	if destDir != "" {
-		return destDir, nil
-	}
-
-	home, err := jobuser.Home()
-	if err != nil {
-		return "", err
-	}
-
-	return filepath.Join(home, ".local", "bin"), nil
 }
 
 func validateInstallMiseInput(in InstallMiseInput) error {

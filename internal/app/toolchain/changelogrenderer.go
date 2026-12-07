@@ -157,7 +157,7 @@ func preflightChangelogRendererPaths(in InstallChangelogRendererInput, bin strin
 		return "", "", fmt.Errorf("install-changelog-renderer: path-file is required: %w", errs.ErrUsage)
 	}
 
-	binHome, err := resolveBinHome(in.BinHome)
+	binHome, err := requireBinDir(in.BinHome)
 	if err != nil {
 		return "", "", err
 	}
