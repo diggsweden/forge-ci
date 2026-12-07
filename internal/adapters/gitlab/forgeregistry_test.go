@@ -265,6 +265,7 @@ func TestForgeRegistries_GitLab_RefuseAnAPIRootOffTheServer(t *testing.T) {
 
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests++ }))
+
 	defer server.Close()
 
 	env := map[string]string{
