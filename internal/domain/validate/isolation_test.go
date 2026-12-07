@@ -538,7 +538,7 @@ func TestCheckIsolation_ReleaseCallSiteInvariants(t *testing.T) {
 		leak    = `job "prepare" references signing secret "RELEASE_GPG_PRIVATE_KEY"`
 
 		requestSHA   = "      release-request-sha: ${{ forgejo.sha }}\n"
-		requestBound = "must pass release-request-sha from forgejo.sha"
+		requestBound = "must pass release-request-sha from forgejo.sha or github.sha"
 	)
 
 	cfg := validate.IsolationConfig{SigningSecrets: []string{"RELEASE_GPG_PRIVATE_KEY"}}

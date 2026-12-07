@@ -392,7 +392,7 @@ var eventSHAPattern = regexp.MustCompile(`^\$\{\{\s*(?:forgejo|github)\.sha\s*\}
 // requestSHAViolations refuses a sign job that does not pass
 // release-request-sha as the bare event commit under its exact key.
 func requestSHAViolations(signJob string, sign *yaml.Node) []IsolationViolation {
-	return exactInputViolations(sign, signJob, requestSHAInput, eventSHAPattern.MatchString, "forgejo.sha")
+	return exactInputViolations(sign, signJob, requestSHAInput, eventSHAPattern.MatchString, "forgejo.sha or github.sha")
 }
 
 // exactInputViolations refuses a sign job that passes input under a key in
