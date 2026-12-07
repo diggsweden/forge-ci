@@ -2166,7 +2166,8 @@
       },
       "release-publisher": {
         "required": false,
-        "type": "string"
+        "type": "string",
+        "default": "github-cli"
       },
       "release-require-allowlisted-signer": {
         "required": false,

@@ -35,9 +35,7 @@ jobs:
     with:
       branch: main
       artifacts-config: .forge-ci/artifacts.yml
-      changelog-creator: git-cliff
       changelog-skip-version-bump: true
-      release-publisher: github-cli
       release-draft: false
       release-sign-artifacts: true
       # Every runtime image is pinned by digest: the release admits them

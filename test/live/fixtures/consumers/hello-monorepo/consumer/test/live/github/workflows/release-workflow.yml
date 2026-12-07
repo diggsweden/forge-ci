@@ -39,5 +39,3 @@ jobs:
       runtime-image-java: ghcr.io/diggsweden/forge-ci-runtime-java-25@sha256:0000000000000000000000000000000000000000000000000000000000000000 # v0.90.0 digest
       runtime-image-node: ghcr.io/diggsweden/forge-ci-runtime-node-24@sha256:0000000000000000000000000000000000000000000000000000000000000000 # v0.90.0 digest
       artifacts-config: .forge-ci/artifacts.yml
-      changelog-creator: git-cliff
-      release-publisher: github-cli

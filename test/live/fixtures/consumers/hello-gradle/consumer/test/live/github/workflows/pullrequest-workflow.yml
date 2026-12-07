@@ -29,7 +29,6 @@ jobs:
       # The lint image, pinned by digest: the plan job refuses a tag.
       nanolinter-image: codefloe.com/itiquette/nanolinter:kotlin@sha256:0000000000000000000000000000000000000000000000000000000000000000
       # Default lint engine: nanolinter (runs `nanolinter verify` from your nanolinter.toml)
-      lint-engine: nanolinter
       # Pinned by digest and admitted before any job runs; fill in the
       # digest of the release you call (docs/runtime-images.md). The jobs run
       # the Forge CI this image carries, checked against the commit above.

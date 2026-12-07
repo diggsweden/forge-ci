@@ -39,8 +39,6 @@ jobs:
       runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime@sha256:PIN_FULL_IMAGE_DIGEST # v0.90.0 digest
       runtime-image-go: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:PIN_GO_IMAGE_DIGEST # v0.90.0 digest
       artifacts-config: .forge-ci/artifacts.yml
-      changelog-creator: git-cliff
-      release-publisher: github-cli
       # The trusted public key comes from a variable; its digest is written
       # here, so changing the variable alone cannot swap the trusted key.
       cosign-public-key: ${{ vars.COSIGN_PUBLIC_KEY }}

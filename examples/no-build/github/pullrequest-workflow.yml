@@ -35,7 +35,6 @@ jobs:
       actions: read
       contents: read
     with:
-      lint-engine: nanolinter
       # The lint image of the core flavour, pinned by digest: the plan job
       # refuses a tag.
       nanolinter-image: ghcr.io/itiquette/nanolinter:core@sha256:PIN_DIGEST

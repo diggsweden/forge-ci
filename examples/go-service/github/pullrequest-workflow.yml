@@ -28,7 +28,6 @@ jobs:
     with:
       # The lint image, pinned by digest: the plan job refuses a tag.
       nanolinter-image: ghcr.io/itiquette/nanolinter:go@sha256:PIN_DIGEST
-      lint-engine: nanolinter
       # Pinned by digest and admitted before any job runs; fill in the
       # digest of the release you call (docs/runtime-images.md). The jobs run
       # the Forge CI this image carries, checked against the commit above.

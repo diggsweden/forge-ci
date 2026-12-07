@@ -253,7 +253,7 @@ carries a description. The orchestrator inputs most callers set:
 | `branch` | release, snapshot | The branch to prepare and release from, or the snapshot branch. |
 | `release-policy` | release | `stable` (default) or `stable-prerelease`; the signed tag determines classification. |
 | `artifacts-config` | release, snapshot | Path to `artifacts.yml`, default `.forge-ci/artifacts.yml`. |
-| `release-publisher` | release | `github-cli` creates the GitHub release; empty skips it. |
+| `release-publisher` | release | `github-cli` (default) creates the GitHub release; empty skips it. |
 | `changelog-creator`, `changelog-config` | release | `git-cliff` (the default) or empty, which skips the changelog and the version bump; any other value is refused. git-cliff runs offline, so remote metadata such as pull-request numbers is not available, and it reads only stable `vX.Y.Z` tags. |
 | `release-sboms`, `release-sign-artifacts`, `release-require-allowlisted-signer`, `release-draft` | release | SBOM selection, artifact signing, the signer allowlist and draft releases. |
 | `release-asset-retention` | release | How many of the newest releases keep every file; older ones keep their checksums and signatures. Empty, the default, deletes nothing. See [Old releases' files](#old-releases-files). |

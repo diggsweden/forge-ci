@@ -45,5 +45,3 @@ jobs:
       runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime@sha256:PIN_FULL_IMAGE_DIGEST # v0.90.0 digest
       runtime-image-java: ghcr.io/diggsweden/forge-ci-runtime-java-25@sha256:PIN_JAVA_IMAGE_DIGEST # v0.90.0 digest
       artifacts-config: .forge-ci/artifacts.yml
-      changelog-creator: git-cliff
-      release-publisher: github-cli

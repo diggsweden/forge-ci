@@ -106,8 +106,9 @@ on:
         type: boolean
       # Release publisher configuration  
       release-publisher:
-        description: "Release publisher type (github-cli). Leave empty to skip GitHub release"
+        description: "Release publisher type: github-cli (default) creates the GitHub release; empty skips it"
         required: false
+        default: "github-cli"
         type: string
       release-sboms:
         description: "SBOMs to generate for the release: all | none | comma-list of build,analyzed-artifact,analyzed-container (default: all). Intersected with per-artefact `sboms` to compute the effective set."

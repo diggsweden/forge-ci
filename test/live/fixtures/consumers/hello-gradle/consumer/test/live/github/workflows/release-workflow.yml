@@ -35,8 +35,6 @@ jobs:
     with:
       branch: main
       artifacts-config: .forge-ci/artifacts.yml
-      changelog-creator: git-cliff
-      release-publisher: github-cli
       # Every runtime image is pinned by digest: the workflow that runs it
       # refuses anything else before its job starts. Fill in
       # the digests of the release you call; see
