@@ -30,7 +30,7 @@ func publishCmd() *cli.Command {
 	flags := append([]cli.Flag{
 		commonflags.ReleasePolicy(),
 		&cli.StringFlag{Name: "strategy", Value: strategyReconcile, Sources: cli.EnvVars("RELEASE_STRATEGY"), Usage: "reconcile publishes manifest/assets; recreate publishes an assembly; published versions are never replaced"},
-		&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.Tag(), Usage: "tag the release is created from (e.g. v1.2.3)"},
+		&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.ReleaseTag(), Usage: "tag the release is created from (e.g. v1.2.3)"},
 		&cli.StringFlag{Name: flagRepository, Required: true, Sources: cienv.Repository(), Usage: "\"owner/repo\" release repository"},
 		&cli.StringFlag{Name: "release-name", Sources: cli.EnvVars("RELEASE_NAME"), Usage: "human-readable release title (defaults to the tag)"},
 		&cli.BoolFlag{Name: "release-name-from-repository", Sources: cli.EnvVars("RELEASE_NAME_FROM_REPOSITORY"), Usage: "when --release-name is empty, default to '<repo-name> <tag>' instead of the tag (reconcile only)"},

@@ -690,18 +690,32 @@ func sameOrigin(audience, destination string) bool { //nolint:cyclop // explicit
 	return issued.Scheme == target.Scheme && issued.Host == target.Host
 }
 
-// Tag resolves a release tag. Tag-specific vars win, then the generic
-// ref-name fallbacks (a tag push exposes the tag as the ref name).
+// Tag resolves the tag a run was triggered for. Tag-specific vars win, then
+// the generic ref-name fallbacks (a tag push exposes the tag as the ref name).
+// Only commands that check the run's own tag bind it; a command that acts on
+// the prepared release binds ReleaseTag.
 func Tag() Var {
 	return Var{
 		Concept: "tag",
-		Names: []Name{
-			orchestrated("TAG_NAME"),
-			orchestrated("RELEASE_TAG"),
+		Names: append(ReleaseTag().Names,
 			orchestrated("REF_NAME"),
 			orchestrated("CI_REF_NAME"),
 			forgejoInjected("FORGEJO_REF_NAME"),
 			githubInjected("GITHUB_REF_NAME"),
+		),
+	}
+}
+
+// ReleaseTag resolves the final tag prepare created, from the names a
+// workflow sets on purpose. It has no ref-name fallback: a release job runs
+// for the release request, so its ref name is never the final tag, and a
+// command that signs, publishes or checks the release must be told the tag.
+func ReleaseTag() Var {
+	return Var{
+		Concept: "release tag",
+		Names: []Name{
+			orchestrated("TAG_NAME"),
+			orchestrated("RELEASE_TAG"),
 		},
 	}
 }
@@ -828,6 +842,6 @@ func All() []Var {
 	return []Var{
 		Repository(), RepositoryOwner(), RefName(), Ref(), RefType(), EventName(),
 		Commit(), CheckoutRef(), RunID(), RunURL(), Actor(), ServerURL(),
-		TempDir(), Workspace(), tokenVar(), releaseTokenVar(), Tag(), ProjectURL(),
+		TempDir(), Workspace(), tokenVar(), releaseTokenVar(), ReleaseTag(), Tag(), ProjectURL(),
 	}
 }

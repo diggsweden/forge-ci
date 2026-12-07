@@ -54,6 +54,7 @@ func accessorBindings() []accessorBinding {
 		{"TempDir", cienv.TempDir, runcontext.TempDir()},
 		{"Workspace", cienv.Workspace, runcontext.Workspace()},
 		{"Tag", cienv.Tag, runcontext.Tag()},
+		{"ReleaseTag", cienv.ReleaseTag, runcontext.ReleaseTag()},
 	}
 }
 

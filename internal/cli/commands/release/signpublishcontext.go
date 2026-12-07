@@ -21,7 +21,7 @@ func signPublishContextCmd() *cli.Command {
 		Flags: []cli.Flag{
 			commonflags.ReleasePolicy(),
 			&cli.StringFlag{Name: flagReleaseSHA, Required: true, Sources: cli.EnvVars("RELEASE_SHA"), Usage: "prepared release commit SHA"},
-			&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.Tag(), Usage: "release tag permitted by release-policy"},
+			&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.ReleaseTag(), Usage: "release tag permitted by release-policy"},
 			&cli.StringFlag{Name: "artifact-path", Value: defaultDistPath, Sources: cli.EnvVars("ARTIFACT_PATH"), Usage: "artifact extraction path whose normalized value becomes DIST_DIR"},
 			&cli.StringFlag{Name: "env-file", Required: true, Sources: cli.EnvVars("FORGEJO_ENV", "GITHUB_ENV"), Usage: "runner env file receiving RELEASE_*, DIST_DIR, and state-dir entries"},
 			&cli.StringFlag{Name: "temp-dir", Sources: cienv.TempDir(), Usage: "scratch directory for the sign-and-publish state dir"},

@@ -80,7 +80,7 @@ func ledgerAuthFileFlag(usage string) cli.Flag {
 func releaseTagFlag() cli.Flag {
 	return &cli.StringFlag{
 		Name:    flagTag,
-		Sources: cienv.Tag(),
+		Sources: cienv.ReleaseTag(),
 		Usage:   "release tag that final_tag (and candidate_tag) must be scoped to",
 	}
 }

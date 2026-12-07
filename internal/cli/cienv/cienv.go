@@ -133,5 +133,8 @@ func Workspace() cli.ValueSourceChain { return Sources(runcontext.Workspace()) }
 // the destination it may be sent to. The env var names still reach --help and
 // the generated reference through each flag's Usage text.
 
-// Tag resolves a release tag.
+// Tag resolves the tag the run was triggered for, falling back to its ref name.
 func Tag() cli.ValueSourceChain { return Sources(runcontext.Tag()) }
+
+// ReleaseTag resolves the prepared final tag, with no ref-name fallback.
+func ReleaseTag() cli.ValueSourceChain { return Sources(runcontext.ReleaseTag()) }

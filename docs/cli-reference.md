@@ -1292,7 +1292,7 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--ledger` | ledger JSON file (a bare array; created if absent on add) | string | `"dist/release-images.json"` | `$RELEASE_IMAGES_PATH` |
-| `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--allow-empty` | accept a ledger with no entries (default: an empty ledger is a failure) | bool | `false` | n/a |
 
 ### `forge-ci container login`
@@ -1518,7 +1518,7 @@ delete release candidate tags after verifying the release's final and moving tag
 |------|-------------|------|---------|----------|
 | `--dist-dir` | release dist directory; the default ledger and SLSA envelope are resolved under this directory | string | `"dist"` | `$DIST_DIR` |
 | `--ledger` | release-image ledger path; defaults to <dist-dir>/release-images.json and must remain under <dist-dir>/ | string | `""` | `$RELEASE_IMAGES_PATH` |
-| `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--stage` | promotion stage: 'release' promotes each image to its final and moving tags; another ASCII alphanumeric token (at most 63 characters, no punctuation) such as 'dev' retains immutable finals and moves <repository>:stage-<stage><image-suffix>, with a journal of its own. --tag must match the release prefix. sign takes 'release' only | string | `"release"` | `$PROMOTE_STAGE` |
 | `--server-url` | forge server URL used to derive the registry host and provider API base | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--repository` | owner/repo used to derive the expected image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
@@ -1582,7 +1582,7 @@ copy unsigned release-image digests to a separate publication repository and wri
 |------|-------------|------|---------|----------|
 | `--dist-dir` | release dist directory; the default ledger and SLSA envelope are resolved under this directory | string | `"dist"` | `$DIST_DIR` |
 | `--ledger` | release-image ledger path; defaults to <dist-dir>/release-images.json and must remain under <dist-dir>/ | string | `""` | `$RELEASE_IMAGES_PATH` |
-| `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--stage` | promotion stage: 'release' promotes each image to its final and moving tags; another ASCII alphanumeric token (at most 63 characters, no punctuation) such as 'dev' retains immutable finals and moves <repository>:stage-<stage><image-suffix>, with a journal of its own. --tag must match the release prefix. sign takes 'release' only | string | `"release"` | `$PROMOTE_STAGE` |
 | `--server-url` | forge server URL used to derive the registry host and provider API base | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--repository` | owner/repo used to derive the expected image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
@@ -1689,7 +1689,7 @@ promote signed release image candidates to their final/moving release tags, or t
 |------|-------------|------|---------|----------|
 | `--dist-dir` | release dist directory; the default ledger and SLSA envelope are resolved under this directory | string | `"dist"` | `$DIST_DIR` |
 | `--ledger` | release-image ledger path; defaults to <dist-dir>/release-images.json and must remain under <dist-dir>/ | string | `""` | `$RELEASE_IMAGES_PATH` |
-| `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--stage` | promotion stage: 'release' promotes each image to its final and moving tags; another ASCII alphanumeric token (at most 63 characters, no punctuation) such as 'dev' retains immutable finals and moves <repository>:stage-<stage><image-suffix>, with a journal of its own. --tag must match the release prefix. sign takes 'release' only | string | `"release"` | `$PROMOTE_STAGE` |
 | `--server-url` | forge server URL used to derive the registry host and provider API base | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--repository` | owner/repo used to derive the expected image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
@@ -1763,7 +1763,7 @@ roll back a failed release-image promotion to a stage from its promotion journal
 |------|-------------|------|---------|----------|
 | `--dist-dir` | release dist directory; the default ledger and SLSA envelope are resolved under this directory | string | `"dist"` | `$DIST_DIR` |
 | `--ledger` | release-image ledger path; defaults to <dist-dir>/release-images.json and must remain under <dist-dir>/ | string | `""` | `$RELEASE_IMAGES_PATH` |
-| `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--stage` | promotion stage: 'release' promotes each image to its final and moving tags; another ASCII alphanumeric token (at most 63 characters, no punctuation) such as 'dev' retains immutable finals and moves <repository>:stage-<stage><image-suffix>, with a journal of its own. --tag must match the release prefix. sign takes 'release' only | string | `"release"` | `$PROMOTE_STAGE` |
 | `--server-url` | forge server URL used to derive the registry host and provider API base | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--repository` | owner/repo used to derive the expected image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
@@ -1788,7 +1788,7 @@ sign and attest release images from the confined release-image ledger
 |------|-------------|------|---------|----------|
 | `--dist-dir` | release dist directory; the default ledger and SLSA envelope are resolved under this directory | string | `"dist"` | `$DIST_DIR` |
 | `--ledger` | release-image ledger path; defaults to <dist-dir>/release-images.json and must remain under <dist-dir>/ | string | `""` | `$RELEASE_IMAGES_PATH` |
-| `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--stage` | promotion stage: 'release' promotes each image to its final and moving tags; another ASCII alphanumeric token (at most 63 characters, no punctuation) such as 'dev' retains immutable finals and moves <repository>:stage-<stage><image-suffix>, with a journal of its own. --tag must match the release prefix. sign takes 'release' only | string | `"release"` | `$PROMOTE_STAGE` |
 | `--server-url` | forge server URL used to derive the registry host and provider API base | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--repository` | owner/repo used to derive the expected image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
@@ -3432,7 +3432,7 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--tag` | tag of the existing release to attach to (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | tag of the existing release to attach to (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--pattern` | comma-separated globs to expand and upload | string | `""` | `$ATTACH_PATTERN` |
 | `--working-dir` | directory the globs are resolved relative to | string | `"."` | `$WORKING_DIRECTORY` |
 
@@ -3926,7 +3926,7 @@ EXAMPLES:
 |------|-------------|------|---------|----------|
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--strategy` | reconcile publishes manifest/assets; recreate publishes an assembly; published versions are never replaced | string | `"reconcile"` | `$RELEASE_STRATEGY` |
-| `--tag` | tag the release is created from (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | tag the release is created from (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--repository` | "owner/repo" release repository (required) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--release-name` | human-readable release title (defaults to the tag) | string | `""` | `$RELEASE_NAME` |
 | `--release-name-from-repository` | when --release-name is empty, default to '<repo-name> <tag>' instead of the tag (reconcile only) | bool | `false` | `$RELEASE_NAME_FROM_REPOSITORY` |
@@ -4037,7 +4037,7 @@ export the sign-and-publish workflow env contract
 |------|-------------|------|---------|----------|
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--release-sha` | prepared release commit SHA (required) | string | `""` | `$RELEASE_SHA` |
-| `--tag` | release tag permitted by release-policy (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | release tag permitted by release-policy (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--artifact-path` | artifact extraction path whose normalized value becomes DIST_DIR | string | `"dist/"` | `$ARTIFACT_PATH` |
 | `--env-file` | runner env file receiving RELEASE_*, DIST_DIR, and state-dir entries (required) | string | `""` | `$FORGEJO_ENV`, `$GITHUB_ENV` |
 | `--temp-dir` | scratch directory for the sign-and-publish state dir | string | `""` | `$CI_TEMP_DIR`, `$RUNNER_TEMP` |
@@ -4098,7 +4098,7 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--release-sha` | commit the release is built from | string | `""` | `$RELEASE_SHA` |
-| `--tag` | release tag (e.g. v1.2.3) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | release tag (e.g. v1.2.3) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--repo-url` | remote repository URL for ls-remote (defaults to origin) | string | `""` | `$REPO_URL` |
 | `--expected-parent` | require the single child of this authorised source SHA and freshly bind the exact remote release-request/<tag> object and peeled commit; signed-request authorization remains separate | string | `""` | `$RELEASE_REQUEST_SHA` |
 | `--changelog-only` | require exactly a CHANGELOG.md change from --expected-parent, and bind release-request/<tag> to that tested commit | bool | `false` | n/a |
@@ -5389,7 +5389,7 @@ EXAMPLES:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--tag` | tag of the published release (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | tag of the published release (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--repository` | "owner/repo" release repository (required) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--draft` | the release was published as a draft and may still be one; the token must be able to read drafts | bool | `false` | `$RELEASE_DRAFT`, `$DRAFT` |
 | `--asset` | planned release file (repeatable); defaults to the assets of the finalized --manifest | string | `""` | n/a |
@@ -5429,7 +5429,7 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--release-request` | release request tag (release-request/vMAJOR.MINOR.PATCH) (required) | string | `""` | `$RELEASE_REQUEST` |
-| `--tag` | final release tag permitted by release-policy (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | final release tag permitted by release-policy (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--allowed-signers-file` | OpenSSH allowed_signers file for release-request SSH signatures (required unless --skip-signature) | string | `""` | `$RELEASE_REQUEST_ALLOWED_SIGNERS` |
 | `--remote` | git remote queried for request/final tags | string | `"origin"` | n/a |
 | `--expected-commit` | commit the request tag and the checkout must both be at, bound by the caller from the trusted event context | string | `""` | n/a |

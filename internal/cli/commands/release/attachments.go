@@ -40,7 +40,7 @@ release plan or the release image ledger is refused before anything uploads.
 EXAMPLE:
    forge-ci release attachments upload --tag v1.2.3 --pattern "dist/*.zip"`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.Tag(), Usage: "tag of the existing release to attach to (e.g. v1.2.3)"},
+			&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.ReleaseTag(), Usage: "tag of the existing release to attach to (e.g. v1.2.3)"},
 			&cli.StringFlag{Name: "pattern", Sources: cli.EnvVars("ATTACH_PATTERN"), Usage: "comma-separated globs to expand and upload"},
 			commonflags.WorkingDir("directory the globs are resolved relative to"),
 		},

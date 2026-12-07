@@ -16,7 +16,7 @@ import (
 
 func validatePublishedCmd() *cli.Command {
 	flags := append([]cli.Flag{
-		&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.Tag(), Usage: "tag of the published release (e.g. v1.2.3)"},
+		&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.ReleaseTag(), Usage: "tag of the published release (e.g. v1.2.3)"},
 		&cli.StringFlag{Name: flagRepository, Required: true, Sources: cienv.Repository(), Usage: "\"owner/repo\" release repository"},
 		&cli.BoolFlag{Name: "draft", Sources: cli.EnvVars("RELEASE_DRAFT", "DRAFT"), Usage: "the release was published as a draft and may still be one; the token must be able to read drafts"},
 		&cli.StringSliceFlag{Name: flagAsset, Usage: "planned release file (repeatable); defaults to the assets of the finalized --manifest"},
