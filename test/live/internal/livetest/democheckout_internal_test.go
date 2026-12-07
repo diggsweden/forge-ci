@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -19,7 +20,8 @@ import (
 )
 
 // Every built-in demo becomes one commit of exactly its consumer's files,
-// executable bits included, and a clean tree.
+// executable bits included, and a clean tree, whatever the operator's git
+// configuration ignores: here a global ignore of go.mod and of everything.
 func TestDemoCheckout_PreservesConsumer(t *testing.T) {
 	t.Parallel()
 
@@ -27,6 +29,15 @@ func TestDemoCheckout_PreservesConsumer(t *testing.T) {
 	sources, err := filepath.Glob(filepath.Join(root, demoConsumers, "*", "consumer"))
 	require.NoError(t, err)
 	require.NotEmpty(t, sources)
+
+	home, config := t.TempDir(), t.TempDir()
+	ignore := filepath.Join(home, "ignore")
+	require.NoError(t, os.WriteFile(ignore, []byte("go.mod\n*\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[core]\n\texcludesFile = "+ignore+"\n"), 0o600))
+	require.NoError(t, os.MkdirAll(filepath.Join(config, "git"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(config, "git", "ignore"), []byte("go.mod\n*\n"), 0o600))
+
+	hostile := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home, "XDG_CONFIG_HOME=" + config}
 
 	for _, source := range sources {
 		name := filepath.Base(filepath.Dir(source))
@@ -36,20 +47,28 @@ func TestDemoCheckout_PreservesConsumer(t *testing.T) {
 			destination := filepath.Join(t.TempDir(), "consumer")
 
 			var stderr bytes.Buffer
-			require.NoError(t, DemoCheckout(t.Context(), nil, &stderr, root, name, destination), "%s", stderr.String())
-			require.Equal(t, checkoutFiles(t, source), checkoutFiles(t, destination))
+			require.NoError(t, DemoCheckout(t.Context(), hostile, &stderr, root, name, destination), "%s", stderr.String())
 
-			for _, check := range []struct {
-				args []string
-				want string
-			}{
-				{[]string{"rev-list", "--count", "HEAD"}, "1\n"},
-				{[]string{"status", "--porcelain=v1", "--untracked-files=all"}, ""},
-			} {
-				output, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", destination}, check.args...)...).CombinedOutput()
-				require.NoError(t, err, "%s", output)
-				require.Equal(t, check.want, string(output))
+			want := checkoutFiles(t, source)
+			require.Equal(t, want, checkoutFiles(t, destination))
+
+			// The commit has each file, with its executable bit; a clean
+			// tree says the commit's bodies are the files'.
+			committed := map[string]bool{}
+
+			for line := range strings.Lines(demoGit(t, destination, "ls-tree", "-r", "HEAD")) {
+				fields, path, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
+				committed[path] = strings.HasPrefix(fields, "100755 ")
 			}
+
+			executable := map[string]bool{}
+			for path, file := range want {
+				executable[path] = file.Executable
+			}
+
+			require.Equal(t, executable, committed)
+			require.Equal(t, "1\n", demoGit(t, destination, "rev-list", "--count", "HEAD"))
+			require.Empty(t, demoGit(t, destination, "status", "--porcelain=v1", "--untracked-files=all"))
 		})
 	}
 }
@@ -80,6 +99,19 @@ func TestDemoCheckout_Refuses(t *testing.T) {
 	}
 
 	require.Equal(t, map[string]checkoutFile{"keep": {Body: "original"}}, checkoutFiles(t, occupied))
+}
+
+// demoGit is the output of git in dir, run as DemoCheckout runs it.
+func demoGit(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+
+	command := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...)
+	command.Env = demoGitEnv(nil)
+
+	output, err := command.CombinedOutput()
+	require.NoError(t, err, "%s", output)
+
+	return string(output)
 }
 
 type checkoutFile struct {

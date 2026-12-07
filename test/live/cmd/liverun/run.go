@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/diggsweden/forge-ci/internal/safeexec"
 	"github.com/diggsweden/forge-ci/test/live/internal/livetest"
 )
 
@@ -32,6 +33,10 @@ const (
 	liveTag    = "-tags=live"
 	noVCSStamp = "-buildvcs=false"
 )
+
+// offlineGo keeps a go command to this toolchain and the module cache: it
+// fetches no toolchain, module or checksum.
+var offlineGo = []string{"GOTOOLCHAIN=local", "GOPROXY=off", "GOSUMDB=off"}
 
 // testPackages are the packages whose compiled tests the run runs.
 var testPackages = []string{"./test/live/internal/livetest/...", "./test/live/conformance", "./test/live/githubconsumer"}
@@ -65,10 +70,23 @@ func (l *launcher) command(name string, args []string, extra ...string) *exec.Cm
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, l.stdout, l.stderr
 
 	if len(extra) > 0 {
-		command.Env = append(os.Environ(), extra...)
+		command.Env = withEnv(os.Environ(), extra...)
 	}
 
 	return command
+}
+
+// withEnv is env with settings, a name's earlier entries dropped: exec.Cmd
+// keeps a name's last entry, but syscall.Exec hands on every entry, and a
+// Go program reads the first.
+func withEnv(env []string, settings ...string) []string {
+	names := make([]string, 0, len(settings))
+	for _, setting := range settings {
+		name, _, _ := strings.Cut(setting, "=")
+		names = append(names, name)
+	}
+
+	return append(safeexec.EnvWithout(env, names...), settings...)
 }
 
 // run runs a command in the foreground.
@@ -824,7 +842,7 @@ func (l *launcher) execSuite(run *liveRun, log *runLog, pkg string, rerun bool, 
 	command.Stdout, command.Stderr = log.pipe, log.pipe
 
 	if rerun {
-		command.Env = append(os.Environ(), "FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR="+os.Getenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR")+"/rerun")
+		command.Env = withEnv(os.Environ(), "FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR="+os.Getenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR")+"/rerun")
 	}
 
 	if _, err := os.Stat(pkg); err != nil {

@@ -431,7 +431,7 @@ func lendingPodman(ctx context.Context, executable string, input []byte, args ..
 	cmd := exec.CommandContext(call, executable, append([]string{"--remote=false"}, args...)...) //nolint:gosec // Resolved local Podman, fixed scenario argv and exact created IDs; credentials use stdin, never argv.
 	cmd.Env = []string{"LC_ALL=C"}
 
-	for _, key := range []string{"HOME", "PATH", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME"} {
+	for _, key := range []string{envHome, "PATH", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME"} {
 		if value, ok := os.LookupEnv(key); ok {
 			cmd.Env = append(cmd.Env, key+"="+value)
 		}

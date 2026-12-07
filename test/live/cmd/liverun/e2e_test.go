@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -39,9 +40,23 @@ import (
 // liveCommandBound only catches a hang; a run finishes in well under a second.
 const liveCommandBound = 2 * time.Minute
 
+// noRunLock is the fakes' check that the launcher handed its child no copy
+// of a run lock, on any descriptor: none of the process's open files is a
+// live lock under XDG_STATE_HOME.
+const noRunLock = `noRunLock() {
+  local fd
+  for fd in /proc/$$/fd/*; do
+    if [[ "$(readlink -- "$fd")" == "$XDG_STATE_HOME"/forge-ci/live*.lock ]]; then
+      printf '%s: a run lock descriptor (%s) reached it\n' "$0" "${fd##*/}" >&2
+      exit 98
+    fi
+  done
+}
+`
+
 const fakeGoScript = `#!/usr/bin/env bash
 set -euo pipefail
-# The layer build comes through scripts/ci/engine-binary.sh, which runs go
+` + noRunLock + `# The layer build comes through scripts/ci/engine-binary.sh, which runs go
 # in a closed environment and from the repository root: it is played, and
 # not recorded.
 if [[ -n "${FAKE_GO_ARGV:-}" ]]; then printf '%s\n' "$*" >>"$FAKE_GO_ARGV"; fi
@@ -65,10 +80,15 @@ build)
   chmod 700 "$output"
   ;;
 test)
-  if { : >&9; } 2>/dev/null || { : >&6; } 2>/dev/null; then
-    printf 'fake go: a run lock descriptor reached test compilation\n' >&2
-    exit 98
+  if [[ "$2" != -c ]]; then
+    # The hosted GitHub trial: record the go settings as handed to go, each
+    # entry, for a Go program reads the first of a name.
+    while IFS= read -r -d '' entry; do
+      case "$entry" in GOTOOLCHAIN=* | GOPROXY=* | GOSUMDB=*) printf 'environ %s\n' "$entry" >>"$FAKE_GO_ARGV" ;; esac
+    done </proc/$$/environ
+    exit 0
   fi
+  noRunLock
   [[ "$2" == -c ]] || exit 99
   while [[ "$1" != -o ]]; do shift; done
   while IFS= read -r package; do
@@ -128,10 +148,7 @@ fi
 
 const fakeCompiledSuite = `#!/usr/bin/env bash
 set -euo pipefail
-if { : >&9; } 2>/dev/null || { : >&6; } 2>/dev/null; then
-  printf 'a run lock descriptor reached the suite\n' >&2
-  exit 98
-fi
+` + noRunLock + `noRunLock
 printf 'suite %s\n' "$*" >>"$FAKE_GO_ARGV"
 env >"$FAKE_GO_ENV"
 if [[ "$PWD" == "${FAKE_GO_SECOND_PACKAGE:-}" ]]; then
@@ -170,7 +187,7 @@ func newRun(t *testing.T, extraEnv ...string) e2eRun {
 
 	hostDir := t.TempDir()
 
-	for _, utility := range []string{"sh", "env", "git", "date", "mktemp", "cut", "chmod", "cp", "rm", "dirname", "sleep"} {
+	for _, utility := range []string{"sh", "env", "git", "date", "mktemp", "cut", "chmod", "cp", "rm", "dirname", "readlink", "sleep"} {
 		resolved, err := exec.LookPath(utility)
 		if err != nil {
 			t.Fatalf("host utility %s: %v", utility, err)
@@ -548,7 +565,7 @@ func buildTool(t *testing.T, name string) string {
 			command := exec.CommandContext(ctx, goBin, "build", "-buildvcs=false", "-o", output, pkg)
 			command.Dir = reporoot.Path(t)
 
-			command.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOPROXY=off", "GOSUMDB=off")
+			command.Env = withEnv(os.Environ(), offlineGo...)
 
 			body, err := command.CombinedOutput()
 
@@ -906,6 +923,45 @@ func TestLauncher_JobEvidenceDestination(t *testing.T) {
 
 			if got := run.goTestEnv(t)["FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR"]; got != want {
 				t.Fatalf("suite evidence directory = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// The hosted GitHub trial's go runs offline whatever the caller's shell
+// sets: the consumer trial, whose go takes the launcher's place, and the
+// demo, which runs it as a child, alike.
+func TestLauncher_HostedGitHubTrialRunsGoOffline(t *testing.T) {
+	t.Parallel()
+
+	if runtime.GOOS != "linux" {
+		t.Skip("the fake go reads its environment from /proc")
+	}
+
+	for name, args := range map[string][]string{
+		"consumer": {"consumer", "github", "/absolute/consumer", "release", "org=1"},
+		"demo":     {"demo", "github", "hello-go-cli", "checkout=" + t.TempDir()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			run := newRun(t, "GOTOOLCHAIN=auto", "GOPROXY=https://proxy.invalid", "GOSUMDB=sum.invalid")
+
+			stdout, stderr, status := run.exec(t, args...)
+			if status != 0 {
+				t.Fatalf("status %d\nstdout:\n%s\nstderr:\n%s", status, stdout, stderr)
+			}
+
+			body, err := os.ReadFile(run.argvFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got := slices.DeleteFunc(strings.Split(string(body), "\n"), func(line string) bool { return !strings.HasPrefix(line, "environ ") })
+			slices.Sort(got)
+
+			if want := []string{"environ GOPROXY=off", "environ GOSUMDB=off", "environ GOTOOLCHAIN=local"}; !slices.Equal(got, want) {
+				t.Errorf("go was handed %q, want %q", got, want)
 			}
 		})
 	}

@@ -10,8 +10,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
+	"github.com/diggsweden/forge-ci/internal/safeexec"
 )
 
 // demoConsumers is where the built-in demos live in the repository: each
@@ -22,7 +24,8 @@ const demoConsumers = "test/live/fixtures/consumers"
 // test/live/fixtures/consumers/<name>/consumer, a repository of one commit
 // at destination, which a consumer trial reads like any clean consumer
 // checkout. destination must be an empty directory or not exist yet. env is
-// git's environment; stderr takes git's diagnostics.
+// the environment git runs from, the process's when nil, which demoGitEnv
+// keeps from git's configuration; stderr takes git's diagnostics.
 func DemoCheckout(ctx context.Context, env []string, stderr io.Writer, repo, name, destination string) error {
 	if !demoName.MatchString(name) {
 		return fmt.Errorf("demo name must be lowercase letters, digits and hyphens, got %q: %w", name, errs.ErrValidation)
@@ -54,6 +57,7 @@ func DemoCheckout(ctx context.Context, env []string, stderr io.Writer, repo, nam
 		return fmt.Errorf("copy the %s demo: %w", name, err)
 	}
 
+	env = demoGitEnv(env)
 	git := func(args ...string) error {
 		return runTool(ctx, env, nil, stderr, stderr, "git", append([]string{"-C", destination}, args...)...)
 	}
@@ -68,4 +72,20 @@ func DemoCheckout(ctx context.Context, env []string, stderr io.Writer, repo, nam
 
 	return git("-c", "user.name=Forge CI demo", "-c", "user.email=demo@forge-ci.invalid",
 		"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "--quiet", "-m", "feat: add the "+name+" demo")
+}
+
+// demoGitEnv is env, the process's when nil, without git's configuration:
+// no global or system file, no ignore or attributes file under HOME or
+// XDG_CONFIG_HOME and no GIT_* variable, so an operator's global ignore
+// cannot drop a file from the commit and the command line alone sets git.
+func demoGitEnv(env []string) []string {
+	if env == nil {
+		env = os.Environ()
+	}
+
+	env = safeexec.EnvKeep(env, func(name string) bool {
+		return name != envHome && name != "XDG_CONFIG_HOME" && !strings.HasPrefix(name, "GIT_")
+	})
+
+	return append(env, "HOME=/dev/null", "XDG_CONFIG_HOME=/dev/null", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
 }

@@ -582,7 +582,6 @@ func (l *launcher) github(replace bool, flags []string) int {
 
 	args := append([]string{"test", liveTag, "-count=1", noVCSStamp, "-timeout=5h"}, flags...)
 	args = append(args, "./test/live/githubconsumer/")
-	env := append(os.Environ(), "GOTOOLCHAIN=local", "GOPROXY=off", "GOSUMDB=off")
 
 	if replace {
 		path, err := exec.LookPath(l.goBin)
@@ -590,7 +589,7 @@ func (l *launcher) github(replace bool, flags []string) int {
 			l.sv.cleanup()
 
 			if err = os.Chdir(l.repo); err == nil {
-				err = syscall.Exec(path, append([]string{l.goBin}, args...), env) //nolint:gosec // The go command the run builds with.
+				err = syscall.Exec(path, append([]string{l.goBin}, args...), withEnv(os.Environ(), offlineGo...)) //nolint:gosec // The go command the run builds with.
 			}
 		}
 
@@ -599,7 +598,7 @@ func (l *launcher) github(replace bool, flags []string) int {
 		return 127
 	}
 
-	command := l.command(l.goBin, args, "GOTOOLCHAIN=local", "GOPROXY=off", "GOSUMDB=off")
+	command := l.command(l.goBin, args, offlineGo...)
 
 	// The demo's go test answers a signal itself; the demo waits for it.
 	return exitStatus(l.sv.foreground(command))

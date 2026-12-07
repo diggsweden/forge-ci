@@ -287,6 +287,10 @@ func cliEnv(tb TB, target Target, repo string) []string {
 	return env
 }
 
+// envHome names the home directory variable a child process inherits or is
+// given in its place.
+const envHome = "HOME"
+
 // runtimeEnvironment is what a subprocess needs to run at all: PATH because
 // the product shells out to git and cosign, TMPDIR for temp files, and a HOME.
 // HOME is an empty directory removed with the test rather than the operator's,
@@ -302,7 +306,7 @@ func runtimeEnvironment(tb TB) map[string]string {
 
 	tb.Cleanup(func() { _ = os.RemoveAll(home) })
 
-	values := map[string]string{"HOME": home}
+	values := map[string]string{envHome: home}
 
 	for _, key := range []string{"PATH", "TMPDIR"} {
 		if value := os.Getenv(key); value != "" {
