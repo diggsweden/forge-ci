@@ -77,6 +77,7 @@ func TestProviderWith_AnExplicitTokenWinsOverEveryVariableOfItsChain(t *testing.
 			}
 
 			env = adapterEnv(t, givenToken)
+
 			for _, name := range chainNames(key) {
 				want := ""
 				if name == key.name {

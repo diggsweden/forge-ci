@@ -49,4 +49,8 @@ const (
 	// credentialGPGPrivateKey is the errs.Credential What label shared by
 	// the GPG-backed signing and import commands.
 	credentialGPGPrivateKey = "GPG private key" //nolint:gosec // credential label for error messages, not a secret.
+	// envGPGPrivateKey and envGPGPassphrase name the environment variables
+	// the GPG-backed commands read the signing key and its passphrase from.
+	envGPGPrivateKey = "GPG_PRIVATE_KEY"
+	envGPGPassphrase = "GPG_PASSPHRASE" //nolint:gosec // an environment variable name, not a secret.
 )

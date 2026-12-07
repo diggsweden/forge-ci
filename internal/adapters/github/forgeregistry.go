@@ -86,6 +86,7 @@ func (p *Provider) ResolveForgeNPMRegistry() (provider.ForgeNPMRegistry, error) 
 	// The owner is the target repository's; the owner chain stands in only
 	// when no repository is known.
 	owner := runcontext.RepositoryOwner().Resolve(env)
+
 	if repo := p.repository(); repo != "" {
 		if _, _, err := splitRepo(repo); err != nil {
 			return provider.ForgeNPMRegistry{}, err

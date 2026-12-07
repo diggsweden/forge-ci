@@ -405,7 +405,7 @@ func TestLauncher_HappyPathRunsTheSuiteAndKeepsARedactedLog(t *testing.T) {
 
 			// A consumer recipe's inputs are in the log, so the run can be repeated from it.
 			logPath := requireRedactedLog(t, run, stdout, "profile="+tc.args[0], tc.scenario, fakePreflightReport+"\n",
-				`forge_ci_live_consumer="/absolute/consumer"` + "\n", `forge_ci_live_consumer_event="release"` + "\n", `forge_ci_live_consumer_visibility="private"` + "\n")
+				`forge_ci_live_consumer="/absolute/consumer"`+"\n", `forge_ci_live_consumer_event="release"`+"\n", `forge_ci_live_consumer_visibility="private"`+"\n")
 			if !strings.HasPrefix(stdout, fakePreflightReport+"\n") ||
 				!strings.Contains(stdout, "\nlive: building runner binaries for linux/arm64, the lab runners architecture\n") {
 				t.Fatalf("stdout does not start with the preflight report and name the runner architecture:\n%s", stdout)
@@ -766,6 +766,7 @@ func TestLauncher_ARefusedPatternIsAUsageError(t *testing.T) {
 	t.Parallel()
 
 	run := newRun(t, "FORGE_CI_LIVE_PREPARED="+preparedDir(t), "FAKE_FOCUSED_ROWS_REFUSED=1")
+	run.repo = t.TempDir()
 	run.checkout(t)
 
 	stdout, stderr, status := run.exec(t, "focused", "^TestTrial$/^no-such-lane$")
@@ -862,6 +863,7 @@ func TestLauncher_RunsNothingOnAPreparedDirectoryOfAnotherCommit(t *testing.T) {
 	t.Parallel()
 	dir := preparedDir(t)
 	run := newRun(t, "FORGE_CI_LIVE_PREPARED="+dir, "FAKE_PREPARED_REFUSES=1", "FAKE_GO_TEST_OUTPUT="+fakeSuiteOutput)
+	run.repo = t.TempDir()
 	head := run.checkout(t)
 
 	stdout, stderr, status := run.exec(t, "focused", "TestFake")
@@ -909,10 +911,9 @@ func requireNothingBuilt(t *testing.T, calls []string) {
 
 // checkout makes the run's repository a git checkout of one commit and an
 // untracked file, with the run's environment, and returns the commit.
-func (run *e2eRun) checkout(t *testing.T) string {
+func (run e2eRun) checkout(t *testing.T) string {
 	t.Helper()
 
-	run.repo = t.TempDir()
 	if err := os.WriteFile(filepath.Join(run.repo, "tracked"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}

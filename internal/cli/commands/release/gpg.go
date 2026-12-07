@@ -64,16 +64,16 @@ func gpgImportCommand(importKey func(context.Context, *cli.Command, apprelease.G
 				Usage: "use --global on the git config writes (env $FORGE_CI_GIT_CONFIG_GLOBAL — NOT git's reserved $GIT_CONFIG_GLOBAL, which is a path)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			privateKey, err := secret.Resolve("", "GPG_PRIVATE_KEY")
+			privateKey, err := secret.Resolve("", envGPGPrivateKey)
 			if err != nil {
 				return err
 			}
 
 			if privateKey == "" {
-				return errs.CredentialRequired(errs.Credential{What: credentialGPGPrivateKey, Env: "GPG_PRIVATE_KEY"})
+				return errs.CredentialRequired(errs.Credential{What: credentialGPGPrivateKey, Env: envGPGPrivateKey})
 			}
 
-			passphrase, err := secret.Resolve("", "GPG_PASSPHRASE")
+			passphrase, err := secret.Resolve("", envGPGPassphrase)
 			if err != nil {
 				return err
 			}
@@ -103,22 +103,22 @@ $GPG_PASSPHRASE and passed via gpg --passphrase-fd 0.`,
 			&cli.StringFlag{Name: "dir", Value: defaultDistDir, Usage: "directory containing .deb/.rpm/.apk packages"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			privateKey, err := secret.Resolve("", "GPG_PRIVATE_KEY")
+			privateKey, err := secret.Resolve("", envGPGPrivateKey)
 			if err != nil {
 				return err
 			}
 
 			if privateKey == "" {
-				return errs.CredentialRequired(errs.Credential{What: credentialGPGPrivateKey, Env: "GPG_PRIVATE_KEY"})
+				return errs.CredentialRequired(errs.Credential{What: credentialGPGPrivateKey, Env: envGPGPrivateKey})
 			}
 
-			passphrase, err := secret.Resolve("", "GPG_PASSPHRASE")
+			passphrase, err := secret.Resolve("", envGPGPassphrase)
 			if err != nil {
 				return err
 			}
 
 			if passphrase == "" {
-				return errs.CredentialRequired(errs.Credential{What: "GPG passphrase", Env: "GPG_PASSPHRASE"})
+				return errs.CredentialRequired(errs.Credential{What: "GPG passphrase", Env: envGPGPassphrase})
 			}
 
 			fingerprint := cmd.String("fingerprint")

@@ -381,7 +381,7 @@ func buildInternal(_ context.Context, stated override, summaryLog io.Writer) (*D
 	// distinct runner dialect, not a GitHub-compatible one).
 	forge := platform.Detect(stated.provider)
 	runner := platform.DetectRunner(stated.runner)
-	d := &Deps{Platform: forge}
+	dep := &Deps{Platform: forge}
 
 	to := stated.target
 	if to == (target{}) {
@@ -393,17 +393,17 @@ func buildInternal(_ context.Context, stated override, summaryLog io.Writer) (*D
 		return nil, err
 	}
 
-	d.Provider = p
+	dep.Provider = p
 
-	if err := wireSinks(d, runner, summaryLog); err != nil {
+	if err := wireSinks(dep, runner, summaryLog); err != nil {
 		return nil, err
 	}
 
 	// ManifestSink: stage manifests at $CI_RESULTS_DIR/<stage>-result.json
 	// (default ".ci-results").
-	d.ManifestSink = manifest.NewFromEnv()
+	dep.ManifestSink = manifest.NewFromEnv()
 
-	return d, nil
+	return dep, nil
 }
 
 // providerAt builds forge's adapter acting on to. This is the one way deps

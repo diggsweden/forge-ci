@@ -212,16 +212,16 @@ func buildGPGSigner(ctx context.Context, cmd *cli.Command, errOut io.Writer) (ap
 		return nil, err
 	}
 
-	privateKey, err := secret.Resolve("", "GPG_PRIVATE_KEY")
+	privateKey, err := secret.Resolve("", envGPGPrivateKey)
 	if err != nil {
 		return nil, err
 	}
 
 	if privateKey == "" {
-		return nil, errs.CredentialRequired(errs.Credential{What: credentialGPGPrivateKey, Env: "GPG_PRIVATE_KEY"})
+		return nil, errs.CredentialRequired(errs.Credential{What: credentialGPGPrivateKey, Env: envGPGPrivateKey})
 	}
 
-	passphrase, err := secret.Resolve("", "GPG_PASSPHRASE")
+	passphrase, err := secret.Resolve("", envGPGPassphrase)
 	if err != nil {
 		return nil, err
 	}
