@@ -122,7 +122,7 @@ func TestForgejo_WorkflowCallOriginalEventBoundToAuthenticatedRun(t *testing.T) 
 			}))
 			defer server.Close()
 
-			env := map[string]string{"FORGEJO_ACTIONS": "true", "FORGEJO_SERVER_URL": server.URL, "FORGEJO_REPOSITORY": "example/app", "FORGEJO_REPOSITORY_ID": "7", "FORGEJO_SHA": sha, "FORGEJO_RUN_ID": "250", "FORGEJO_EVENT_NAME": "workflow_call", "FORGEJO_TOKEN": "fixture-token"}
+			env := map[string]string{"GITHUB_ACTIONS": "true", "FORGEJO_ACTIONS": "true", "FORGEJO_SERVER_URL": server.URL, "FORGEJO_REPOSITORY": "example/app", "FORGEJO_REPOSITORY_ID": "7", "FORGEJO_SHA": sha, "FORGEJO_RUN_ID": "250", "FORGEJO_EVENT_NAME": "workflow_call", "FORGEJO_TOKEN": "fixture-token"}
 
 			switch tc.mutate {
 			case "token":

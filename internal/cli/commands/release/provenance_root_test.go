@@ -88,7 +88,9 @@ func TestProvenanceRoot_GenerateOnly(t *testing.T) {
 					const checksums = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd  app.tgz\n"
 					require.NoError(t, os.WriteFile(env.Path("checksums"), []byte(checksums), 0o600))
 					require.NoError(t, os.WriteFile(env.Path("statement.json"), []byte("output canary\n"), 0o600))
-					args := append([]string{"forge-ci", "--provider", target, "--format", "text", "release", "provenance",
+					// A forge other than the runner's takes a --server-url; the
+					// statement records the runner's own identity whatever it names.
+					args := append([]string{"forge-ci", "--provider", target, "--server-url", "https://target.invalid", "--format", "text", "release", "provenance",
 						"--checksums-file", env.Path("checksums"), "--output", env.Path("statement.json"),
 						"--started-on", "2026-01-02T03:04:05Z", "--go-sum", ""}, profileArgs...)
 					command := rootcli.New(rootcli.BuildInfo{Version: "dev"})
@@ -171,7 +173,7 @@ func TestProvenanceRootEnv_RestoresLogging(t *testing.T) {
 				command := rootcli.New(rootcli.BuildInfo{Version: "dev"})
 				command.Writer, command.ErrWriter = os.Stdout, os.Stderr
 				// Root logger setup runs before this owned missing-input refusal.
-				err := command.Run(t.Context(), []string{"forge-ci", "--provider", "forgejo", "--format", "text", "release", "provenance",
+				err := command.Run(t.Context(), []string{"forge-ci", "--provider", "forgejo", "--server-url", "https://forgejo.invalid", "--format", "text", "release", "provenance",
 					"--checksums-file", env.Path("missing-checksums"), "--output", env.Path("statement.json"),
 					"--started-on", "2026-01-02T03:04:05Z", "--go-sum", ""})
 				require.ErrorIs(t, err, os.ErrNotExist)
@@ -290,7 +292,7 @@ func runProvenanceRoot(t *testing.T, args ...string) error {
 	command := rootcli.New(rootcli.BuildInfo{Version: "dev"})
 	command.Writer, command.ErrWriter = os.Stdout, os.Stderr
 
-	return command.Run(t.Context(), append([]string{"forge-ci", "--provider", "forgejo", "--format", "text", "release", "provenance",
+	return command.Run(t.Context(), append([]string{"forge-ci", "--provider", "forgejo", "--server-url", "https://forgejo.invalid", "--format", "text", "release", "provenance",
 		"--started-on", "2026-01-02T03:04:05Z", "--go-sum", ""}, args...))
 }
 

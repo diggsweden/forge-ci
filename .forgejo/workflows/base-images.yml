@@ -114,8 +114,6 @@ on:
         value: ${{ jobs.publish.outputs.base_inputs_json }}
 
 env:
-  FORGEJO_SERVER: ${{ forgejo.server_url }}
-  FORGEJO_REPO: ${{ forgejo.repository }}
   # The run artifact store the jobs hand layouts and the payload through.
   FORGE_CI_PROVIDER: forgejo
 

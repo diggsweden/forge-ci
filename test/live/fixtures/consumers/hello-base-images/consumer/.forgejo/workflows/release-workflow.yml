@@ -64,8 +64,6 @@ on:
       - release-request/v[0-9]*.[0-9]*.[0-9]*
 env:
   FORGE_CI_PROVIDER: forgejo
-  FORGEJO_SERVER: ${{ forgejo.server_url }}
-  FORGEJO_REPO: ${{ forgejo.repository }}
 jobs:
   prepare:
     name: "Prepare: release"

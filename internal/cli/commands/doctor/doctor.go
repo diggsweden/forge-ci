@@ -19,11 +19,11 @@ import (
 
 	appdoctor "github.com/diggsweden/forge-ci/internal/app/doctor"
 	appenforcement "github.com/diggsweden/forge-ci/internal/app/enforcement"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/output"
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
-	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
 // New returns the `doctor` top-level subcommand.
@@ -75,7 +75,7 @@ Exit codes:
 				RepoSlug:         cmd.String("forge-ci-repository"),
 				KeylessAvailable: env.Capabilities.PublicFulcioTrusted,
 				ForgeAPI:         provider.ForgeAPI(env.ForgeAPI),
-				ServerURL:        runcontext.ServerURL().Resolve(os.Getenv),
+				ServerURL:        cienv.ServerURLOf(cmd),
 				UnknownCommand:   UnknownCommand(cmd.Root()),
 			})
 			if err != nil {

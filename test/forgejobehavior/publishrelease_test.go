@@ -127,7 +127,7 @@ func TestForgejoBehavior_PublishRelease(t *testing.T) {
 	env = append(env,
 		"PUBLISH_RELEASE_TOKEN_INPUT="+secret, "RELEASE_DRAFT=false",
 		"HELPERS_DIR="+box.root, "CONSUMER_WORKSPACE="+t.TempDir(),
-		"FORGEJO_SERVER=https://forgejo.invalid", "FORGEJO_REPO=fixture-user/example",
+		"FORGEJO_SERVER_URL=https://forgejo.invalid", "FORGEJO_REPOSITORY=fixture-user/example",
 		"RELEASE_TAG=v0.0.1", "DIST_DIR=dist", "RELEASE_FILES_MANIFEST=dist/release-files.json",
 		// A Forgejo runner, and stray bare names in the signer job's env.
 		"GITHUB_ACTIONS=true", "FORGEJO_ACTIONS=true",
@@ -224,7 +224,7 @@ func TestForgejoBehavior_ReadPublishedReleaseBack(t *testing.T) {
 	env = append(env,
 		"READBACK_TOKEN_INPUT="+token, "RELEASE_DRAFT=false",
 		"HELPERS_DIR="+box.root, "CONSUMER_WORKSPACE="+t.TempDir(),
-		"FORGEJO_SERVER=https://forgejo.invalid", "FORGEJO_REPO=fixture-user/example",
+		"FORGEJO_SERVER_URL=https://forgejo.invalid", "FORGEJO_REPOSITORY=fixture-user/example",
 		"RELEASE_TAG=v0.0.1", "DIST_DIR=dist", "RELEASE_FILES_MANIFEST=dist/release-files.json",
 	)
 

@@ -79,8 +79,6 @@ defaults:
     shell: bash
 env:
   FORGE_CI_PROVIDER: forgejo
-  FORGEJO_SERVER: ${{ forgejo.server_url }}
-  FORGEJO_REPO: ${{ forgejo.repository }}
   SOURCE_SHA: ${{ forgejo.sha }}
   PUBLICATION_REF: ${{ forgejo.ref }}
   RUNTIME_PUBLICATION_BRANCH: ${{ inputs['publication-branch'] }}

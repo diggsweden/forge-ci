@@ -98,12 +98,14 @@ func TestBuild_RunnerSinkPolicy(t *testing.T) {
 		wantOutput   string
 		wantSummary  string
 	}{
-		{"forgejo native file", provider.ForgeGitLab, "FORGEJO_ACTIONS", true, true, true, "FORGEJO_OUTPUT", "GITHUB_STEP_SUMMARY"},
-		{"forgejo native log", provider.ForgeGitHub, "FORGEJO_ACTIONS", true, true, false, "FORGEJO_OUTPUT", "stdout"},
+		// Another forge than the runner's takes an explicit --server-url,
+		// which Build has none of; the local forge stands in for one.
+		{"forgejo native file", provider.ForgeLocal, "FORGEJO_ACTIONS", true, true, true, "FORGEJO_OUTPUT", "GITHUB_STEP_SUMMARY"},
+		{"forgejo native log", provider.ForgeForgejo, "FORGEJO_ACTIONS", true, true, false, "FORGEJO_OUTPUT", "stdout"},
 		{"gitea alias file", provider.ForgeLocal, "GITEA_ACTIONS", true, false, true, "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"},
 		{"forgejo alias log", provider.ForgeForgejo, "FORGEJO_ACTIONS", true, false, false, "GITHUB_OUTPUT", "stdout"},
-		{"github cross forge file", provider.ForgeForgejo, "", true, false, true, "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"},
-		{"github no summary", provider.ForgeForgejo, "", true, false, false, "GITHUB_OUTPUT", ""},
+		{"github local forge file", provider.ForgeLocal, "", true, false, true, "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"},
+		{"github no summary", provider.ForgeGitHub, "", true, false, false, "GITHUB_OUTPUT", ""},
 		{"outside runner ignores files", provider.ForgeForgejo, "FORGEJO_ACTIONS", false, true, true, "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

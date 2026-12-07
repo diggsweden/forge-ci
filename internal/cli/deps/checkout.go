@@ -50,7 +50,11 @@ func CheckoutProvider(cmd *cli.Command, server string, credential runcontext.Cre
 		// Local metadata is empty and performs no API request.
 	}
 
-	to := targetOf(cmd)
+	to, err := targetOf(cmd)
+	if err != nil {
+		return nil, err
+	}
+
 	to.server = server
 
 	return providerForWithEnv(forge, providerEnvironment(overlay), to)

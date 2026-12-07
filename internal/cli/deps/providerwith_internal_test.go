@@ -126,6 +126,13 @@ func (h *forgeHost) requests() []string {
 func runTarget(t *testing.T, fetch func(context.Context, *cli.Command) (provider.RepoMetadataFetcher, error), args ...string) {
 	t.Helper()
 
+	require.NoError(t, runTargetErr(t, fetch, args...))
+}
+
+// runTargetErr is runTarget returning the command's error.
+func runTargetErr(t *testing.T, fetch func(context.Context, *cli.Command) (provider.RepoMetadataFetcher, error), args ...string) error {
+	t.Helper()
+
 	root := &cli.Command{
 		Name:  "forge-ci",
 		Flags: cienv.GlobalFlags(),
@@ -141,7 +148,7 @@ func runTarget(t *testing.T, fetch func(context.Context, *cli.Command) (provider
 		}}},
 	}
 
-	require.NoError(t, root.Run(t.Context(), append([]string{"forge-ci"}, args...)))
+	return root.Run(t.Context(), append([]string{"forge-ci"}, args...))
 }
 
 // fromCmd fetches through the adapter FromCmd wires, as every role does.
@@ -240,6 +247,198 @@ func TestFromCmd_EveryAdapterActsOnTheRunsOneTarget(t *testing.T) {
 
 			require.Empty(t, stray.requests())
 			require.Len(t, own.requests(), 1)
+		})
+	}
+}
+
+// crossForge is one forge as a test meets it: its runner's names for its own
+// server and repository, the token an operator sets for it on purpose, and
+// what that token looks like on the wire.
+type crossForge struct {
+	runner func(server string) map[string]string
+	// own names the forge's server and repository off a runner.
+	own        func(server string) map[string]string
+	tokenName  string
+	token      string
+	sentHeader string
+	// movedPath is the request at a --server-url, ownPath at its own server.
+	movedPath, ownPath string
+}
+
+func crossForges() map[provider.ForgeAPI]crossForge {
+	return map[provider.ForgeAPI]crossForge{
+		provider.ForgeGitHub: {
+			runner: func(server string) map[string]string {
+				return map[string]string{"GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": server, "GITHUB_API_URL": server, "GITHUB_REPOSITORY": "own/repo"}
+			},
+			own: func(server string) map[string]string {
+				return map[string]string{"GITHUB_SERVER_URL": server, "GITHUB_API_URL": server}
+			},
+			tokenName: "GITHUB_TOKEN", token: "github-pat", sentHeader: "Bearer github-pat",
+			movedPath: "/api/v3/repos/moved/repo", ownPath: "/repos/moved/repo",
+		},
+		provider.ForgeGitLab: {
+			runner: func(server string) map[string]string {
+				return map[string]string{"GITLAB_CI": "true", "CI_SERVER_URL": server, "CI_PROJECT_PATH": "own/repo"}
+			},
+			own:       func(server string) map[string]string { return map[string]string{"CI_SERVER_URL": server} },
+			tokenName: "GITLAB_TOKEN", token: "gitlab-pat", sentHeader: "gitlab-pat",
+			movedPath: "/api/v4/projects/moved/repo", ownPath: "/api/v4/projects/moved/repo",
+		},
+		provider.ForgeForgejo: {
+			runner: func(server string) map[string]string {
+				return map[string]string{"GITHUB_ACTIONS": "true", "FORGEJO_ACTIONS": "true", "FORGEJO_SERVER_URL": server, "FORGEJO_REPOSITORY": "own/repo"}
+			},
+			own:       func(server string) map[string]string { return map[string]string{"FORGEJO_SERVER_URL": server} },
+			tokenName: "FORGEJO_TOKEN", token: "forgejo-pat", sentHeader: "token forgejo-pat",
+			movedPath: "/api/v1/repos/moved/repo", ownPath: "/api/v1/repos/moved/repo",
+		},
+	}
+}
+
+// On a runner, a forge other than the runner's own has no server by default:
+// the runner names its own forge's, and a token set on purpose for the
+// selected forge must not be sent there. The command refuses until the global
+// --server-url names the forge, and then only that host sees the token.
+func TestFromCmd_AnotherForgeOnARunnerTakesAnExplicitServer(t *testing.T) {
+	forges := crossForges()
+
+	for runnerForge, runner := range forges {
+		for selected, forge := range forges {
+			if selected == runnerForge {
+				continue
+			}
+
+			t.Run(string(runnerForge)+" runner, "+string(selected), func(t *testing.T) {
+				testenv.New(t)
+
+				own, moved := newForgeHost(t), newForgeHost(t)
+
+				for name, value := range runner.runner(own.server.URL) {
+					t.Setenv(name, value)
+				}
+
+				for _, other := range forges {
+					t.Setenv(other.tokenName, other.token)
+				}
+
+				t.Setenv("FORGE_CI_PROVIDER", string(selected))
+
+				err := runTargetErr(t, fromCmd, "leaf")
+				require.ErrorIs(t, err, errs.ErrUsage)
+				require.ErrorContains(t, err, "--server-url")
+				require.Empty(t, own.requests(), "nothing reaches the runner's server")
+
+				// A Forgejo runner injects $GITHUB_TOKEN as its own job token,
+				// which stays off any other server.
+				header := forge.sentHeader
+				if runnerForge == provider.ForgeForgejo && selected == provider.ForgeGitHub {
+					header = ""
+				}
+
+				runTarget(t, fromCmd, "--server-url", moved.server.URL, "--repository", "moved/repo", "leaf")
+				require.Equal(t, []string{forge.movedPath + " " + header}, moved.requests())
+				require.Empty(t, own.requests())
+			})
+		}
+	}
+}
+
+// Off a runner each forge's default server comes from its own names only, so
+// with every forge's server named in the shell, a --provider sends its token
+// to its own host and to no other.
+func TestFromCmd_OffARunnerEachForgeReadsItsOwnServer(t *testing.T) {
+	forges := crossForges()
+
+	for selected, forge := range forges {
+		t.Run(string(selected), func(t *testing.T) {
+			testenv.New(t)
+
+			hosts := map[provider.ForgeAPI]*forgeHost{}
+
+			for name, other := range forges {
+				hosts[name] = newForgeHost(t)
+
+				for key, value := range other.own(hosts[name].server.URL) {
+					t.Setenv(key, value)
+				}
+
+				t.Setenv(other.tokenName, other.token)
+			}
+
+			t.Setenv("FORGE_CI_PROVIDER", string(selected))
+
+			runTarget(t, fromCmd, "--repository", "moved/repo", "leaf")
+
+			for name, host := range hosts {
+				if name == selected {
+					require.Equal(t, []string{forge.ownPath + " " + forge.sentHeader}, host.requests(), name)
+
+					continue
+				}
+
+				require.Empty(t, host.requests(), "%s's host got %s's request", name, selected)
+			}
+		})
+	}
+}
+
+// A token the runner injected is not offered as a forge's own token for a
+// target the global --server-url moves off the runner's server: handed to
+// ProviderWith as explicit, it would follow the target there. A token an
+// operator set (GH_TOKEN) stays.
+func TestProviderTokenEnv_WithholdsTheRunnersTokenFromAnotherServer(t *testing.T) {
+	for _, tc := range []struct {
+		forge    provider.ForgeAPI
+		runner   map[string]string
+		injected []string
+	}{
+		{
+			forge:    provider.ForgeGitHub,
+			runner:   map[string]string{"GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://github.example"},
+			injected: []string{"GITHUB_TOKEN"},
+		},
+		{
+			forge:    provider.ForgeForgejo,
+			runner:   map[string]string{"GITHUB_ACTIONS": "true", "FORGEJO_ACTIONS": "true", "FORGEJO_SERVER_URL": "https://forge.example"},
+			injected: []string{"FORGEJO_TOKEN", "GITEA_TOKEN"},
+		},
+	} {
+		t.Run(string(tc.forge), func(t *testing.T) {
+			testenv.New(t)
+
+			for name, value := range tc.runner {
+				t.Setenv(name, value)
+			}
+
+			t.Setenv("FORGE_CI_PROVIDER", string(tc.forge))
+
+			names := func(args ...string) []string {
+				var got []string
+
+				root := &cli.Command{
+					Name:  "forge-ci",
+					Flags: cienv.GlobalFlags(),
+					Commands: []*cli.Command{{Name: "leaf", Action: func(_ context.Context, cmd *cli.Command) error {
+						got = ProviderTokenEnv(cmd)
+
+						return nil
+					}}},
+				}
+				require.NoError(t, root.Run(t.Context(), append([]string{"forge-ci"}, args...)))
+
+				return got
+			}
+
+			own := providerEnvKeysFor(tc.forge).ownTokens
+			require.Equal(t, own, names("leaf"), "the runner's own server")
+
+			elsewhere := names("--server-url", "https://other.example", "leaf")
+			for _, name := range tc.injected {
+				require.NotContains(t, elsewhere, name)
+			}
+
+			require.Len(t, elsewhere, len(own)-len(tc.injected))
 		})
 	}
 }

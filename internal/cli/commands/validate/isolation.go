@@ -11,9 +11,9 @@ import (
 	"github.com/urfave/cli/v3"
 
 	appvalidate "github.com/diggsweden/forge-ci/internal/app/validate"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/domain/validate"
-	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
 // isolationCmd wires `forge-ci validate isolation` — the static
@@ -113,7 +113,7 @@ EXAMPLE:
 			return appvalidate.Isolation(os.Stderr, deps.Annotator(cmd), appvalidate.IsolationInput{
 				WorkflowsDir:     cmd.String("workflows-dir"),
 				SinglePinSubject: cmd.String("single-pin-subject"),
-				ServerURL:        runcontext.ServerURL().Resolve(os.Getenv),
+				ServerURL:        cienv.ServerURLOf(cmd),
 				SinglePinInput:   cmd.String("single-pin-input"),
 				ContractRoot:     cmd.String("contract-root"),
 				LiteralInputs:    cmd.StringSlice("literal-input"),

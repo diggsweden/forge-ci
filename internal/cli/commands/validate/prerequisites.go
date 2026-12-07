@@ -79,7 +79,7 @@ func prerequisitesCmd() *cli.Command {
 					// then reports a missing release token -- fail closed, and
 					// truthful, since it could not have authenticated there anyway.
 					ReleaseToken: runcontext.ReleaseToken().Resolve(os.Getenv).
-						For(runcontext.ServerURL().Resolve(os.Getenv)),
+						For(cienv.ServerURLOf(cmd)),
 					MavenCentralUsername: os.Getenv("MAVEN_CENTRAL_USERNAME"),
 					MavenCentralPassword: os.Getenv("MAVEN_CENTRAL_PASSWORD"),
 					PublishStagePlanJSON: os.Getenv("PUBLISH_STAGE_PLAN_JSON"),

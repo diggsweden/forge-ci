@@ -59,8 +59,8 @@ type Provider struct {
 	// ServerURL and Repository are the run target: the GitHub server the
 	// adapter acts on and the "owner/repo" its registries belong to. deps
 	// sets both from the run's one resolution (the global --server-url /
-	// --repository, else the runner's own); empty reads $GITHUB_SERVER_URL
-	// and the runcontext repository chain.
+	// --repository, else GitHub's own); empty reads $GITHUB_SERVER_URL and
+	// GitHub's own repository (runcontext.GitHub).
 	ServerURL  string
 	Repository string
 
@@ -106,10 +106,10 @@ func (p *Provider) serverURL() string {
 	return strings.TrimRight(strings.TrimSpace(cmp.Or(p.ServerURL, p.envFunc()("GITHUB_SERVER_URL"))), "/")
 }
 
-// repository is the target "owner/repo": Repository, else the runcontext
-// repository chain.
+// repository is the target "owner/repo": Repository, else GitHub's own
+// (runcontext.GitHub).
 func (p *Provider) repository() string {
-	return cmp.Or(p.Repository, runcontext.Repository().Resolve(p.envFunc()))
+	return cmp.Or(p.Repository, runcontext.GitHub().Repository(p.envFunc()))
 }
 
 // apiBase is the REST API root: APIBaseOverride, else the API of ServerURL

@@ -643,11 +643,9 @@ jobs:
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           file=()
           if [ -n "${ARTIFACTS_CONFIG:-}" ]; then file=(--file "${ARTIFACTS_CONFIG}"); fi
-          # The server and repository name the registry, whose address is
-          # checked; no token is passed.
-          FORGEJO_SERVER_URL="${FORGEJO_SERVER:?}" \
-            FORGEJO_REPOSITORY="${FORGEJO_REPO:?}" \
-            FORGE_CI_PROVIDER=forgejo \
+          # The run's own server and repository name the registry, whose
+          # address is checked; no token is passed.
+          FORGE_CI_PROVIDER=forgejo \
             run_forge_ci publish forge-packages distro-packages --admit "${file[@]}" \
               --token-configured "${PACKAGE_TOKEN_CONFIGURED:?}" \
               --manifest "${RELEASE_FILES_MANIFEST:?}" \
@@ -1429,8 +1427,6 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           FORGEJO_TOKEN="${forgejo_token}" \
-            FORGEJO_SERVER_URL="${FORGEJO_SERVER:?}" \
-            FORGEJO_REPOSITORY="${FORGEJO_REPO:?}" \
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci release publish \
               --tag "${RELEASE_TAG:?}" \
@@ -1455,8 +1451,6 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           FORGEJO_TOKEN="${forgejo_token}" \
-            FORGEJO_SERVER_URL="${FORGEJO_SERVER:?}" \
-            FORGEJO_REPOSITORY="${FORGEJO_REPO:?}" \
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci release asset-retention \
               --keep "${KEEP_RELEASES:?}" \
@@ -1480,8 +1474,6 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           FORGEJO_TOKEN="${forgejo_token}" \
-            FORGEJO_SERVER_URL="${FORGEJO_SERVER:?}" \
-            FORGEJO_REPOSITORY="${FORGEJO_REPO:?}" \
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci validate published \
               --tag "${RELEASE_TAG:?}" \
@@ -1699,16 +1691,12 @@ jobs:
           file=()
           if [ -n "${ARTIFACTS_CONFIG:-}" ]; then file=(--file "${ARTIFACTS_CONFIG}"); fi
           FORGEJO_TOKEN="${package_token}" \
-            FORGEJO_SERVER_URL="${FORGEJO_SERVER:?}" \
-            FORGEJO_REPOSITORY="${FORGEJO_REPO:?}" \
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci publish forge-packages distro-packages "${file[@]}" \
               --manifest "${RELEASE_FILES_MANIFEST:?}" \
               --dist-dir "${DIST_DIR:?}"
 
           FORGEJO_TOKEN="${package_token}" \
-            FORGEJO_SERVER_URL="${FORGEJO_SERVER:?}" \
-            FORGEJO_REPOSITORY="${FORGEJO_REPO:?}" \
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci publish forge-packages android-release "${file[@]}" \
               --manifest "${RELEASE_FILES_MANIFEST:?}" \

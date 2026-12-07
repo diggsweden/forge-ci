@@ -151,8 +151,6 @@ env:
   # direct jobs, steps (including the builder action), and shell entry points
   # before validation, helper bootstrap or credential use.
   STAGE_REQUIRED: ${{ inputs['stage-required'] }}
-  FORGEJO_SERVER: ${{ forgejo.server_url }}
-  FORGEJO_REPO: ${{ forgejo.repository }}
   FORGE_CI_PROVIDER: forgejo
 
 jobs:

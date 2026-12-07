@@ -142,8 +142,6 @@ on:
         value: ${{ jobs.publish.outputs.ledger_json }}
 
 env:
-  FORGEJO_SERVER: ${{ forgejo.server_url }}
-  FORGEJO_REPO: ${{ forgejo.repository }}
   # The run artifact store the jobs hand layouts and ledgers through.
   FORGE_CI_PROVIDER: forgejo
 

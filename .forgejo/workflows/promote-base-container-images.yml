@@ -106,10 +106,6 @@ on:
         description: JSON array mapping promoted base image flavors to their base input IDs.
         value: ${{ jobs.promote-base-container-images.outputs.base_input_ids_json }}
 
-env:
-  FORGEJO_SERVER: ${{ forgejo.server_url }}
-  FORGEJO_REPO: ${{ forgejo.repository }}
-
 jobs:
   coordinates:
     name: "Check: signing coordinates"

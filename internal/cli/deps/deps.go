@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/urfave/cli/v3"
@@ -150,7 +151,7 @@ func (d *Deps) RequireForgeDistroRegistryResolver() (provider.ForgeDistroRegistr
 // SigningIdentityForDetected: false for local, so `container login` keeps its
 // explicit-credentials behaviour.
 func RegistryAuthForDetected(cmd *cli.Command) (provider.RegistryAuthResolver, bool) {
-	p, err := providerAt(Forge(cmd), targetOf(cmd), "")
+	p, err := providerFor(cmd, "")
 	if err != nil {
 		return nil, false
 	}
@@ -242,11 +243,11 @@ func localForgeHint() string {
 // belongs to Build's contract (its job IS to init deps), not to each
 // of the 40+ subcommands.
 func Build(ctx context.Context) (*Deps, error) {
-	return buildWithSummaryLog(ctx, override{}, os.Stdout)
+	return buildWithSummaryLog(ctx, nil, os.Stdout)
 }
 
-func buildWithSummaryLog(ctx context.Context, stated override, summaryLog io.Writer) (*Deps, error) {
-	d, err := buildInternal(ctx, stated, summaryLog)
+func buildWithSummaryLog(ctx context.Context, cmd *cli.Command, summaryLog io.Writer) (*Deps, error) {
+	d, err := buildInternal(ctx, cmd, summaryLog)
 	if err != nil {
 		return nil, fmt.Errorf("init deps: %w", err)
 	}
@@ -267,10 +268,12 @@ func buildWithSummaryLog(ctx context.Context, stated override, summaryLog io.Wri
 // and forwards here. WithFormat is also the primitive for non-CLI
 // callers (tests, library use) that already know the format.
 func WithFormat(ctx context.Context, format output.Format, stdout io.Writer, fn func(*Deps) error) error {
-	return withFormat(ctx, override{}, format, stdout, os.Stderr, fn)
+	return withFormat(ctx, nil, format, stdout, os.Stderr, fn)
 }
 
-func withFormat(ctx context.Context, stated override, format output.Format, stdout, stderr io.Writer, fn func(*Deps) error) (err error) {
+// withFormat builds for cmd, the invocation whose root flags state the
+// overrides and target; nil states none.
+func withFormat(ctx context.Context, cmd *cli.Command, format output.Format, stdout, stderr io.Writer, fn func(*Deps) error) (err error) {
 	var summaryLog io.Writer = os.Stdout
 	if format == output.FormatJSON {
 		summaryLog = stderr
@@ -279,7 +282,7 @@ func withFormat(ctx context.Context, stated override, format output.Format, stdo
 		}
 	}
 
-	d, err := buildWithSummaryLog(ctx, stated, summaryLog) //nolint:varnamelen // idiomatic short name (testing/http/io conventions).
+	d, err := buildWithSummaryLog(ctx, cmd, summaryLog) //nolint:varnamelen // idiomatic short name (testing/http/io conventions).
 	if err != nil {
 		return err
 	}
@@ -317,22 +320,7 @@ func FromCmd(ctx context.Context, cmd *cli.Command, fn func(*Deps) error) error 
 		return err
 	}
 
-	return withFormat(ctx, overrideOf(cmd), format, cmd.Writer, cmd.ErrWriter, fn)
-}
-
-// override is what one invocation states: the root --provider and --runner
-// values, and the target its global --server-url / --repository resolve to.
-// The zero value states none: detection then reads FORGE_CI_PROVIDER /
-// FORGE_CI_RUNNER itself, and the target is resolved from the environment.
-type override struct {
-	provider, runner string
-	target           target
-}
-
-func overrideOf(cmd *cli.Command) override {
-	root := cmd.Root()
-
-	return override{provider: root.String("provider"), runner: root.String("runner"), target: targetOf(cmd)}
+	return withFormat(ctx, cmd, format, cmd.Writer, cmd.ErrWriter, fn)
 }
 
 // target is where a command acts: the forge base URL and the repository. It
@@ -341,61 +329,57 @@ func overrideOf(cmd *cli.Command) override {
 type target struct{ server, repository string }
 
 // targetOf resolves the target of cmd: its global --server-url and
-// --repository, which take the flag, else the run's own (runcontext: on a
-// runner only the names it injects). A command without the global flags
-// (Build, a test's bare command) resolves the same chains without a flag.
-func targetOf(cmd *cli.Command) target {
-	to := target{
-		server:     runcontext.ServerURL().Resolve(os.Getenv),
-		repository: runcontext.Repository().Resolve(os.Getenv),
+// --repository, else the selected forge's own (cienv.ResolveServerURL). It
+// refuses a forge other than the runner's own without --server-url. A nil cmd
+// (Build) resolves the detected forge's own.
+func targetOf(cmd *cli.Command) (target, error) {
+	server, err := cienv.ResolveServerURL(cmd)
+	if err != nil {
+		return target{}, err
 	}
 
+	return target{server: server, repository: cienv.RepositoryOf(cmd)}, nil
+}
+
+// rootFlag reads a root override flag of cmd; a nil cmd states none.
+func rootFlag(cmd *cli.Command, name string) string {
 	if cmd == nil {
-		return to
+		return ""
 	}
 
-	return target{
-		server:     cmp.Or(cienv.ServerURLOf(cmd), to.server),
-		repository: cmp.Or(cienv.RepositoryOf(cmd), to.repository),
-	}
+	return cmd.Root().String(name)
 }
 
 // Forge returns the forge API this invocation talks to: the root --provider
 // flag (which falls back to FORGE_CI_PROVIDER) when it names one, otherwise
 // the one detected from the environment.
 func Forge(cmd *cli.Command) provider.ForgeAPI {
-	return platform.Detect(overrideOf(cmd).provider)
+	return platform.Detect(rootFlag(cmd, "provider"))
 }
 
 // Runner returns the runner conventions this invocation follows, from the
 // root --runner flag the way Forge reads --provider.
 func Runner(cmd *cli.Command) provider.RunnerKind {
-	return platform.DetectRunner(overrideOf(cmd).runner)
+	return platform.DetectRunner(rootFlag(cmd, "runner"))
 }
 
-func buildInternal(_ context.Context, stated override, summaryLog io.Writer) (*Deps, error) {
+func buildInternal(_ context.Context, cmd *cli.Command, summaryLog io.Writer) (*Deps, error) {
 	// Two orthogonal axes: the forge API (which server to call) and the
 	// runner conventions (which output dialect to emit). They resolve
 	// independently — e.g. a self-hosted GitLab forge with a local runner —
 	// and Forgejo is its own value on *both* axes (Gitea forge API + a
 	// distinct runner dialect, not a GitHub-compatible one).
-	forge := platform.Detect(stated.provider)
-	runner := platform.DetectRunner(stated.runner)
+	forge := Forge(cmd)
 	dep := &Deps{Platform: forge}
 
-	to := stated.target
-	if to == (target{}) {
-		to = targetOf(nil)
-	}
-
-	p, err := providerAt(forge, to, "")
+	p, err := providerFor(cmd, "")
 	if err != nil {
 		return nil, err
 	}
 
 	dep.Provider = p
 
-	if err := wireSinks(dep, runner, summaryLog); err != nil {
+	if err := wireSinks(dep, Runner(cmd), summaryLog); err != nil {
 		return nil, err
 	}
 
@@ -406,9 +390,20 @@ func buildInternal(_ context.Context, stated override, summaryLog io.Writer) (*D
 	return dep, nil
 }
 
-// providerAt builds forge's adapter acting on to. This is the one way deps
-// builds an adapter for a run (FromCmd, ProviderWith and every *ForDetected
-// helper), so all of them act on the same server and repository.
+// providerFor builds the adapter of cmd's forge acting on cmd's target. This
+// is the one way deps builds an adapter for a run (FromCmd, ProviderWith and
+// every *ForDetected helper), so all of them act on the same server and
+// repository.
+func providerFor(cmd *cli.Command, token string) (provider.Provider, error) {
+	to, err := targetOf(cmd)
+	if err != nil {
+		return nil, err
+	}
+
+	return providerAt(Forge(cmd), to, token)
+}
+
+// providerAt builds forge's adapter acting on to.
 //
 // token, when non-empty, is the adapter's API token in place of every token
 // variable it could read: an operator's explicit token, sent to to.server.
@@ -512,9 +507,25 @@ func providerEnvKeysFor(forge provider.ForgeAPI) providerEnvKeys {
 //
 // It is for a verb that falls back from its own token source to the forge's:
 // reading only these names keeps one forge's token from being handed, as an
-// explicit ProviderWith token, to another forge's server.
+// explicit ProviderWith token, to another forge's server. A token the runner
+// injected is left out when cmd's target is not the runner's own server
+// (runcontext.CredentialVar.WithheldFrom): handed over as explicit, it would
+// follow a --server-url elsewhere.
 func ProviderTokenEnv(cmd *cli.Command) []string {
-	return providerEnvKeysFor(Forge(cmd)).ownTokens
+	// A target that does not resolve names no server, which withholds every
+	// injected token.
+	to, _ := targetOf(cmd)
+	withheld := runcontext.Token().WithheldFrom(to.server, os.Getenv)
+
+	var names []string
+
+	for _, name := range providerEnvKeysFor(Forge(cmd)).ownTokens {
+		if !slices.Contains(withheld, name) {
+			names = append(names, name)
+		}
+	}
+
+	return names
 }
 
 // ProviderWith builds the detected forge's adapter for cmd's target, as
@@ -522,7 +533,7 @@ func ProviderTokenEnv(cmd *cli.Command) []string {
 // reads a token file of its own and stays forge-agnostic. An empty token is
 // the adapter FromCmd wires.
 func ProviderWith(cmd *cli.Command, token string) (provider.Provider, error) {
-	return providerAt(Forge(cmd), targetOf(cmd), token)
+	return providerFor(cmd, token)
 }
 
 // providerEnvironment overlays one adapter's inputs without changing the process
@@ -579,7 +590,7 @@ func RoleFrom[R any](p provider.Provider, capability string) (R, error) {
 // platform→provider mapping. Every adapter implements Describer, so the
 // type assertion always succeeds; the local fallback is defensive.
 func DescriberForDetected(cmd *cli.Command) provider.Describer {
-	p, err := providerAt(Forge(cmd), targetOf(cmd), "")
+	p, err := providerFor(cmd, "")
 	if err != nil {
 		return local.New()
 	}
@@ -625,7 +636,7 @@ func SigningIdentityForDetected(cmd *cli.Command) (provider.SigningIdentityResol
 // behaviours degrade on the active forge. Every adapter implements
 // CapabilityReporter; the empty set is the defensive fallback.
 func CapabilitiesForDetected(cmd *cli.Command) provider.Capabilities {
-	p, err := providerAt(Forge(cmd), targetOf(cmd), "")
+	p, err := providerFor(cmd, "")
 	if err != nil {
 		return provider.Capabilities{}
 	}

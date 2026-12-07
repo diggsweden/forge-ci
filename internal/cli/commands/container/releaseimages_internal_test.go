@@ -304,13 +304,15 @@ func TestReleaseImagesTagDeleter_IsConfiguredFromTheCommandLineOnEveryForge(t *t
 // Without a provider token the deleter is refused before any forge is built,
 // and a forge without the tag-deletion role is refused by name. The forge is
 // the detected one: --server-url configures its adapter and does not select
-// it, so a GitHub-style runner is Forgejo only when the job says so.
+// it, so a GitHub-style runner is Forgejo only when the job says so, and then
+// only with a --server-url naming the Forgejo server.
 func TestReleaseImagesTagDeleter_RefusesAMissingTokenAndAForgeWithoutTheRole(t *testing.T) {
 	githubStyleRunner := map[string]string{"GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://github.com"}
 
 	for _, tc := range []struct {
 		name, forge, token string
 		env                map[string]string
+		args               []string
 		want               error // nil: a Forgejo deleter is returned
 		wantMessage        string
 	}{
@@ -321,7 +323,11 @@ func TestReleaseImagesTagDeleter_RefusesAMissingTokenAndAForgeWithoutTheRole(t *
 			name: "github-style runner with only --server-url", token: "t", env: githubStyleRunner,
 			want: errs.ErrUnsupported, wantMessage: `container tag deletion is not supported on platform "github"`,
 		},
-		{name: "github-style runner that selects forgejo", forge: "forgejo", token: "t", env: githubStyleRunner},
+		{
+			name: "github-style runner that selects forgejo", forge: "forgejo", token: "t", env: githubStyleRunner,
+			want: errs.ErrUsage, wantMessage: "acting on Forgejo takes the global --server-url",
+		},
+		{name: "github-style runner that selects forgejo at a server", forge: "forgejo", token: "t", env: githubStyleRunner, args: []string{"--server-url", "https://forge.example"}},
 		{
 			// A Forgejo variable in the job's environment selects no forge.
 			name: "github-style runner whose job names a forgejo server", token: "t",
@@ -355,7 +361,7 @@ func TestReleaseImagesTagDeleter_RefusesAMissingTokenAndAForgeWithoutTheRole(t *
 				},
 			}
 
-			err := cliroot.Run(t.Context(), command, []string{subCmdCleanup})
+			err := cliroot.Run(t.Context(), command, append([]string{subCmdCleanup}, tc.args...))
 			if tc.want == nil {
 				require.NoError(t, err)
 

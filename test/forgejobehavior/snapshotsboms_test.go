@@ -49,8 +49,11 @@ set -eu
 printf '%s\n' "$@" > "$FAKE_TOOL_LOG"
 `})
 
+			// A GitHub runner: no Forgejo marker, and its output file under
+			// GitHub's name, or GitHub is another forge than the runner's.
 			got := box.run(deploy.Run, append(env,
-				"FORGEJO_ACTIONS=", "FORGE_CI_PROVIDER=github", "GITHUB_ACTIONS=true", "GITHUB_REPOSITORY=example/library",
+				"FORGEJO_ACTIONS=", "FORGEJO_OUTPUT=", "GITHUB_OUTPUT="+box.outputs,
+				"FORGE_CI_PROVIDER=github", "GITHUB_ACTIONS=true", "GITHUB_REPOSITORY=example/library",
 				"GITHUB_SERVER_URL=https://github.com",
 				"GITHUB_ACTOR=fixture", "GITHUB_TOKEN=fixture-token", "MAVEN_PROFILE="+profile,
 				"MAVEN_CLI_OPTS="+deploy.Env["MAVEN_CLI_OPTS"])...)

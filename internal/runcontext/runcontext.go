@@ -37,7 +37,14 @@
 // (a command run by hand). A stray $REPOSITORY or $CI_SERVER_URL in a job's
 // environment must not move a release, a deletion or a token to another
 // repository or host; a command that acts for another one says so with the
-// global --repository / --server-url flags.
+// global --repository / --server-url flags. A command acting on a forge
+// selected with --provider reads that forge's own names instead (Forge).
+//
+// Which runner a command runs on is read from the runner's markers
+// ($GITHUB_ACTIONS, $FORGEJO_ACTIONS, $GITLAB_CI, ...). They are environment
+// variables too, so whoever writes a job's environment can set them: the rule
+// above keeps a stray value from moving the target, not a job author who sets
+// a marker on purpose. Such an author already controls the job.
 //
 // Set-but-EMPTY counts as ABSENT throughout: a forge-neutral var blanked by a
 // workflow expression that falls back to an empty string must continue to a
@@ -70,6 +77,10 @@ type Name struct {
 	// name ITSELF. False means the value, if present, was computed by the
 	// orchestration layer — convenient, and not a thing to anchor trust on.
 	injected func(env func(string) string) bool
+
+	// runnerOnly limits the name to the runner that injects it: anywhere
+	// else, off a runner included, it is another forge's name.
+	runnerOnly bool
 }
 
 // orchestrated marks a name the forge-ci workflows set deliberately
@@ -104,9 +115,7 @@ func githubInjected(key string) Name {
 
 // gitlabInjected marks a name GitLab CI sets about its own run.
 func gitlabInjected(key string) Name {
-	return Name{Key: key, injected: func(env func(string) string) bool {
-		return env("GITLAB_CI") == valueTrue
-	}}
+	return Name{Key: key, injected: gitLabRunner}
 }
 
 // Var is an ordered set of environment variable names that all carry the
@@ -128,11 +137,12 @@ type Var struct {
 
 // runnerOwn marks v as a concept that names where a command acts. On a
 // runner only the names it injects for its own run count; every other name
-// (the bare REPOSITORY, another forge's CI_SERVER_URL, ...) is skipped, so
-// nothing in a job's environment but the runner itself names the target.
-// Off a runner the whole chain applies. Acting for another repository or
-// server, another forge included, takes the global --repository and
-// --server-url flags.
+// (the bare REPOSITORY, another forge's CI_SERVER_URL, ...) is skipped, so a
+// value the orchestration layer or another forge's step left in the job's
+// environment does not name the target. The runner is told by its markers,
+// which the job's author can also set (see the package doc). Off a runner the
+// whole chain applies. Acting for another repository or server, another forge
+// included, takes the global --repository and --server-url flags.
 func runnerOwn(v Var) Var {
 	v.runnerOwn = true
 
@@ -144,6 +154,10 @@ func runnerOwn(v Var) Var {
 // Resolve and cienv's flag sources both consult it, so the two bindings of a
 // concept agree on which name wins.
 func (v Var) Shadowed(name Name, env func(string) string) bool {
+	if name.runnerOnly && !name.injected(env) {
+		return true
+	}
+
 	return v.runnerOwn && OnRunner(env) && !name.injected(env)
 }
 

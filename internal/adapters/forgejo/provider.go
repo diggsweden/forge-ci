@@ -60,8 +60,8 @@ type Provider struct {
 	// ServerURL and Repository are the run target: the forge base URL the
 	// adapter calls (the Gitea SDK appends /api/v1 itself) and the
 	// "owner/repo" its registries belong to. deps sets both from the run's
-	// one resolution (the global --server-url / --repository, else the
-	// runner's own); empty resolves them from Env through runcontext. Tests
+	// one resolution (the global --server-url / --repository, else Forgejo's
+	// own, runcontext.Forgejo); empty resolves Forgejo's own from Env. Tests
 	// point ServerURL at an httptest URL.
 	//
 	// A target is not a credential's audience: a token the runner injected
@@ -101,23 +101,23 @@ func (p *Provider) envFunc() func(string) string {
 }
 
 // serverURL resolves the Forgejo server base URL (no trailing slash):
-// ServerURL, else runcontext.ServerURL. Unlike GitHub/GitLab, Forgejo is
+// ServerURL, else Forgejo's own (runcontext.Forgejo). Unlike GitHub/GitLab, Forgejo is
 // self-hosted with no canonical host, so there is no safe default to fall
 // back to: when none is set, resolution fails rather than silently targeting
 // a specific instance.
 func (p *Provider) serverURL() (string, error) {
-	if v := cmp.Or(p.ServerURL, runcontext.ServerURL().Resolve(p.envFunc())); v != "" {
+	if v := cmp.Or(p.ServerURL, runcontext.Forgejo().ServerURL(p.envFunc())); v != "" {
 		return strings.TrimRight(v, "/"), nil
 	}
 
-	return "", fmt.Errorf("forgejo: server URL is required (set one of %s): %w",
-		runcontext.ServerURL(), errs.ErrUsage)
+	return "", fmt.Errorf("forgejo: server URL is required (pass the global --server-url, or set %s): %w",
+		runcontext.Forgejo().ServerURLNames(), errs.ErrUsage)
 }
 
-// repository resolves the target "owner/repo": Repository, else
-// runcontext.Repository.
+// repository resolves the target "owner/repo": Repository, else Forgejo's
+// own (runcontext.Forgejo).
 func (p *Provider) repository() string {
-	return cmp.Or(p.Repository, runcontext.Repository().Resolve(p.envFunc()))
+	return cmp.Or(p.Repository, runcontext.Forgejo().Repository(p.envFunc()))
 }
 
 // credential resolves the token this run may use at THIS Forgejo server.

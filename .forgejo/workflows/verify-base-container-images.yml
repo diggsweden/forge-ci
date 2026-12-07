@@ -107,10 +107,6 @@ on:
           Without expected-ref and with the registry token, a JSON object that maps every found flavor to its authenticated {"ref","input_id"}: the digest its final tag resolved to, on which its signature, SBOM and lineage verified. A base found this way is a parent on the same terms as one authenticated with expected-ref; pass toJSON(fromJSON(<this output>)['<flavor>']) as the parent-base-json input of base-images.yml. A missing flavor has no entry, and without the token the object is empty, so a child planned from either is refused.
         value: ${{ jobs.verify-base-container-images.outputs.parent_bases_json }}
 
-env:
-  FORGEJO_SERVER: ${{ forgejo.server_url }}
-  FORGEJO_REPO: ${{ forgejo.repository }}
-
 jobs:
   coordinates:
     name: "Check: signing coordinates"

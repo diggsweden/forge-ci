@@ -89,19 +89,16 @@ on:
         type: string
         required: true
 
-env:
-  FORGEJO_SERVER: ${{ forgejo.server_url }}
-  FORGEJO_REPO: ${{ forgejo.repository }}
-  # Base-image lineage is carried in a standard SLSA Provenance v1.0 attestation
-  # (cosign --type slsaprovenance1), not a bespoke predicate type — flavor and
-  # base_input_id live in buildDefinition.externalParameters, so any SLSA-aware
-  # verifier reads it without knowledge of this layer. `container
-  # base-images sign` builds the run-level predicate (source, workflow, commit,
-  # builder) with the generic `release provenance` profile and enriches it per
-  # image before attesting — no predicate policy lives in shell. Its
-  # externalParameters.source is the SLSA VCS URI ("git+<url>"), which
-  # `base-images validate` and `promote` match against EXPECTED_SOURCE; the
-  # caller workflow file is recorded as externalParameters.workflow.
+# Base-image lineage is carried in a standard SLSA Provenance v1.0 attestation
+# (cosign --type slsaprovenance1), not a bespoke predicate type — flavor and
+# base_input_id live in buildDefinition.externalParameters, so any SLSA-aware
+# verifier reads it without knowledge of this layer. `container
+# base-images sign` builds the run-level predicate (source, workflow, commit,
+# builder) with the generic `release provenance` profile and enriches it per
+# image before attesting — no predicate policy lives in shell. Its
+# externalParameters.source is the SLSA VCS URI ("git+<url>"), which
+# `base-images validate` and `promote` match against EXPECTED_SOURCE; the
+# caller workflow file is recorded as externalParameters.workflow.
 
 jobs:
   coordinates:

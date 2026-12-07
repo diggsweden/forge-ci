@@ -44,7 +44,10 @@ job log where it does not.
 runner's own. A variable that names another forge, such as
 `FORGEJO_SERVER_URL` on a GitHub runner, selects nothing. A GitHub job that
 publishes to Forgejo says so with `--provider forgejo`, `--server-url` and
-`--repository`, and keeps GitHub annotations and summary routing.
+`--repository`, and keeps GitHub annotations and summary routing. On a
+runner, a `--provider` other than the runner's forge is refused without
+`--server-url`: the runner's server is not that forge's, and that forge's
+token must not be sent to it.
 
 Auto-detection is only a default. Both axes have explicit overrides, which is useful
 when a runner masquerades as another forge or is misconfigured:
@@ -116,18 +119,26 @@ controls that shape independently of the runner. Local mode accepts nested
 paths without assuming a forge.
 
 On GitLab, `CI_PROJECT_PATH` supplies the repository and `CI_PROJECT_NAMESPACE`
-supplies its complete namespace. Every command resolves the repository, owner
-and server URL once, and every forge API call of the command uses that one
-result:
+supplies its complete namespace. Every command resolves the repository and
+server URL once, for the forge it acts on (`--provider`, else the detected
+one), and every forge API call of the command uses that one result:
 
-1. The global `--repository` or `--server-url`, when given.
-2. On a runner, only the names that runner injects for its own run:
-   `FORGEJO_*` (and its `GITHUB_*` aliases) on Forgejo, `GITHUB_*` on GitHub,
-   `CI_*` on GitLab. The bare `REPOSITORY`, `CI_REPO`, `FORGEJO_REPO`,
-   `REPOSITORY_OWNER` and `FORGEJO_SERVER` variables and another forge's names
-   do not count there.
-3. Off a runner, such as on a laptop, the whole chain: the bare names first,
-   then each forge's names.
+1. The global `--repository` or `--server-url`, when given. They have no
+   environment variable of their own.
+2. On the forge's own runner, only the names that runner injects for its own
+   run: `FORGEJO_SERVER_URL` and `FORGEJO_REPOSITORY` (or their `GITHUB_*`
+   aliases) on Forgejo, `GITHUB_SERVER_URL` and `GITHUB_REPOSITORY` on GitHub,
+   `CI_SERVER_URL` and `CI_PROJECT_PATH` on GitLab. The bare `REPOSITORY`,
+   `CI_REPO`, `FORGEJO_REPO` and `FORGEJO_SERVER` variables and another
+   forge's names do not count there.
+3. On another forge's runner, nothing: `--server-url` is required.
+4. Off a runner, such as on a laptop, the forge's own names and the bare
+   ones: `GITHUB_SERVER_URL`, else `https://github.com`; `CI_SERVER_URL`,
+   else `https://gitlab.com`; `FORGEJO_SERVER_URL` or `FORGEJO_SERVER`, with
+   no default. The repository is `REPOSITORY` or `CI_REPO`, else the forge's
+   own name. Another forge's server variable never counts.
+5. With `--provider local`, the run's own target: the runner's names on a
+   runner, the whole neutral chain off one.
 
 A command that acts for another repository or server, on another forge
 included, says so with the global flags. A token the runner injected is sent
