@@ -18,7 +18,7 @@ func TestResolveForgeMavenRegistry_GitLab(t *testing.T) {
 	t.Parallel()
 
 	p := &gitlab.Provider{Env: func(k string) string {
-		return map[string]string{"CI_API_V4_URL": "https://gl.example.com/api/v4/", "CI_PROJECT_ID": "42", "CI_JOB_TOKEN": "jt"}[k]
+		return map[string]string{"CI_SERVER_URL": "https://gl.example.com", "CI_API_V4_URL": "https://gl.example.com/api/v4/", "CI_PROJECT_ID": "42", "CI_JOB_TOKEN": "jt"}[k]
 	}}
 
 	reg, err := p.ResolveForgeMavenRegistry()
@@ -35,7 +35,7 @@ func TestResolveForgeMavenRegistry_GitLabReleasePackageToken(t *testing.T) {
 	t.Parallel()
 
 	p := &gitlab.Provider{Env: func(k string) string {
-		return map[string]string{"CI_API_V4_URL": "https://gl.example.com/api/v4", "CI_PROJECT_ID": "42", "CI_JOB_TOKEN": "ordinary-job", "RELEASE_PACKAGE_TOKEN": "dedicated-package"}[k]
+		return map[string]string{"CI_SERVER_URL": "https://gl.example.com", "CI_API_V4_URL": "https://gl.example.com/api/v4", "CI_PROJECT_ID": "42", "CI_JOB_TOKEN": "ordinary-job", "RELEASE_PACKAGE_TOKEN": "dedicated-package"}[k]
 	}}
 
 	registry, err := p.ResolveForgeMavenRegistry()
@@ -51,7 +51,7 @@ func TestResolveForgeMavenRegistry_GitLabReleasePackageToken(t *testing.T) {
 func TestResolveForgeMavenRegistry_GitLab_MissingProjectID(t *testing.T) {
 	t.Parallel()
 
-	p := &gitlab.Provider{Env: func(k string) string { return map[string]string{"CI_API_V4_URL": "https://gl/api/v4"}[k] }}
+	p := &gitlab.Provider{Env: func(k string) string { return map[string]string{"CI_SERVER_URL": "https://gl", "CI_API_V4_URL": "https://gl/api/v4"}[k] }}
 	if _, err := p.ResolveForgeMavenRegistry(); !errors.Is(err, errs.ErrUsage) {
 		t.Errorf("missing CI_PROJECT_ID should be ErrUsage, got %v", err)
 	}
@@ -61,7 +61,7 @@ func TestResolveForgeNPMRegistry_GitLab(t *testing.T) {
 	t.Parallel()
 
 	p := &gitlab.Provider{Env: func(k string) string {
-		return map[string]string{"CI_API_V4_URL": "https://gl/api/v4", "CI_PROJECT_ID": "7", "CI_JOB_TOKEN": "jt"}[k]
+		return map[string]string{"CI_SERVER_URL": "https://gl", "CI_API_V4_URL": "https://gl/api/v4", "CI_PROJECT_ID": "7", "CI_JOB_TOKEN": "jt"}[k]
 	}}
 
 	reg, err := p.ResolveForgeNPMRegistry()
@@ -88,10 +88,10 @@ func TestResolveForgeRegistries_GitLab_MissingContext(t *testing.T) {
 	for name, env := range map[string]map[string]string{
 		"nothing set":           {},
 		"no API URL":            {"CI_PROJECT_ID": "42", "CI_JOB_TOKEN": "jt"},
-		"no project ID":         {"CI_API_V4_URL": "https://gl.example.com/api/v4", "CI_JOB_TOKEN": "jt"},
-		"a blank API URL":       {"CI_API_V4_URL": "  ", "CI_PROJECT_ID": "42"},
-		"a blank project ID":    {"CI_API_V4_URL": "https://gl.example.com/api/v4", "CI_PROJECT_ID": " \t"},
-		"an API URL of slashes": {"CI_API_V4_URL": "///", "CI_PROJECT_ID": "42"},
+		"no project ID":         {"CI_SERVER_URL": "https://gl.example.com", "CI_API_V4_URL": "https://gl.example.com/api/v4", "CI_JOB_TOKEN": "jt"},
+		"a blank API URL":       {"CI_SERVER_URL": "https://gl.example.com", "CI_API_V4_URL": "  ", "CI_PROJECT_ID": "42"},
+		"a blank project ID":    {"CI_SERVER_URL": "https://gl.example.com", "CI_API_V4_URL": "https://gl.example.com/api/v4", "CI_PROJECT_ID": " \t"},
+		"an API URL of slashes": {"CI_SERVER_URL": "https://gl.example.com", "CI_API_V4_URL": "///", "CI_PROJECT_ID": "42"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -122,7 +122,7 @@ func TestResolveForgeRegistries_GitLab_EmptyTokenPassesThrough(t *testing.T) {
 	t.Parallel()
 
 	gitlabProvider := &gitlab.Provider{Env: func(k string) string {
-		return map[string]string{"CI_API_V4_URL": "https://gl.example.com/api/v4", "CI_PROJECT_ID": "42"}[k]
+		return map[string]string{"CI_SERVER_URL": "https://gl.example.com", "CI_API_V4_URL": "https://gl.example.com/api/v4", "CI_PROJECT_ID": "42"}[k]
 	}}
 
 	maven, err := gitlabProvider.ResolveForgeMavenRegistry()
@@ -155,7 +155,7 @@ func TestResolveForgeNPMRegistry_GitLab_ReleaseCredentialAndProjectID(t *testing
 	t.Parallel()
 
 	env := map[string]string{
-		"CI_API_V4_URL": "https://gl.example.com/api/v4", "CI_PROJECT_ID": "42",
+		"CI_SERVER_URL": "https://gl.example.com", "CI_API_V4_URL": "https://gl.example.com/api/v4", "CI_PROJECT_ID": "42",
 		"CI_JOB_TOKEN": "job", "RELEASE_PACKAGE_TOKEN": "release",
 	}
 	gitlabProvider := &gitlab.Provider{Env: func(k string) string { return env[k] }}
@@ -166,7 +166,7 @@ func TestResolveForgeNPMRegistry_GitLab_ReleaseCredentialAndProjectID(t *testing
 	}
 
 	for _, id := range []string{"42/../7", "7?x", "group%2Fproject", "-1", "042", "4 2"} {
-		env := map[string]string{"CI_API_V4_URL": "https://gl.example.com/api/v4", "CI_PROJECT_ID": id, "CI_JOB_TOKEN": "job"}
+		env := map[string]string{"CI_SERVER_URL": "https://gl.example.com", "CI_API_V4_URL": "https://gl.example.com/api/v4", "CI_PROJECT_ID": id, "CI_JOB_TOKEN": "job"}
 		gitlabProvider := &gitlab.Provider{Env: func(k string) string { return env[k] }}
 
 		if npm, err := gitlabProvider.ResolveForgeNPMRegistry(); !errors.Is(err, errs.ErrUsage) || npm != (provider.ForgeNPMRegistry{}) {
@@ -208,7 +208,7 @@ func TestVerifyForgeProject_GitLab(t *testing.T) {
 			}))
 			defer server.Close()
 
-			env := map[string]string{"CI_API_V4_URL": server.URL + "/api/v4", "CI_PROJECT_ID": tc.projectID, "CI_JOB_TOKEN": tc.token}
+			env := map[string]string{"CI_SERVER_URL": server.URL, "CI_API_V4_URL": server.URL + "/api/v4", "CI_PROJECT_ID": tc.projectID, "CI_JOB_TOKEN": tc.token}
 			gitlabProvider := &gitlab.Provider{Env: func(k string) string { return env[k] }, HTTPClient: server.Client()}
 
 			if err := gitlabProvider.VerifyForgeProject(t.Context()); !errors.Is(err, tc.want) {
@@ -252,5 +252,38 @@ func TestResolveForgeRegistries_GitLab_FollowTheRunTarget(t *testing.T) {
 				t.Errorf("npm = (%+v, %v), want %v", npm, err, tc.want)
 			}
 		})
+	}
+}
+
+// A CI/CD variable outranks the predefined $CI_API_V4_URL. The job and package
+// tokens go to that root, so one that is not the job's server is refused
+// before any request.
+func TestForgeRegistries_GitLab_RefuseAnAPIRootOffTheServer(t *testing.T) {
+	t.Parallel()
+
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests++ }))
+	defer server.Close()
+
+	env := map[string]string{
+		"CI_SERVER_URL": "https://gl.example.com", "CI_API_V4_URL": server.URL + "/api/v4",
+		"CI_PROJECT_ID": "42", "CI_JOB_TOKEN": "jt", "RELEASE_PACKAGE_TOKEN": "pkg",
+	}
+	p := &gitlab.Provider{Env: func(k string) string { return env[k] }, HTTPClient: server.Client()}
+
+	if err := p.VerifyForgeProject(t.Context()); !errors.Is(err, errs.ErrInvalidConfig) {
+		t.Errorf("VerifyForgeProject = %v, want the refusal", err)
+	}
+
+	if _, err := p.ResolveForgeMavenRegistry(); !errors.Is(err, errs.ErrInvalidConfig) {
+		t.Errorf("ResolveForgeMavenRegistry = %v, want the refusal", err)
+	}
+
+	if _, err := p.ResolveForgeNPMRegistry(); !errors.Is(err, errs.ErrInvalidConfig) {
+		t.Errorf("ResolveForgeNPMRegistry = %v, want the refusal", err)
+	}
+
+	if requests != 0 {
+		t.Errorf("%d requests reached the other root", requests)
 	}
 }

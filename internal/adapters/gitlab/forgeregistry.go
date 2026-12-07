@@ -78,11 +78,14 @@ func (p *Provider) packageProject(operation string) (string, error) {
 			operation, repo, server, errs.ErrUnsupported)
 	}
 
-	api := strings.TrimRight(strings.TrimSpace(env("CI_API_V4_URL")), "/")
-	projectID := strings.TrimSpace(env("CI_PROJECT_ID"))
+	api, err := p.apiV4(operation)
+	if err != nil {
+		return "", err
+	}
 
-	if api == "" || projectID == "" {
-		return "", fmt.Errorf("$CI_API_V4_URL and $CI_PROJECT_ID are required for %s: %w", operation, errs.ErrUsage)
+	projectID := strings.TrimSpace(env("CI_PROJECT_ID"))
+	if projectID == "" {
+		return "", fmt.Errorf("$CI_PROJECT_ID is required for %s: %w", operation, errs.ErrUsage)
 	}
 
 	if id, err := strconv.ParseUint(projectID, 10, 63); err != nil || strconv.FormatUint(id, 10) != projectID {
@@ -92,18 +95,39 @@ func (p *Provider) packageProject(operation string) (string, error) {
 	return api + "/projects/" + projectID, nil
 }
 
+// apiV4 is the job's REST root, $CI_API_V4_URL, accepted only as the resolved
+// server's /api/v4. A CI/CD variable outranks the predefined one, and the job
+// and package tokens are sent to this root, so it must not name another host.
+func (p *Provider) apiV4(operation string) (string, error) {
+	env := p.envFunc()
+	server := strings.TrimRight(strings.TrimSpace(cmp.Or(p.ServerURL, env("CI_SERVER_URL"))), "/")
+	api := strings.TrimRight(strings.TrimSpace(env("CI_API_V4_URL")), "/")
+
+	if server == "" || api == "" {
+		return "", fmt.Errorf("$CI_SERVER_URL and $CI_API_V4_URL are required for %s: %w", operation, errs.ErrUsage)
+	}
+
+	if api != server+"/api/v4" {
+		return "", fmt.Errorf("$CI_API_V4_URL %q is not %s/api/v4, the server of this job; %s sends the job's tokens only there: %w",
+			api, server, operation, errs.ErrInvalidConfig)
+	}
+
+	return api, nil
+}
+
 // VerifyForgeProject implements provider.ForgeProjectVerifier: the project
 // GitLab ran this job's pipeline in, read with the job's own token, must be
 // $CI_PROJECT_ID. A project variable outranks the predefined one, so the ID
 // alone could send a package and its credential to another project.
 func (p *Provider) VerifyForgeProject(ctx context.Context) error {
-	env := p.envFunc()
+	api, err := p.apiV4("verifying the job's project")
+	if err != nil {
+		return err
+	}
 
-	api := strings.TrimRight(strings.TrimSpace(env("CI_API_V4_URL")), "/")
-	token := env("CI_JOB_TOKEN")
-
-	if api == "" || token == "" {
-		return fmt.Errorf("$CI_API_V4_URL and $CI_JOB_TOKEN are required to verify the job's project: %w", errs.ErrUsage)
+	token := p.envFunc()("CI_JOB_TOKEN")
+	if token == "" {
+		return fmt.Errorf("$CI_JOB_TOKEN is required to verify the job's project: %w", errs.ErrUsage)
 	}
 
 	body, err := getJSON(ctx, p.HTTPClient, api+"/job", map[string]string{"JOB-TOKEN": token})
@@ -121,7 +145,7 @@ func (p *Provider) VerifyForgeProject(ctx context.Context) error {
 		return fmt.Errorf("GitLab returned a job without its pipeline's project: %w", errs.ErrMalformedInput)
 	}
 
-	if strconv.FormatUint(job.Pipeline.ProjectID, 10) != strings.TrimSpace(env("CI_PROJECT_ID")) {
+	if strconv.FormatUint(job.Pipeline.ProjectID, 10) != strings.TrimSpace(p.envFunc()("CI_PROJECT_ID")) {
 		return fmt.Errorf("$CI_PROJECT_ID is not the project of this job's pipeline; remove the variable that sets it: %w", errs.ErrValidation)
 	}
 
