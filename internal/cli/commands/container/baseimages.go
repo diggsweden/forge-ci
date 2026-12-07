@@ -90,7 +90,7 @@ func baseImagesCommonFlags() []cli.Flag {
 
 func baseImagesRepositoryFlags() []cli.Flag {
 	return append(baseImagesLocationFlags(),
-		&cli.StringFlag{Name: flagExpectedSource, Sources: cli.EnvVars("EXPECTED_SOURCE", "BASE_IMAGES_EXPECTED_SOURCE"), Usage: "source repository URL expected in SLSA lineage (default: <server-url>/<repository>)"},
+		&cli.StringFlag{Name: flagExpectedSource, Sources: cli.EnvVars("EXPECTED_SOURCE"), Usage: "source repository URL expected in SLSA lineage (default: <server-url>/<repository>)"},
 		&cli.StringFlag{Name: flagExpectedWorkflow, Sources: cli.EnvVars("EXPECTED_WORKFLOW"), Usage: "workflow filename expected in SLSA lineage"},
 		baseImagesRegistryFlag(),
 	)
@@ -102,7 +102,7 @@ func baseImagesRepositoryFlags() []cli.Flag {
 func baseImagesLocationFlags() []cli.Flag {
 	return []cli.Flag{
 		&cli.StringFlag{Name: "repository-suffix", Sources: cli.EnvVars("REPOSITORY_SUFFIX"), Usage: "optional suffix appended to the repository package name, e.g. -base"},
-		&cli.StringFlag{Name: "expected-repository", Sources: cli.EnvVars("EXPECTED_REPOSITORY", "BASE_IMAGES_EXPECTED_REPOSITORY"), Usage: "exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host"},
+		&cli.StringFlag{Name: "expected-repository", Sources: cli.EnvVars("EXPECTED_REPOSITORY"), Usage: "exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host"},
 	}
 }
 

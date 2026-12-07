@@ -91,7 +91,7 @@ EXAMPLE:
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "canonical-payload", Usage: "admit and verify the entire dist/ plus premade-sboms/ workspace; fixes manifest prefix to '.'"},
 			&cli.StringFlag{Name: flagDistDir, Value: defaultDistDir, Usage: "directory to verify"},
-			&cli.StringFlag{Name: "expected-digest", Sources: cli.EnvVars("EXPECTED_DIGEST", "DIST_DIGEST"), Usage: "expected dist digest (from the build job)"},
+			&cli.StringFlag{Name: "expected-digest", Sources: cli.EnvVars("EXPECTED_DIGEST"), Usage: "expected dist digest (from the build job)"},
 			&cli.StringFlag{Name: "digest-file", Usage: "regular producer digest recording; exclusive with --expected-digest"},
 			&cli.StringFlag{Name: "stage-dir", Usage: "privately copy, verify staged bytes and install into this new directory before success"},
 			&cli.StringFlag{Name: "overlay-dir", Usage: "privately copy, verify and safely overlay into an existing checkout"},

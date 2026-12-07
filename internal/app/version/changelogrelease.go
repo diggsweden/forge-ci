@@ -250,8 +250,8 @@ func validateChangelogReleaseInput(in ChangelogReleaseInput) error {
 	}
 
 	required := []struct{ name, value, flag, env string }{
-		{"author name", in.AuthorName, "--author-name", "$GIT_USER_NAME"},
-		{"author email", in.AuthorEmail, "--author-email", "$GIT_USER_EMAIL"},
+		{"author name", in.AuthorName, "--author-name", "$COMMIT_AUTHOR_NAME"},
+		{"author email", in.AuthorEmail, "--author-email", "$COMMIT_AUTHOR_EMAIL"},
 	}
 	for _, field := range required {
 		if field.value == "" {

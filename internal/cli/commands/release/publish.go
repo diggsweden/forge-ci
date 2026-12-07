@@ -33,7 +33,7 @@ func publishCmd() *cli.Command {
 		&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.ReleaseTag(), Usage: "tag the release is created from (e.g. v1.2.3)"},
 		&cli.StringFlag{Name: "release-name", Sources: cli.EnvVars("RELEASE_NAME"), Usage: "human-readable release title (defaults to the tag)"},
 		&cli.BoolFlag{Name: "release-name-from-repository", Sources: cli.EnvVars("RELEASE_NAME_FROM_REPOSITORY"), Usage: "when --release-name is empty, default to '<repo-name> <tag>' instead of the tag (reconcile only)"},
-		&cli.BoolFlag{Name: "draft", Value: true, Sources: cli.EnvVars("RELEASE_DRAFT", "DRAFT"), Usage: "publish/update the release as a draft (default true)"},
+		&cli.BoolFlag{Name: "draft", Value: true, Sources: cli.EnvVars("RELEASE_DRAFT"), Usage: "publish/update the release as a draft (default true)"},
 		&cli.StringFlag{Name: "release-notes-file", Value: "dist/release-notes.md", Sources: cli.EnvVars("RELEASE_NOTES_FILE"), Usage: "path to the release-notes markdown body"},
 		&cli.StringSliceFlag{Name: flagAsset, Usage: "release asset file to publish (repeatable); defaults to the assets of the finalized --manifest (reconcile only)"},
 		// recreate-strategy flags.

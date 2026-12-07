@@ -89,6 +89,14 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | CLI | `release validate-tag`, `release validate-{assembly,dist,published,request}` | `validate release-tag`, `validate {assembly,dist,published,release-request}` |
 | CLI | output `all_found` of `container base-images verify` | `found`: `all`, `none` or `some` |
 | CLI | `--debug-allow-swap`, `FORGE_CI_PROC_SWAPS` | none: removed |
+| CLI | `DIST_DIGEST` (`validate dist`) | `EXPECTED_DIGEST` |
+| CLI | `DRAFT` (`release publish`, `validate published`) | `RELEASE_DRAFT` |
+| CLI | `GIT_USER_NAME`, `GIT_USER_EMAIL` (`version commit-changelog-release`) | `COMMIT_AUTHOR_NAME`, `COMMIT_AUTHOR_EMAIL` |
+| CLI | `MANIFEST_REF` (`container manifest digest`) | `IMAGE_REF` |
+| CLI | `BASE_IMAGES_EXPECTED_SOURCE`, `BASE_IMAGES_EXPECTED_REPOSITORY` | `EXPECTED_SOURCE`, `EXPECTED_REPOSITORY` |
+| CLI | `PACKAGE_SCOPE` | `SCOPE` |
+| CLI | `SETTINGS_PATH` (`publish maven-central deploy`, `build maven metadata`) | `MAVEN_SETTINGS_PATH` |
+| CLI | `ALLOWED_SIGNERS_PATH`, `ALLOWED_GPG_KEYS_PATH` (`validate allowed-signers`, `validate gpg-keys`) | none: pass `--path` |
 | CLI | `PRUNE_DIRS`, `UPLOAD_DIST_PRUNE`, `UPLOAD_DIST_PATH` | none: pass `--prune-dirs` and `--dist-dir` |
 | A fork's own pipeline | variable `RUNTIME_IMAGE_NAMESPACE` | `FORGE_CI_IMAGE_NAMESPACE` |
 | A fork's own pipeline | variable `FORGE_CI_REPOSITORY` (Self Runtime Container) | `FORGE_CI_PRERELEASE_REPOSITORY` |

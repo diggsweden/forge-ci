@@ -165,7 +165,7 @@ func mavenMetadataCmd() *cli.Command {
    forge-ci build maven metadata --working-dir .`,
 		Flags: append(dependencyFlags(), []cli.Flag{
 			commonflags.WorkingDir("directory containing the pom.xml to parse"),
-			&cli.StringFlag{Name: "settings-path", Sources: cli.EnvVars("MAVEN_SETTINGS_PATH", "SETTINGS_PATH"), Usage: "consumer-owned settings used when metadata needs Maven evaluation"},
+			&cli.StringFlag{Name: "settings-path", Sources: cli.EnvVars("MAVEN_SETTINGS_PATH"), Usage: "consumer-owned settings used when metadata needs Maven evaluation"},
 			&cli.StringFlag{Name: "profile", Sources: cli.EnvVars("MAVEN_PROFILE"), Usage: "profile used for resolved metadata"},
 		}...),
 		Action: func(ctx context.Context, cmd *cli.Command) error {

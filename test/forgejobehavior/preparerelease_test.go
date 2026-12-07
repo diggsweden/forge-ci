@@ -167,8 +167,8 @@ func TestPrepareReleaseSigningKey_Boundary(t *testing.T) {
 	// variables, so each must come from its own input.
 	if got, want := steps[index[sign]].Env, map[string]string{
 		"SSH_SIGNING_KEY":                  "${{ inputs.ssh-signing-key }}",
-		"GIT_USER_NAME":                    "${{ inputs.bot-name }}",
-		"GIT_USER_EMAIL":                   "${{ inputs.bot-email }}",
+		"COMMIT_AUTHOR_NAME":                    "${{ inputs.bot-name }}",
+		"COMMIT_AUTHOR_EMAIL":                   "${{ inputs.bot-email }}",
 		"RELEASE_GIT_URL":                  "${{ inputs.release-git-url }}",
 		"RELEASE_GIT_HOST_KEY_FINGERPRINT": "${{ inputs.release-git-host-key-fingerprint }}",
 		"RELEASE_TAG":                      "${{ steps.derive-release-context.outputs.release-tag }}",
@@ -185,7 +185,7 @@ func TestPrepareReleaseSigningKey_Boundary(t *testing.T) {
 		return []string{
 			"SIGNING_EXECUTABLE=" + executable, "FAKE_SIGNER_STATUS=" + status, "SSH_SIGNING_KEY=" + key,
 			"RELEASE_TAG=v1.2.3", "TARGET_BRANCH=stable", "RELEASE_GIT_URL=ssh://git@forgejo.invalid/owner/repo.git",
-			"RELEASE_GIT_HOST_KEY_FINGERPRINT=SHA256:fixture", "GIT_USER_NAME=Fixture Bot", "GIT_USER_EMAIL=bot@invalid.example",
+			"RELEASE_GIT_HOST_KEY_FINGERPRINT=SHA256:fixture", "COMMIT_AUTHOR_NAME=Fixture Bot", "COMMIT_AUTHOR_EMAIL=bot@invalid.example",
 			"BASH_ENV=" + s.write("bash-env", ":\n", 0o600), "ENV=/dev/null",
 			"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.hooksPath", "GIT_CONFIG_VALUE_0=/hooks", "GIT_CONFIG_GLOBAL=/dev/null",
 		}
@@ -220,7 +220,7 @@ exit "${FAKE_SIGNER_STATUS:-0}"
 		lines := strings.Split(string(env), "\n")
 		for _, want := range []string{
 			"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "SSH_SIGNING_KEY=" + key,
-			"RELEASE_GIT_HOST_KEY_FINGERPRINT=SHA256:fixture", "GIT_USER_NAME=Fixture Bot", "GIT_USER_EMAIL=bot@invalid.example",
+			"RELEASE_GIT_HOST_KEY_FINGERPRINT=SHA256:fixture", "COMMIT_AUTHOR_NAME=Fixture Bot", "COMMIT_AUTHOR_EMAIL=bot@invalid.example",
 		} {
 			if !slices.Contains(lines, want) {
 				t.Errorf("signing environment lacks %q", want)

@@ -91,8 +91,8 @@ runs:
         unset SSH_SIGNING_KEY
         # shellcheck source=.engine/bin/lib-forge-ci.sh
         source "${GITHUB_ACTION_PATH}/../../../.engine/bin/lib-forge-ci.sh"
-        # --branch matches the head check in prepare-release.yml; left out,
-        # the engine reads RELEASE_BRANCH or BRANCH from the environment.
+        # --branch matches the head check in prepare-release.yml; the flag
+        # has no environment source, and left out it is main.
         run_forge_ci version render-changelog \
           --branch "${TARGET_BRANCH:?}" \
           --changelog-creator "${CHANGELOG_CREATOR:?}" \

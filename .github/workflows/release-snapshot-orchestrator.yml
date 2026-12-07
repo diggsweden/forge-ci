@@ -361,7 +361,7 @@ jobs:
           REGISTRY: ${{ inputs.registry }}
           FORGE_CI_SHA: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           NPM_REGISTRY: ${{ inputs['npm-registry'] }}
-          PACKAGE_SCOPE: ${{ inputs['package-scope'] }}
+          SCOPE: ${{ inputs['package-scope'] }}
           SBOMS: ${{ inputs.sboms }}
           PUBLISH_NPM: ${{ inputs['publish-npm'] }}
           PUBLISH_MAVEN_SNAPSHOTS: ${{ inputs['publish-maven-snapshots'] }}

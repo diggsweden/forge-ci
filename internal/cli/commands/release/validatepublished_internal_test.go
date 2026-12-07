@@ -23,9 +23,9 @@ func TestValidatePublished_ReadsItsInputFromTheStepEnvironment(t *testing.T) {
 		t.Setenv("RELEASE_ASSEMBLY", ".forge-ci/release-assembly.json")
 
 		if draft {
-			t.Setenv("DRAFT", "true")
+			t.Setenv("RELEASE_DRAFT", "true")
 		} else {
-			t.Setenv("DRAFT", "false")
+			t.Setenv("RELEASE_DRAFT", "false")
 		}
 
 		var got apprelease.ValidatePublishedInput

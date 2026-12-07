@@ -53,7 +53,7 @@ optionally verifies a Buildah --digestfile value against it, emits digest/ref
 outputs, and prints the verified digest to stdout. This works for single image
 manifests and multi-platform indexes alike.`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagImageRef, Required: true, Sources: cli.EnvVars("IMAGE_REF", "MANIFEST_REF"), Usage: "registry image ref whose raw manifest digest should be computed"},
+			&cli.StringFlag{Name: flagImageRef, Required: true, Sources: cli.EnvVars("IMAGE_REF"), Usage: "registry image ref whose raw manifest digest should be computed"},
 			&cli.StringFlag{Name: "digest-file", Sources: cli.EnvVars("MANIFEST_DIGEST_FILE"), Usage: "optional Buildah digestfile to verify against the registry digest; a named file that cannot be read or holds no digest fails the command"},
 			regflags.AuthFile(regflags.AuthFileOpts{Usage: "registry auth file for registry digest verification"}),
 			&cli.BoolFlag{Name: flagAnonymous, Usage: "read without credentials; do not consult auth-file, ambient logins or credential helpers"},

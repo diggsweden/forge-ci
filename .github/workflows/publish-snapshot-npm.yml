@@ -197,7 +197,7 @@ jobs:
         id: meta
         working-directory: ${{ inputs.working-directory }}
         env:
-          PACKAGE_SCOPE: ${{ inputs.package-scope }}
+          SCOPE: ${{ inputs['package-scope'] }}
         run: forge-ci build npm metadata
       - name: Download NPM build artifacts
         env:

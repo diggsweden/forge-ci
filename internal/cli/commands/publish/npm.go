@@ -108,7 +108,7 @@ func npmWriteNPMRCCmd() *cli.Command {
    forge-ci publish npm write-npmrc --npm-registry https://registry.npmjs.org --scope @examplescope --output .npmrc`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagNPMRegistry, Required: true, Sources: cli.EnvVars("NPM_REGISTRY"), Usage: "npm registry URL written into the .npmrc"},
-			&cli.StringFlag{Name: "scope", Sources: cli.EnvVars("SCOPE", "PACKAGE_SCOPE"), Usage: "package scope (e.g. @examplescope) routed to the registry"},
+			&cli.StringFlag{Name: "scope", Sources: cli.EnvVars("SCOPE"), Usage: "package scope (e.g. @examplescope) routed to the registry"},
 			&cli.StringFlag{Name: "output", Sources: cli.EnvVars("NPMRC_OUTPUT"), Usage: "destination path; '-' writes to stdout (default: stdout)"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {

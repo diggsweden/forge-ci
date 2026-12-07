@@ -35,10 +35,9 @@ EXAMPLE:
    forge-ci validate allowed-signers --path .forge-ci/allowed_signers`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{
-				Name:    flagPath,
-				Sources: cli.EnvVars("ALLOWED_SIGNERS_PATH"),
-				Usage:   "path to the allowed_signers file (default: .forge-ci/allowed_signers)",
-				Value:   ".forge-ci/allowed_signers",
+				Name:  flagPath,
+				Usage: "path to the allowed_signers file (default: .forge-ci/allowed_signers)",
+				Value: ".forge-ci/allowed_signers",
 			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {

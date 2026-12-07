@@ -57,7 +57,7 @@ EXAMPLE:
      --cosign-public-key-path keys/cosign.pub \
      --cosign-public-key-sha256 "$PINNED_KEY_SHA256"`,
 		Flags: append(append(baseImagesLocationFlags(), baseImagesPublicKeyFlags()...),
-			&cli.StringFlag{Name: flagExpectedSource, Sources: cli.EnvVars("EXPECTED_SOURCE", "BASE_IMAGES_EXPECTED_SOURCE"), Usage: "optional source repository URL required in every release attestation; not derived from the base-image repository"},
+			&cli.StringFlag{Name: flagExpectedSource, Sources: cli.EnvVars("EXPECTED_SOURCE"), Usage: "optional source repository URL required in every release attestation; not derived from the base-image repository"},
 			&cli.StringFlag{Name: flagExpectedWorkflow, Sources: cli.EnvVars("EXPECTED_WORKFLOW"), Usage: "optional relative workflow path required in every release attestation"},
 			baseImagesRegistryFlag(),
 			&cli.StringFlag{

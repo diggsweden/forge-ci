@@ -75,7 +75,7 @@ func mavenCentralDeployCmd() *cli.Command {
 			dryrun.Flag("uploads to Maven Central (authorizes the request and validates the resolved reactor; suitable before importing signing keys)"),
 			&cli.BoolFlag{Name: flagSnapshot, Sources: cli.EnvVars("MAVEN_SNAPSHOT"), Usage: "deploy only a resolved all-SNAPSHOT reactor using ordinary CI credentials; no signed release request required"},
 			&cli.StringFlag{Name: "maven-cli-opts", Sources: cli.EnvVars("MAVEN_CLI_OPTS"), Usage: "diagnostic Maven flags and -Dproperties, whitespace-separated; use dedicated settings/profile flags"},
-			&cli.StringFlag{Name: "settings-path", Sources: cli.EnvVars("SETTINGS_PATH"), Usage: "path to the settings.xml passed via -s"},
+			&cli.StringFlag{Name: "settings-path", Sources: cli.EnvVars("MAVEN_SETTINGS_PATH"), Usage: "path to the settings.xml passed via -s"},
 			&cli.StringFlag{Name: "profile", Required: true, Sources: cli.EnvVars("MAVEN_PROFILE"), Usage: "Maven profile activated for the deploy (e.g. release)"},
 		}...),
 		Action: func(ctx context.Context, cmd *cli.Command) error {

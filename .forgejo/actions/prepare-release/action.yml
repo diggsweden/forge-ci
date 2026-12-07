@@ -135,8 +135,8 @@ runs:
       shell: bash
       env:
         SSH_SIGNING_KEY: ${{ inputs.ssh-signing-key }}
-        GIT_USER_NAME: ${{ inputs.bot-name }}
-        GIT_USER_EMAIL: ${{ inputs.bot-email }}
+        COMMIT_AUTHOR_NAME: ${{ inputs.bot-name }}
+        COMMIT_AUTHOR_EMAIL: ${{ inputs.bot-email }}
         # Trust anchors. The engine ships no org default, since a three-forge
         # binary must not assume one forge's host or key, so this shell supplies
         # the host key pin and the engine fails loudly if it goes missing.
@@ -168,8 +168,8 @@ runs:
         if [ -n "${RELEASE_GIT_URL:-}" ]; then
           git_url=(--git-url "${RELEASE_GIT_URL}")
         fi
-        # --branch matches the head check in prepare-release.yml; left out,
-        # the engine reads RELEASE_BRANCH or BRANCH from the environment.
+        # --branch matches the head check in prepare-release.yml; the flag
+        # has no environment source, and left out it is main.
         "${SIGNING_EXECUTABLE:?}" version commit-changelog-release \
           --tag "${RELEASE_TAG:?}" \
           --branch "${TARGET_BRANCH:?}" \

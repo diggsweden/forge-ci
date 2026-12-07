@@ -18,7 +18,6 @@ import (
 
 func TestCanonicalPayloadCLI_StagesBothRootsAndKeepsLegacyDigest(t *testing.T) {
 	t.Setenv("EXPECTED_DIGEST", "")
-	t.Setenv("DIST_DIGEST", "")
 
 	source := t.TempDir()
 	for _, name := range []string{"dist/base-images.json", "premade-sboms/base-sbom-native.cyclonedx.json"} {
@@ -63,7 +62,6 @@ func TestCanonicalPayloadCLI_StagesBothRootsAndKeepsLegacyDigest(t *testing.T) {
 
 func TestContextOverlayCLI_RejectsConflictingModesBeforeCheckoutWrites(t *testing.T) {
 	t.Setenv("EXPECTED_DIGEST", "")
-	t.Setenv("DIST_DIGEST", "")
 	source, destination := t.TempDir(), t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(source, "binary"), []byte("verified"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(destination, "binary"), []byte("checkout"), 0o644))

@@ -33,10 +33,9 @@ EXAMPLE:
    forge-ci validate gpg-keys --path .forge-ci/allowed_gpg_keys.asc`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{
-				Name:    flagPath,
-				Sources: cli.EnvVars("ALLOWED_GPG_KEYS_PATH"),
-				Usage:   "path to the armored GPG public-key bundle (default: .forge-ci/allowed_gpg_keys.asc)",
-				Value:   ".forge-ci/allowed_gpg_keys.asc",
+				Name:  flagPath,
+				Usage: "path to the armored GPG public-key bundle (default: .forge-ci/allowed_gpg_keys.asc)",
+				Value: ".forge-ci/allowed_gpg_keys.asc",
 			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {

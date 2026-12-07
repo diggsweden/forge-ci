@@ -194,7 +194,7 @@ jobs:
         if: ${{ inputs['project-type'] == 'maven' }}
         working-directory: ${{ inputs['working-directory'] }}
         env:
-          SETTINGS_PATH: ${{ inputs['settings-path'] }}
+          MAVEN_SETTINGS_PATH: ${{ inputs['settings-path'] }}
           MAVEN_PROFILE: ${{ inputs.profile }}
           DEPENDENCY_TOKEN: ${{ inputs['private-dependencies'] && github.token || '' }}
           DEPENDENCY_USERNAME: ${{ github.actor }}
@@ -234,7 +234,7 @@ jobs:
         env:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-          SETTINGS_PATH: ${{ inputs['settings-path'] }}
+          MAVEN_SETTINGS_PATH: ${{ inputs['settings-path'] }}
           MAVEN_PROFILE: ${{ inputs.profile }}
           DEPENDENCY_TOKEN: ${{ inputs['private-dependencies'] && github.token || '' }}
           DEPENDENCY_USERNAME: ${{ github.actor }}

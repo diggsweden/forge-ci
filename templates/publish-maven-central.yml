@@ -101,7 +101,7 @@ spec:
     RC_PROJECT_DIRECTORY: "$[[ inputs.working-directory ]]"
     MAVEN_CLI_OPTS: "$[[ inputs.maven-cli-opts ]]"
     MAVEN_PROFILE: "$[[ inputs.profile ]]"
-    SETTINGS_PATH: "$[[ inputs.settings-path ]]"
+    MAVEN_SETTINGS_PATH: "$[[ inputs.settings-path ]]"
     PRIVATE_DEPENDENCIES: "$[[ inputs.private-dependencies ]]"
     RELEASE_REQUEST_TAG: "$[[ inputs.release-request-tag ]]"
     RELEASE_SHA: "$[[ inputs.release-sha ]]"

@@ -289,7 +289,7 @@ func TestVersionWorkflows_BindTheReleaseInputs(t *testing.T) {
 
 		// No release input may come from a variable the product reads by
 		// itself: the flags are what the scenario exercises.
-		for _, source := range []string{"RELEASE_TAG", "RELEASE_GIT_URL", "RELEASE_GIT_HOST_KEY_FINGERPRINT", "GIT_USER_NAME", "GIT_USER_EMAIL", "COMMIT_AUTHOR_NAME", "COMMIT_AUTHOR_EMAIL"} {
+		for _, source := range []string{"RELEASE_TAG", "RELEASE_GIT_URL", "RELEASE_GIT_HOST_KEY_FINGERPRINT", "COMMIT_AUTHOR_NAME", "COMMIT_AUTHOR_EMAIL"} {
 			if strings.Contains(step.Run, source) || step.Env[source] != "" {
 				t.Errorf("dry-run=%t hands the product %s through the environment", dryRun, source)
 			}

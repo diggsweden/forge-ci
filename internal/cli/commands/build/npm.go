@@ -44,7 +44,7 @@ EXAMPLE:
 		Flags: append(dependencyFlags(), []cli.Flag{
 			&cli.StringFlag{Name: "dependency-registry", Sources: cli.EnvVars("DEPENDENCY_REGISTRY"), Usage: "private npm registry to authenticate; the project still chooses its registry scopes"},
 			&cli.StringFlag{Name: flagWorkingDir, Value: ".", Sources: cli.EnvVars("WORKING_DIRECTORY"), Usage: usageNPMDirectory},
-			&cli.StringFlag{Name: "scope", Sources: cli.EnvVars("SCOPE", "PACKAGE_SCOPE"), Usage: "expected scope (e.g. @examplescope); errors when package.json disagrees"},
+			&cli.StringFlag{Name: "scope", Sources: cli.EnvVars("SCOPE"), Usage: "expected scope (e.g. @examplescope); errors when package.json disagrees"},
 			&cli.StringFlag{Name: "expect-version", Sources: cli.EnvVars("EXPECT_VERSION"), Usage: "expected committed package version (with or without v); mismatch stops before npm ci"},
 			&cli.StringFlag{Name: "script", Value: subCmdBuild, Usage: "npm build script name to run (skipped when absent)"},
 			&cli.BoolFlag{Name: flagSkipTests, Sources: cli.EnvVars("SKIP_TESTS"), Usage: usageSkipTestTask},
@@ -94,7 +94,7 @@ func npmMetadataCmd() *cli.Command {
    forge-ci build npm metadata --scope @org --working-dir .`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagWorkingDir, Value: ".", Sources: cli.EnvVars("WORKING_DIRECTORY"), Usage: usageNPMDirectory},
-			&cli.StringFlag{Name: "scope", Sources: cli.EnvVars("SCOPE", "PACKAGE_SCOPE"), Usage: "expected scope (e.g. @examplescope); errors when package.json disagrees"},
+			&cli.StringFlag{Name: "scope", Sources: cli.EnvVars("SCOPE"), Usage: "expected scope (e.g. @examplescope); errors when package.json disagrees"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {

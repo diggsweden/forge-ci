@@ -645,7 +645,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           RELEASE_TAG: ${{ inputs['release-name'] }}
           RELEASE_NAME: ${{ inputs['release-name'] }}
-          DRAFT: ${{ inputs.draft }}
+          RELEASE_DRAFT: ${{ inputs.draft }}
           MAKE_LATEST: ${{ inputs['make-latest'] }}
           RELEASE_ASSEMBLY: .forge-ci/release-assembly.json
           RELEASE_NOTES_FILE: release-notes.md
@@ -665,6 +665,6 @@ jobs:
         env:
           GH_TOKEN: ${{ inputs.draft && secrets.RELEASE_TOKEN || github.token }}
           RELEASE_TAG: ${{ inputs['release-name'] }}
-          DRAFT: ${{ inputs.draft }}
+          RELEASE_DRAFT: ${{ inputs.draft }}
           RELEASE_ASSEMBLY: .forge-ci/release-assembly.json
         run: forge-ci validate published

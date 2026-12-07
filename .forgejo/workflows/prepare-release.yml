@@ -711,8 +711,7 @@ jobs:
       # yet would carry those commits onto it, past review, so the request
       # must be its head before the signing key is loaded. Local refs only:
       # the checkout above fetched them. The branch is named explicitly:
-      # left out, the engine reads RELEASE_BRANCH or BRANCH from the
-      # environment, so neither name is used here.
+      # --branch has no environment source, and left out it is main.
       - name: Require the release request at the head of the release branch
         env:
           RELEASE_REQUEST: ${{ forgejo.ref_name }}

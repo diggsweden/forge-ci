@@ -838,7 +838,7 @@ Maven backend and an npm frontend:
 ```bash
 case "${FORGE_CI_BUILD_FAMILY}" in
 java)
-  forge-ci build maven run --working-dir services/backend --expect-version "${RELEASE_TAG}"
+  forge-ci build maven run --working-dir services/backend --expect-version "${RELEASE_VERSION}"
   mkdir -p dist/backend && cp services/backend/target/backend-api-*.jar dist/backend/
   ;;
 node)

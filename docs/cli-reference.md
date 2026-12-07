@@ -421,7 +421,7 @@ EXAMPLE:
 | `--dependency-token-file` | read-only package token file; defaults to $DEPENDENCY_TOKEN | string | `""` | n/a |
 | `--dependency-username` | username for the project's dependency repository settings | string | `""` | `$DEPENDENCY_USERNAME` |
 | `--working-dir` | directory containing the pom.xml to parse | string | `"."` | `$WORKING_DIRECTORY` |
-| `--settings-path` | consumer-owned settings used when metadata needs Maven evaluation | string | `""` | `$MAVEN_SETTINGS_PATH`, `$SETTINGS_PATH` |
+| `--settings-path` | consumer-owned settings used when metadata needs Maven evaluation | string | `""` | `$MAVEN_SETTINGS_PATH` |
 | `--profile` | profile used for resolved metadata | string | `""` | `$MAVEN_PROFILE` |
 
 #### `forge-ci build maven run`
@@ -475,7 +475,7 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--working-dir` | directory containing package.json | string | `"."` | `$WORKING_DIRECTORY` |
-| `--scope` | expected scope (e.g. @examplescope); errors when package.json disagrees | string | `""` | `$SCOPE`, `$PACKAGE_SCOPE` |
+| `--scope` | expected scope (e.g. @examplescope); errors when package.json disagrees | string | `""` | `$SCOPE` |
 
 #### `forge-ci build npm pack`
 
@@ -512,7 +512,7 @@ EXAMPLE:
 | `--dependency-username` | username for the project's dependency repository settings | string | `""` | `$DEPENDENCY_USERNAME` |
 | `--dependency-registry` | private npm registry to authenticate; the project still chooses its registry scopes | string | `""` | `$DEPENDENCY_REGISTRY` |
 | `--working-dir` | directory containing package.json | string | `"."` | `$WORKING_DIRECTORY` |
-| `--scope` | expected scope (e.g. @examplescope); errors when package.json disagrees | string | `""` | `$SCOPE`, `$PACKAGE_SCOPE` |
+| `--scope` | expected scope (e.g. @examplescope); errors when package.json disagrees | string | `""` | `$SCOPE` |
 | `--expect-version` | expected committed package version (with or without v); mismatch stops before npm ci | string | `""` | `$EXPECT_VERSION` |
 | `--script` | npm build script name to run (skipped when absent) | string | `"build"` | n/a |
 | `--skip-tests` | legacy opt-out; true is refused: admin policy controls enforcement, tests still run | bool | `false` | `$SKIP_TESTS` |
@@ -703,8 +703,8 @@ approval of a child plan. Does not build, sign or promote.
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
-| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$BASE_IMAGES_EXPECTED_REPOSITORY` |
-| `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE`, `$BASE_IMAGES_EXPECTED_SOURCE` |
+| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY` |
+| `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE` |
 | `--expected-workflow` | workflow filename expected in SLSA lineage | string | `""` | `$EXPECTED_WORKFLOW` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--cosign-public-key-path` | relative path to the trusted Cosign public key in the consumer checkout | string | `""` | `$COSIGN_PUBLIC_KEY_PATH` |
@@ -769,8 +769,8 @@ delete; pass --dry-run=false to delete them.
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
-| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$BASE_IMAGES_EXPECTED_REPOSITORY` |
-| `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE`, `$BASE_IMAGES_EXPECTED_SOURCE` |
+| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY` |
+| `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE` |
 | `--expected-workflow` | workflow filename expected in SLSA lineage | string | `""` | `$EXPECTED_WORKFLOW` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--base-images-json` | JSON array of base image metadata; exclusive with --ledger | string | `"[]"` | `$BASE_IMAGES_JSON` |
@@ -885,8 +885,8 @@ never used. A refused link is a warning; the images stay promoted.
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
-| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$BASE_IMAGES_EXPECTED_REPOSITORY` |
-| `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE`, `$BASE_IMAGES_EXPECTED_SOURCE` |
+| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY` |
+| `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE` |
 | `--expected-workflow` | workflow filename expected in SLSA lineage | string | `""` | `$EXPECTED_WORKFLOW` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--cosign-public-key-path` | relative path to the trusted Cosign public key in the consumer checkout | string | `""` | `$COSIGN_PUBLIC_KEY_PATH` |
@@ -936,10 +936,10 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
-| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$BASE_IMAGES_EXPECTED_REPOSITORY` |
+| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY` |
 | `--cosign-public-key-path` | relative path to the trusted Cosign public key in the consumer checkout | string | `""` | `$COSIGN_PUBLIC_KEY_PATH` |
 | `--cosign-public-key-sha256` | expected sha256 digest of the trusted Cosign public key | string | `""` | `$COSIGN_PUBLIC_KEY_SHA256` |
-| `--expected-source` | optional source repository URL required in every release attestation; not derived from the base-image repository | string | `""` | `$EXPECTED_SOURCE`, `$BASE_IMAGES_EXPECTED_SOURCE` |
+| `--expected-source` | optional source repository URL required in every release attestation; not derived from the base-image repository | string | `""` | `$EXPECTED_SOURCE` |
 | `--expected-workflow` | optional relative workflow path required in every release attestation | string | `""` | `$EXPECTED_WORKFLOW` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--release-images` | newline- or comma-separated digest-pinned release image refs whose bases must be kept | string | `""` | `$RELEASE_IMAGES` |
@@ -1023,7 +1023,7 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
-| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$BASE_IMAGES_EXPECTED_REPOSITORY` |
+| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY` |
 | `--evidence-root` | verified canonical workspace root for producer-pinned SBOMs; ledger and provenance paths remain unchanged (no SBOM generation) | string | `""` | n/a |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--ledger` | base-image ledger JSON file: a bare array of image_kind=base entries ("-" reads stdin) (required) | string | `""` | `$BASE_IMAGES_LEDGER` |
@@ -1056,8 +1056,8 @@ for an exact ref. Without --auth-file the object is empty.
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
-| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$BASE_IMAGES_EXPECTED_REPOSITORY` |
-| `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE`, `$BASE_IMAGES_EXPECTED_SOURCE` |
+| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY` |
+| `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE` |
 | `--expected-workflow` | workflow filename expected in SLSA lineage | string | `""` | `$EXPECTED_WORKFLOW` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--cosign-public-key-path` | relative path to the trusted Cosign public key in the consumer checkout | string | `""` | `$COSIGN_PUBLIC_KEY_PATH` |
@@ -1217,7 +1217,7 @@ manifests and multi-platform indexes alike.
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--image-ref` | registry image ref whose raw manifest digest should be computed (required) | string | `""` | `$IMAGE_REF`, `$MANIFEST_REF` |
+| `--image-ref` | registry image ref whose raw manifest digest should be computed (required) | string | `""` | `$IMAGE_REF` |
 | `--digest-file` | optional Buildah digestfile to verify against the registry digest; a named file that cannot be read or holds no digest fails the command | string | `""` | `$MANIFEST_DIGEST_FILE` |
 | `--auth-file` | registry auth file for registry digest verification | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--anonymous` | read without credentials; do not consult auth-file, ambient logins or credential helpers | bool | `false` | n/a |
@@ -2548,7 +2548,7 @@ The plan refuses a planned image or Xcode platform without its own runner.
 | `--registry` | registry forwarded to the snapshot plan context | string | `""` | `$REGISTRY` |
 | `--forge-ci-sha` | commit of the forge-ci engine the plan pins | string | `""` | `$FORGE_CI_SHA` |
 | `--npm-registry` | npm registry URL the dev tarball is published to | string | `""` | `$NPM_REGISTRY` |
-| `--scope` | npm package scope (e.g. @examplescope) routed to the registry | string | `""` | `$SCOPE`, `$PACKAGE_SCOPE` |
+| `--scope` | npm package scope (e.g. @examplescope) routed to the registry | string | `""` | `$SCOPE` |
 | `--sboms` | sboms enum gating which CISA layers the snapshot-release produces | string | `"none"` | `$SBOMS` |
 | `--publish-npm` | include the npm dev-publish step in the plan | bool | `true` | `$PUBLISH_NPM` |
 | `--publish-maven-snapshots` | opt into Maven-format snapshot publication for Maven, Gradle JVM and Android libraries | bool | `false` | `$PUBLISH_MAVEN_SNAPSHOTS` |
@@ -3014,7 +3014,7 @@ EXAMPLE:
 | `--dry-run` | preview uploads to Maven Central (authorizes the request and validates the resolved reactor; suitable before importing signing keys) without performing them | bool | `false` | n/a |
 | `--snapshot` | deploy only a resolved all-SNAPSHOT reactor using ordinary CI credentials; no signed release request required | bool | `false` | `$MAVEN_SNAPSHOT` |
 | `--maven-cli-opts` | diagnostic Maven flags and -Dproperties, whitespace-separated; use dedicated settings/profile flags | string | `""` | `$MAVEN_CLI_OPTS` |
-| `--settings-path` | path to the settings.xml passed via -s | string | `""` | `$SETTINGS_PATH` |
+| `--settings-path` | path to the settings.xml passed via -s | string | `""` | `$MAVEN_SETTINGS_PATH` |
 | `--profile` | Maven profile activated for the deploy (e.g. release) (required) | string | `""` | `$MAVEN_PROFILE` |
 
 #### `forge-ci publish maven-central sign-publication`
@@ -3131,7 +3131,7 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--npm-registry` | npm registry URL written into the .npmrc (required) | string | `""` | `$NPM_REGISTRY` |
-| `--scope` | package scope (e.g. @examplescope) routed to the registry | string | `""` | `$SCOPE`, `$PACKAGE_SCOPE` |
+| `--scope` | package scope (e.g. @examplescope) routed to the registry | string | `""` | `$SCOPE` |
 | `--output` | destination path; '-' writes to stdout (default: stdout) | string | `""` | `$NPMRC_OUTPUT` |
 
 ## `forge-ci release`
@@ -3703,7 +3703,7 @@ EXAMPLES:
 | `--tag` | tag the release is created from (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG` |
 | `--release-name` | human-readable release title (defaults to the tag) | string | `""` | `$RELEASE_NAME` |
 | `--release-name-from-repository` | when --release-name is empty, default to '<repo-name> <tag>' instead of the tag (reconcile only) | bool | `false` | `$RELEASE_NAME_FROM_REPOSITORY` |
-| `--draft` | publish/update the release as a draft (default true) | bool | `true` | `$RELEASE_DRAFT`, `$DRAFT` |
+| `--draft` | publish/update the release as a draft (default true) | bool | `true` | `$RELEASE_DRAFT` |
 | `--release-notes-file` | path to the release-notes markdown body | string | `"dist/release-notes.md"` | `$RELEASE_NOTES_FILE` |
 | `--asset` | release asset file to publish (repeatable); defaults to the assets of the finalized --manifest (reconcile only) | string | `""` | n/a |
 | `--make-latest` | platform latest handling: true, false, or legacy (recreate only) | string | `"true"` | `$MAKE_LATEST` |
@@ -4729,7 +4729,7 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--path` | path to the allowed_signers file (default: .forge-ci/allowed_signers) | string | `".forge-ci/allowed_signers"` | `$ALLOWED_SIGNERS_PATH` |
+| `--path` | path to the allowed_signers file (default: .forge-ci/allowed_signers) | string | `".forge-ci/allowed_signers"` | n/a |
 
 ### `forge-ci validate artifact-signature`
 
@@ -4879,7 +4879,7 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--canonical-payload` | admit and verify the entire dist/ plus premade-sboms/ workspace; fixes manifest prefix to '.' | bool | `false` | n/a |
 | `--dist-dir` | directory to verify | string | `"dist"` | n/a |
-| `--expected-digest` | expected dist digest (from the build job) | string | `""` | `$EXPECTED_DIGEST`, `$DIST_DIGEST` |
+| `--expected-digest` | expected dist digest (from the build job) | string | `""` | `$EXPECTED_DIGEST` |
 | `--digest-file` | regular producer digest recording; exclusive with --expected-digest | string | `""` | n/a |
 | `--stage-dir` | privately copy, verify staged bytes and install into this new directory before success | string | `""` | n/a |
 | `--overlay-dir` | privately copy, verify and safely overlay into an existing checkout | string | `""` | n/a |
@@ -4924,7 +4924,7 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--path` | path to the armored GPG public-key bundle (default: .forge-ci/allowed_gpg_keys.asc) | string | `".forge-ci/allowed_gpg_keys.asc"` | `$ALLOWED_GPG_KEYS_PATH` |
+| `--path` | path to the armored GPG public-key bundle (default: .forge-ci/allowed_gpg_keys.asc) | string | `".forge-ci/allowed_gpg_keys.asc"` | n/a |
 
 ### `forge-ci validate isolation`
 
@@ -5121,7 +5121,7 @@ EXAMPLES:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--tag` | tag of the published release (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG` |
-| `--draft` | the release was published as a draft and may still be one; the token must be able to read drafts | bool | `false` | `$RELEASE_DRAFT`, `$DRAFT` |
+| `--draft` | the release was published as a draft and may still be one; the token must be able to read drafts | bool | `false` | `$RELEASE_DRAFT` |
 | `--assembly` | release assembly manifest whose assets were published (--strategy=recreate) | string | `""` | `$RELEASE_ASSEMBLY` |
 | `--dist-dir` | dist directory containing GoReleaser artifacts.json and release files; use a workspace-relative path for manifest/asset operations | string | `"dist"` | n/a |
 | `--manifest` | release file manifest path; a manifest named here must exist | string | `"dist/release-files.json"` | `$RELEASE_FILES_MANIFEST` |
@@ -5391,8 +5391,8 @@ EXAMPLE:
 | `--branch` | branch to push the signed changelog commit to | string | `"main"` | n/a |
 | `--changelog-file` | pre-generated changelog file to commit | string | `"CHANGELOG.md"` | `$CHANGELOG_FILE` |
 | `--include-paths-file` | file naming further repository-relative files to commit beside the changelog, one per line (apply-bump --paths-file) | string | `""` | n/a |
-| `--author-name` | git user.name for the release bump commit (required; no org default) | string | `""` | `$GIT_USER_NAME`, `$COMMIT_AUTHOR_NAME` |
-| `--author-email` | git user.email for the release bump commit (required; no org default) | string | `""` | `$GIT_USER_EMAIL`, `$COMMIT_AUTHOR_EMAIL` |
+| `--author-name` | git user.name for the release bump commit (required; no org default) | string | `""` | `$COMMIT_AUTHOR_NAME` |
+| `--author-email` | git user.email for the release bump commit (required; no org default) | string | `""` | `$COMMIT_AUTHOR_EMAIL` |
 | `--private-key-file` | path to the OpenSSH private signing key (use '-' for stdin; defaults to $SSH_SIGNING_KEY) | string | `""` | n/a |
 | `--git-url` | SSH origin URL in ssh://git@host[:port]/owner/repository.git form; defaults to the repository on the host of --server-url, port 22 | string | `""` | `$RELEASE_GIT_URL` |
 | `--host-key-type` | host key type to pin: ed25519, ecdsa or rsa | string | `"ed25519"` | `$RELEASE_GIT_HOST_KEY_TYPE` |
