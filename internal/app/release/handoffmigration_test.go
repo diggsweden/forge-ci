@@ -41,8 +41,9 @@ func (d *migrationHandoffDownloader) DownloadRunArtifact(_ context.Context, in p
 	return provider.RunArtifactInfo{Name: in.Name, FileCount: len(files)}, nil
 }
 
-// Exercise the actual Go owners used by build-goreleaser, upload-dist and
-// assemble-release-dist, not a second shell implementation or a live provider.
+// Exercise the actual Go owners used by build-goreleaser, upload-dist and the
+// signing workflow's handoff job, not a second shell implementation or a live
+// provider.
 func TestMigrationHandoff_PreservesProducerManifestAndBindsImageEvidence(t *testing.T) {
 	t.Chdir(t.TempDir())
 

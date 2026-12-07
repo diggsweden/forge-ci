@@ -59,8 +59,8 @@ type distWorkspace interface {
 	ContainDistPath(path string) error
 }
 
-// AssembleDist performs the release dist/ hand-off assembly formerly owned by
-// forgejo-ci's assemble-release-dist.sh.
+// AssembleDist assembles the release dist/ hand-off, as the Forgejo signing
+// workflow's handoff job runs it.
 func AssembleDist(ctx context.Context, dl provider.RunArtifactDownloader, workspace distWorkspace, sink domainci.OutputSink, stderr io.Writer, in AssembleDistInput) (AssembleDistResult, error) {
 	path, releaseImagesPath, err := assembleDistPaths(workspace, in)
 	if err != nil {
