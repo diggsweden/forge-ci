@@ -2338,15 +2338,15 @@
       "ANDROID_KEYSTORE_PASSWORD",
       "ANDROID_KEY_ALIAS",
       "ANDROID_KEY_PASSWORD",
+      "IMAGE_REGISTRY_PASSWORD",
       "IOS_SIGNING_CERTIFICATE_BASE64",
       "IOS_SIGNING_CERTIFICATE_PASSPHRASE",
       "MAVEN_CENTRAL_PASSWORD",
       "MAVEN_CENTRAL_USERNAME",
+      "NPM_TOKEN",
       "PROVISIONING_PROFILE_BASE64",
       "SECRETS_PROPERTIES_BASE64",
-      "XCCONFIG_BASE64",
-      "image-registry-password",
-      "npm-token"
+      "XCCONFIG_BASE64"
     ],
     "required_secrets": [],
     "outputs": {

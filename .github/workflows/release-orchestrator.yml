@@ -840,7 +840,7 @@ jobs:
       production-registry: ${{ inputs['promote-release-registry'] }}
       production-registry-username: ${{ inputs['registry-username'] }}
     secrets:
-      production-registry-password: ${{ secrets.PROMOTE_RELEASE_REGISTRY_PASSWORD }}
+      PRODUCTION_REGISTRY_PASSWORD: ${{ secrets.PROMOTE_RELEASE_REGISTRY_PASSWORD }}
   # ===== Stage 5: Release =====
   # Release creation stays top-level because it is the public end of the pipeline.
   create-release:

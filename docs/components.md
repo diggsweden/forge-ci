@@ -26,8 +26,10 @@ column is the name; the right column lists names that are retired and that
 | Concept | Name | Retired names |
 | --- | --- | --- |
 | Account the registry credential logs in as | `registry-username`, `parent-registry-username`, `stage-registry-username`, `production-registry-username` | `registry-user`, `parent-registry-user`, `container-registry-user` |
-| OCI registry credential (secret) | `image-registry-password` | `container-registry-password`, `registry-password` |
-| npm registry token of a snapshot (secret) | `npm-token` | `registry-password` |
+| OCI registry credential (secret) | `IMAGE_REGISTRY_PASSWORD` | `image-registry-password`, `container-registry-password`, `registry-password` |
+| npm registry token (secret) | `NPM_TOKEN` | `npm-token`, `registry-password` |
+| Pull-only credential of a private build registry (secret) | `REGISTRY_READ_PASSWORD` | `registry-read-password` |
+| Credential of a promotion stage's registry (secret) | `STAGE_REGISTRY_PASSWORD`, `PRODUCTION_REGISTRY_PASSWORD` | `stage-registry-password`, `production-registry-password` |
 | Digest-pinned toolchain image of a producer family | `runtime-image-<family>` | `artifact-job-image-<family>` |
 | The canonical CLI delivery of the run | `canonical-delivery-json` | `canonical-artifact-id`, `canonical-artifact-name`, `canonical-producer-run-id`, `canonical-producer-run-attempt`, `canonical-producer-engine-repository`, `canonical-producer-engine-commit`, `canonical-producer-result` |
 | Repository serving the layer | `forge-ci-repository` | the `FORGE_CI_REPOSITORY` variable (Forgejo) |

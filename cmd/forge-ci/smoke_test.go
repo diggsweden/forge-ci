@@ -458,7 +458,7 @@ func TestBinary_ValidateAuthRegistry_MissingPasswordExitsNoPerm(t *testing.T) {
 	if code != 77 {
 		t.Fatalf("exit code = %d, want 77; stderr=%q", code, stderr)
 	}
-	if !strings.Contains(stderr, "the image-registry-password secret for images") {
+	if !strings.Contains(stderr, "the IMAGE_REGISTRY_PASSWORD secret for images") {
 		t.Errorf("stderr = %q", stderr)
 	}
 }

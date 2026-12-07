@@ -30,9 +30,9 @@ on:
       production-registry: {type: string, default: ''}
       production-registry-username: {type: string, default: ''}
     secrets:
-      image-registry-password: {required: false}
-      stage-registry-password: {required: false}
-      production-registry-password: {required: false}
+      IMAGE_REGISTRY_PASSWORD: {required: false}
+      STAGE_REGISTRY_PASSWORD: {required: false}
+      PRODUCTION_REGISTRY_PASSWORD: {required: false}
     outputs:
       # Each rung's result, empty when it did not run or ended before its
       # steps, and whether the ladder ran, for the summary.
@@ -125,15 +125,15 @@ jobs:
         env:
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
           USE_CI_TOKEN: ${{ inputs['use-ci-token'] }}
-          REGISTRY_PASSWORD: ${{ secrets['image-registry-password'] }}
+          REGISTRY_PASSWORD: ${{ secrets.IMAGE_REGISTRY_PASSWORD }}
         run: forge-ci validate auth registry --registry "${IMAGE_REPOSITORY%%/*}" --use-ci-token="$USE_CI_TOKEN"
       - name: Journal and promote exact image digests
         id: promote
         env: &promotion-env
-          REGISTRY_PASSWORD: ${{ inputs['use-ci-token'] && github.token || secrets['image-registry-password'] }}
+          REGISTRY_PASSWORD: ${{ inputs['use-ci-token'] && github.token || secrets.IMAGE_REGISTRY_PASSWORD }}
           REGISTRY_USER: ${{ inputs['registry-username'] || github.actor }}
           # Only the rung with its own destination gets its password.
-          STAGE_REGISTRY_PASSWORD: ${{ github.job == 'promote' && secrets['stage-registry-password'] || github.job == 'production' && secrets['production-registry-password'] || '' }}
+          STAGE_REGISTRY_PASSWORD: ${{ github.job == 'promote' && secrets.STAGE_REGISTRY_PASSWORD || github.job == 'production' && secrets.PRODUCTION_REGISTRY_PASSWORD || '' }}
           STAGE_REGISTRY_USER: ${{ env.RUNG_REGISTRY_USER }}
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
           RELEASE_TAG: ${{ inputs['release-tag'] }}

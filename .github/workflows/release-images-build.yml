@@ -59,9 +59,9 @@ on:
         type: string
         default: '["ubuntu-26.04-arm"]'
     secrets:
-      image-registry-password:
+      IMAGE_REGISTRY_PASSWORD:
         required: false
-      registry-read-password:
+      REGISTRY_READ_PASSWORD:
         required: false
       FORGE_CI_BUILD_SECRETS_JSON:
         required: false
@@ -191,7 +191,7 @@ jobs:
           forge-ci validate dist --dist-dir downloaded-plan --manifest-root . --expected-digest "$PLAN_DIGEST" --stage-dir plan
       - name: Fetch registry inputs without consumer code
         env:
-          REGISTRY_PASSWORD: ${{ inputs['registry-read-username'] == '' && inputs['use-ci-token'] && github.token || secrets['registry-read-password'] }}
+          REGISTRY_PASSWORD: ${{ inputs['registry-read-username'] == '' && inputs['use-ci-token'] && github.token || secrets.REGISTRY_READ_PASSWORD }}
           REGISTRY_USER: ${{ inputs['registry-read-username'] || (inputs['use-ci-token'] && github.actor) || '' }}
           USE_CI_TOKEN: ${{ inputs['registry-read-username'] == '' && inputs['use-ci-token'] }}
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
@@ -268,7 +268,7 @@ jobs:
       - name: Authenticate public evidence reads
         if: ${{ steps.image.outputs.public-sbom == 'true' }}
         env:
-          REGISTRY_PASSWORD: ${{ inputs['registry-read-username'] == '' && inputs['use-ci-token'] && github.token || secrets['registry-read-password'] }}
+          REGISTRY_PASSWORD: ${{ inputs['registry-read-username'] == '' && inputs['use-ci-token'] && github.token || secrets.REGISTRY_READ_PASSWORD }}
           REGISTRY_USER: ${{ inputs['registry-read-username'] || (inputs['use-ci-token'] && github.actor) || '' }}
           USE_CI_TOKEN: ${{ inputs['registry-read-username'] == '' && inputs['use-ci-token'] }}
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
@@ -461,7 +461,7 @@ jobs:
       - name: Admit all layouts, scan all images, then publish the aggregate
         id: publish
         env:
-          REGISTRY_PASSWORD: ${{ inputs['use-ci-token'] && github.token || secrets['image-registry-password'] }}
+          REGISTRY_PASSWORD: ${{ inputs['use-ci-token'] && github.token || secrets.IMAGE_REGISTRY_PASSWORD }}
           REGISTRY_USER: ${{ inputs['registry-username'] || github.actor }}
           USE_CI_TOKEN: ${{ inputs['use-ci-token'] }}
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}

@@ -71,7 +71,7 @@ flags.
 | Maven Central             | Maven and Gradle JVM libraries | Signed release request, GPG key and Sonatype credentials |
 | GitHub Packages (Maven)   | Maven and Gradle JVM libraries | `GITHUB_TOKEN` (automatic)  |
 | GitHub Packages (NPM)     | NPM packages       | `GITHUB_TOKEN` (automatic)  |
-| Container registries      | Container images   | `GITHUB_TOKEN` or image-registry-password |
+| Container registries      | Container images   | `GITHUB_TOKEN` or IMAGE_REGISTRY_PASSWORD |
 | Apple App Store           | iOS / macOS apps   | App Store Connect API v2    |
 | Google Play Store         | Android apps       | Service Account JSON        |
 | Forgejo Debian, RPM and Alpine registries | `.deb`, `.rpm` and `.apk` release files | `RELEASE_REGISTRY_TOKEN`; see [Distro packages in the owner's registries](forgejo.md#distro-packages-in-the-owners-registries) |

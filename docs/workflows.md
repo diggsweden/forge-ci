@@ -64,8 +64,8 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | Forgejo | variable `SNAPSHOT_ARTIFACT_JOB_IMAGE_<FAMILY>` | `SNAPSHOT_RUNTIME_IMAGE_<FAMILY>` |
 | GitHub | `canonical-artifact-id`, `canonical-artifact-name`, `canonical-producer-run-id`, `canonical-producer-run-attempt`, `canonical-producer-engine-repository`, `canonical-producer-engine-commit`, `canonical-producer-result` | `canonical-delivery-json`, one JSON object |
 | GitHub | `engine-repository`, `engine-commit` of `canonical-cli-bootstrap.yml` | none: delete them, the `uses:` line pins the engine |
-| GitHub | secret `registry-password` of `release-snapshot-orchestrator.yml` and `publish-snapshot-npm.yml`, the npm token | `npm-token` |
-| GitHub | secret `container-registry-password` of `release-snapshot-orchestrator.yml`, and the OCI secret `registry-password` of `snapshot-images.yml` and the `release-images-*.yml` helpers | `image-registry-password`; an old caller's `registry-password` is refused as an unknown secret, so an npm token never reaches the image registry |
+| GitHub | secret `registry-password` of `release-snapshot-orchestrator.yml` and `publish-snapshot-npm.yml`, the npm token | `NPM_TOKEN` |
+| GitHub | secret `container-registry-password` of `release-snapshot-orchestrator.yml`, and the OCI secret `registry-password` of `snapshot-images.yml` and the `release-images-*.yml` helpers | `IMAGE_REGISTRY_PASSWORD`; an old caller's `registry-password` is refused as an unknown secret, so an npm token never reaches the image registry |
 | Forgejo | variable `FORGE_CI_REPOSITORY` | the `forge-ci-repository` input, now required |
 | Forgejo | `forgejo-repo` of the `prepare-release` action | none: delete it; the engine reads the run's own repository |
 | Forgejo | `version` of the `sbom-go` and `sbom-cargo` actions | `release-tag` |
@@ -74,6 +74,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | Forgejo | output `all-found` (`true`) of `verify-base-container-images.yml` | `found`: `all`, `none` or `some` |
 | GitHub | `project-type` of `pullrequest-orchestrator.yml` | none: delete it; `nanolinter-image` names the flavour |
 | GitHub | `project-type` of `release-snapshot-orchestrator.yml` (also the `--project-type` flag of `plan snapshot-release`) | none: delete it; the plan reads it from `artifacts.yml` |
+| GitHub | secrets `npm-token`, `image-registry-password`, `registry-read-password`, `stage-registry-password`, `production-registry-password` | `NPM_TOKEN`, `IMAGE_REGISTRY_PASSWORD`, `REGISTRY_READ_PASSWORD`, `STAGE_REGISTRY_PASSWORD`, `PRODUCTION_REGISTRY_PASSWORD`: every workflow_call secret is UPPER_SNAKE, a name a repository secret can carry |
 | GitHub | secret `CODE_SCANNING_TOKEN` of `validate-release-prerequisites.yml` | none: delete it; nothing there reads it |
 | GitHub | `slsa-attestor.yml`, the experimental KMS provenance attestor | none: removed; it had no caller |
 | GitHub | `publish-container.yml`, `promote-stage.yml` (and `container release-images direct-plan`) | none: call `release-orchestrator.yml`, which builds, signs and promotes the images |
@@ -625,12 +626,12 @@ the same run's uploads. Its snapshot inputs:
 | `publish-files` | Boolean, default `false`; `true` keeps [snapshot files](#snapshot-files), built by their own job |
 | `image-repository` | Optional base OCI repository; defaults to `<registry>/<owner>/<repository>` |
 | `registry-username` | Optional registry username; defaults to the GitHub actor |
-| secret `image-registry-password` | Optional OCI credential; GHCR uses the GitHub token when omitted |
+| secret `IMAGE_REGISTRY_PASSWORD` | Optional OCI credential; GHCR uses the GitHub token when omitted |
 | output `container-images-json` | The collected image inventory, with source, platforms and digest refs |
 
 Called on its own, `snapshot-images.yml` takes a required `branch` and
 optional `source-sha`, `image-repository`, `registry` (default `ghcr.io`),
-`registry-username`, secret `image-registry-password`, and the `runtime-image-go`,
+`registry-username`, secret `IMAGE_REGISTRY_PASSWORD`, and the `runtime-image-go`,
 `-java`, `-node` and `-rust` toolchain images. Without `source-sha` it
 resolves the branch once; with it, it builds that commit and keeps the branch
 for naming. Its `use-build-artifacts` defaults to `false`, so it builds the

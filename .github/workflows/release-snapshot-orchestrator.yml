@@ -26,10 +26,10 @@
 #
 # Registry Authentication:
 #   GitHub Packages (default): Uses GITHUB_TOKEN (no secrets needed)
-#   Other npm registries: Set use-ci-token=false and provide the npm-token secret
+#   Other npm registries: Set use-ci-token=false and provide the NPM_TOKEN secret
 #
 # Required Secrets:
-#   npm-token: Required when use-ci-token=false (for npmjs.org, etc)
+#   NPM_TOKEN: Required when use-ci-token=false (for npmjs.org, etc)
 #
 # Required Permissions:
 #   actions: read    # Download workflow artifacts
@@ -207,17 +207,17 @@ on:
     # Snapshot orchestrator: forwards to release-snapshot-build-stage (which
     # may need Android/iOS signing secrets via gradle-android /
     # xcode-ios leaves) and release-snapshot-publish-stage (only needs
-    # GITHUB_TOKEN auto-provided + the external npm-token).
+    # GITHUB_TOKEN auto-provided + the external NPM_TOKEN).
     # All `required: false`: a caller passes by name only what it uses.
     secrets:
-      image-registry-password:
+      IMAGE_REGISTRY_PASSWORD:
         description: "OCI registry credential; GitHub token is used for GHCR when omitted"
         required: false
       MAVEN_CENTRAL_USERNAME:
         required: false
       MAVEN_CENTRAL_PASSWORD:
         required: false
-      npm-token:
+      NPM_TOKEN:
         description: "External NPM registry token (required when use-ci-token=false)"
         required: false
       ANDROID_KEYSTORE:
@@ -418,12 +418,12 @@ jobs:
       contents: read
       packages: write
     # release-snapshot-publish-stage forwards only to leaves using auto-
-    # provided GITHUB_TOKEN; the optional external npm-token
+    # provided GITHUB_TOKEN; the optional external NPM_TOKEN
     # is the only declared secret on the snapshot-publish stage. Bracket
     # notation is required because GHA expressions parse `-` as
     # subtraction in dotted references.
     secrets:
-      npm-token: ${{ secrets['npm-token'] }}
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       MAVEN_CENTRAL_USERNAME: ${{ inputs['publish-maven-snapshots'] && secrets.MAVEN_CENTRAL_USERNAME || '' }}
       MAVEN_CENTRAL_PASSWORD: ${{ inputs['publish-maven-snapshots'] && secrets.MAVEN_CENTRAL_PASSWORD || '' }}
     uses: ./.github/workflows/release-snapshot-publish-stage.yml
@@ -472,7 +472,7 @@ jobs:
       runtime-image-node: ${{ inputs['runtime-image-node'] }}
       runtime-image-rust: ${{ inputs['runtime-image-rust'] }}
     secrets:
-      image-registry-password: ${{ secrets['image-registry-password'] }}
+      IMAGE_REGISTRY_PASSWORD: ${{ secrets.IMAGE_REGISTRY_PASSWORD }}
 
   # ===== Stage 3: Summary =====
   snapshot-release-summary:
