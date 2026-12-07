@@ -291,7 +291,7 @@ func snapshotImageAuth(cmd *cli.Command, im snapshotimage.Image, run func(string
 }
 
 func snapshotImagesCollectCmd() *cli.Command {
-	return &cli.Command{Name: "collect", Usage: "require exactly every planned image receipt and emit immutable digest references", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: "receipts-dir", Required: true, Usage: "directory holding only the snapshot-images publish receipts (*.json)"}, &cli.StringFlag{Name: flagOutput, Required: true, Usage: "JSON file to write the ordered receipts to"}}, Action: func(ctx context.Context, cmd *cli.Command) error {
+	return &cli.Command{Name: "collect", Usage: "require exactly every planned image receipt and emit immutable digest references", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: "receipts-dir", Value: "snapshot-receipts", Usage: "directory holding only the snapshot-images publish receipts (*.json)"}, &cli.StringFlag{Name: flagOutput, Required: true, Usage: "JSON file to write the ordered receipts to"}}, Action: func(ctx context.Context, cmd *cli.Command) error {
 		if err := snapshotOutputDistinct(cmd.String(flagOutput), cmd.String(flagPlan)); err != nil {
 			return err
 		}

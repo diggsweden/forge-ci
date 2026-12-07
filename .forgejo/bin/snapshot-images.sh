@@ -239,5 +239,5 @@ snapshot_publish() {
 snapshot_collect() {
   mkdir -p snapshot-receipts
   snapshot_engine container snapshot-images collect --image-plan snapshot-plan.json \
-    --receipts-dir snapshot-receipts --output container-images.json
+    --output container-images.json
 }

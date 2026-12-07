@@ -2039,7 +2039,7 @@ require exactly every planned image receipt and emit immutable digest references
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--image-plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
-| `--receipts-dir` | directory holding only the snapshot-images publish receipts (*.json) (required) | string | `""` | n/a |
+| `--receipts-dir` | directory holding only the snapshot-images publish receipts (*.json) | string | `"snapshot-receipts"` | n/a |
 | `--output` | JSON file to write the ordered receipts to (required) | string | `""` | n/a |
 
 #### `forge-ci container snapshot-images gather-context`
