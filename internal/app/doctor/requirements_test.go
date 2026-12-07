@@ -519,8 +519,8 @@ func TestDoctor_SetupPreparationPublicSettings(t *testing.T) {
 				}
 			}
 
-			if forge == "forgejo" && !strings.Contains(settings["forge-ci-repository"].Source, "vars.FORGE_CI_REPOSITORY") {
-				t.Fatal("helper repository fallback not inventoried")
+			if forge == "forgejo" && strings.Contains(settings["forge-ci-repository"].Source, "vars.FORGE_CI_REPOSITORY") {
+				t.Fatal("the helper repository has no variable fallback")
 			}
 		})
 	}

@@ -53,10 +53,9 @@ on:
         default: ''
       forge-ci-repository:
         description: >-
-          Repository that serves this workflow, as owner/repository on this instance or as a full HTTPS Git URL. The owner/repository of this workflow's uses: line. Empty takes the FORGE_CI_REPOSITORY variable of the calling repository or its organization; with neither, the workflow fails.
+          Repository that serves this workflow, as owner/repository on this instance or as a full HTTPS Git URL. The owner/repository of this workflow's uses: line. Required: there is no fallback.
         type: string
-        required: false
-        default: ''
+        required: true
       forge-ci-sha:
         description: Exact forge-ci commit SHA to check the layer's helper files out at. Pass the same SHA used to pin this reusable workflow.
         type: string
@@ -137,7 +136,7 @@ jobs:
           # the input, or a variable. In a called workflow `vars` reads the
           # CALLING repository and its organization. There is no third source:
           # a default could only name one organization's repository.
-          HELPERS_REPOSITORY_INPUT: ${{ inputs['forge-ci-repository'] || vars.FORGE_CI_REPOSITORY }}
+          HELPERS_REPOSITORY_INPUT: ${{ inputs['forge-ci-repository'] }}
           SERVER_URL: ${{ forgejo.server_url }}
           # The image builder is the calling organization's, read the same way.
           BUILDER_INPUT: ${{ vars.CI_IMAGE_BUILDER }}
@@ -153,7 +152,7 @@ jobs:
           export LC_ALL=C
           repository=${HELPERS_REPOSITORY_INPUT:-}
           if [[ -z "${repository}" ]]; then
-            echo "ERROR: no repository is named to fetch the layer's files from. Pass the forge-ci-repository input (the owner/repository of this workflow's uses: line), or set the FORGE_CI_REPOSITORY variable on the calling repository or its organization." >&2
+            echo "ERROR: no repository is named to fetch the layer's files from. Pass the forge-ci-repository input (the owner/repository of this workflow's uses: line)." >&2
             exit 1
           fi
           # owner/repository names a repository on this instance.

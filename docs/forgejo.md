@@ -191,10 +191,9 @@ commit, written out; `check-l3-isolation` refuses a pull request where they
 are not.
 
 `forge-ci-repository` is the `owner/repository` of the `uses:` line, where
-each job clones the layer from. Without it a workflow reads the
-`FORGE_CI_REPOSITORY` variable of the calling repository or organization, and
-with neither its first job stops. Prefer the input: it is reviewed code
-beside the `uses:` line, and a variable can change without a commit.
+each job clones the layer from. It is required, with no variable to fall
+back on: it is reviewed code beside the `uses:` line, where a variable could
+change without a commit. Without it the first job stops.
 
 ### Quick start
 
@@ -314,7 +313,7 @@ description. The inputs they share:
 |---|---|---|
 | `runs-on` | yes | JSON array of runner labels, e.g. `["ci-builder"]`. A job requires all labels. A workflow with image builds or a signing job also takes `build-runs-on-linux-amd64`, `build-runs-on-linux-arm64` or `signer-runs-on`; see [runners](runners.md#runner-roles-across-the-forges). |
 | `forge-ci-sha` | yes | The commit to check the layer's files out at: the same commit as the `uses:` pin. |
-| `forge-ci-repository` | yes, unless the variable is set | The repository that serves the layer, as `owner/repository` on the instance or as an HTTPS Git URL: the one in the `uses:` line. Empty takes the `FORGE_CI_REPOSITORY` variable. With neither, the `coordinates` job fails. |
+| `forge-ci-repository` | yes | The repository that serves the layer, as `owner/repository` on the instance or as an HTTPS Git URL: the one in the `uses:` line. Without it the `coordinates` job fails. |
 | `signer-image` | yes, in prepare and the four signer workflows | Your organization's signer image, pinned by digest; pass the same literal to preparation and signing. |
 | `skip-signer-image-check` | no, in prepare | `'false'` by default. Set explicitly to `'true'` for a private signer image whose anonymous availability cannot be checked. |
 | `cosign-public-key`, `cosign-public-key-sha256` | yes, in the four signer workflows | Your organization's Cosign public key, and its SHA-256 as `sha256sum cosign.pub` prints it. |
@@ -393,7 +392,6 @@ is unset.
 | `RELEASE_GIT_URL` | Optional. The exact write URL, as `ssh://git@host[:port]/owner/repository.git`; unset, the release pushes to `ssh://git@<web host>/<owner>/<repository>.git`, port 22. Set it where SSH runs on another host or port. |
 | `RELEASE_GIT_HOST_KEY_FINGERPRINT` | That endpoint's ed25519 host-key fingerprint alone, `SHA256:<base64>` as `ssh-keygen -l` prints it, without host or key type. A fingerprint fetched from the host it is meant to verify verifies nothing. |
 | `COSIGN_PUBLIC_KEY` | The PEM text of your Cosign public key, if you pass it from a variable as the example does. |
-| `FORGE_CI_REPOSITORY` | `owner/repository` of the repository that serves the layer. Only read when a call does not pass `forge-ci-repository`, which the examples do. |
 
 The runner variables are JSON arrays stored as text, all of whose labels one
 runner must match. A job decodes one with
@@ -2420,7 +2418,7 @@ that the consumer and the layer agree on the lab's runner, not on yours.
 |---|---|
 | A job's checkout of the layer fails with `could not read Username` | The serving repository needs credentials. It must be readable without them; see [Requirements](#requirements). |
 | The first step that needs the CLI fails and prints an address | The binary for the pinned commit is not published. Run the [signer-image workflow](../examples/forgejo/signer-image.yml) at that commit. |
-| The `coordinates` job fails | No `forge-ci-repository` input or `FORGE_CI_REPOSITORY` variable, a missing or tag-only `signer-image`, credentials or a query in a URL, or a `transparency-log` other than `none` or `public`. |
+| The `coordinates` job fails | No `forge-ci-repository` input, a missing or tag-only `signer-image`, credentials or a query in a URL, or a `transparency-log` other than `none` or `public`. |
 | `prepare-release.yml` fails before checkout | A secret the release needs is not configured, or the signer image cannot be read anonymously; pass `skip-signer-image-check: 'true'` for a private image. |
 | The request is refused as ahead of or behind the release branch | See [The request is the head of the release branch](#the-request-is-the-head-of-the-release-branch). |
 | GoReleaser stops with `git is in a dirty state` | A step left an untracked file in the checkout, such as `release-notes.md`; render it in `$RUNNER_TEMP`. |

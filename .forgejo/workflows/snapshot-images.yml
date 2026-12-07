@@ -30,8 +30,7 @@ on:
       forge-ci-repository:
         description: Layer repository, owner/repository on this forge or full HTTPS clone URL.
         type: string
-        required: false
-        default: ''
+        required: true
       forge-ci-sha:
         description: Exact layer SHA, matching the caller's workflow pin.
         type: string
@@ -107,7 +106,7 @@ jobs:
       - name: Validate layer and native builder coordinates
         id: validate
         env:
-          HELPERS_REPOSITORY_INPUT: ${{ inputs['forge-ci-repository'] || vars.FORGE_CI_REPOSITORY }}
+          HELPERS_REPOSITORY_INPUT: ${{ inputs['forge-ci-repository'] }}
           SERVER_URL: ${{ forgejo.server_url }}
           BUILDER_INPUT: ${{ vars.CI_IMAGE_BUILDER }}
           BUILDER_JOB_IMAGE_INPUT: ${{ vars.CI_IMAGE_BUILDER_JOB_IMAGE }}
@@ -120,7 +119,7 @@ jobs:
           export LC_ALL=C
           repository=${HELPERS_REPOSITORY_INPUT:-}
           if [ -z "${repository}" ]; then
-            echo 'ERROR: name the forge-ci-repository input or FORGE_CI_REPOSITORY variable' >&2
+            echo "ERROR: no repository is named to fetch the layer's files from. Pass the forge-ci-repository input (the owner/repository of this workflow's uses: line)." >&2
             exit 1
           fi
           if [[ "${repository}" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then

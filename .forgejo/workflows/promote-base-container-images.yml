@@ -19,10 +19,9 @@ on:
         required: true
       forge-ci-repository:
         description: >-
-          Repository that serves this workflow, as owner/repository on this instance or as a full HTTPS Git URL. The owner/repository of this workflow's uses: line. Empty takes the calling repository's or organization's FORGE_CI_REPOSITORY variable; with neither, the workflow stops. The exact revision remains forge-ci-sha.
+          Repository that serves this workflow, as owner/repository on this instance or as a full HTTPS Git URL. The owner/repository of this workflow's uses: line. Required: there is no fallback. The exact revision remains forge-ci-sha.
         type: string
-        required: false
-        default: ''
+        required: true
       signer-image:
         description: >-
           Immutable digest-pinned signer image coordinate, for example forge.example/owner/forge-ci-signer@sha256:<digest>. The calling organization builds it from containers/signer/Containerfile of the forge-ci repository; no image is published upstream.
@@ -128,7 +127,7 @@ jobs:
           # the input, or a variable. In a called workflow `vars` reads the
           # CALLING repository and its organization. There is no third source:
           # a default could only name one organization's repository.
-          HELPERS_REPOSITORY_INPUT: ${{ inputs['forge-ci-repository'] || vars.FORGE_CI_REPOSITORY }}
+          HELPERS_REPOSITORY_INPUT: ${{ inputs['forge-ci-repository'] }}
           SERVER_URL: ${{ forgejo.server_url }}
           SIGNER_IMAGE_INPUT: ${{ inputs['signer-image'] }}
           TRANSPARENCY_LOG_INPUT: ${{ inputs['transparency-log'] }}
@@ -137,7 +136,7 @@ jobs:
           export LC_ALL=C
           repository=${HELPERS_REPOSITORY_INPUT:-}
           if [[ -z "${repository}" ]]; then
-            echo "ERROR: no repository is named to fetch the layer's files from. Pass the forge-ci-repository input (the owner/repository of this workflow's uses: line), or set the FORGE_CI_REPOSITORY variable on the calling repository or its organization." >&2
+            echo "ERROR: no repository is named to fetch the layer's files from. Pass the forge-ci-repository input (the owner/repository of this workflow's uses: line)." >&2
             exit 1
           fi
           # owner/repository names a repository on this instance.

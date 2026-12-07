@@ -100,7 +100,7 @@ func (report *RequirementsReport) keySettings(call *SetupCall, inputs *yaml.Node
 	if call.Forge == setupForgejo {
 		report.setting(call, inputs, "runs-on", "JSON array of trusted runner labels")
 		report.setting(call, inputs, "forge-ci-sha", "Exact helper checkout revision; must match the workflow pin")
-		report.forgejoRepositorySetting(call, inputs)
+		report.setting(call, inputs, "forge-ci-repository", "Helper repository matching the workflow's uses coordinate; required, no fallback")
 
 		if setupScalar(yamlChild(inputs, "forge-ci-sha")) != call.Revision {
 			call.Contract = "reference guidance from this CLI; runtime helper revision unverified"
@@ -136,17 +136,6 @@ func (report *RequirementsReport) keySettings(call *SetupCall, inputs *yaml.Node
 			call.Settings = append(call.Settings, SetupSetting{"registry-user", "input or RELEASE_REGISTRY_USER variable; forge owner only for the forge's own registry", "External registries require an explicit account; image destination comes from image-repository / runtime ledger"})
 		}
 	}
-}
-
-func (report *RequirementsReport) forgejoRepositorySetting(call *SetupCall, inputs *yaml.Node) {
-	node := yamlChild(inputs, "forge-ci-repository")
-	if node == nil || (node.Kind == yaml.ScalarNode && node.Value == "") {
-		call.Settings = append(call.Settings, SetupSetting{"forge-ci-repository", "vars.FORGE_CI_REPOSITORY (fallback; remote value not checked)", "Helper repository matching the workflow's uses coordinate; required through the input or calling repository/organization variable"})
-
-		return
-	}
-
-	report.setting(call, inputs, "forge-ci-repository", "Helper repository matching the workflow's uses coordinate; empty uses vars.FORGE_CI_REPOSITORY")
 }
 
 // gitlabRegistryState follows the rules of the GitLab release's registry

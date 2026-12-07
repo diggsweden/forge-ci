@@ -105,14 +105,14 @@ func TestOrganizationMentions_ReachKeysScalarsAndSequences(t *testing.T) {
 	}
 }
 
-// The helper repository has two sources, the caller's input and then the
-// caller's variable, and no default: on a Forgejo instance a built-in owner
-// names a repository that is not there. With neither, the preflight stops
-// with a message that names both, before any checkout.
-func TestHelperRepository_IsTheCallersInputOrVariable(t *testing.T) {
+// The helper repository has one source, the caller's input, and no default:
+// on a Forgejo instance a built-in owner names a repository that is not
+// there, and a variable would be a second place to set it. Without it, the
+// preflight stops with a message that names the input, before any checkout.
+func TestHelperRepository_IsTheCallersInput(t *testing.T) {
 	t.Parallel()
 
-	const want = "${{ inputs['forge-ci-repository'] || vars.FORGE_CI_REPOSITORY }}"
+	const want = "${{ inputs['forge-ci-repository'] }}"
 
 	for _, path := range reusableWorkflows(t) {
 		step, ok := loadWorkflow(t, path).jobs["coordinates"].stepByID("validate")
@@ -132,10 +132,8 @@ func TestHelperRepository_IsTheCallersInputOrVariable(t *testing.T) {
 			t.Errorf("%s: an unnamed helper repository: accepted=%t output %q", path, accepted, output)
 		}
 
-		for _, source := range []string{"forge-ci-repository input", "FORGE_CI_REPOSITORY variable"} {
-			if !strings.Contains(stderr, source) {
-				t.Errorf("%s: the refusal does not name the %s: %q", path, source, stderr)
-			}
+		if !strings.Contains(stderr, "forge-ci-repository input") || strings.Contains(stderr, "FORGE_CI_REPOSITORY") {
+			t.Errorf("%s: the refusal does not name the input alone: %q", path, stderr)
 		}
 	}
 }

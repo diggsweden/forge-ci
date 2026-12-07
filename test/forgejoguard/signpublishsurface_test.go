@@ -41,7 +41,7 @@ func signPublishInputs() map[string]inputContract {
 		"signer-image":             {required: true},
 		"cosign-public-key":        {required: true},
 		"cosign-public-key-sha256": {required: true},
-		"forge-ci-repository":      {value: ""},
+		"forge-ci-repository":      {required: true},
 		"artifacts-config":         {value: ""},
 		"artifact-name":            {value: "build-dist"},
 		"release-images-artifact":  {value: ""},

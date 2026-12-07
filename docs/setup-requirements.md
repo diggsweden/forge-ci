@@ -35,9 +35,8 @@ stale.
 
 GitHub container `build-secrets` need the caller's
 `FORGE_CI_BUILD_SECRETS_JSON` mapping; the report lists the name, never the
-values. An empty Forgejo `forge-ci-repository` falls back to
-`vars.FORGE_CI_REPOSITORY`, which the report names without checking that it
-is set.
+values. A Forgejo call without `forge-ci-repository` is reported as an
+absent input: the layer has no variable to fall back on.
 
 In the JSON, `complete` means every recognized call was covered, not that the
 setup works. `unknowns` lists what the report could not cover, and `notes`

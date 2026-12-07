@@ -129,11 +129,10 @@ func validateStep(t *testing.T, parsed workflow, relative string) ast.Node {
 	return step
 }
 
-// The helper repository is an optional input without a literal default, so
-// the caller's variable can supply it. The signer image and the Cosign trust
-// root are the calling organization's: required, with no default this
-// repository could only fill with someone's coordinates. The exact commit
-// stays a separate required input.
+// The helper repository, the signer image and the Cosign trust root are the
+// calling organization's: required, with no default this repository could
+// only fill with someone's coordinates, and no variable to fall back on. The
+// exact commit stays a separate required input.
 func TestForgejoGuard_CoordinateInputsAreSeparateFromTheExactSHA(t *testing.T) {
 	t.Parallel()
 
@@ -144,8 +143,8 @@ func TestForgejoGuard_CoordinateInputsAreSeparateFromTheExactSHA(t *testing.T) {
 		}
 
 		repository := workflowInput(root, "forge-ci-repository")
-		if scalarString(mappingValue(repository, "required")) != "false" || scalarString(mappingValue(repository, "default")) != "" {
-			t.Errorf("%s: input forge-ci-repository must be optional with an empty default", relative)
+		if scalarString(mappingValue(repository, "required")) != "true" || mappingValue(repository, "default") != nil {
+			t.Errorf("%s: input forge-ci-repository must be required, without a default", relative)
 		}
 
 		required := []string{contract.shaInput}
