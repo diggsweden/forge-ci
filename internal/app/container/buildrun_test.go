@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
@@ -83,6 +84,31 @@ func TestBuildAndScan_ScansTheExportedLayout(t *testing.T) {
 	// The leg's platform reaches the scan as a flag, not through TRIVY_PLATFORM.
 	if platform, ok := argValue(scanner.runs, "--platform"); !ok || platform != "linux/amd64" {
 		t.Errorf("scan platform = %q, want linux/amd64: %v", platform, scanner.runs)
+	}
+}
+
+// The scan reports carry the build's --source-date-epoch, the one value that
+// also clamps the image, not a separate read of the environment.
+func TestBuildAndScan_StampsTheScanWithTheBuildEpoch(t *testing.T) {
+	t.Chdir(t.TempDir()) // isolate the scan's default output files
+	t.Setenv("SOURCE_DATE_EPOCH", "")
+
+	in := ociInput(t)
+	in.SourceDateEpoch = "1700000000"
+
+	if err := appcontainer.BuildAndScan(t.Context(), &fakeBuilder{}, &fakeTrivy{}, io.Discard, io.Discard, output.Annotator{}, appcontainer.BuildAndScanInput{
+		Build: in,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := os.ReadFile("gl-container-scanning-report.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(string(report), `"start_time": "2023-11-14T22:13:20"`) {
+		t.Errorf("scan report not stamped with the build epoch: %s", report)
 	}
 }
 

@@ -25,15 +25,14 @@ type BuildAndScanInput struct {
 	ScanSeverity string
 	// TrivyVersion is embedded in the GitLab container-scanning report.
 	TrivyVersion string
-	// ScanSourceDateEpoch is $SOURCE_DATE_EPOCH as the command read it, for
-	// the scan reports' timestamp; empty uses the wall clock.
-	ScanSourceDateEpoch string
 }
 
 // BuildAndScan builds one platform. In oci mode it scans the exported layout
 // before keeping it, so a failed scan leaves no layout for the publication job,
 // and the scan writes its SARIF + GitLab container-scanning report at the
-// default paths for the forge job to upload. Load and local modes build only.
+// default paths for the forge job to upload, stamped with the build's own
+// SourceDateEpoch, so the image and its reports carry one time. Load and local
+// modes build only.
 //
 // This is the container sibling of the language `build <eco> run` consolidation:
 // the build-logic sequence is owned in Go; the forge job keeps only the
@@ -71,7 +70,7 @@ func BuildAndScan(
 	check := func(scanContext context.Context, directory string) error {
 		return appsecurity.ScanContainer(scanContext, trivy, out, stderr, annot, appsecurity.ScanContainerInput{
 			ImageRef: in.Build.ImageRef, OCILayout: directory, Platform: in.Build.Platform, Severity: in.ScanSeverity, TrivyVersion: in.TrivyVersion,
-			SourceDateEpoch: in.ScanSourceDateEpoch,
+			SourceDateEpoch: in.Build.SourceDateEpoch,
 		})
 	}
 
