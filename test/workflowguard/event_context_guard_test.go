@@ -11,8 +11,6 @@ import (
 	"testing"
 
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
-
-	"gopkg.in/yaml.v3"
 )
 
 // benignSecrets are the `workflow_call.secrets:` names that do not oblige a
@@ -117,35 +115,5 @@ func TestPrivilegedWorkflows_HaveEventContextGuard(t *testing.T) {
 				"canonical shape.",
 			strings.Join(lines, "\n"),
 		)
-	}
-}
-
-// hasEventContextGuard reports whether any step in any job runs
-// the canonical standalone guard, without conditional or error-swallowing wrappers.
-func hasEventContextGuard(body []byte) bool {
-	var workflow eventWorkflow
-	if yaml.Unmarshal(body, &workflow) != nil {
-		return false
-	}
-
-	for _, job := range workflow.Jobs {
-		if slices.ContainsFunc(job.Steps, canonicalEventGuard) {
-			return true
-		}
-	}
-
-	return false
-}
-
-func TestSLSAAttestorGuards_BeforeSecrets(t *testing.T) {
-	t.Parallel()
-
-	body, err := os.ReadFile(filepath.Join(reporoot.Path(t), ".github", "workflows", "slsa-attestor.yml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !hasEventContextGuard(body) || len(eventContextViolations(body, false)) != 0 {
-		t.Fatalf("slsa-attestor must validate event context after CLI install and before credentials/login")
 	}
 }

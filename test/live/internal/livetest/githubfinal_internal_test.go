@@ -31,11 +31,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestFinalRuntimeAll46EventsAndInertPush(t *testing.T) {
+// The tree's workflows all have events the frozen roster of
+// FinalGitHubCommit admits; the tree has since dropped slsa-attestor.yml.
+func TestFinalRuntimeAll45EventsAndInertPush(t *testing.T) {
 	root := reporoot.Path(t)
 	files, err := filepath.Glob(filepath.Join(root, ".github/workflows/*.yml"))
 	require.NoError(t, err)
-	require.Len(t, files, 46)
+	require.Len(t, files, 45)
 
 	for _, file := range files {
 		body, err := os.ReadFile(file)

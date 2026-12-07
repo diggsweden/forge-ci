@@ -118,9 +118,6 @@
     "packages: write",
     "security-events: write"
   ],
-  "slsa-attestor.yml jobs.attest": [
-    "packages: write"
-  ],
   "snapshot-images.yml jobs.publish": [
     "packages: write"
   ],

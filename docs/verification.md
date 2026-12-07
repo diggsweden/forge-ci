@@ -906,49 +906,6 @@ Signed provenance alone does not establish a SLSA build level. Assess the
 builder, provenance generation and isolation controls against the applicable
 SLSA requirements before making a level claim.
 
-#### Operator-managed provenance attestor
-
-The optional [`slsa-attestor.yml`](../.github/workflows/slsa-attestor.yml)
-component is an experimental GitHub Actions pattern, not yet exercised in CI.
-It accepts a digest-qualified image, generates provenance from the CI
-environment and signs it with a KMS key. The image reference and builder ID
-are caller-supplied; the workflow does not independently observe the build or
-enforce isolation from it.
-
-The intended separation is:
-
-```text
-build job   (no KMS creds, ephemeral)  ──push by digest──▶  registry
-    │  digest-qualified image reference
-    ▼
-attestor    (KMS sign creds ONLY here, ephemeral)  ──signed provenance──▶  registry
-            .github/workflows/slsa-attestor.yml
-```
-
-- **Runtime:** the job runs in the `runtime-image` digest the caller pins, the
-  forge-ci base runtime image, where forge-ci and the pinned cosign are
-  baked in; the selected runner must run job containers.
-- **Signer:** `forge-ci container attest --method=kms --key <kms-uri>`. Works
-  with any cosign KMS (`hashivault://` OpenBao/Vault, `awskms://`, `gcpkms://`,
-  `azurekms://`, PKCS#11/HSM). `--builder-id` sets the provenance `builder.id` to
-  your documented builder identity.
-- **Operator configuration:** provide separate build and attestor identities,
-  grant KMS signing permission only to the attestor, scope registry credentials,
-  protect the invoking ref or environment, and use ephemeral runners when job
-  isolation is required. Calling a separate job does not enforce those controls.
-
-The verifier pins the **KMS public key** to authenticate the attestation:
-
-```bash
-cosign verify-attestation --key kms-builder.pub \
-  --type slsaprovenance1 <registry>/<image>@sha256:...
-```
-
-Successful verification proves that the attestation was signed by the expected
-key. Exclusive key access, runner isolation, the accuracy of the recorded build
-information and any SLSA level claim require separate evidence about the
-operator's platform. The caller-supplied `builder.id` is not that evidence.
-
 ### Choosing a method
 
 - **Sigstore-keyless: the recommended default for new projects** on a keyless-capable forge (GitHub / GitLab). No secret management, no key on the runner; in-CI verification needs no flags (the identity is derived and anchored, see above). The `examples/signing/sigstore-keyless` project is the copy-from reference.

@@ -48,7 +48,6 @@ func declaredWritingContainerJobs() map[string]string {
 		"release-images-promote.yml/dev":                "packages: write",
 		"release-images-promote.yml/staging":            "packages: write",
 		"release-images-promote.yml/production":         "packages: write",
-		"slsa-attestor.yml/attest":                      "packages: write",
 		"snapshot-images.yml/publish":                   "packages: write",
 		"version-bump.yml/bump-version":                 "contents: write",
 	}

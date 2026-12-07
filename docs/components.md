@@ -31,7 +31,6 @@ Every file in `.github/workflows/` that can be called with `workflow_call`:
 | Quality and security leaves | `lint-nanolinter.yml`, `lint-megalinter.yml`, `lint-swift.yml`, `security-openssf-scorecard.yml` | Lint-engine and Swift jobs are selected by the PR orchestrator; Scorecard requires a separate caller |
 | Release and validation leaves | `version-bump.yml`, `generate-changelog.yml`, `release-create-github.yml`, `validate-release-prerequisites.yml` | Direct-call release building blocks; trigger constraint applies where secrets are handled |
 | Repository build/release support | `build-cli.yml`, `release-binary.yml` | Used by this repository's self-runtime and self-release pipelines; not general project build workflows |
-| Experimental attestation | `slsa-attestor.yml` | Operator-managed isolation topology; not a turnkey SLSA level upgrade |
 
 The release orchestrator's `release.*` and `changelog.*` inputs are options of
 one run's release and changelog steps: draft or not, which SBOM layers,

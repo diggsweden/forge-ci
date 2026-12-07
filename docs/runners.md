@@ -205,7 +205,7 @@ and so does how an administrator restricts it:
 |---|---|---|
 | GitLab | The policy project. It includes the component that runs the signer jobs and writes `signer-runner-tags` as literals; the components take tags only from inputs. | By writing the tags. A tag written as a `$VARIABLE` would let a project variable choose the runner that sees the credentials. |
 | Forgejo | The caller's release workflow, in `signer-runs-on`, which only the job that reads the signing key runs on. The examples pass the repository variable `CI_RUNNER_LABEL`, so whoever may set repository variables chooses. | By writing the labels in the workflow, on a protected branch whose changes the administrator's code owners review. Forgejo has no policy project, and the layer has no list to hold the labels to. |
-| GitHub | The layer, as a hosted literal. Two jobs run where their caller says instead: the signed Xcode build, on `runs-on-darwin-arm64`, and `slsa-attestor.yml`, on its `runs-on`. | With `enforce-signer-runs-on-darwin-arm64`, in the entry point the consumer cannot change: the labels the signed Xcode build may run on. It does not reach `slsa-attestor.yml`, which its operator calls directly with the KMS key and the runner. See [GitHub runners](#github-runners). |
+| GitHub | The layer, as a hosted literal. One job runs where its caller says instead: the signed Xcode build, on `runs-on-darwin-arm64`. | With `enforce-signer-runs-on-darwin-arm64`, in the entry point the consumer cannot change: the labels the signed Xcode build may run on. See [GitHub runners](#github-runners). |
 
 GitHub threads its role-specific inputs through the orchestrators. Its
 signing, trust-root and publication jobs retain hosted literals; see
@@ -341,16 +341,14 @@ Jobs that sign, promote, publish or hold release credentials or an OIDC
 token run on the GitHub-hosted `ubuntu-26.04` or `macos-26`, written as a
 literal in the layer, and no input or variable moves them. The same holds for
 the bootstrap jobs every release starts with, which admit the engine commit
-and the runtime images and build the engine every later job runs. The one
-exception is `slsa-attestor.yml`, a public `workflow_call` workflow that signs
-with the operator's KMS key on the runner its caller names in `runs-on`. Hosted
+and the runtime images and build the engine every later job runs. Hosted
 runners are VMs that GitHub starts fresh for one job and destroys after it,
 so no earlier job on the machine could have touched the signer; a runner the
 caller chooses could be persistent or shared. A signed Android build runs as
 a separate `build-variants-signed` job on that hosted runner, while unsigned
 and library builds take `runs-on`.
 
-The signed Xcode build is the second exception: it runs on
+The signed Xcode build is the one exception: it runs on
 `runs-on-darwin-arm64`, as the unsigned one does. The Xcode version a project
 builds with decides the macOS image, `xcode-version` 27.1 is not on
 `macos-26`, and only the caller knows which image has it. Name a
