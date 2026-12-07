@@ -68,6 +68,26 @@ func ReadRegularFile(path string) ([]byte, error) {
 	return readRegularFile(file, path)
 }
 
+// OpenRegularNoFollow opens a literal path and verifies that the final component
+// names the same regular file as the open descriptor. The caller closes it.
+func OpenRegularNoFollow(path string) (*os.File, error) {
+	file, err := openReadFile(path)
+	if err != nil {
+		return nil, classifyReadError(err)
+	}
+
+	opened, statErr := file.Stat()
+
+	leaf, leafErr := os.Lstat(path)
+	if statErr != nil || leafErr != nil || !opened.Mode().IsRegular() || !os.SameFile(opened, leaf) {
+		_ = file.Close()
+
+		return nil, fmt.Errorf("%q is not a stable regular input file: %w", path, errs.ErrValidation)
+	}
+
+	return file, nil
+}
+
 // ReadFileInRoot applies the regular-file and size policy without reopening a
 // caller's confined input by an ambient pathname. It never interprets stdin.
 func ReadFileInRoot(root *os.Root, path string) ([]byte, error) {

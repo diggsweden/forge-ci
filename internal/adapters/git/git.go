@@ -67,10 +67,7 @@ func New() *Repo { return &Repo{} }
 // ExitCodeConfiguration and non-zero exit maps to ExitCodeValidation;
 // git's own diagnostic output is appended for operator context.
 func (r *Repo) Run(ctx context.Context, args ...string) (string, error) {
-	bin := r.GitBin
-	if bin == "" {
-		bin = "git" //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
-	}
+	bin := r.binary()
 
 	cmd := safeexec.Command(ctx, bin, args...)
 	if r.Dir != "" {
@@ -96,10 +93,7 @@ func (r *Repo) Run(ctx context.Context, args ...string) (string, error) {
 // output whose bytes matter: a patch keeps its final newline, and standard
 // error, which Run folds in, only joins an error.
 func (r *Repo) Output(ctx context.Context, args ...string) (string, error) {
-	bin := r.GitBin
-	if bin == "" {
-		bin = "git"
-	}
+	bin := r.binary()
 
 	cmd := safeexec.Command(ctx, bin, args...)
 	if r.Dir != "" {
@@ -217,3 +211,13 @@ func openGoGitAt(path string) (*gogit.Repository, error) {
 
 	return repo, nil
 }
+
+func (r *Repo) binary() string {
+	if r.GitBin != "" {
+		return r.GitBin
+	}
+
+	return defaultGitBinary
+}
+
+const defaultGitBinary = "git"

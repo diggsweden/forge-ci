@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/diggsweden/forge-ci/internal/cliio"
 	"io"
 	"io/fs"
 	"os"
@@ -70,7 +71,7 @@ func readBundleInput(name string, limit int64) ([]byte, error) {
 		return nil, fmt.Errorf("input is not a bounded regular file: %w", errs.ErrValidation)
 	}
 
-	file, err := os.Open(name)
+	file, err := cliio.OpenRegularNoFollow(name)
 	if err != nil {
 		return nil, err
 	}
@@ -94,10 +95,7 @@ func walkSourceTar(ctx context.Context, bundle []byte, commit string, visit func
 		return fmt.Errorf("bundle is missing the exact Git archive commit marker: %w", errs.ErrValidation)
 	}
 
-	seen := make(map[string]struct{})
-	directories := make(map[string]bool)
-	budget := int64(sourceBundleLimit)
-	regular := 0
+	state := archiveState{seen: make(map[string]bool), directories: make(map[string]bool), budget: sourceBundleLimit}
 
 	for {
 		if err := ctx.Err(); err != nil {
@@ -106,7 +104,7 @@ func walkSourceTar(ctx context.Context, bundle []byte, commit string, visit func
 
 		header, err := reader.Next()
 		if errors.Is(err, io.EOF) {
-			if regular == 0 || len(bytes.Trim(bundle[len(bundle)-raw.Len():], "\x00")) != 0 {
+			if state.regular == 0 || len(bytes.Trim(bundle[len(bundle)-raw.Len():], "\x00")) != 0 {
 				return fmt.Errorf("empty source archive or extra data after its end: %w", errs.ErrValidation)
 			}
 
@@ -117,34 +115,8 @@ func walkSourceTar(ctx context.Context, bundle []byte, commit string, visit func
 			return fmt.Errorf("read source archive: %w", err)
 		}
 
-		name := strings.TrimSuffix(header.Name, "/")
-		if len(seen) == 10000 || !validSourcePath(name) || (header.Typeflag != tar.TypeReg && header.Typeflag != tar.TypeDir) || header.Linkname != "" ||
-			header.Size < 0 || header.Size > budget || (header.Typeflag == tar.TypeDir && header.Size != 0) {
-			return fmt.Errorf("unsupported archive member or entry limit exceeded: %w", errs.ErrValidation)
-		}
-
-		for key := range header.PAXRecords {
-			if strings.HasPrefix(key, "GNU.sparse.") {
-				return fmt.Errorf("sparse source archive members are unsupported: %w", errs.ErrValidation)
-			}
-		}
-
-		budget -= header.Size
-		key := strings.ToLower(name)
-		_, duplicate := seen[key]
-		parent := filepath.ToSlash(filepath.Dir(name))
-
-		isDir := header.Typeflag == tar.TypeDir
-		if duplicate || (name == "source" && !isDir) || (name != "source" && !directories[parent]) {
-			return fmt.Errorf("archive entry duplicates a path or lacks its parent directory: %w", errs.ErrValidation)
-		}
-
-		seen[key] = struct{}{}
-
-		if isDir {
-			directories[name] = true
-		} else {
-			regular++
+		if err := state.admit(header); err != nil {
+			return err
 		}
 
 		if visit != nil {
@@ -156,7 +128,7 @@ func walkSourceTar(ctx context.Context, bundle []byte, commit string, visit func
 }
 
 func validSourcePath(name string) bool {
-	if name == "source" {
+	if name == sourceDirectory {
 		return true
 	}
 
@@ -224,4 +196,51 @@ func extractHostedSource(ctx context.Context, bundle []byte, commit, destination
 
 		return errors.Join(err, file.Close())
 	})
+}
+
+type archiveState struct {
+	seen, directories map[string]bool
+	budget            int64
+	regular           int
+}
+
+func (s *archiveState) admit(header *tar.Header) error {
+	name := strings.TrimSuffix(header.Name, "/")
+	if err := s.checkMember(header, name); err != nil {
+		return err
+	}
+
+	s.budget -= header.Size
+	key := strings.ToLower(name)
+	duplicate := s.seen[key]
+	parent := filepath.ToSlash(filepath.Dir(name))
+
+	isDir := header.Typeflag == tar.TypeDir
+	if duplicate || (name == sourceDirectory && !isDir) || (name != sourceDirectory && !s.directories[parent]) {
+		return fmt.Errorf("archive entry duplicates a path or lacks its parent directory: %w", errs.ErrValidation)
+	}
+
+	s.seen[key] = true
+
+	if isDir {
+		s.directories[name] = true
+	} else {
+		s.regular++
+	}
+
+	return nil
+}
+func (s *archiveState) checkMember(header *tar.Header, name string) error {
+	if len(s.seen) == 10000 || !validSourcePath(name) || (header.Typeflag != tar.TypeReg && header.Typeflag != tar.TypeDir) || header.Linkname != "" ||
+		header.Size < 0 || header.Size > s.budget || (header.Typeflag == tar.TypeDir && header.Size != 0) {
+		return fmt.Errorf("unsupported archive member or entry limit exceeded: %w", errs.ErrValidation)
+	}
+
+	for key := range header.PAXRecords {
+		if strings.HasPrefix(key, "GNU.sparse.") {
+			return fmt.Errorf("sparse source archive members are unsupported: %w", errs.ErrValidation)
+		}
+	}
+
+	return nil
 }

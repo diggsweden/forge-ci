@@ -10,20 +10,24 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	domaingit "github.com/diggsweden/forge-ci/internal/domain/git"
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
+
 	"strings"
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/safeexec"
 )
 
+const (
+	sourceDirectory = "source"
+)
+
 const sourceBundleLimit = 64 << 20
 
-var sourceCommit = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
-
+// SourceBundleReceipt identifies the commit and digest of a locally packed source tree.
 type SourceBundleReceipt struct {
 	Commit string `json:"source_commit"`
 	Path   string `json:"bundle_path"`
@@ -34,7 +38,7 @@ type SourceBundleReceipt struct {
 // PackSourceBundle exports committed source only into a private, bounded tar.
 // It applies Git's archive attributes and never uploads or fetches anything.
 func (r *Repo) PackSourceBundle(ctx context.Context, commit, dest string) (SourceBundleReceipt, error) {
-	if r.Dir == "" || dest == "" || !sourceCommit.MatchString(commit) {
+	if r.Dir == "" || dest == "" || !domaingit.ValidCommitSHA(commit) {
 		return SourceBundleReceipt{}, fmt.Errorf("supply the checkout root, full lowercase commit SHA and output file: %w", errs.ErrUsage)
 	}
 
@@ -42,40 +46,8 @@ func (r *Repo) PackSourceBundle(ctx context.Context, commit, dest string) (Sourc
 		return SourceBundleReceipt{}, err
 	}
 
-	var info bytes.Buffer
-	if err := r.bundleGit(ctx, &bundleLimit{out: &info, left: 1024}, "rev-parse", "--is-inside-work-tree", "--show-prefix"); err != nil || info.String() != "true\n\n" {
-		return SourceBundleReceipt{}, fmt.Errorf("--repo-root must be a Git checkout root: %w", errs.ErrValidation)
-	}
-
-	info.Reset()
-
-	if err := r.bundleGit(ctx, &bundleLimit{out: &info, left: 1024}, "rev-parse", "--verify", "--end-of-options", commit+"^{commit}"); err != nil || info.String() != commit+"\n" {
-		return SourceBundleReceipt{}, fmt.Errorf("exact commit object is not available locally: %w", errs.ErrValidation)
-	}
-
-	info.Reset()
-
-	if err := r.bundleGit(ctx, &bundleLimit{out: &info, left: 1024}, "cat-file", "-t", commit); err != nil || info.String() != "commit\n" {
-		return SourceBundleReceipt{}, fmt.Errorf("exact commit object is not available locally: %w", errs.ErrValidation)
-	}
-
-	info.Reset()
-
-	if err := r.bundleGit(ctx, &bundleLimit{out: &info, left: 4 << 20}, "ls-tree", "-rz", "--full-tree", commit); err != nil {
+	if err := r.validateBundleTree(ctx, commit); err != nil {
 		return SourceBundleReceipt{}, err
-	}
-
-	for record := range strings.SplitSeq(info.String(), "\x00") {
-		if record == "" {
-			continue
-		}
-
-		metadata, _, ok := strings.Cut(record, "\t")
-
-		mode, _, _ := strings.Cut(metadata, " ")
-		if !ok || (mode != "100644" && mode != "100755") {
-			return SourceBundleReceipt{}, fmt.Errorf("source bundle requires regular tracked files; links and submodules are unsupported: %w", errs.ErrValidation)
-		}
 	}
 
 	return r.writeSourceBundle(ctx, commit, dest)
@@ -113,11 +85,7 @@ func (r *Repo) bundleGit(ctx context.Context, output *bundleLimit, args ...strin
 }
 
 func (r *Repo) readLocalObjects(ctx context.Context, output io.Writer, args []string) error {
-	bin := r.GitBin
-	if bin == "" {
-		bin = "git"
-	}
-
+	bin := r.binary()
 	cmd := safeexec.Command(ctx, bin, args...)
 	cmd.Dir = r.Dir
 	// Ambient Git routing and replacement objects must not change the tree.
@@ -130,6 +98,7 @@ func (r *Repo) readLocalObjects(ctx context.Context, output io.Writer, args []st
 	cmd.Env = append(cmd.Env, noLazyFetch, "GIT_NO_REPLACE_OBJECTS=1", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_ATTR_NOSYSTEM=1", "GIT_PROTOCOL_FROM_USER=0", "GIT_ALLOW_PROTOCOL=")
 
 	cmd.Stdout = output
+
 	return safeexec.WrapError(cmd.Run(), bin, firstGitArg(args))
 }
 
@@ -150,4 +119,44 @@ func (w *bundleLimit) Write(p []byte) (int, error) {
 	w.left -= int64(n)
 
 	return n, err
+}
+
+func (r *Repo) validateBundleTree(ctx context.Context, commit string) error {
+	var info bytes.Buffer
+	if err := r.bundleGit(ctx, &bundleLimit{out: &info, left: 1024}, "rev-parse", "--is-inside-work-tree", "--show-prefix"); err != nil || info.String() != "true\n\n" {
+		return fmt.Errorf("--repo-root must be a Git checkout root: %w", errs.ErrValidation)
+	}
+
+	info.Reset()
+
+	if err := r.bundleGit(ctx, &bundleLimit{out: &info, left: 1024}, "rev-parse", "--verify", "--end-of-options", commit+"^{commit}"); err != nil || info.String() != commit+"\n" {
+		return fmt.Errorf("exact commit object is not available locally: %w", errs.ErrValidation)
+	}
+
+	info.Reset()
+
+	if err := r.bundleGit(ctx, &bundleLimit{out: &info, left: 1024}, "cat-file", "-t", commit); err != nil || info.String() != "commit\n" {
+		return fmt.Errorf("exact commit object is not available locally: %w", errs.ErrValidation)
+	}
+
+	info.Reset()
+
+	if err := r.bundleGit(ctx, &bundleLimit{out: &info, left: 4 << 20}, "ls-tree", "-rz", "--full-tree", commit); err != nil {
+		return err
+	}
+
+	for record := range strings.SplitSeq(info.String(), "\x00") {
+		if record == "" {
+			continue
+		}
+
+		metadata, _, ok := strings.Cut(record, "\t")
+
+		mode, _, _ := strings.Cut(metadata, " ")
+		if !ok || (mode != "100644" && mode != "100755") {
+			return fmt.Errorf("source bundle requires regular tracked files; links and submodules are unsupported: %w", errs.ErrValidation)
+		}
+	}
+
+	return nil
 }

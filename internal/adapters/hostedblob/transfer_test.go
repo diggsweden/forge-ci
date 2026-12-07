@@ -26,30 +26,30 @@ func TestTransfer_ExactBytesAndRedactedFailures(t *testing.T) {
 
 	var requests atomic.Int32
 
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		requests.Add(1)
 
-		if r.URL.Query().Get("signature") != credential || r.Header.Get("Authorization") != "" {
+		if request.URL.Query().Get("signature") != credential || request.Header.Get("Authorization") != "" {
 			t.Error("signed request did not use only its URL credential")
 		}
 
-		switch r.URL.Path {
+		switch request.URL.Path {
 		case "/redirect":
-			w.Header().Set("Location", "/blob?signature="+credential)
-			w.WriteHeader(http.StatusTemporaryRedirect)
+			response.Header().Set("Location", "/blob?signature="+credential)
+			response.WriteHeader(http.StatusTemporaryRedirect)
 		case "/changed":
-			_, _ = io.WriteString(w, "changed")
+			_, _ = io.WriteString(response, "changed")
 		case "/blob":
-			switch r.Method {
+			switch request.Method {
 			case http.MethodPut:
-				data, err := io.ReadAll(r.Body)
+				data, err := io.ReadAll(request.Body)
 				if err != nil || string(data) != body {
 					t.Error("unexpected upload body")
 				}
 
-				w.WriteHeader(http.StatusCreated)
+				response.WriteHeader(http.StatusCreated)
 			case http.MethodGet:
-				_, _ = io.WriteString(w, body)
+				_, _ = io.WriteString(response, body)
 			default:
 				t.Error("unexpected method")
 			}

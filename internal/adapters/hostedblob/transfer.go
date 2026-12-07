@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/diggsweden/forge-ci/internal/cliio"
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
 	"io"
 	"net/http"
@@ -24,22 +25,29 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
 
+const (
+	uploadDirection = "upload"
+)
+
 const maxBytes = 64 << 20
 
+// Request describes a digest-bound object transfer on an approved origin.
 type Request struct {
 	Direction, Origin, URLFile, File, SHA256 string
 }
 
+// Receipt records the verified size and digest of a transfer.
 type Receipt struct {
 	Direction string `json:"direction"`
 	Bytes     int    `json:"bytes"`
 	SHA256    string `json:"sha256"`
 }
 
+// Transfer uploads or downloads one verified object without following redirects.
 func Transfer(ctx context.Context, input Request) (Receipt, error) {
 	transport, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
-		return Receipt{}, errors.New("default HTTPS transport is unavailable")
+		return Receipt{}, fmt.Errorf("default HTTPS transport is unavailable: %w", errs.ErrPrerequisite)
 	}
 
 	transport = transport.Clone()
@@ -57,38 +65,18 @@ func transfer(ctx context.Context, client *http.Client, in Request) (Receipt, er
 		return Receipt{}, err
 	}
 
-	if (in.Direction != "upload" && in.Direction != "download") || !domaincontainer.ValidSHA256Hex(in.SHA256) || in.File == "" {
+	if !in.validDirection() || !domaincontainer.ValidSHA256Hex(in.SHA256) || in.File == "" {
 		return Receipt{}, fmt.Errorf("supply upload or download, a file, and the expected lowercase SHA-256: %w", errs.ErrUsage)
 	}
 
-	origin, err := url.Parse(in.Origin)
-	if err != nil || !isHTTPS(origin) || (origin.Path != "" && origin.Path != "/") || origin.RawQuery != "" || origin.ForceQuery {
-		return Receipt{}, fmt.Errorf("storage origin must be an HTTPS origin without a path or query: %w", errs.ErrUsage)
-	}
-
-	secret, err := readRegular(in.URLFile, 16<<10, true)
+	location, err := in.signedLocation()
 	if err != nil {
-		return Receipt{}, fmt.Errorf("signed URL requires a small owner-only regular file: %w", errs.ErrValidation)
-	}
-	defer clear(secret)
-
-	location, err := url.Parse(strings.TrimRight(string(secret), "\r\n"))
-	if err != nil || !isHTTPS(location) || !strings.EqualFold(location.Host, origin.Host) || location.Path == "" || location.Path == "/" || location.RawQuery == "" {
-		return Receipt{}, fmt.Errorf("signed URL does not match the approved storage origin and object endpoint: %w", errs.ErrValidation)
+		return Receipt{}, err
 	}
 
-	var data []byte
-
-	method := http.MethodGet
-	if in.Direction == "upload" {
-		method = http.MethodPut
-
-		data, err = readRegular(in.File, maxBytes, false)
-		if err != nil || !matchesDigest(data, in.SHA256) {
-			return Receipt{}, fmt.Errorf("source file is unavailable, oversized or does not match expected SHA-256: %w", errs.ErrValidation)
-		}
-	} else if _, err := os.Lstat(in.File); !errors.Is(err, os.ErrNotExist) {
-		return Receipt{}, fmt.Errorf("download destination must be a new file: %w", errs.ErrValidation)
+	method, data, err := in.transferBody()
+	if err != nil {
+		return Receipt{}, err
 	}
 
 	request, err := http.NewRequestWithContext(ctx, method, location.String(), bytes.NewReader(data))
@@ -109,28 +97,19 @@ func transfer(ctx context.Context, client *http.Client, in Request) (Receipt, er
 			return Receipt{}, ctx.Err()
 		}
 
-		return Receipt{}, errors.New("storage request failed; reconcile any uncertain upload before retrying")
+		return Receipt{}, fmt.Errorf("storage request failed; reconcile any uncertain upload before retrying: %w", errs.ErrDependencyUnavailable)
 	}
 
 	defer func() { _ = response.Body.Close() }()
 
-	if in.Direction == "upload" {
+	if in.Direction == uploadDirection {
 		if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusCreated && response.StatusCode != http.StatusNoContent {
-			return Receipt{}, fmt.Errorf("storage upload returned HTTP %d", response.StatusCode)
+			return Receipt{}, fmt.Errorf("storage upload returned HTTP %d: %w", response.StatusCode, errs.ErrValidation)
 		}
 	} else {
-		if response.StatusCode != http.StatusOK || response.ContentLength > maxBytes ||
-			(response.Header.Get("Content-Encoding") != "" && response.Header.Get("Content-Encoding") != "identity") {
-			return Receipt{}, fmt.Errorf("storage download refused (HTTP %d or unsupported response size/encoding)", response.StatusCode)
-		}
-
-		data, err = io.ReadAll(io.LimitReader(response.Body, maxBytes+1))
-		if err != nil || !matchesDigest(data, in.SHA256) {
-			return Receipt{}, fmt.Errorf("download size or SHA-256 did not match: %w", errs.ErrValidation)
-		}
-
-		if err := publish(in.File, data); err != nil {
-			return Receipt{}, fmt.Errorf("save verified download without overwriting destination: %w", err)
+		data, err = saveDownload(response, in)
+		if err != nil {
+			return Receipt{}, err
 		}
 	}
 
@@ -151,12 +130,17 @@ func readRegular(name string, limit int64, private bool) ([]byte, error) {
 		return nil, errs.ErrValidation
 	}
 
-	file, err := os.Open(name)
+	file, err := cliio.OpenRegularNoFollow(name)
 	if err != nil {
 		return nil, err
 	}
 
 	defer func() { _ = file.Close() }()
+
+	opened, err := file.Stat()
+	if err != nil || !os.SameFile(info, opened) || (private && opened.Mode().Perm()&0o077 != 0) {
+		return nil, errs.ErrValidation
+	}
 
 	body, err := io.ReadAll(io.LimitReader(file, limit+1))
 	if len(body) == 0 || int64(len(body)) > limit {
@@ -179,4 +163,67 @@ func publish(name string, data []byte) error {
 	}
 
 	return os.Link(file.Name(), name)
+}
+
+func (in Request) signedLocation() (*url.URL, error) {
+	origin, err := url.Parse(in.Origin)
+	if err != nil || !isHTTPS(origin) || (origin.Path != "" && origin.Path != "/") || origin.RawQuery != "" || origin.ForceQuery {
+		return nil, fmt.Errorf("storage origin must be an HTTPS origin without a path or query: %w", errs.ErrUsage)
+	}
+
+	secret, err := readRegular(in.URLFile, 16<<10, true)
+	if err != nil {
+		return nil, fmt.Errorf("signed URL requires a small owner-only regular file: %w", errs.ErrValidation)
+	}
+	defer clear(secret)
+
+	location, err := url.Parse(strings.TrimRight(string(secret), "\r\n"))
+	if err != nil || !isHTTPS(location) || !strings.EqualFold(location.Host, origin.Host) || location.Path == "" || location.Path == "/" || location.RawQuery == "" {
+		return nil, fmt.Errorf("signed URL does not match the approved storage origin and object endpoint: %w", errs.ErrValidation)
+	}
+
+	return location, nil
+}
+
+func saveDownload(response *http.Response, in Request) ([]byte, error) {
+	if response.StatusCode != http.StatusOK || response.ContentLength > maxBytes ||
+		(response.Header.Get("Content-Encoding") != "" && response.Header.Get("Content-Encoding") != "identity") {
+		return nil, fmt.Errorf("storage download refused (HTTP %d or unsupported response size/encoding): %w", response.StatusCode, errs.ErrValidation)
+	}
+
+	data, err := io.ReadAll(io.LimitReader(response.Body, maxBytes+1))
+	if err != nil || !matchesDigest(data, in.SHA256) {
+		return nil, fmt.Errorf("download size or SHA-256 did not match: %w", errs.ErrValidation)
+	}
+
+	if err := publish(in.File, data); err != nil {
+		return nil, fmt.Errorf("save verified download without overwriting destination: %w", err)
+	}
+
+	return data, nil
+}
+
+func (in Request) transferBody() (string, []byte, error) {
+	var (
+		err  error
+		data []byte
+	)
+
+	method := http.MethodGet
+	if in.Direction == uploadDirection {
+		method = http.MethodPut
+
+		data, err = readRegular(in.File, maxBytes, false)
+		if err != nil || !matchesDigest(data, in.SHA256) {
+			return "", nil, fmt.Errorf("source file is unavailable, oversized or does not match expected SHA-256: %w", errs.ErrValidation)
+		}
+	} else if _, err := os.Lstat(in.File); !errors.Is(err, os.ErrNotExist) {
+		return "", nil, fmt.Errorf("download destination must be a new file: %w", errs.ErrValidation)
+	}
+
+	return method, data, nil
+}
+
+func (in Request) validDirection() bool {
+	return in.Direction == uploadDirection || in.Direction == "download"
 }
