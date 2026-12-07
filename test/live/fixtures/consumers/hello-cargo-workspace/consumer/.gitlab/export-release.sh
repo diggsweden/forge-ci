@@ -13,7 +13,7 @@ test "$(git rev-parse HEAD)" = "${RELEASE_SHA}"
 
 created=$(git show -s --format=%cI HEAD)
 forge-ci container release-images plan --file .forge-ci/release-images.yml \
-  --image-repository "${EXPORT_IMAGE_REPOSITORY:?}" --release-tag "${RELEASE_TAG:?}" --output .git/native-plan.json
+  --image-repository "${EXPORT_IMAGE_REPOSITORY:?}" --tag "${RELEASE_TAG:?}" --output .git/native-plan.json
 forge-ci container release-images build --image-plan .git/native-plan.json \
-  --image-repository "$EXPORT_IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
+  --image-repository "$EXPORT_IMAGE_REPOSITORY" --tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
   --arch "$EXPORT_ARCH" --created "$created" --metadata-dir .forge-ci-native-layouts --binaries-dir "dist/linux-$EXPORT_ARCH"

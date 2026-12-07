@@ -126,7 +126,7 @@ jobs:
           printf '{"bomFormat":"CycloneDX","components":[],"metadata":{"component":{"name":"layer-release-canary","type":"application","version":"%s"}},"specVersion":"1.5","version":1}\n' \
             "${version}" >"dist/${sbom}"
           forge-ci release notes --changelog-file CHANGELOG.md \
-            --release-version "${RELEASE_TAG}" --target-file dist/release-notes.md
+            --tag "${RELEASE_TAG}" --target-file dist/release-notes.md
           # The producer's hand-off: the SBOM bundle that holds the SBOM,
           # named after the project and RELEASE_TAG, checksums.sha256 over the
           # archive and that bundle, and the manifest that declares the three.

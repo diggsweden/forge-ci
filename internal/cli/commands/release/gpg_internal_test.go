@@ -256,3 +256,17 @@ func TestGPGSigning_AppliesSwapProtectionBeforeReadingTheKey(t *testing.T) {
 		}
 	}
 }
+
+// A missing fingerprint is refused naming where it comes from, as the key
+// and passphrase refusals name theirs.
+func TestGPGSignPackages_RefusesAMissingFingerprintNamingItsSources(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("GPG_PRIVATE_KEY", "fixture-key")
+	t.Setenv("GPG_PASSPHRASE", "fixture-passphrase")
+	t.Setenv("GPG_FINGERPRINT", "")
+
+	err := New().Run(t.Context(), []string{New().Name, "gpg", "sign-packages"})
+	if !errors.Is(err, errs.ErrUsage) || !strings.Contains(err.Error(), "--fingerprint") || !strings.Contains(err.Error(), "$GPG_FINGERPRINT") {
+		t.Fatalf("err = %v, want a usage error naming --fingerprint and $GPG_FINGERPRINT", err)
+	}
+}

@@ -16,32 +16,15 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// retiredInputs maps an input or secret name that is retired to the name of
-// the same concept, the glossary of docs/components.md ("Input names"). A
-// name ending in "-" retires every name it starts.
-var retiredInputs = map[string]string{
-	"registry-user":                        "registry-username",
-	"parent-registry-user":                 "parent-registry-username",
-	"container-registry-user":              "registry-username",
-	"container-registry-password":          "image-registry-password",
-	"registry-password":                    "image-registry-password (OCI) or npm-token (npm): the old name meant either",
-	"artifact-job-image-":                  "runtime-image-<family>",
-	"canonical-artifact-id":                "canonical-delivery-json",
-	"canonical-artifact-name":              "canonical-delivery-json",
-	"canonical-producer-run-id":            "canonical-delivery-json",
-	"canonical-producer-run-attempt":       "canonical-delivery-json",
-	"canonical-producer-engine-repository": "canonical-delivery-json",
-	"canonical-producer-engine-commit":     "canonical-delivery-json",
-	"canonical-producer-result":            "canonical-delivery-json",
-	"forge-ci-binary-ref":                  "none: the uses: line pins the engine",
-	"engine-sha":                           "forge-ci-sha",
-}
-
 // TestInputNames_AreTheGlossaryNames: no workflow, action or component
-// declares an input or secret under a retired name, and the glossary names
-// every current name the guard points to.
+// declares an input or secret under a name the glossary of docs/components.md
+// ("Input names") retires. The glossary is the one list: retiring a name is
+// a row there, not a change to this guard.
 func TestInputNames_AreTheGlossaryNames(t *testing.T) {
 	t.Parallel()
+
+	retired := retiredInputs(t)
+	require.NotEmpty(t, retired, "docs/components.md lists no retired input names; did the glossary move?")
 
 	declared := 0
 
@@ -50,7 +33,7 @@ func TestInputNames_AreTheGlossaryNames(t *testing.T) {
 			for _, name := range declaredNames(t, path) {
 				declared++
 
-				if retired, current := retiredName(name); retired {
+				if current, ok := retiredName(retired, name); ok {
 					t.Errorf("%s declares %s, a retired name; use %s (docs/components.md, Input names)", path, name, current)
 				}
 			}
@@ -58,25 +41,48 @@ func TestInputNames_AreTheGlossaryNames(t *testing.T) {
 	}
 
 	require.Greater(t, declared, 500, "the guard found too few declared names; did the layout change?")
-
-	glossary := string(reporoot.ReadFile(t, "docs/components.md"))
-	for name, current := range retiredInputs {
-		require.Containsf(t, glossary, "`"+name, "docs/components.md lists no retired name %s", name)
-
-		if !strings.Contains(current, " ") {
-			require.Containsf(t, glossary, "`"+current+"`", "docs/components.md lists no current name %s", current)
-		}
-	}
 }
 
-func retiredName(name string) (bool, string) {
-	for retired, current := range retiredInputs {
-		if name == retired || (strings.HasSuffix(retired, "-") && strings.HasPrefix(name, retired)) {
-			return true, current
+// retiredInputs reads the glossary table: each retired name, in backticks in
+// the third column, maps to the row's current names. A name ending in
+// "<family>" retires every name it starts. Names in capitals are variables,
+// not inputs.
+func retiredInputs(t *testing.T) map[string]string {
+	t.Helper()
+
+	glossary := string(reporoot.ReadFile(t, "docs/components.md"))
+	_, section, found := strings.Cut(glossary, "### Input names\n")
+	require.True(t, found, "docs/components.md has no Input names section")
+
+	section, _, _ = strings.Cut(section, "\n### ")
+	retired := map[string]string{}
+
+	for line := range strings.Lines(section) {
+		cells := strings.Split(strings.TrimSpace(line), "|")
+		if len(cells) != 5 || !strings.Contains(cells[3], "`") {
+			continue
+		}
+
+		current := strings.TrimSpace(cells[2])
+
+		for i, part := range strings.Split(cells[3], "`") {
+			if i%2 == 1 && strings.ToUpper(part) != part {
+				retired[strings.TrimSuffix(part, "<family>")] = current
+			}
 		}
 	}
 
-	return false, ""
+	return retired
+}
+
+func retiredName(retired map[string]string, name string) (string, bool) {
+	for old, current := range retired {
+		if name == old || (strings.HasSuffix(old, "-") && strings.HasPrefix(name, old)) {
+			return current, true
+		}
+	}
+
+	return "", false
 }
 
 // surfaceFiles lists the YAML files of a consumer-facing directory, one

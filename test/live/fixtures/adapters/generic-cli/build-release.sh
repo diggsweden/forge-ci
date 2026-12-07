@@ -51,7 +51,7 @@ cp -- .gitlab/generic-cli-source.json dist/source-identity.json
 jq -n --arg version "${RELEASE_VERSION}" --arg commit "${RELEASE_SHA}" \
   --arg binary "${binary}" --arg sha256 "$(sha256sum "dist/${binary}" | cut -d ' ' -f1)" \
   '{version:$version,preparedRelease:$commit,binary:$binary,sha256:$sha256}' >dist/build-identity.json
-forge-ci release notes --changelog-file CHANGELOG.md --release-version "${RELEASE_TAG}" --target-file dist/release-notes.md
+forge-ci release notes --changelog-file CHANGELOG.md --tag "${RELEASE_TAG}" --target-file dist/release-notes.md
 forge-ci release files declare --dist-dir dist --asset "dist/${binary}" \
   --asset dist/source-identity.json --asset dist/build-identity.json \
   --evidence-file dist/release-notes.md

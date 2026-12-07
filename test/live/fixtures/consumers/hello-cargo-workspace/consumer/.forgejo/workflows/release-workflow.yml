@@ -54,7 +54,7 @@ jobs:
     steps:
       - uses: https://codefloe.com/itiquette/forge-ci/.forgejo/actions/setup-forge-ci@c08b59fe61f4b926d80875ce850f6bdc695b1d9a
       - env:
-          RELEASE_VERSION: ${{ needs.prepare.outputs.release-tag }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}
           RELEASE_SHA: ${{ needs.prepare.outputs.release-sha }}
           PREPARE_RESULT: ${{ needs.prepare.result }}
           TEST_RESULT: ${{ needs.test.result }}
@@ -116,7 +116,7 @@ jobs:
           BUILD_RUNS_ON_LINUX_AMD64: ${{ vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL }}
           BUILD_RUNS_ON_LINUX_ARM64: ${{ vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64 }}
         run: |
-          forge-ci container release-images plan --file .forge-ci/release-images.yml --release-tag "$RELEASE_TAG" \
+          forge-ci container release-images plan --file .forge-ci/release-images.yml --tag "$RELEASE_TAG" \
             --runner-input "runs-on=${RUNS_ON}" \
             --runner-input "build-runs-on-linux-amd64=${BUILD_RUNS_ON_LINUX_AMD64}" \
             --runner-input "build-runs-on-linux-arm64=${BUILD_RUNS_ON_LINUX_ARM64}"
@@ -193,7 +193,7 @@ jobs:
           # The forge's own registry, as the plan defaults it, named so the
           # build is checked against the same repository.
           image="${SERVER_URL#*://}/${REPOSITORY,,}"
-          forge-ci container release-images plan --file .forge-ci/release-images.yml --release-tag "$RELEASE_TAG" \
+          forge-ci container release-images plan --file .forge-ci/release-images.yml --tag "$RELEASE_TAG" \
             --image-repository "$image" --output ../native-plan.json
           mkdir -p .git/native-engine
           install -m 0700 "$(command -v forge-ci)" .git/native-engine/forge-ci
@@ -204,7 +204,7 @@ jobs:
           # which the engine takes them relative to.
           cd ..
           "$engine" container release-images build --image-plan native-plan.json --arch "$ARCH" \
-            --image-repository "$image" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
+            --image-repository "$image" --tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             --created "$created" --source-dir source --metadata-dir native-layouts --binaries-dir "export/linux-$ARCH"
           "$engine" artifact upload --name "release-layouts-$ARCH" --dir native-layouts --include-hidden --if-no-files error --retention-days 1
       - name: Upload ${{ matrix.arch }} binaries
@@ -243,7 +243,7 @@ jobs:
           # Both binaries per selected platform, as dist/linux-<arch>/<name>-linux-<arch>.
           forge-ci artifact download --pattern 'release-binary-*' --merge-multiple --dir dist
           forge-ci release notes --changelog-file CHANGELOG.md --stub-missing-section \
-            --release-version "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" \
+            --tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" \
             --target-file dist/release-notes.md
           forge-ci release files declare --asset 'dist/linux-*/hello-worker-linux-*' --asset 'dist/linux-*/hello-keytool-linux-*' --sbom 'dist/sboms/*'
       - uses: https://codefloe.com/itiquette/forge-ci/.forgejo/actions/upload-dist@c08b59fe61f4b926d80875ce850f6bdc695b1d9a

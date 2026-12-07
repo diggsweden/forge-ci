@@ -1744,7 +1744,7 @@ rmdir dist/linux-amd64
 tar --format=ustar --sort=name --mtime='@946684800' --owner=0 --group=0 \
   --numeric-owner -C "${RC_WORK}/package" -cf - "${package}" | gzip -n > "dist/${package}.tar.gz"
 cp -- .forge-ci/go-build-sbom/layer-release-canary/bom.json dist/go-build-sbom.json
-forge-ci release notes --changelog-file CHANGELOG.md --release-version "$RELEASE_TAG" --target-file dist/release-notes.md
+forge-ci release notes --changelog-file CHANGELOG.md --tag "$RELEASE_TAG" --target-file dist/release-notes.md
 forge-ci release files declare --dist-dir dist --asset "dist/${package}.tar.gz" --sbom dist/go-build-sbom.json \
   --evidence-file dist/release-notes.md
 `

@@ -152,12 +152,12 @@ func readBaseStagePlanFile(cmd *cli.Command) (pipeline.ReleaseImagesPlan, error)
 func readBaseStage(cmd *cli.Command) (pipeline.ReleaseImagesPlan, appbaseimages.BaseImageParent, bool, error) {
 	parent, child, err := baseStageParent(cmd)
 	if err != nil {
-		return pipeline.ReleaseImagesPlan{}, parent, child, err
+		return pipeline.ReleaseImagesPlan{}, appbaseimages.BaseImageParent{}, false, err
 	}
 
 	body, err := cliio.ReadRegularFile(cmd.String(flagPlan))
 	if err != nil {
-		return pipeline.ReleaseImagesPlan{}, parent, child, err
+		return pipeline.ReleaseImagesPlan{}, appbaseimages.BaseImageParent{}, false, err
 	}
 
 	// A base stage has no release: its tags are content-addressed, as
@@ -167,14 +167,14 @@ func readBaseStage(cmd *cli.Command) (pipeline.ReleaseImagesPlan, appbaseimages.
 	if json.Unmarshal(body, &kinds) == nil {
 		for _, image := range kinds.Images {
 			if image.ImageKind != string(imageledger.ImageKindBase) {
-				return pipeline.ReleaseImagesPlan{}, parent, child, fmt.Errorf("a base stage plan holds base images only, not %q: %w", image.Name, errs.ErrInvalidConfig)
+				return pipeline.ReleaseImagesPlan{}, appbaseimages.BaseImageParent{}, false, fmt.Errorf("a base stage plan holds base images only, not %q: %w", image.Name, errs.ErrInvalidConfig)
 			}
 		}
 	}
 
 	plan, err := pipeline.ReadImageBuildPlan(string(body), cmd.String(flagImageRepository), "")
 	if err != nil {
-		return pipeline.ReleaseImagesPlan{}, parent, child, err
+		return pipeline.ReleaseImagesPlan{}, appbaseimages.BaseImageParent{}, false, err
 	}
 
 	if child {
@@ -183,11 +183,15 @@ func readBaseStage(cmd *cli.Command) (pipeline.ReleaseImagesPlan, appbaseimages.
 		err = appbaseimages.ValidateRootBasePlan(plan, cmd.String(flagImageRepository))
 	}
 
-	if err != nil {
-		return plan, parent, child, err
+	if err == nil {
+		err = requireStageFlavors(plan, cmd.String(flagStageFlavors))
 	}
 
-	return plan, parent, child, requireStageFlavors(plan, cmd.String(flagStageFlavors))
+	if err != nil {
+		return pipeline.ReleaseImagesPlan{}, appbaseimages.BaseImageParent{}, false, err
+	}
+
+	return plan, parent, child, nil
 }
 
 func baseStagePlanCmd() *cli.Command {

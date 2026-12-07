@@ -122,6 +122,9 @@ $GPG_PASSPHRASE and passed via gpg --passphrase-fd 0.`,
 			}
 
 			fingerprint := cmd.String("fingerprint")
+			if fingerprint == "" {
+				return fmt.Errorf("gpg sign-packages: the expected key fingerprint is required: pass --fingerprint or set $GPG_FINGERPRINT: %w", errs.ErrUsage)
+			}
 
 			return withEphemeralGNUPGHome(ctx, func() error {
 				_, err := apprelease.GPGSignPackages(ctx, gpg.NewIsolated(), os.Stderr, apprelease.GPGSignPackagesInput{

@@ -20,7 +20,7 @@ install -m 0700 "$(command -v forge-ci)" .git/development-engine/forge-ci
 engine="$PWD/.git/development-engine/forge-ci"
 
 created=$(git show -s --format=%cI HEAD)
-common=(--image-repository "$IMAGE_REF" --release-tag "v$FIXTURE_VERSION")
+common=(--image-repository "$IMAGE_REF" --tag "v$FIXTURE_VERSION")
 "$engine" container release-images plan --file .forge-ci/development-images.yml \
   "${common[@]}" --registry-username "$REGISTRY_USER" --output .git/development-plan.json
 common+=(--image-plan .git/development-plan.json --release-sha "$SOURCE_SHA")

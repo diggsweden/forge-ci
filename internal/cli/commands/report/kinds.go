@@ -272,13 +272,18 @@ func forgePackagesPublishKind() summaryKind {
 		flags: []cli.Flag{
 			&cli.StringFlag{Name: "package-type", Sources: cli.EnvVars("PACKAGE_TYPE"), Usage: "package type (maven/npm/container/…)"},
 		},
-		required: []string{"repository", "package-type"},
+		required: []string{"package-type"},
 		write: func(ctx context.Context, cmd *cli.Command, dependencies *deps.Deps) error {
+			repository, err := cienv.RequireRepository(cmd)
+			if err != nil {
+				return err
+			}
+
 			// The registry is the detected forge's, e.g. "GitHub Packages".
 			registryName := deps.DescriberForDetected(cmd).Describe().DisplayName + " Packages"
 
 			return appsummary.ForgePackagesPublish(ctx, dependencies.SummarySink, appsummary.ForgePackagesPublishInput{
-				Repository:   cienv.RepositoryOf(cmd),
+				Repository:   repository,
 				PackageType:  cmd.String("package-type"),
 				RegistryName: registryName,
 			})

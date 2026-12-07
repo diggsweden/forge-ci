@@ -136,7 +136,7 @@ const npmApplicationBuildSteps = `      - name: Build original npm application
           forge-ci artifact upload --name npm-oracle-policy --dir oracle-policy --if-no-files error
           cp -- retained-package/*.tgz dist/
           cp -- bom.json dist/application.cdx.json
-          forge-ci release notes --source-file /nonexistent --target-file dist/release-notes.md --release-version "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}"
+          forge-ci release notes --source-file /nonexistent --target-file dist/release-notes.md --tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}"
           forge-ci release files declare --asset 'dist/*.tgz' --sbom dist/application.cdx.json
 `
 

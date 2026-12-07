@@ -31,9 +31,9 @@ java)
 '')
   mkdir -p dist
   if ! forge-ci release notes --changelog-file CHANGELOG.md \
-    --release-version "${RELEASE_TAG}" --target-file dist/release-notes.md; then
+    --tag "${RELEASE_TAG}" --target-file dist/release-notes.md; then
     forge-ci release notes --source-file /dev/null/absent --target-file dist/release-notes.md \
-      --release-version "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}"
+      --tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}"
   fi
   forge-ci release files declare \
     --asset 'dist/*.jar' \

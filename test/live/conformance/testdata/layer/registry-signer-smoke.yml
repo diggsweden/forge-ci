@@ -132,13 +132,13 @@ jobs:
               platforms: RENDER_PLATFORM
           YAML
           forge-ci container release-images plan --file "$RUNNER_TEMP/smoke-artifacts.yml" \
-            --release-tag "$RELEASE_TAG" \
+            --tag "$RELEASE_TAG" \
             --label org.opencontainers.image.licenses=CC0-1.0 --output "$RUNNER_TEMP/smoke-plan.json"
           image=$(jq -er '.images[0]["image-repository"]' "$RUNNER_TEMP/smoke-plan.json")
           printf 'image=%s\n' "$image" >>"$GITHUB_OUTPUT"
           platform=RENDER_PLATFORM
           forge-ci container release-images build --image-plan "$RUNNER_TEMP/smoke-plan.json" \
-            --image-repository "$image" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
+            --image-repository "$image" --tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             --arch "${platform#linux/}" \
             --created "$(git show -s --format=%cI "$RELEASE_SHA")" --metadata-dir "$RUNNER_TEMP/smoke-layouts"
 
@@ -163,7 +163,7 @@ jobs:
           image=$(jq -er '.images[0]["image-repository"]' "$RUNNER_TEMP/smoke-plan.json")
           platform=RENDER_PLATFORM
           forge-ci container release-images publish --image-plan "$RUNNER_TEMP/smoke-plan.json" \
-            --image-repository "$image" --release-tag "$IMAGE_TAG" --release-sha "$RELEASE_SHA" \
+            --image-repository "$image" --tag "$IMAGE_TAG" --release-sha "$RELEASE_SHA" \
             --layout-source "${platform#linux/}=$RUNNER_TEMP/smoke-layouts" --prepublication-sboms \
             --auth-file "${REGISTRY_AUTH_FILE:?}" \
             --output-dir "$RUNNER_TEMP/smoke-publication"
@@ -325,13 +325,13 @@ jobs:
     steps:
       - name: Require this run's base image among the verified bases
         env:
-          ALL_FOUND: ${{ needs.verify-base.outputs.all-found }}
+          FOUND: ${{ needs.verify-base.outputs.found }}
           VERIFIED_IMAGES_JSON: ${{ needs.verify-base.outputs.all-images-json }}
           PROMOTED_REF: ${{ fromJSON(needs.sign-base.outputs.parent-bases-json).smoke.ref }}
         run: |
           set -euo pipefail
           verified="\"ref\":\"${PROMOTED_REF:?}\""
-          if [[ "${ALL_FOUND}" != true || "${VERIFIED_IMAGES_JSON}" != *"${verified}"* ]]; then
+          if [[ "${FOUND}" != all || "${VERIFIED_IMAGES_JSON}" != *"${verified}"* ]]; then
             echo "ERROR: the base image signed in this run did not verify: ${PROMOTED_REF}" >&2
             exit 1
           fi

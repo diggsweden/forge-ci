@@ -30,7 +30,7 @@ android)
 '')
   mkdir -p dist
   forge-ci release notes --changelog-file CHANGELOG.md --stub-missing-section \
-    --release-version "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" \
+    --tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" \
     --target-file dist/release-notes.md
   publication_files=$(forge-ci publish forge-packages android-release --list-files "${file[@]}" --version "${RELEASE_VERSION}")
   assets=(--asset 'dist/*.aar')
