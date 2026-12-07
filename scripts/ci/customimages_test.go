@@ -60,7 +60,7 @@ func TestCustomSignerHelperResolvesDefaultAndExplicitDestination(t *testing.T) {
 			run := func(mode, repo string) {
 				cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(reporoot.Path(t), "scripts/ci/custom-images.sh"), mode)
 				cmd.Dir = root
-				cmd.Env = append(os.Environ(), "PATH="+filepath.Join(root, "bin")+":"+os.Getenv("PATH"), "REAL_CLI_TEST_BINARY="+binary, "FORGE_CI_COMMIT_SHA="+strings.Repeat("a", 40), "CUSTOM_RECIPE_SHA="+strings.Repeat("b", 64), "CUSTOM_IMAGE_KIND=signer", "CUSTOM_SOURCE_REPOSITORY=OWNER/forge-ci", "FORGEJO_SERVER=https://forge.example", "CUSTOM_IMAGE_REPOSITORY="+repo, "CUSTOM_ARCH="+scenario.arch, "CI_BOOTSTRAP_ARCHS="+scenario.variable, "FORGEJO_OUTPUT="+output, "CALLS="+calls, "REGISTRY_AUTH_FILE=auth.json")
+				cmd.Env = append(os.Environ(), "PATH="+filepath.Join(root, "bin")+":"+os.Getenv("PATH"), "REAL_CLI_TEST_BINARY="+binary, "FORGE_CI_COMMIT_SHA="+strings.Repeat("a", 40), "CUSTOM_RECIPE_SHA="+strings.Repeat("b", 64), "CUSTOM_IMAGE_KIND=signer", "CUSTOM_SOURCE_REPOSITORY=OWNER/forge-ci", "FORGEJO_SERVER_URL=https://forge.example", "CUSTOM_IMAGE_REPOSITORY="+repo, "CUSTOM_ARCH="+scenario.arch, "CI_BOOTSTRAP_ARCHS="+scenario.variable, "FORGEJO_OUTPUT="+output, "CALLS="+calls, "REGISTRY_AUTH_FILE=auth.json")
 				body, err := cmd.CombinedOutput()
 				require.NoError(t, err, "%s", body)
 			}
