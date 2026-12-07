@@ -15,6 +15,12 @@ import (
 	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
+// SourceDateEpoch returns $SOURCE_DATE_EPOCH as set, unparsed: the app
+// refuses a malformed value and stamps with the wall clock without one.
+func SourceDateEpoch() string {
+	return os.Getenv("SOURCE_DATE_EPOCH")
+}
+
 // SourceDateEpochRFC3339 returns $SOURCE_DATE_EPOCH (unix seconds, the
 // repo-wide reproducible-build timestamp) formatted as RFC3339 UTC, and ok=true
 // when it is set and parses. ok=false (and "") when unset or malformed — so

@@ -61,12 +61,13 @@ func TestAndroidReleaseBuild_KnownRefusalsPreserveState(t *testing.T) {
 	for _, name := range []string{"missing_wrapper", "missing_credentials", "occupied_properties"} {
 		t.Run(name, func(t *testing.T) {
 			fsys := testfs.NewReal(t)
-			t.Setenv("TMPDIR", fsys.MkdirAll("fallback"))
+			osTemp := fsys.MkdirAll("fallback")
 			t.Setenv("ANDROID_KEYSTORE_PATH", "parent-canary")
 
 			in := appbuild.AndroidReleaseBuildInput{
-				Dir:      fsys.MkdirAll("project"),
-				RepoName: "mobile", BuildTypes: "release", TempDir: fsys.MkdirAll("scratch"),
+				OSTempDir: osTemp,
+				Dir:       fsys.MkdirAll("project"),
+				RepoName:  "mobile", BuildTypes: "release", TempDir: fsys.MkdirAll("scratch"),
 			}
 			if name != "missing_wrapper" {
 				fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
@@ -104,7 +105,7 @@ func TestAndroidReleaseBuild_KnownRefusalsPreserveState(t *testing.T) {
 
 func TestAndroidReleaseBuild_PropertiesLifetime(t *testing.T) {
 	fsys := testfs.NewReal(t)
-	t.Setenv("TMPDIR", fsys.MkdirAll("fallback"))
+	osTemp := fsys.MkdirAll("fallback")
 	dir := fsys.MkdirAll("project")
 	fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 
@@ -120,7 +121,8 @@ func TestAndroidReleaseBuild_PropertiesLifetime(t *testing.T) {
 		return nil
 	}}
 	err := appbuild.AndroidReleaseBuild(t.Context(), fakeoutputsink.New(t), &recordingSummarySink{}, ops, output.Annotator{}, io.Discard, io.Discard, appbuild.AndroidReleaseBuildInput{
-		Dir: dir, RepoName: "mobile", BuildTypes: "release", SecretsPropertiesBase64: "cA==",
+		OSTempDir: osTemp,
+		Dir:       dir, RepoName: "mobile", BuildTypes: "release", SecretsPropertiesBase64: "cA==",
 	})
 	require.NoError(t, err)
 	require.Len(t, ops.calls, 2)
@@ -131,14 +133,15 @@ func TestAndroidReleaseBuild_PropertiesLifetime(t *testing.T) {
 
 func TestAndroidReleaseBuild_SigningDoesNotChangeParent(t *testing.T) {
 	fsys := testfs.NewReal(t)
-	t.Setenv("TMPDIR", fsys.MkdirAll("fallback"))
+	osTemp := fsys.MkdirAll("fallback")
 	t.Setenv("ANDROID_KEYSTORE_PATH", "parent-canary")
 
 	before := os.Environ()
 	dir := fsys.MkdirAll("project")
 	fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 	err := appbuild.AndroidReleaseBuild(t.Context(), fakeoutputsink.New(t), &recordingSummarySink{}, &androidGradleRecorder{}, output.Annotator{}, io.Discard, io.Discard, appbuild.AndroidReleaseBuildInput{
-		Dir: dir, RepoName: "mobile", BuildTypes: "release", EnableSigning: true, KeystoreBase64: "aw==", TempDir: fsys.MkdirAll("scratch"),
+		OSTempDir: osTemp,
+		Dir:       dir, RepoName: "mobile", BuildTypes: "release", EnableSigning: true, KeystoreBase64: "aw==", TempDir: fsys.MkdirAll("scratch"),
 		KeystorePassword: "store password", KeyAlias: "alias", KeyPassword: "key password",
 	})
 	require.NoError(t, err)
@@ -199,7 +202,7 @@ func TestAndroidReleaseBuild_SignedCallPrefixesAndCleanup(t *testing.T) {
 			testenv.New(t)
 			fsys := testfs.NewReal(t)
 			fsys.Chdir()
-			t.Setenv("TMPDIR", fsys.MkdirAll("fallback"))
+			osTemp := fsys.MkdirAll("fallback")
 
 			for _, name := range []string{"ANDROID_KEYSTORE_PATH", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD"} {
 				t.Setenv(name, "ambient-"+name)
@@ -225,7 +228,8 @@ func TestAndroidReleaseBuild_SignedCallPrefixesAndCleanup(t *testing.T) {
 			decoy := ownedTree(t, fsys.Path("decoy"))
 			fallbackBefore := ownedTree(t, fsys.Path("fallback"))
 			in := appbuild.AndroidReleaseBuildInput{
-				Dir: "project/.", EnableBuildSBOM: true, SkipTests: false,
+				OSTempDir: osTemp,
+				Dir:       "project/.", EnableBuildSBOM: true, SkipTests: false,
 				RepoName: "mobile", GradleTasksOverride: " assembleChosen\t:widget:bundleChosen ", BuildTypes: "ignored-invalid",
 				EnableSigning: true, KeystoreBase64: base64.StdEncoding.EncodeToString([]byte("owned-keystore\x00\xff\n")),
 				KeystorePassword: " store-password \r\n", KeyAlias: " alias-canary ", KeyPassword: "\tkey-password\n",
@@ -509,7 +513,7 @@ func TestAndroidReleaseBuild_CredentialRefusals(t *testing.T) {
 
 			t.Run(fmt.Sprintf("%s_%d", field, len(value)), func(t *testing.T) {
 				fsys := testfs.NewReal(t)
-				t.Setenv("TMPDIR", fsys.MkdirAll("fallback"))
+				osTemp := fsys.MkdirAll("fallback")
 
 				for _, name := range []string{"ANDROID_KEYSTORE_PATH", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD"} {
 					t.Setenv(name, "ambient-canary-"+name)
@@ -518,7 +522,8 @@ func TestAndroidReleaseBuild_CredentialRefusals(t *testing.T) {
 				fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 				fsys.WriteFile("scratch/release.keystore", []byte("caller-canary"))
 				in := appbuild.AndroidReleaseBuildInput{
-					Dir: fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
+					OSTempDir: osTemp,
+					Dir:       fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
 					EnableSigning: true, KeystoreBase64: "aw==", KeystorePassword: "store", KeyAlias: "alias", KeyPassword: "key", TempDir: fsys.Path("scratch"), SecretsPropertiesBase64: "cA==",
 				}
 
@@ -559,14 +564,15 @@ func TestAndroidReleaseBuild_PathRefusals(t *testing.T) {
 	for _, name := range []string{"project_link", "wrapper_link", "wrapper_directory", "wrapper_unreadable", "metadata_directory", "metadata_unreadable", "scratch_missing", "scratch_file", "scratch_link", "scratch_readonly", "scratch_in_project", "properties_link", "properties_directory", "project_readonly"} {
 		t.Run(name, func(t *testing.T) {
 			fsys := testfs.NewReal(t)
-			t.Setenv("TMPDIR", fsys.MkdirAll("fallback"))
+			osTemp := fsys.MkdirAll("fallback")
 			t.Setenv("ANDROID_KEYSTORE_PATH", "ambient-canary")
 			fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 			fsys.WriteFile("project/gradle.properties", []byte("native=unknown\n"))
 			fsys.WriteFile("scratch/caller", []byte("caller scratch bytes"))
 			fsys.WriteFile("caller", []byte("caller target bytes"))
 			in := appbuild.AndroidReleaseBuildInput{
-				Dir: fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
+				OSTempDir: osTemp,
+				Dir:       fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
 				EnableSigning: true, KeystoreBase64: "aw==", KeystorePassword: "store", KeyAlias: "alias", KeyPassword: "key", TempDir: fsys.Path("scratch"), SecretsPropertiesBase64: "cA==",
 			}
 			want := errs.ErrValidation
@@ -660,15 +666,20 @@ func TestAndroidReleaseBuild_OptionalControls(t *testing.T) {
 			fallback := fsys.MkdirAll("fallback")
 			if name == "fallback_alias" {
 				require.NoError(t, os.Symlink(fallback, fsys.Path("temp-alias")))
-				t.Setenv("TMPDIR", fsys.Path("temp-alias"))
-			} else {
-				t.Setenv("TMPDIR", fallback)
+				// The command resolves the alias before the app sees it.
+				resolved, err := filepath.EvalSymlinks(fsys.Path("temp-alias"))
+				require.NoError(t, err)
+
+				fallback = resolved
 			}
+
+			osTemp := fallback
 
 			t.Setenv("ANDROID_KEYSTORE_PATH", "ambient-canary")
 			fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 			in := appbuild.AndroidReleaseBuildInput{
-				Dir: "project", RepoName: "mobile", ProductFlavor: "demoFree", BuildModule: "widget", BuildTypes: "release,debug", IncludeAAB: true,
+				OSTempDir: osTemp,
+				Dir:       "project", RepoName: "mobile", ProductFlavor: "demoFree", BuildModule: "widget", BuildTypes: "release,debug", IncludeAAB: true,
 				EnableSigning: true, KeystoreBase64: "aw==", KeystorePassword: " \t\n", KeyAlias: " alias ", KeyPassword: "\r\n ", TempDir: fsys.MkdirAll("scratch"),
 			}
 			wantArgs := []string{"widget:test", "assembleDemoFreeDebug", "assembleDemoFreeRelease", "widget:bundleDemoFreeRelease"}
@@ -771,10 +782,11 @@ func TestAndroidReleaseBuild_CleanupErrorsPreservePrimaryAndCallerFiles(t *testi
 		for _, failBuild := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/build_failure_%t", name, failBuild), func(t *testing.T) {
 				fsys := testfs.NewReal(t)
-				t.Setenv("TMPDIR", fsys.MkdirAll("fallback"))
+				osTemp := fsys.MkdirAll("fallback")
 				fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 				in := appbuild.AndroidReleaseBuildInput{
-					Dir: fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
+					OSTempDir: osTemp,
+					Dir:       fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
 					EnableSigning: true, KeystoreBase64: "aw==", KeystorePassword: "store", KeyAlias: "alias", KeyPassword: "key", TempDir: fsys.MkdirAll("scratch"), SecretsPropertiesBase64: "cA==",
 				}
 				cause := errors.New("owned Gradle failure")
@@ -854,11 +866,12 @@ func TestAndroidReleaseBuild_CleanupErrorsPreservePrimaryAndCallerFiles(t *testi
 
 func TestAndroidReleaseBuild_LatePropertiesCollisionCleansKeystoreOnly(t *testing.T) {
 	fsys := testfs.NewReal(t)
-	t.Setenv("TMPDIR", fsys.MkdirAll("fallback"))
+	osTemp := fsys.MkdirAll("fallback")
 	t.Setenv("ANDROID_KEYSTORE_PATH", "ambient-canary")
 	fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 	in := appbuild.AndroidReleaseBuildInput{
-		Dir: fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
+		OSTempDir: osTemp,
+		Dir:       fsys.Path("project"), RepoName: "mobile", BuildTypes: "release",
 		EnableSigning: true, KeystoreBase64: "aw==", KeystorePassword: "store", KeyAlias: "alias", KeyPassword: "key", TempDir: fsys.MkdirAll("scratch"), SecretsPropertiesBase64: "cA==",
 	}
 

@@ -70,7 +70,7 @@ func (f *projectGradleRecorder) RunInDirInherit(_ context.Context, dir string, o
 
 func TestProjectDirectoryBoundary_GradleAndAndroid(t *testing.T) {
 	fsys := testfs.NewReal(t)
-	t.Setenv("TMPDIR", fsys.MkdirAll("fallback"))
+	osTemp := fsys.MkdirAll("fallback")
 	fsys.Chdir()
 	fsys.WriteFile("gradle.properties", []byte("version=cwd-canary\nversionName=cwd-canary\nversionCode=1\n"))
 	fsys.WriteFile("gradlew", []byte("cwd wrapper"))
@@ -96,7 +96,7 @@ func TestProjectDirectoryBoundary_GradleAndAndroid(t *testing.T) {
 				}
 			}
 
-			err = appbuild.AndroidReleaseBuild(enforcingTests(t.Context()), sink, summary, ops, output.Annotator{}, &out, &stderr, appbuild.AndroidReleaseBuildInput{Dir: "nested project/.", SkipTests: false, EnableBuildSBOM: true, RepoName: "mobile", GradleTasksOverride: "assembleWidget bundleWidget", SBOMToolVersion: "2.1.0", SecretsPropertiesBase64: base64.StdEncoding.EncodeToString([]byte("fixture=owned\n"))})
+			err = appbuild.AndroidReleaseBuild(enforcingTests(t.Context()), sink, summary, ops, output.Annotator{}, &out, &stderr, appbuild.AndroidReleaseBuildInput{OSTempDir: osTemp, Dir: "nested project/.", SkipTests: false, EnableBuildSBOM: true, RepoName: "mobile", GradleTasksOverride: "assembleWidget bundleWidget", SBOMToolVersion: "2.1.0", SecretsPropertiesBase64: base64.StdEncoding.EncodeToString([]byte("fixture=owned\n"))})
 			if sink.Single("version") != "9.8.7" || sink.Single("version-code") != "41" {
 				t.Fatalf("Android metadata=%v", sink.AllScalar())
 			}
@@ -105,7 +105,7 @@ func TestProjectDirectoryBoundary_GradleAndAndroid(t *testing.T) {
 				t.Fatal("injected properties survived Android return")
 			}
 		} else {
-			err = appbuild.GradleReleaseBuild(enforcingTests(t.Context()), summary, ops, &out, &stderr, appbuild.GradleReleaseBuildInput{Dir: "nested project/.", SkipTests: false, EnableBuildSBOM: true, Tasks: "assembleWidget bundleWidget", SBOMToolVersion: "2.1.0"})
+			err = appbuild.GradleReleaseBuild(enforcingTests(t.Context()), summary, ops, &out, &stderr, appbuild.GradleReleaseBuildInput{OSTempDir: osTemp, Dir: "nested project/.", SkipTests: false, EnableBuildSBOM: true, Tasks: "assembleWidget bundleWidget", SBOMToolVersion: "2.1.0"})
 			if !strings.Contains(summary.buf.String(), "2.3.4") {
 				t.Fatalf("summary=%s", &summary.buf)
 			}
@@ -266,12 +266,12 @@ func TestBuildSummaryBoundary_AllSummaryPositions(t *testing.T) {
 		{"gradle", 2, func(t *testing.T, s ci.SummarySink, generation error) error {
 			t.Helper()
 
-			return appbuild.GradleReleaseBuild(t.Context(), s, &projectGradleRecorder{sbomErr: generation}, io.Discard, io.Discard, appbuild.GradleReleaseBuildInput{Dir: newGradleDir(t), EnableBuildSBOM: true, Tasks: "assemble", SBOMToolVersion: "2.1.0"})
+			return appbuild.GradleReleaseBuild(t.Context(), s, &projectGradleRecorder{sbomErr: generation}, io.Discard, io.Discard, appbuild.GradleReleaseBuildInput{OSTempDir: ownedOSTempDir(t), Dir: newGradleDir(t), EnableBuildSBOM: true, Tasks: "assemble", SBOMToolVersion: "2.1.0"})
 		}},
 		{"android", 1, func(t *testing.T, s ci.SummarySink, generation error) error {
 			t.Helper()
 
-			return appbuild.AndroidReleaseBuild(t.Context(), fakeoutputsink.New(t), s, &projectGradleRecorder{sbomErr: generation}, output.Annotator{}, io.Discard, io.Discard, appbuild.AndroidReleaseBuildInput{Dir: newGradleDir(t), EnableBuildSBOM: true, RepoName: "mobile", BuildTypes: "release", BuildModule: "app", SBOMToolVersion: "2.1.0"})
+			return appbuild.AndroidReleaseBuild(t.Context(), fakeoutputsink.New(t), s, &projectGradleRecorder{sbomErr: generation}, output.Annotator{}, io.Discard, io.Discard, appbuild.AndroidReleaseBuildInput{OSTempDir: ownedOSTempDir(t), Dir: newGradleDir(t), EnableBuildSBOM: true, RepoName: "mobile", BuildTypes: "release", BuildModule: "app", SBOMToolVersion: "2.1.0"})
 		}},
 		{"npm", 2, func(t *testing.T, s ci.SummarySink, generation error) error {
 			t.Helper()
@@ -346,4 +346,17 @@ func TestXcodeDependencyBoundary_Archive(t *testing.T) {
 			t.Fatalf("start cause lost: %v", err)
 		}
 	}
+}
+
+// ownedOSTempDir stands in for the OS temp directory the command resolves:
+// canonical, as the command leaves it, and owned by the test.
+func ownedOSTempDir(t *testing.T) string {
+	t.Helper()
+
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return dir
 }

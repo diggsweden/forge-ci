@@ -128,3 +128,19 @@ func TestProvenanceIdentity_FallbacksDoNotBorrowTargetContext(t *testing.T) {
 		})
 	}
 }
+
+// The raw value reaches the app unparsed, so a malformed epoch is refused
+// there rather than dropped here.
+func TestSourceDateEpoch_PassesTheValueAsSet(t *testing.T) {
+	t.Setenv("SOURCE_DATE_EPOCH", "not-a-number")
+
+	if got := cienv.SourceDateEpoch(); got != "not-a-number" {
+		t.Errorf("got %q, want the value as set", got)
+	}
+
+	t.Setenv("SOURCE_DATE_EPOCH", "")
+
+	if got := cienv.SourceDateEpoch(); got != "" {
+		t.Errorf("got %q, want empty when unset", got)
+	}
+}

@@ -462,12 +462,11 @@ func TestGoBuildSBOM_RefusesUnusableNames(t *testing.T) {
 }
 
 func TestGoBuildBinaries_BuildsPlatforms(t *testing.T) {
-	// Not parallel: SOURCE_DATE_EPOCH is set for this test. It is what makes
-	// the ldflags deterministic enough to compare, and it covers the
-	// reproducibility path at the same time -- resolveBuildDate documents
-	// that two identical invocations produce byte-identical binaries, and
-	// nothing exercised it.
-	t.Setenv("SOURCE_DATE_EPOCH", "1700000000")
+	// The SOURCE_DATE_EPOCH value is what makes the ldflags deterministic
+	// enough to compare, and it covers the reproducibility path at the same
+	// time -- resolveBuildDate documents that two identical invocations
+	// produce byte-identical binaries, and nothing exercised it.
+	const epoch = "1700000000"
 
 	fsys := testfs.NewReal(t)
 
@@ -484,14 +483,15 @@ func TestGoBuildBinaries_BuildsPlatforms(t *testing.T) {
 
 	var out bytes.Buffer
 	if err := appbuild.GoBuildBinaries(context.Background(), tool, &out, &bytes.Buffer{}, appbuild.GoBuildBinariesInput{
-		Dir:         fsys.Root,
-		BinaryName:  "app",
-		BuildTags:   "netgo",
-		LDFlags:     "-X main.extra=value",
-		MainPackage: "./cmd/app",
-		Platforms:   "linux/amd64, windows/arm64",
-		Version:     "1.2.3",
-		Commit:      "abc123",
+		SourceDateEpoch: epoch,
+		Dir:             fsys.Root,
+		BinaryName:      "app",
+		BuildTags:       "netgo",
+		LDFlags:         "-X main.extra=value",
+		MainPackage:     "./cmd/app",
+		Platforms:       "linux/amd64, windows/arm64",
+		Version:         "1.2.3",
+		Commit:          "abc123",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -549,16 +549,17 @@ func TestGoBuildBinaries_BuildsPlatforms(t *testing.T) {
 // error rather than something to fall back from silently -- falling back to
 // the clock would produce a binary that looks stamped but is not reproducible.
 func TestGoBuildBinaries_RejectsInvalidSourceDateEpoch(t *testing.T) {
-	t.Setenv("SOURCE_DATE_EPOCH", "yesterday")
+	t.Parallel()
 
 	fsys := testfs.NewReal(t)
 	tool := &fakeGoTool{}
 
 	err := appbuild.GoBuildBinaries(context.Background(), tool, &bytes.Buffer{}, &bytes.Buffer{}, appbuild.GoBuildBinariesInput{
-		Dir:        fsys.Root,
-		BinaryName: "app",
-		Version:    "1.2.3",
-		Platforms:  "linux/amd64",
+		SourceDateEpoch: "yesterday",
+		Dir:             fsys.Root,
+		BinaryName:      "app",
+		Version:         "1.2.3",
+		Platforms:       "linux/amd64",
 	})
 	if !errors.Is(err, errs.ErrUsage) {
 		t.Errorf("err = %v, want ErrUsage", err)

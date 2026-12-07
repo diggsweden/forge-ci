@@ -17,7 +17,8 @@ import (
 )
 
 func TestGeneratedContainerReportsMatchPinnedGitLabSchema(t *testing.T) {
-	t.Setenv("SOURCE_DATE_EPOCH", "1767225600")
+	t.Parallel()
+
 	require.Equal(t, "15.2.1", security.GitLabSchemaVersion)
 
 	body, err := os.ReadFile("testdata/gitlab-15.2.1/container-scanning-report-format.json")
@@ -50,7 +51,7 @@ func TestGeneratedContainerReportsMatchPinnedGitLabSchema(t *testing.T) {
 
 			raw := `{"Results":[{"Target":"app","Vulnerabilities":[` + findings + `]}]` + tc.metadata + `}`
 			require.NoError(t, os.WriteFile(input, []byte(raw), 0o600))
-			_, err := appsecurity.TrivyToGitLabContainer(appsecurity.TransformInput{InputPath: input, OutputPath: output, ImageRef: "registry.example/app:staging-v1-amd64"})
+			_, err := appsecurity.TrivyToGitLabContainer(appsecurity.TransformInput{InputPath: input, OutputPath: output, ImageRef: "registry.example/app:staging-v1-amd64", SourceDateEpoch: "1767225600"})
 			require.NoError(t, err)
 			body, err := os.ReadFile(output)
 			require.NoError(t, err)

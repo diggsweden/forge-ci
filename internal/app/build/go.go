@@ -190,6 +190,9 @@ type GoBuildBinariesInput struct {
 	Version string
 	RefName string
 	Commit  string
+	// SourceDateEpoch is $SOURCE_DATE_EPOCH as the command read it; empty
+	// stamps the binaries with the wall clock.
+	SourceDateEpoch string
 }
 
 // GoBuildBinaries cross-compiles one binary per target platform into dist/.
@@ -242,7 +245,7 @@ func GoBuildBinaries(ctx context.Context, tool GoTool, out, stderr io.Writer, in
 		return fmt.Errorf("binary-name must be a plain basename: %w", errs.ErrUsage)
 	}
 
-	buildDate, err := resolveBuildDate(time.Now)
+	buildDate, err := resolveBuildDate(in.SourceDateEpoch, time.Now)
 	if err != nil {
 		return err
 	}
@@ -531,13 +534,13 @@ func validateScalarValue(value string) error {
 }
 
 // resolveBuildDate returns the timestamp baked into the binary's
-// `main.date` ldflag. SOURCE_DATE_EPOCH (seconds since UNIX epoch,
+// `main.date` ldflag. A SOURCE_DATE_EPOCH value (seconds since UNIX epoch,
 // reproducible-builds.org convention) wins when set so two identical
 // invocations produce byte-identical binaries; the supplied now()
 // fallback (typically time.Now) provides a useful default for
 // non-reproducible local builds. The clock is injected for testability.
-func resolveBuildDate(now func() time.Time) (string, error) {
-	if raw := strings.TrimSpace(os.Getenv("SOURCE_DATE_EPOCH")); raw != "" {
+func resolveBuildDate(sourceDateEpoch string, now func() time.Time) (string, error) {
+	if raw := strings.TrimSpace(sourceDateEpoch); raw != "" {
 		date, err := domainbuild.ParseSourceDateEpoch(raw)
 		if err != nil {
 			return "", err

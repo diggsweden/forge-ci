@@ -56,7 +56,11 @@ func TestAndroidReleaseBuild_SBOMTempPreflight(t *testing.T) {
 				require.NoError(t, os.Symlink(tempDir, selected))
 			}
 
-			t.Setenv("TMPDIR", selected)
+			// The command resolves an alias before the app sees it.
+			in.OSTempDir = selected
+			if name == "alias" {
+				in.OSTempDir = tempDir
+			}
 
 			for _, key := range []string{"ANDROID_KEYSTORE_PATH", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD"} {
 				t.Setenv(key, "ambient-"+key)
@@ -124,10 +128,11 @@ func TestAndroidReleaseBuild_SBOMCleanupErrors(t *testing.T) {
 			fsys := testfs.NewReal(t)
 			fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 			sbomTemp := fsys.MkdirAll("sbom-temp")
-			t.Setenv("TMPDIR", sbomTemp)
+			osTemp := sbomTemp
 
 			in := appbuild.AndroidReleaseBuildInput{
-				Dir: fsys.Path("project"), EnableBuildSBOM: true,
+				OSTempDir: osTemp,
+				Dir:       fsys.Path("project"), EnableBuildSBOM: true,
 				RepoName: "android-app", BuildTypes: "release", SBOMToolVersion: "2.3.4",
 				EnableSigning: true, KeystoreBase64: "aw==", KeystorePassword: "store", KeyAlias: "alias", KeyPassword: "key",
 				TempDir: fsys.MkdirAll("signing"), SecretsPropertiesBase64: "cA==",
@@ -235,7 +240,7 @@ func TestAndroidReleaseBuild_IntegratedArtifactNames(t *testing.T) {
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			fsys := testfs.NewReal(t)
-			t.Setenv("TMPDIR", fsys.MkdirAll("fallback"))
+			osTemp := fsys.MkdirAll("fallback")
 			t.Setenv("SOURCE_DATE_EPOCH", "1700000000")
 			fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 
@@ -248,7 +253,8 @@ func TestAndroidReleaseBuild_IntegratedArtifactNames(t *testing.T) {
 
 				sink, ops := fakeoutputsink.New(t), &androidGradleRecorder{}
 				err := appbuild.AndroidReleaseBuild(t.Context(), sink, &recordingSummarySink{}, ops, output.Annotator{}, io.Discard, io.Discard, appbuild.AndroidReleaseBuildInput{
-					Dir: fsys.Path("project"), ArtifactName: testCase.override,
+					OSTempDir: osTemp,
+					Dir:       fsys.Path("project"), ArtifactName: testCase.override,
 					ArtifactNamePrefix: "fixture", RepoName: "android-app", ProductFlavor: "demoFree", IncludeDateStamp: testCase.includeDate,
 					BuildTypes: "release", IncludeAAB: true, BuildModule: "application",
 				})

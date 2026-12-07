@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	appsecurity "github.com/diggsweden/forge-ci/internal/app/security"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/domain/output"
 )
 
@@ -27,6 +28,7 @@ func thresholdGate(scanner appsecurity.TrivyOps, annot output.Annotator) func(co
 			ImageRef: "image layout (" + platform + ")", OCILayout: layout, Platform: platform,
 			JSONFile: filepath.Join(reports, "trivy.json"), SARIFFile: filepath.Join(reports, "trivy.sarif"),
 			GitLabReportFile: filepath.Join(reports, "gitlab.json"), Severity: severity,
+			SourceDateEpoch: cienv.SourceDateEpoch(),
 		})
 	}
 }

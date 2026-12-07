@@ -94,6 +94,11 @@ EXAMPLE:
 				}
 			}
 
+			osTempDir, err := osTempRoot()
+			if err != nil {
+				return err
+			}
+
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				return appbuild.XcodeReleaseBuild(ctx, d.OutputSink, sec, builder, deps.Annotator(cmd), os.Stderr, os.Stderr, appbuild.XcodeReleaseBuildInput{
 					ArtifactName:            cmd.String(flagArtifactName),
@@ -111,6 +116,7 @@ EXAMPLE:
 					CertPassphrase:          certPassphrase,
 					PPBase64:                profileBase64,
 					ProvisioningProfilesDir: profilesDir,
+					OSTempDir:               osTempDir,
 					XCConfigBase64:          xcconfigBase64,
 					ExportOptionsBase64:     exportOptionsBase64,
 				})

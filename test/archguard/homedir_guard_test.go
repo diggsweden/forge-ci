@@ -16,13 +16,15 @@ import (
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
 )
 
-// The application layer never looks up the user's home or XDG directories:
-// the command resolves each one once and passes it in, so a test hands the
-// app a t.TempDir and never reaches the host's real home.
-func TestApp_DoesNotReadTheHomeOrXDGDirectories(t *testing.T) {
+// The application layer never looks up the user's home or XDG directories,
+// the job's temp roots or SOURCE_DATE_EPOCH: the command resolves each one
+// once and passes it in, so a test hands the app a t.TempDir or a value and
+// never reaches the host's real directories or clock settings.
+func TestApp_DoesNotReadTheHomeTempRootsOrBuildEpoch(t *testing.T) {
 	t.Parallel()
 
 	root := reporoot.Path(t)
+	envKeys := map[string]bool{"HOME": true, "TMPDIR": true, "RUNNER_TEMP": true, "CI_TEMP_DIR": true, "SOURCE_DATE_EPOCH": true}
 	forbidden := map[string]map[string]bool{
 		"os": {"UserHomeDir": true, "UserCacheDir": true, "UserConfigDir": true},
 		"github.com/diggsweden/forge-ci/internal/jobuser": {"Home": true, "CheckHome": true},
@@ -79,8 +81,8 @@ func TestApp_DoesNotReadTheHomeOrXDGDirectories(t *testing.T) {
 			if importPath == "os" && (name == "Getenv" || name == "LookupEnv") && len(call.Args) == 1 {
 				if literal, ok := call.Args[0].(*ast.BasicLit); ok && literal.Kind == token.STRING {
 					key, _ := strconv.Unquote(literal.Value)
-					if key == "HOME" || strings.HasPrefix(key, "XDG_") {
-						t.Errorf("%s: os.%s(%q) reads the home in the app; resolve it in the command and pass it in", where, name, key)
+					if envKeys[key] || strings.HasPrefix(key, "XDG_") {
+						t.Errorf("%s: os.%s(%q) reads the job environment in the app; resolve it in the command and pass it in", where, name, key)
 					}
 				}
 			}

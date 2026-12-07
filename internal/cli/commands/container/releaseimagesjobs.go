@@ -396,6 +396,7 @@ EXAMPLE:
 				}
 
 				err := appcontainer.PublishReleaseImages(ctx, registry, dep.SummarySink, os.Stderr, appcontainer.PublishReleaseImagesInput{
+					SourceDateEpoch:     cienv.SourceDateEpoch(),
 					Plan:                plan,
 					LayoutSources:       sources,
 					OutputDir:           cmd.String(flagOutputDir),

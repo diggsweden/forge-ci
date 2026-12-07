@@ -35,8 +35,8 @@ func decodeXcodeExportOptions(in XcodeExportIPAInput) ([]byte, error) {
 
 // exportXcodeIPA stages the decoded export-options plist and runs
 // `xcodebuild -exportArchive` against build/app.xcarchive.
-func exportXcodeIPA(ctx context.Context, ops XcodeBuildOps, out, stderr io.Writer, body []byte) (err error) {
-	tempDir, err := mobileTempRoot()
+func exportXcodeIPA(ctx context.Context, ops XcodeBuildOps, out, stderr io.Writer, body []byte, osTempDir string) (err error) {
+	tempDir, err := requireOSTempDir(osTempDir)
 	if err != nil {
 		return err
 	}

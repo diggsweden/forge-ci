@@ -21,14 +21,14 @@ import (
 )
 
 // reportTimestamp returns the timestamp baked into security-report
-// metadata. SOURCE_DATE_EPOCH (seconds since UNIX epoch,
-// reproducible-builds.org convention) wins when set so two runs over
+// metadata. A SOURCE_DATE_EPOCH value (seconds since UNIX epoch,
+// reproducible-builds.org convention), which the command reads, wins when set so two runs over
 // the same trivy input produce byte-identical reports; otherwise
 // time.Now().UTC() is used. A value that is set but unusable is refused, as
 // resolveBuildDate in app/build/go.go refuses it: falling back to the wall
 // clock would quietly produce a report that is not reproducible.
-func reportTimestamp() (time.Time, error) {
-	if raw := strings.TrimSpace(os.Getenv("SOURCE_DATE_EPOCH")); raw != "" {
+func reportTimestamp(sourceDateEpoch string) (time.Time, error) {
+	if raw := strings.TrimSpace(sourceDateEpoch); raw != "" {
 		return build.ParseSourceDateEpoch(raw)
 	}
 
@@ -46,6 +46,9 @@ type TransformInput struct {
 	// Append adds the scan's findings to the GitLab report already at
 	// OutputPath, when there is one (GitLab container transform only).
 	Append bool
+	// SourceDateEpoch is $SOURCE_DATE_EPOCH as the command read it; empty
+	// stamps the report with the wall clock.
+	SourceDateEpoch string
 }
 
 // TrivyToGitLabContainer loads the Trivy JSON at InputPath, transforms
@@ -64,7 +67,7 @@ func TrivyToGitLabContainer(in TransformInput) (int, error) {
 		return 0, err
 	}
 
-	now, err := reportTimestamp()
+	now, err := reportTimestamp(in.SourceDateEpoch)
 	if err != nil {
 		return 0, err
 	}
@@ -128,7 +131,7 @@ func TrivyToSARIF(in TransformInput) error {
 		return err
 	}
 
-	now, err := reportTimestamp()
+	now, err := reportTimestamp(in.SourceDateEpoch)
 	if err != nil {
 		return err
 	}

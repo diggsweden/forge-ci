@@ -31,6 +31,9 @@ type GoReleaseBuildInput struct {
 	LDFlags           string
 	MainPackage       string
 	TestSelectionJSON string
+	// SourceDateEpoch is $SOURCE_DATE_EPOCH as the command read it; empty
+	// stamps the binaries with the wall clock.
+	SourceDateEpoch string
 }
 
 // GoReleaseBuild runs the whole Go release build as one step: resolve metadata, download
@@ -92,14 +95,15 @@ func GoReleaseBuild(ctx context.Context, summarySink ci.SummarySink, goTool GoTo
 	}
 
 	if err := GoBuildBinaries(ctx, goTool, out, stderr, GoBuildBinariesInput{
-		Dir:         in.Dir,
-		BinaryName:  meta.BinaryName,
-		BuildTags:   in.BuildTags,
-		LDFlags:     in.LDFlags,
-		MainPackage: in.MainPackage,
-		Platforms:   in.Platforms,
-		Version:     meta.Version,
-		Commit:      in.Commit,
+		Dir:             in.Dir,
+		BinaryName:      meta.BinaryName,
+		BuildTags:       in.BuildTags,
+		LDFlags:         in.LDFlags,
+		MainPackage:     in.MainPackage,
+		Platforms:       in.Platforms,
+		SourceDateEpoch: in.SourceDateEpoch,
+		Version:         meta.Version,
+		Commit:          in.Commit,
 	}); err != nil {
 		return fmt.Errorf("build binaries: %w", err)
 	}

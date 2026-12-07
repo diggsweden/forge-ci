@@ -44,6 +44,7 @@ func xcodeReleaseFixture(t *testing.T) (*testfs.Real, appbuild.XcodeReleaseBuild
 		EnableCodeSigning: true, CertBase64: "Y2VydA==", PPBase64: "cHJvZmlsZQ==",
 		CertPassphrase:          "synthetic cert password",
 		ProvisioningProfilesDir: filepath.Join(fsys.Root, "HOME", "Library", "MobileDevice", "Provisioning Profiles"),
+		OSTempDir:               filepath.Join(fsys.Root, "TMPDIR"),
 		XCConfigBase64:          "U0VUVElORyA9IHZhbHVlCg==", ExportOptionsBase64: "PHBsaXN0Lz4=",
 	}
 }

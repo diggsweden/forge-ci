@@ -357,7 +357,7 @@ const unfixedTrivyJSON = `{"ArtifactName":"img","Results":[{"Target":"debian","V
 {"VulnerabilityID":"CVE-H","PkgName":"git","InstalledVersion":"2.47","Severity":"HIGH"}]}]}`
 
 func TestScanContainer_ReceiptCountsObservedAndEligible(t *testing.T) {
-	t.Setenv("SOURCE_DATE_EPOCH", "1700000000")
+	const epoch = "1700000000"
 
 	for _, tc := range []struct {
 		name            string
@@ -373,7 +373,7 @@ func TestScanContainer_ReceiptCountsObservedAndEligible(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/enforce=%t", tc.name, enforced), func(t *testing.T) {
 				dir := t.TempDir()
 				in := appsecurity.ScanContainerInput{
-					ImageRef: "img", Severity: "CRITICAL",
+					ImageRef: "img", Severity: "CRITICAL", SourceDateEpoch: epoch,
 					JSONFile:         filepath.Join(dir, "raw.json"),
 					SARIFFile:        filepath.Join(dir, "report.sarif"),
 					GitLabReportFile: filepath.Join(dir, "gitlab.json"),
@@ -426,7 +426,7 @@ func TestScanContainer_ReceiptCountsObservedAndEligible(t *testing.T) {
 							t.Fatal(err)
 						}
 
-						transform := appsecurity.TransformInput{InputPath: in.JSONFile, OutputPath: expectedPath, ImageRef: in.ImageRef, Databases: databases}
+						transform := appsecurity.TransformInput{InputPath: in.JSONFile, OutputPath: expectedPath, ImageRef: in.ImageRef, Databases: databases, SourceDateEpoch: epoch}
 						if path == in.SARIFFile {
 							err = appsecurity.TrivyToSARIF(transform)
 						} else {

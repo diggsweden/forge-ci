@@ -46,6 +46,8 @@ const sampleTrivyJSON = `{
 }`
 
 func TestTrivyToGitLab_EpochPinsCompleteReports(t *testing.T) {
+	t.Parallel()
+
 	const input = `{
 		"ArtifactName":"registry.example/fallback:old",
 		"Metadata":{"OS":{"Family":"alpine","Name":"3.21"}},
@@ -62,7 +64,7 @@ func TestTrivyToGitLab_EpochPinsCompleteReports(t *testing.T) {
 		{"1700000123", "2023-11-14T22:15:23"},
 	} {
 		t.Run(epoch.seconds, func(t *testing.T) {
-			t.Setenv("SOURCE_DATE_EPOCH", epoch.seconds)
+			t.Parallel()
 
 			fsys := testfs.NewReal(t)
 			in := fsys.WriteFile("trivy.json", []byte(input))
@@ -74,6 +76,7 @@ func TestTrivyToGitLab_EpochPinsCompleteReports(t *testing.T) {
 				out := fsys.WriteFile(name, []byte("previous "+name))
 				count, err := appsecurity.TrivyToGitLabContainer(appsecurity.TransformInput{
 					InputPath: in, OutputPath: out, TrivyVersion: "0.69.3-fixture", ImageRef: "registry.example/explicit:release",
+					SourceDateEpoch: epoch.seconds,
 				})
 				require.NoError(t, err)
 				require.Equal(t, 1, count)
@@ -113,15 +116,17 @@ func TestTrivyToGitLab_EpochPinsCompleteReports(t *testing.T) {
 // An epoch that is set but unusable must stop the transform, not fall back to
 // the wall clock: the caller asked for a reproducible report.
 func TestTrivyToGitLab_UnusableEpochIsRefusedAndKeepsThePreviousReport(t *testing.T) {
+	t.Parallel()
+
 	for _, epoch := range []string{"yesterday", "9223372036854775807"} {
 		t.Run(epoch, func(t *testing.T) {
-			t.Setenv("SOURCE_DATE_EPOCH", epoch)
+			t.Parallel()
 
 			fsys := testfs.NewReal(t)
 			in := fsys.WriteFile("trivy.json", []byte(`{"SchemaVersion":2,"Results":[]}`))
 			out := fsys.WriteFile("report.json", []byte("previous report"))
 
-			_, err := appsecurity.TrivyToGitLabContainer(appsecurity.TransformInput{InputPath: in, OutputPath: out})
+			_, err := appsecurity.TrivyToGitLabContainer(appsecurity.TransformInput{InputPath: in, OutputPath: out, SourceDateEpoch: epoch})
 			require.ErrorIs(t, err, errs.ErrUsage)
 			require.ErrorContains(t, err, "SOURCE_DATE_EPOCH")
 			require.Equal(t, "previous report", string(fsys.ReadFile("report.json")))

@@ -4,6 +4,7 @@
 package build
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -48,10 +49,13 @@ type AndroidReleaseBuildInput struct {
 
 	// TempDir is the run context's scratch directory, used to place the
 	// decoded keystore outside the project dir. The CLI binding reads
-	// $CI_TEMP_DIR / $RUNNER_TEMP via flag sources. Empty uses the canonical
-	// OS temp root. The parent must exist. Every run creates and cleans a
-	// private child below it.
+	// $CI_TEMP_DIR / $RUNNER_TEMP via flag sources. Empty uses OSTempDir.
+	// The parent must exist. Every run creates and cleans a private child
+	// below it.
 	TempDir string
+	// OSTempDir is the canonical OS temp directory, resolved by the command:
+	// the Gradle SBOM scratch, and the keystore's without a TempDir.
+	OSTempDir string
 
 	// Build-task selection (GradleTasksOverride wins; else resolved).
 	GradleTasksOverride string
@@ -245,7 +249,7 @@ func preflightAndroidProject(project *os.Root, in *AndroidReleaseBuildInput) err
 	}
 
 	if in.EnableSigning {
-		tempDir, err := androidKeystoreTempDir(in.TempDir, in.Dir)
+		tempDir, err := androidKeystoreTempDir(cmp.Or(in.TempDir, in.OSTempDir), in.Dir)
 		if err != nil {
 			return err
 		}
@@ -254,7 +258,7 @@ func preflightAndroidProject(project *os.Root, in *AndroidReleaseBuildInput) err
 	}
 
 	if in.EnableBuildSBOM {
-		if _, err := gradleSBOMTempDir(); err != nil {
+		if _, err := gradleSBOMTempDir(in.OSTempDir); err != nil {
 			return fmt.Errorf("preflight Gradle SBOM scratch: %w", err)
 		}
 	}
@@ -339,7 +343,7 @@ func androidSBOMStep(ctx context.Context, deps gradleDeps, in AndroidReleaseBuil
 
 	if in.EnableBuildSBOM {
 		outcome = outcomeSuccess
-		if err := GradleSBOM(ctx, deps.ops, deps.w, deps.stderr, GradleSBOMInput{CycloneDXVersion: in.SBOMToolVersion, WorkingDir: in.Dir}); err != nil {
+		if err := GradleSBOM(ctx, deps.ops, deps.w, deps.stderr, GradleSBOMInput{CycloneDXVersion: in.SBOMToolVersion, WorkingDir: in.Dir, OSTempDir: in.OSTempDir}); err != nil {
 			outcome = outcomeFailure
 			generationErr = fmt.Errorf("gradle-android Build SBOM generation failed: %w", err)
 		}

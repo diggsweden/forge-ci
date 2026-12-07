@@ -35,8 +35,8 @@ type XcodeSetupCodeSigningInput struct {
 	CertBase64     string
 	CertPassphrase string
 	PPBase64       string // provisioning profile, base64
-	// TempDir is the location for transient files. Empty → $CI_TEMP_DIR
-	// then $RUNNER_TEMP then os.TempDir().
+	// TempDir is the location for transient files: the canonical OS temp
+	// directory, which the command resolves.
 	TempDir string
 	// ProvisioningProfilesDir is where the provisioning profile gets
 	// installed: the job user's ~/Library/MobileDevice/Provisioning Profiles,
@@ -113,14 +113,9 @@ func stageXcodeSigning(ctx context.Context, sec XcodeSecurityOps, in XcodeSetupC
 // opened without following links, so a linked temporary or profiles component
 // cannot redirect owner-only credential writes.
 func preflightXcodeSigningPaths(in XcodeSetupCodeSigningInput) (xcodeSigningPaths, error) {
-	tmp := in.TempDir
-	if tmp == "" {
-		// CLI binding reads $CI_TEMP_DIR / $RUNNER_TEMP via flag sources;
-		// fall back to the OS-level tmp dir for direct app-layer callers.
-		var err error
-		if tmp, err = mobileTempRoot(); err != nil {
-			return xcodeSigningPaths{}, err
-		}
+	tmp, err := requireOSTempDir(in.TempDir)
+	if err != nil {
+		return xcodeSigningPaths{}, err
 	}
 
 	paths := xcodeSigningPaths{

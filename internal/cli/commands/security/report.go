@@ -134,8 +134,9 @@ EXAMPLE:
 			out := cmd.String(flagOutput)
 
 			n, err := appsecurity.SARIFToGitLabSAST(appsecurity.TransformInput{
-				InputPath:  cmd.String(flagInput),
-				OutputPath: out,
+				InputPath:       cmd.String(flagInput),
+				OutputPath:      out,
+				SourceDateEpoch: cienv.SourceDateEpoch(),
 			})
 			if err != nil {
 				return err

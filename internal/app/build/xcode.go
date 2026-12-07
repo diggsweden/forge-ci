@@ -73,8 +73,8 @@ func writeXcodeXCConfig(body []byte, tempDir string) (string, error) {
 		return "", nil
 	}
 
-	if tempDir == "" {
-		tempDir = os.TempDir()
+	if _, err := requireOSTempDir(tempDir); err != nil {
+		return "", err
 	}
 
 	f, err := os.CreateTemp(tempDir, "ci-*.xcconfig")

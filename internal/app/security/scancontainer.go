@@ -29,6 +29,9 @@ type TrivyOps interface {
 
 // ScanContainerInput drives ScanContainer.
 type ScanContainerInput struct {
+	// SourceDateEpoch is $SOURCE_DATE_EPOCH as the command read it, for
+	// the derived reports' timestamp; empty uses the wall clock.
+	SourceDateEpoch string
 	// ImageRef is the image to scan (registry/name@digest or registry/name:tag).
 	// Required.
 	ImageRef string
@@ -187,11 +190,12 @@ func ScanContainer(
 	// clean scan writes them too, with no findings: the old reports were
 	// retired, and clean is a verdict the next step must be able to read.
 	reportErr := deriveContainerReports(out, annot, TransformInput{
-		InputPath:    rawReport,
-		OutputPath:   filepath.Join(workDir, "report.sarif"),
-		TrivyVersion: in.TrivyVersion,
-		ImageRef:     in.ImageRef,
-		Databases:    databases,
+		InputPath:       rawReport,
+		OutputPath:      filepath.Join(workDir, "report.sarif"),
+		TrivyVersion:    in.TrivyVersion,
+		ImageRef:        in.ImageRef,
+		Databases:       databases,
+		SourceDateEpoch: in.SourceDateEpoch,
 	}, filepath.Join(workDir, "gitlab.json"), sarifPath, gitlabPath)
 
 	// Only a parsed report with no findings is clean; empty bytes are not a scan.

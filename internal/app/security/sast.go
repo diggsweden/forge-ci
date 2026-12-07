@@ -21,7 +21,7 @@ func SARIFToGitLabSAST(in TransformInput) (int, error) {
 		return 0, err
 	}
 
-	now, err := reportTimestamp()
+	now, err := reportTimestamp(in.SourceDateEpoch)
 	if err != nil {
 		return 0, err
 	}

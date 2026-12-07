@@ -87,8 +87,14 @@ EXAMPLE:
 				return err
 			}
 
+			osTempDir, err := osTempRoot()
+			if err != nil {
+				return err
+			}
+
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				return appbuild.AndroidReleaseBuild(ctx, d.OutputSink, d.SummarySink, buildOps, deps.Annotator(cmd), os.Stderr, os.Stderr, appbuild.AndroidReleaseBuildInput{
+					OSTempDir:               osTempDir,
 					Library:                 cmd.Bool("library"),
 					Dir:                     cmd.String(flagWorkingDir),
 					ArtifactName:            cmd.String(flagArtifactName),

@@ -57,14 +57,15 @@ func TestAndroidReleaseBuild_SelectedTaskPreflight(t *testing.T) {
 			fsys.WriteFile("project/gradle.properties", []byte("versionName=1.2.3\nversionCode=42\n"))
 			fsys.WriteFile("signing/caller", []byte("signing scratch canary"))
 			fsys.WriteFile("os-temp/caller", []byte("SBOM scratch canary"))
-			t.Setenv("TMPDIR", fsys.Path("os-temp"))
+			osTemp := fsys.Path("os-temp")
 
 			for _, key := range []string{"ANDROID_KEYSTORE_PATH", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD"} {
 				t.Setenv(key, "ambient-"+key)
 			}
 
 			in := appbuild.AndroidReleaseBuildInput{
-				Dir: fsys.Path("project"), ArtifactName: "release-bundle", EnableBuildSBOM: true,
+				OSTempDir: osTemp,
+				Dir:       fsys.Path("project"), ArtifactName: "release-bundle", EnableBuildSBOM: true,
 				RepoName: "android-app", BuildTypes: "release", GradleTasksOverride: tc.override, BuildModule: tc.module, IncludeAAB: tc.includeAAB,
 				EnableSigning: true, KeystoreBase64: base64.StdEncoding.EncodeToString([]byte("owned-keystore")),
 				KeystorePassword: "owned-store-password", KeyAlias: "owned-alias", KeyPassword: "owned-key-password",

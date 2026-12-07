@@ -34,16 +34,11 @@ func (f *fakeSecurity) Run(_ context.Context, args ...string) (string, error) {
 }
 
 func TestXcodeSetupCodeSigning_HappyPath(t *testing.T) {
-	for _, name := range []string{"explicit_paths", "owned_defaults", "empty_cert_passphrase"} {
+	for _, name := range []string{"explicit_paths", "empty_cert_passphrase"} {
 		t.Run(name, func(t *testing.T) {
 			in := xcodeSecurityFixture(t)
 
 			tmp, profiles := in.TempDir, in.ProvisioningProfilesDir
-			if name == "owned_defaults" {
-				root := filepath.Dir(in.TempDir)
-				tmp = filepath.Join(root, "TMPDIR")
-				in.TempDir = ""
-			}
 
 			if name == "empty_cert_passphrase" {
 				in.CertPassphrase = ""

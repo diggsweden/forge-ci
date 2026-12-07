@@ -59,7 +59,7 @@ func TestAndroidReleaseBuild_PreflightRefusals(t *testing.T) {
 		for _, destination := range []string{"fresh", "seeded"} {
 			t.Run(tc.name+"/"+destination, func(t *testing.T) {
 				fsys := testfs.NewReal(t)
-				t.Setenv("TMPDIR", fsys.MkdirAll("fallback"))
+				osTemp := fsys.MkdirAll("fallback")
 				dir, scratch := fsys.MkdirAll("project"), fsys.MkdirAll("scratch")
 				fsys.WriteFile("project/gradlew", []byte("recording fake only; never execute\n"))
 				fsys.WriteFile("project/gradle.properties", []byte("versionName=1.2.3\nversionCode=42\n"))
@@ -76,7 +76,8 @@ func TestAndroidReleaseBuild_PreflightRefusals(t *testing.T) {
 
 				beforeEnv, beforeTree := os.Environ(), ownedTree(t, fsys.Root)
 				in := appbuild.AndroidReleaseBuildInput{
-					Dir: dir, EnableBuildSBOM: true,
+					OSTempDir: osTemp,
+					Dir:       dir, EnableBuildSBOM: true,
 					RepoName:                "test-app",
 					EnableSigning:           true,
 					KeystoreBase64:          base64.StdEncoding.EncodeToString([]byte("synthetic keystore")),
@@ -141,10 +142,11 @@ func TestAndroidReleaseBuild_PreflightAcceptsBoundedBlobs(t *testing.T) {
 	for _, name := range []string{"one byte", "wrapped base64", "16 MiB", "optional properties absent", "unsigned ignores keystore", "task override", "SBOM disabled"} {
 		t.Run(name, func(t *testing.T) {
 			fsys := testfs.NewReal(t)
-			t.Setenv("TMPDIR", fsys.MkdirAll("fallback"))
+			osTemp := fsys.MkdirAll("fallback")
 			fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 			in := appbuild.AndroidReleaseBuildInput{
-				Dir: fsys.MkdirAll("project"), EnableBuildSBOM: true,
+				OSTempDir: osTemp,
+				Dir:       fsys.MkdirAll("project"), EnableBuildSBOM: true,
 				RepoName:                "test-app",
 				EnableSigning:           true,
 				KeystoreBase64:          "aw==",

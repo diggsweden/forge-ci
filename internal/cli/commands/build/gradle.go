@@ -57,6 +57,11 @@ EXAMPLE:
 				return err
 			}
 
+			osTempDir, err := osTempRoot()
+			if err != nil {
+				return err
+			}
+
 			return dependencyDiagnostics(environment.token, func(out, stderr io.Writer) error {
 				return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 					return appbuild.GradleReleaseBuild(ctx, d.SummarySink, &gradle.Adapter{Env: environment.authenticated, NoDaemon: cmd.Bool("private-dependencies")}, out, stderr, appbuild.GradleReleaseBuildInput{
@@ -66,6 +71,7 @@ EXAMPLE:
 						Tasks:           cmd.String(flagTasks),
 						SBOMToolVersion: cmd.String(flagSBOMToolVersion),
 						JavaVersion:     cmd.String("java-version"),
+						OSTempDir:       osTempDir,
 					})
 				})
 			})

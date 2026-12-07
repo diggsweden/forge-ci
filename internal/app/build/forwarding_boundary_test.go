@@ -60,7 +60,6 @@ func ownedTree(t *testing.T, root string) map[string]string {
 }
 
 func TestGoForwardingBoundary_ExactReleaseInputs(t *testing.T) {
-	t.Setenv("SOURCE_DATE_EPOCH", "1700000000")
 
 	for _, override := range []bool{true, false} {
 		t.Run(strconv.FormatBool(override), func(t *testing.T) {
@@ -70,7 +69,8 @@ func TestGoForwardingBoundary_ExactReleaseInputs(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 
 			in := appbuild.GoReleaseBuildInput{
-				Dir: dir, ArtifactName: "release-bundle", EnableBuildSBOM: true,
+				SourceDateEpoch: "1700000000",
+				Dir:             dir, ArtifactName: "release-bundle", EnableBuildSBOM: true,
 				BinaryName: "executable", Version: "v2.3.4", RefName: "v9.8.7", Commit: "abc123def456",
 				Platforms: "linux/amd64,windows/arm64", BuildTags: "production,netgo", LDFlags: "-X main.channel=stable", MainPackage: "./cmd/service",
 			}
@@ -152,13 +152,12 @@ func TestGoRefusalBoundary_PreservesOwnedTree(t *testing.T) {
 		{name: "package", change: func(in *appbuild.GoBuildBinariesInput) { in.MainPackage = "a\xffb" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("SOURCE_DATE_EPOCH", tc.epoch)
 			fsys := testfs.NewReal(t)
 			fsys.WriteFile("dist/linux-amd64/prior", []byte("keep executable bytes"))
 			fsys.WriteFile("dist/sibling.tgz", []byte("keep sibling"))
 			before := ownedTree(t, fsys.Root)
 
-			in := appbuild.GoBuildBinariesInput{Dir: fsys.Root, BinaryName: "app", Version: "1.0.0", Platforms: "linux/amd64"}
+			in := appbuild.GoBuildBinariesInput{Dir: fsys.Root, BinaryName: "app", Version: "1.0.0", Platforms: "linux/amd64", SourceDateEpoch: tc.epoch}
 			if tc.change != nil {
 				tc.change(&in)
 			}

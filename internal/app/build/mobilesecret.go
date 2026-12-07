@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -18,15 +17,14 @@ import (
 // Signing blobs are small credentials, not unbounded artifact archives.
 const maxMobileSecretBytes = 16 << 20
 
-// OS temp roots can contain system aliases (notably /var on macOS). Resolve
-// that default once; explicit secret destinations still reject every link.
-func mobileTempRoot() (string, error) {
-	root, err := filepath.EvalSymlinks(os.TempDir())
-	if err != nil {
-		return "", fmt.Errorf("resolve OS temporary directory: %w", err)
+// requireOSTempDir refuses an empty scratch root: the command resolves the
+// canonical OS temp directory, and the app never reads TMPDIR itself.
+func requireOSTempDir(dir string) (string, error) {
+	if dir == "" {
+		return "", fmt.Errorf("the OS temporary directory is required: %w", errs.ErrUsage)
 	}
 
-	return root, nil
+	return dir, nil
 }
 
 func decodeMobileSecret(encoded string) ([]byte, error) {
