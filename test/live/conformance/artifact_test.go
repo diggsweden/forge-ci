@@ -159,6 +159,7 @@ func TestInRunner_ArtifactRoundTripsThroughTheStore(t *testing.T) {
 			t.Parallel()
 
 			target := livetest.Accept(t, forge)
+			livetest.Admitted(t)
 			repo := livetest.NewPublicScratchRepo(t, target, "artifact-roundtrip", livetest.ReadProbeAssetAnonymously)
 
 			livetest.PrepareTag(t, target, repo, tag)
@@ -234,6 +235,7 @@ func TestInRunner_GitLabNativeArtifactsReachTheNextJob(t *testing.T) {
 	for _, forge := range livetest.ForgesMeeting(t, []provider.ForgeAPI{provider.ForgeGitLab}, livetest.NeedsInRunner) {
 		t.Run(string(forge), func(t *testing.T) {
 			target := livetest.Accept(t, forge)
+			livetest.Admitted(t)
 
 			repo := livetest.NewScratchRepo(t, target, "native-artifact-handoff")
 			if conclusion := livetest.RunWorkflow(t, target, repo, "native-artifact-handoff", gitlabNativeArtifactProbe()); conclusion != "success" {
@@ -253,6 +255,7 @@ func TestInRunner_GitLabReleaseHandoffRejectsTamperedBytes(t *testing.T) {
 	}
 
 	target := livetest.Accept(t, provider.ForgeGitLab)
+	livetest.Admitted(t)
 	repo := livetest.NewPublicScratchRepo(t, target, "release-handoff-rejection", livetest.ReadProbeAssetAnonymously)
 
 	const tag = "v0.0.9-probe"

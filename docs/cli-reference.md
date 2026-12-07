@@ -964,6 +964,10 @@ final tags or signatures are produced here.
 | `--image-plan` | plan file base-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
+| `--trivy-db-repository` | replace public vulnerability DB sources with a single OCI tag or digest; requires --trivy-java-db-repository | string | `""` | n/a |
+| `--trivy-java-db-repository` | replace public Java DB sources with a single OCI tag or digest; requires --trivy-db-repository | string | `""` | n/a |
+| `--trivy-cache-dir` | absolute directory of operator-staged Trivy databases; skips network DB updates and requires --trivy-db-max-age | string | `""` | n/a |
+| `--trivy-db-max-age` | maximum age of both staged Trivy databases, such as 48h; requires --trivy-cache-dir | duration | `0s` | n/a |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--auth-file` | staging registry auth file; never signing/publication credentials | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--layout-source` | native job artifact root as amd64=PATH or arm64=PATH, one per built architecture (repeatable), as release-images publish takes them; admitted and read without copying | string | `""` | n/a |
@@ -1118,6 +1122,10 @@ EXAMPLES:
 | `--image-builder` | image builder type: buildah (default; rootless, needs user namespaces) or kaniko (for a pool that denies them; runs as root in the job image CI_IMAGE_BUILDER_JOB_IMAGE names, builds to a layout, exports a stage's files in local mode, no load mode, no build secrets). Set CI_IMAGE_BUILDER on the repository to select it. | string | `"buildah"` | `$CI_IMAGE_BUILDER` |
 | `--kaniko-executor` | path of the kaniko executor (default /kaniko/executor) | string | `""` | `$KANIKO_EXECUTOR` |
 | `--kaniko-bootstrap-runtime-dir` | explicit absolute kaniko-bootstrap tool directory, disjoint from context/layout; requires its executor and verified forge-ci; not read from ambient KANIKO_DIR | string | `""` | n/a |
+| `--trivy-db-repository` | replace public vulnerability DB sources with a single OCI tag or digest; requires --trivy-java-db-repository | string | `""` | n/a |
+| `--trivy-java-db-repository` | replace public Java DB sources with a single OCI tag or digest; requires --trivy-db-repository | string | `""` | n/a |
+| `--trivy-cache-dir` | absolute directory of operator-staged Trivy databases; skips network DB updates and requires --trivy-db-max-age | string | `""` | n/a |
+| `--trivy-db-max-age` | maximum age of both staged Trivy databases, such as 48h; requires --trivy-cache-dir | duration | `0s` | n/a |
 
 ### `forge-ci container builder-identity`
 
@@ -1612,6 +1620,10 @@ EXAMPLE:
 | `--tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
+| `--trivy-db-repository` | replace public vulnerability DB sources with a single OCI tag or digest; requires --trivy-java-db-repository | string | `""` | n/a |
+| `--trivy-java-db-repository` | replace public Java DB sources with a single OCI tag or digest; requires --trivy-db-repository | string | `""` | n/a |
+| `--trivy-cache-dir` | absolute directory of operator-staged Trivy databases; skips network DB updates and requires --trivy-db-max-age | string | `""` | n/a |
+| `--trivy-db-max-age` | maximum age of both staged Trivy databases, such as 48h; requires --trivy-cache-dir | duration | `0s` | n/a |
 | `--auth-file` | registry auth file that may push to --image-repository | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--layout-source` | native job artifact root as amd64=PATH or arm64=PATH, one per built architecture (repeatable); admitted and read in place, not copied | string | `""` | n/a |
 | `--output-dir` | directory for release-images.json and the scan evidence; must not exist yet (required) | string | `""` | n/a |
@@ -1931,6 +1943,10 @@ verify and scan the complete planned platform set before upload; write one bound
 | `--name` | planned image name (required) | string | `""` | n/a |
 | `--auth-file` | registry authentication for trusted fetch/publication operations | string | `""` | `$FORGE_CI_IMAGE_AUTH_FILE` |
 | `--source-sha` | expected full source commit | string | `""` | `$SOURCE_SHA` |
+| `--trivy-db-repository` | replace public vulnerability DB sources with a single OCI tag or digest; requires --trivy-java-db-repository | string | `""` | n/a |
+| `--trivy-java-db-repository` | replace public Java DB sources with a single OCI tag or digest; requires --trivy-db-repository | string | `""` | n/a |
+| `--trivy-cache-dir` | absolute directory of operator-staged Trivy databases; skips network DB updates and requires --trivy-db-max-age | string | `""` | n/a |
+| `--trivy-db-max-age` | maximum age of both staged Trivy databases, such as 48h; requires --trivy-cache-dir | duration | `0s` | n/a |
 | `--registry-username` | registry username; the password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
 | `--output` | publication receipt file to write (required) | string | `""` | n/a |
@@ -2361,6 +2377,10 @@ render a native GitLab snapshot child pipeline from its frozen image plan
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
+| `--trivy-db-repository` | replace public vulnerability DB sources with a single OCI tag or digest; requires --trivy-java-db-repository | string | `""` | n/a |
+| `--trivy-java-db-repository` | replace public Java DB sources with a single OCI tag or digest; requires --trivy-db-repository | string | `""` | n/a |
+| `--trivy-cache-dir` | absolute directory of operator-staged Trivy databases; skips network DB updates and requires --trivy-db-max-age | string | `""` | n/a |
+| `--trivy-db-max-age` | maximum age of both staged Trivy databases, such as 48h; requires --trivy-cache-dir | duration | `0s` | n/a |
 | `--image-plan` | frozen snapshot plan file snapshot-images plan --output wrote | string | `""` | n/a |
 | `--output` | destination path for the child pipeline (default: stdout) | string | `""` | n/a |
 | `--project` | GitLab project path of forge-ci whose templates the child pipeline includes | string | `""` | n/a |
@@ -5359,6 +5379,7 @@ EXAMPLES:
 | `--gradle-version-file` | path to the gradle.properties file holding the version key (gradle only) | string | `""` | `$GRADLE_VERSION_FILE` |
 | `--xcode-version-file` | path to the xcconfig file holding MARKETING_VERSION (xcode-ios only) | string | `""` | `$XCODE_VERSION_FILE` |
 | `--maven-cli-opts` | extra args forwarded to mvn (whitespace-separated, e.g. "-B -ntp") | string | `""` | `$MAVEN_CLI_OPTS` |
+| `--cargo-lock-offline` | refresh an existing Cargo.lock using staged dependencies only; fail rather than retry online | bool | `false` | n/a |
 
 ### `forge-ci version bump-plan`
 
@@ -5376,6 +5397,7 @@ apply every artifact mutation in a prepare-stage plan to one working tree
 | `--changelog-file` | full changelog copied into each planned artifact directory | string | `"CHANGELOG.md"` | `$CHANGELOG_FILE` |
 | `--xcode-version-file` | xcconfig file holding MARKETING_VERSION | string | `""` | `$XCODE_VERSION_FILE` |
 | `--maven-cli-opts` | extra args forwarded to mvn | string | `""` | `$MAVEN_CLI_OPTS` |
+| `--cargo-lock-offline` | refresh an existing Cargo.lock using staged dependencies only; fail rather than retry online | bool | `false` | n/a |
 | `--project-type` | run the native tools of this project type alone (maven, npm or cargo), for a key-free job with one toolchain; repeatable, and not with --patch | string | `""` | n/a |
 
 ### `forge-ci version commit-changelog-release`

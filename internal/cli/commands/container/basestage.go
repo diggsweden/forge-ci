@@ -17,7 +17,6 @@ import (
 
 	"github.com/diggsweden/forge-ci/internal/adapters/ociregistry"
 	"github.com/diggsweden/forge-ci/internal/adapters/syft"
-	"github.com/diggsweden/forge-ci/internal/adapters/trivy"
 	appbaseimages "github.com/diggsweden/forge-ci/internal/app/baseimages"
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	appsnapshot "github.com/diggsweden/forge-ci/internal/app/snapshotimage"
@@ -373,7 +372,7 @@ final tags or signatures are produced here.`,
 }
 
 func baseStagePublishFlags() []cli.Flag {
-	return append(imageJobFlags("base-images"), registryRetryAttemptsFlag(),
+	return append(append(imageJobFlags("base-images"), commonflags.TrivyDBFlags()...), registryRetryAttemptsFlag(),
 		ledgerAuthFileFlag("staging registry auth file; never signing/publication credentials"),
 		&cli.StringSliceFlag{Name: flagLayoutSource, Usage: "native job artifact root as amd64=PATH or arm64=PATH, one per built architecture (repeatable), as release-images publish takes them; admitted and read without copying"},
 		&cli.StringFlag{Name: flagOutputDir, Required: true, Usage: "new canonical payload directory with an existing parent"},
@@ -394,7 +393,10 @@ func baseStagePublicationInput(cmd *cli.Command, plan pipeline.ReleaseImagesPlan
 		return appbaseimages.PublishRootBaseInput{}, fmt.Errorf("base stage publication takes a --%s for each built architecture: %w", flagLayoutSource, errs.ErrUsage)
 	}
 
-	scanner := trivy.New()
+	scanner, err := imageScanner(cmd)
+	if err != nil {
+		return appbaseimages.PublishRootBaseInput{}, err
+	}
 
 	return appbaseimages.PublishRootBaseInput{
 		Plan: plan, ExpectedRepository: cmd.String(flagImageRepository),

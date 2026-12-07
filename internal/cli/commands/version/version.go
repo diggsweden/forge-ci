@@ -74,18 +74,20 @@ func bumpPlanCmd() *cli.Command {
 			&cli.StringFlag{Name: flagChangelogFile, Value: defaultChangelogFile, Sources: cli.EnvVars("CHANGELOG_FILE"), Usage: "full changelog copied into each planned artifact directory"},
 			&cli.StringFlag{Name: "xcode-version-file", Sources: cli.EnvVars("XCODE_VERSION_FILE"), Usage: "xcconfig file holding MARKETING_VERSION"},
 			&cli.StringFlag{Name: "maven-cli-opts", Sources: cli.EnvVars("MAVEN_CLI_OPTS"), Usage: "extra args forwarded to mvn"},
+			cargoLockOfflineFlag(),
 			&cli.StringSliceFlag{Name: "project-type", Usage: "run the native tools of this project type alone (maven, npm or cargo), for a key-free job with one toolchain; repeatable, and not with --patch"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(dependencies *deps.Deps) error {
 				in := appversion.BumpPlanInput{
-					PlanJSON:      cmd.String("prepare-stage-plan-json"),
-					Version:       cmd.String(flagVersion),
-					ChangelogFile: cmd.String(flagChangelogFile),
-					XcconfigFile:  cmd.String("xcode-version-file"),
-					PathsFile:     cmd.String("paths-file"),
-					PatchOutput:   cmd.String("patch-output"),
-					ReleasePolicy: cmd.String("release-policy"),
+					PlanJSON:         cmd.String("prepare-stage-plan-json"),
+					Version:          cmd.String(flagVersion),
+					ChangelogFile:    cmd.String(flagChangelogFile),
+					XcconfigFile:     cmd.String("xcode-version-file"),
+					PathsFile:        cmd.String("paths-file"),
+					PatchOutput:      cmd.String("patch-output"),
+					ReleasePolicy:    cmd.String("release-policy"),
+					CargoLockOffline: cmd.Bool("cargo-lock-offline"),
 				}
 
 				paths, sums := cmd.StringSlice("patch"), cmd.StringSlice("patch-sha256")
@@ -196,6 +198,7 @@ func bumpCmd() *cli.Command {
 				Sources: cli.EnvVars("MAVEN_CLI_OPTS"),
 				Usage:   "extra args forwarded to mvn (whitespace-separated, e.g. \"-B -ntp\")",
 			},
+			cargoLockOfflineFlag(),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			in := appversion.BumpInput{
@@ -205,6 +208,7 @@ func bumpCmd() *cli.Command {
 				GradleVersionFile: cmd.String("gradle-version-file"),
 				Library:           cmd.Bool("library"),
 				XcconfigFile:      cmd.String("xcode-version-file"),
+				CargoLockOffline:  cmd.Bool("cargo-lock-offline"),
 			}
 			if opts := cmd.String("maven-cli-opts"); opts != "" {
 				in.MavenCLIOpts = strings.Fields(opts)
@@ -220,6 +224,10 @@ func bumpCmd() *cli.Command {
 			return appversion.Bump(ctx, ops, os.Stderr, os.Stderr, annot, in)
 		},
 	}
+}
+
+func cargoLockOfflineFlag() cli.Flag {
+	return &cli.BoolFlag{Name: "cargo-lock-offline", Usage: "refresh an existing Cargo.lock using staged dependencies only; fail rather than retry online"}
 }
 
 func generateDevCmd() *cli.Command {

@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/diggsweden/forge-ci/internal/domain/security"
+
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	"github.com/diggsweden/forge-ci/internal/cliio"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
@@ -38,7 +40,7 @@ type PublishRootBaseInput struct {
 	ServerURL     string
 	Repository    string
 	RetryAttempts int
-	Trivy         appcontainer.ImageEvidenceTrivy
+	Trivy         security.ImageScanner
 	Syft          appcontainer.ImageEvidenceSyft
 	// Gate judges each scanned layout before any upload, at the threshold
 	// the plan image declares (empty is the default), as release images are.

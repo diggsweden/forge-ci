@@ -25,6 +25,10 @@ on:
         type: boolean
         required: false
         default: false
+      trivy-db-repository: {type: string, default: ''}
+      trivy-java-db-repository: {type: string, default: ''}
+      trivy-cache-dir: {type: string, default: ''}
+      trivy-db-max-age: {type: string, default: ''}
       enforce-vulnerabilities:
         description: "Enforcement setting: false reports vulnerability findings without failing; the scans still run. Set it only in the administrator's entry point, since whoever writes this call can pass it; it is the administrator's only where that file is. See docs/admin-policy.md."
         type: boolean
@@ -570,15 +574,28 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Verify all native layouts and publish snapshot
+        shell: bash
         working-directory: scan-policy
         env:
           IMAGE_NAME: ${{ matrix.image.name }}
           REGISTRY_USER: ${{ inputs['registry-username'] || github.actor }}
           REGISTRY_PASSWORD: ${{ secrets.IMAGE_REGISTRY_PASSWORD || github.token }}
           ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
+          TRIVY_VULN_MIRROR: ${{ inputs['trivy-db-repository'] }}
+          TRIVY_JAVA_MIRROR: ${{ inputs['trivy-java-db-repository'] }}
+          TRIVY_STAGED_CACHE: ${{ inputs['trivy-cache-dir'] }}
+          TRIVY_STAGED_MAX_AGE: ${{ inputs['trivy-db-max-age'] }}
         run: |
+          db_args=()
+          if [[ -n "$TRIVY_VULN_MIRROR" || -n "$TRIVY_JAVA_MIRROR" ]]; then
+            db_args+=(--trivy-db-repository "$TRIVY_VULN_MIRROR" --trivy-java-db-repository "$TRIVY_JAVA_MIRROR")
+          fi
+          if [[ -n "$TRIVY_STAGED_CACHE" || -n "$TRIVY_STAGED_MAX_AGE" ]]; then
+            db_args+=(--trivy-cache-dir "$TRIVY_STAGED_CACHE" --trivy-db-max-age "$TRIVY_STAGED_MAX_AGE")
+          fi
           mkdir -p snapshot-receipts
           printf '%s' "$REGISTRY_PASSWORD" | forge-ci container snapshot-images publish --enforce vulnerabilities="$ADMIN_VULNERABILITIES" \
+            "${db_args[@]}" \
             --image-plan "${RUNNER_TEMP}/snapshot-inputs/snapshot-plan.json" \
             --name "$IMAGE_NAME" --metadata-dir "${RUNNER_TEMP}/snapshot-layouts" \
             --registry-username "$REGISTRY_USER" --registry-password-file - \

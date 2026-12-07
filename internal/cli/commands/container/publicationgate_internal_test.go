@@ -11,6 +11,9 @@ import (
 	"strconv"
 	"testing"
 
+	trivyadapter "github.com/diggsweden/forge-ci/internal/adapters/trivy"
+	"github.com/diggsweden/forge-ci/internal/domain/security"
+
 	appenforcement "github.com/diggsweden/forge-ci/internal/app/enforcement"
 	"github.com/diggsweden/forge-ci/internal/domain/enforcement"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
@@ -64,4 +67,8 @@ func TestThresholdGateBlocksAtThePlannedThreshold(t *testing.T) {
 			}
 		})
 	}
+}
+
+func (f highFindingTrivy) ScanImage(ctx context.Context, out, stderr io.Writer, request security.ImageScanRequest) (security.TrivyDatabases, error) {
+	return trivyadapter.ImageRunner(f.RunInherit).ScanImage(ctx, out, stderr, request)
 }

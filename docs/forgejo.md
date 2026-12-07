@@ -158,6 +158,14 @@ certificates, the official archive hosts (`deb.debian.org`,
 `ports.ubuntu.com`) are reached over HTTPS, so egress that allows only TLS is
 enough; other hosts are used as the image's sources name them.
 
+#### Use internal Trivy databases
+
+Use the [shared restricted-egress guide](restricted-egress.md) for Trivy
+mirrors, staged caches, and offline Cargo lock refresh. It lists the
+same Trivy inputs for base, release, and snapshot image jobs and the
+equivalent flags for any forge. Set them in the trusted workflow call;
+project teams do not configure scanner databases.
+
 An image build's `RUN` steps share the job's network and its
 `/etc/resolv.conf`, so they reach and resolve what the job does, a service on
 the job's network included.

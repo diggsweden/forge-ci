@@ -48,6 +48,7 @@ func TestInRunner_KeylessSigningAgainstTheLabCA(t *testing.T) {
 			target := livetest.Accept(t, forge)
 			label := livetest.InRunnerProbeLabel(t, target)
 			fulcioURL, oidcIssuer := livetest.FulcioConfig(t, target)
+			livetest.Admitted(t)
 			// A fresh path per run: GitLab will not issue an ID token for a
 			// repository path that has been used and deleted before.
 			repo := livetest.NewPublicScratchRepoUnique(t, target, "keyless", livetest.ReadProbeAssetAnonymously)

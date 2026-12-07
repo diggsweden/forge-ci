@@ -11,9 +11,9 @@ import (
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/diggsweden/forge-ci/internal/adapters/trivy"
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
+	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/planfile"
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
@@ -57,7 +57,7 @@ EXAMPLES:
    # Build and scan a single platform into an OCI layout
    forge-ci container build --mode oci --output-dir layout --image-ref ghcr.io/owner/app \
      --platform linux/amd64`,
-		Flags:  append(append(buildImageFlags(), scanFlags()...), imageBuilderFlags()...),
+		Flags:  append(append(append(buildImageFlags(), scanFlags()...), imageBuilderFlags()...), commonflags.TrivyDBFlags()...),
 		Action: runBuild,
 	}
 }
@@ -76,8 +76,12 @@ func runBuild(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
+	scanner, err := imageScanner(cmd)
+	if err != nil {
+		return err
+	}
 	return deps.FromCmd(ctx, cmd, func(*deps.Deps) error {
-		return appcontainer.BuildAndScan(ctx, builder, trivy.New(), os.Stderr, os.Stderr, deps.Annotator(cmd),
+		return appcontainer.BuildAndScan(ctx, builder, scanner, os.Stderr, os.Stderr, deps.Annotator(cmd),
 			appcontainer.BuildAndScanInput{
 				Build:        buildInput,
 				ScanSeverity: security.DefaultContainerBlockSeverity,

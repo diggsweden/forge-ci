@@ -13,13 +13,16 @@ import (
 	"strings"
 	"testing"
 
+	trivyadapter "github.com/diggsweden/forge-ci/internal/adapters/trivy"
+	"github.com/diggsweden/forge-ci/internal/domain/security"
+
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	"github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/output"
 )
 
-// fakeTrivy implements appsecurity.TrivyOps, recording invocations and writing a
+// fakeTrivy records scanner invocations and writes a
 // zero-findings JSON to the --output path so ScanContainer treats the scan as
 // clean (no SARIF/report, no gate failure).
 type fakeTrivy struct {
@@ -238,4 +241,8 @@ func TestBuildAndScan_RefusesBeforeBuilding(t *testing.T) {
 			t.Errorf("%s: err=%v builds=%d scans=%v", name, err, builder.calls, scanner.runs)
 		}
 	}
+}
+
+func (f *fakeTrivy) ScanImage(ctx context.Context, out, stderr io.Writer, request security.ImageScanRequest) (security.TrivyDatabases, error) {
+	return trivyadapter.ImageRunner(f.RunInherit).ScanImage(ctx, out, stderr, request)
 }

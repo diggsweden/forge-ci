@@ -11,6 +11,7 @@ import (
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/projecttype"
+	"github.com/diggsweden/forge-ci/internal/domain/security"
 	"github.com/diggsweden/forge-ci/internal/domain/snapshotimage"
 )
 
@@ -21,6 +22,7 @@ type SnapshotPipelineOptions struct {
 	Tags, AMD64Tags, ARM64Tags                        []string
 	Images                                            RuntimeImages
 	ApplicationTests, Vulnerabilities                 bool
+	TrivyDB                                           security.TrivyDBSources
 }
 
 var (
@@ -59,6 +61,14 @@ func SnapshotPipeline(plan snapshotimage.Plan, in SnapshotPipelineOptions) (map[
 	inputs := map[string]any{"forge-ci-sha": in.Pin, "forge-ci-repository": in.Project, "server-url": in.Server, "registry": in.Registry,
 		"job-image": in.JobImage, "build-image": in.BuildImage, "runner-tags": in.Tags, "image-builder": in.Builder, "builder-job-image": in.BuilderImage,
 		"enforce-application-tests": in.ApplicationTests, "enforce-vulnerabilities": in.Vulnerabilities}
+	if vulnerability, java := in.TrivyDB.Mirrors(); vulnerability != "" {
+		inputs["trivy-db-repository"] = vulnerability
+		inputs["trivy-java-db-repository"] = java
+	}
+	if cache, maxAge := in.TrivyDB.LocalCache(); cache != "" {
+		inputs["trivy-cache-dir"] = cache
+		inputs["trivy-db-max-age"] = strings.ReplaceAll(maxAge.String(), "µs", "us")
+	}
 	out := snapshotJobs{"include": []any{map[string]any{"project": in.Project, "ref": in.Pin, "file": "/templates/snapshot-image-jobs.yml", "inputs": inputs}},
 		"stages": []string{stageArtifacts, "context", stageBuild, stagePublish, "collect"}}
 

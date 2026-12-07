@@ -204,7 +204,8 @@ rc_render_changelog() {
   *) return 1 ;;
   esac
   rc_engine toolchain install-changelog-renderer --changelog-creator "${RC_CHANGELOG_CREATOR}" \
-    --version "${version}" --linux-x64-sha256 "${amd64}" --linux-arm64-sha256 "${arm64}" --path-file "${RC_WORK}/path"
+    --version "${version}" --linux-x64-sha256 "${amd64}" --linux-arm64-sha256 "${arm64}" \
+    --base-url "${RC_CHANGELOG_RENDERER_BASE_URL:-}" --path-file "${RC_WORK}/path" || return
   export PATH="${HOME}/.local/bin:${PATH}"
   rc_engine version render-changelog --changelog-creator "${RC_CHANGELOG_CREATOR}" --tag "${RELEASE_TAG}" \
     --branch "${RC_RELEASE_BRANCH}" \
@@ -239,6 +240,7 @@ rc_bump_version() {
   # its digest among the bump's own outputs, apart from the job's.
   CI_OUTPUT="${RC_WORK}/bump-plan.env" rc_engine version bump-plan --prepare-stage-plan-json "$(cat -- "${RC_WORK}/prepare-plan.json")" \
     --version "${RELEASE_VERSION:?}" --release-policy "${RELEASE_POLICY:?}" --project-type "${kind}" \
+    --cargo-lock-offline="${RC_CARGO_LOCK_OFFLINE:-false}" \
     --maven-cli-opts '--batch-mode --no-transfer-progress --errors --fail-at-end' \
     --patch-output "${handoff}/version-bump.patch"
   local line
@@ -767,6 +769,9 @@ rc_collect_release_images() {
 # the provenance statement and every signature are written by the signing
 # job, from this hand-off.
 rc_images_publish() {
+  local -a db_args
+  source "${BASH_SOURCE[0]%/*}/../../.forgejo/bin/trivy-db.sh" || return
+  trivy_db_args db_args
   # Reports stay outside the temporary work tree so the runner can upload
   # them even when a vulnerability gate refuses the publication handoff.
   # The pinned job image must carry Syft. Never download a scanner here.
@@ -783,6 +788,7 @@ rc_images_publish() {
   printf '%s' "${CI_JOB_TOKEN:?}" | rc_engine container login --registry "${RC_REGISTRY:?}" \
     --registry-username gitlab-ci-token --registry-password-file - --auth-file "${auth_file}"
   rc_engine container release-images publish --enforce vulnerabilities="${RC_ADMIN_VULNERABILITIES:?}" \
+    "${db_args[@]}" \
     --image-plan "${CI_PROJECT_DIR}/_release-images-plan/plan.json" \
     --image-repository "${RC_REGISTRY_IMAGE:?}" --tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" \
     --layout-source "amd64=${CI_PROJECT_DIR}/_release-images-amd64" \
@@ -1275,6 +1281,9 @@ rc_base_build() {
 # rc_images_publish admits them, before the first upload, and each index is
 # assembled from them. It hands on the ledger and the SBOMs it pins, digested.
 rc_base_publish() {
+  local -a db_args
+  source "${BASH_SOURCE[0]%/*}/../../.forgejo/bin/trivy-db.sh" || return
+  trivy_db_args db_args
   local stage=$1 parent=$2 handoff="${CI_PROJECT_DIR}/_release-base-publish" auth="${RC_WORK:?}/registry-auth.json"
   # The pinned job image must carry Syft. Never download a scanner here.
   command -v syft >/dev/null || {
@@ -1295,6 +1304,7 @@ rc_base_publish() {
     --layout-source "arm64=${CI_PROJECT_DIR}/_release-base-build-arm64")
   # In the checkout's top level, where the gate reads .trivyignore.yaml.
   rc_engine container base-images publish --enforce vulnerabilities="${RC_ADMIN_VULNERABILITIES:?}" "${rc_base_args[@]}" \
+    "${db_args[@]}" \
     "${layouts[@]}" --output-dir "${RC_WORK}/base-payload" --auth-file "${auth}" || return
   rm -f -- "${auth}"
   rc_new_handoff "${handoff}" || return

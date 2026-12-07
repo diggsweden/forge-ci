@@ -29,6 +29,20 @@ spec:
     enforce-vulnerabilities:
       type: boolean
       default: false
+    # These inputs are assigned as shell literals. Reject shell metacharacters
+    # before interpolation; the engine checks the OCI references and DB mode.
+    trivy-db-repository:
+      default: ''
+      regex: '^[a-zA-Z0-9._:/@-]*$'
+    trivy-java-db-repository:
+      default: ''
+      regex: '^[a-zA-Z0-9._:/@-]*$'
+    trivy-cache-dir:
+      default: ''
+      regex: '^$|^/[a-zA-Z0-9._/-]*$'
+    trivy-db-max-age:
+      default: ''
+      regex: '^[0-9a-z.]*$'
 ---
 .forge-ci-snapshot:
   # No second attempt unless a job names the one for an unavailable
@@ -74,6 +88,10 @@ spec:
       # The administrator's settings, which every engine call passes as flags.
       readonly SNAPSHOT_ADMIN_APPLICATION_TESTS='$[[ inputs.enforce-application-tests ]]' \
         SNAPSHOT_ADMIN_VULNERABILITIES='$[[ inputs.enforce-vulnerabilities ]]'
+      readonly TRIVY_VULN_MIRROR='$[[ inputs.trivy-db-repository ]]' \
+        TRIVY_JAVA_MIRROR='$[[ inputs.trivy-java-db-repository ]]' \
+        TRIVY_STAGED_CACHE='$[[ inputs.trivy-cache-dir ]]' \
+        TRIVY_STAGED_MAX_AGE='$[[ inputs.trivy-db-max-age ]]'
       export FORGE_CI_REPOSITORY_URL="${RC_SERVER_URL}/${SNAPSHOT_LAYER_PROJECT}.git"
       export SNAPSHOT_HELPERS="${CI_PROJECT_DIR:?}/snapshot-engine"
       if [ -n "${CI_SERVER_TLS_CA_FILE:-}" ]; then
@@ -172,6 +190,7 @@ spec:
     action: prepare
   artifacts:
     expire_in: 7 days
+    when: always
     paths: [snapshot-receipts/, snapshot-evidence/]
 .forge-ci-snapshot-collect:
   extends: .forge-ci-snapshot

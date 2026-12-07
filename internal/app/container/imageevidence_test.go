@@ -16,10 +16,13 @@ import (
 	"testing"
 	"time"
 
+	trivyadapter "github.com/diggsweden/forge-ci/internal/adapters/trivy"
+	"github.com/diggsweden/forge-ci/internal/domain/security"
+
+	"github.com/stretchr/testify/require"
+
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
-	"github.com/diggsweden/forge-ci/internal/domain/security"
-	"github.com/stretchr/testify/require"
 )
 
 type fakeImageEvidenceTrivy struct {
@@ -132,10 +135,7 @@ func TestImageEvidence_OCILayoutScansAndWritesOptionalSBOM(t *testing.T) {
 	stagedTrivy := trivyArg(t, trivy.args, "--output")
 	assertPrivateEvidenceOutput(t, stagedTrivy, trivyOut)
 
-	wantArgs := slices.Concat(
-		[]string{"image", "--input", layout, "--scanners", "vuln", "--skip-version-check", "--no-progress", "--timeout", "30m", "--format", "json", "--output", stagedTrivy},
-		security.TrivyDBSourceArgs(),
-	)
+	wantArgs := []string{"image", "--input", layout, "--scanners", "vuln", "--skip-version-check", "--no-progress", "--timeout", "30m", "--format", "json", "--output", stagedTrivy}
 
 	if !slices.Equal(trivy.args, wantArgs) {
 		t.Fatalf("trivy args = %#v, want %#v", trivy.args, wantArgs)
@@ -362,4 +362,12 @@ func TestImageEvidence_DoesNotRetryWhatRetryingCannotFix(t *testing.T) {
 	})
 	require.ErrorIs(t, err, errs.ErrDependencyUnavailable)
 	require.Equal(t, 1, missing.calls)
+}
+
+func (f *fakeImageEvidenceTrivy) ScanImage(ctx context.Context, out, stderr io.Writer, request security.ImageScanRequest) (security.TrivyDatabases, error) {
+	return trivyadapter.ImageRunner(f.RunInherit).ScanImage(ctx, out, stderr, request)
+}
+
+func (f *unstartableImageEvidenceTrivy) ScanImage(ctx context.Context, out, stderr io.Writer, request security.ImageScanRequest) (security.TrivyDatabases, error) {
+	return trivyadapter.ImageRunner(f.RunInherit).ScanImage(ctx, out, stderr, request)
 }

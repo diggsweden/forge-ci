@@ -71,7 +71,7 @@ type coordinateContract struct {
 
 var (
 	// rawCoordinateInput is an unvalidated coordinate, in any spelling.
-	rawCoordinateInput = regexp.MustCompile(`inputs\s*(\.|\[\s*['"])(forge-ci-repository|signer-image|runtime-image-[a-z]+)\b`)
+	rawCoordinateInput = regexp.MustCompile(`inputs\s*(\.|\[\s*['"])(forge-ci-repository|signer-image|publish-image|runtime-image-[a-z]+)\b`)
 	secretsWord        = regexp.MustCompile(`(?i)(^|[^A-Za-z0-9_])secrets([^A-Za-z0-9_]|$)`)
 	fetchMain          = regexp.MustCompile(`fetch .* origin main(\s|$)`)
 	signerPin          = regexp.MustCompile(`@sha256:[0-9a-f]{64}`)
@@ -289,6 +289,10 @@ func assertCoordinatesJob(t *testing.T, relative string, contract coordinateCont
 
 		outputs = append(outputs, "transparency_log")
 	}
+	if relative == ".forgejo/workflows/release-images.yml" {
+		wiring["PUBLISH_IMAGE_INPUT"] = "${{ inputs['publish-image'] }}"
+		outputs = append(outputs, "publish_image")
+	}
 
 	if relative == ".forgejo/workflows/base-image-lifecycle.yml" {
 		wiring["BUILDER_INPUT"] = "${{ vars.CI_IMAGE_BUILDER }}"
@@ -352,6 +356,14 @@ func assertCoordinateConsumerJob(t *testing.T, relative string, contract coordin
 		if uses != "" && !ownAction {
 			t.Errorf("%s: container job %s uses action %s", relative, name, uses)
 		}
+	}
+
+	if relative == ".forgejo/workflows/release-images.yml" && name == "publish" {
+		const want = "${{ format('{0}', needs.coordinates.outputs.publish_image) }}"
+		if image := target.containerImage(); image != want {
+			t.Errorf("%s: job %s runs container %q, want %q", relative, name, image, want)
+		}
+		return consumer, false
 	}
 
 	// A builder job runs the job image the coordinates job validated, and

@@ -140,6 +140,10 @@ trusted-event gate; anonymous pull-request builds receive no read credential.
 **Organization prerequisites:** allow the reviewed reusable workflows and their
 runtime images, and provide the runners below.
 
+For internal Trivy sources and offline Cargo lock refresh, use the workflow
+inputs in the [restricted-egress guide](restricted-egress.md). Hosted GitHub
+is not a disconnected test environment.
+
 **Per repository:** select the example, review its build paths and names, add
 your own test job, then configure release secrets and protected tags. A green
 lint job alone does not establish that your project tests passed.

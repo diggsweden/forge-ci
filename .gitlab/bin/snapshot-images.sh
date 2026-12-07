@@ -62,20 +62,27 @@ snapshot_gitlab_gather() {
 
 snapshot_gitlab_publish() {
   local name=${1:?}
+  local -a db_args
+  source "${SNAPSHOT_HELPERS:?}/.forgejo/bin/trivy-db.sh"
+  trivy_db_args db_args
   # Checkout reads scanner policy only; no source commands execute.
   snapshot_gitlab_checkout
   if [ -f snapshot-source/.trivyignore.yaml ]; then cp snapshot-source/.trivyignore.yaml .; fi
   snapshot_evidence_tools "${name}"
   SNAPSHOT_REGISTRY_USER=${SNAPSHOT_REGISTRY_USER:-${CI_REGISTRY_USER:-}}
   SNAPSHOT_REGISTRY_PASSWORD=${SNAPSHOT_REGISTRY_PASSWORD:-${CI_REGISTRY_PASSWORD:-}}
-  snapshot_publish "${name}" snapshot-layouts
+  snapshot_publish "${name}" snapshot-layouts "${db_args[@]}"
 }
 
 # The administrator's enforce-* settings are the root's --enforce flags, and
 # snapshot_engine passes them to every engine call; a root flag given again
 # after the subcommand is a duplicate the engine refuses.
 snapshot_gitlab_generate() {
+  local -a db_args
+  source "${SNAPSHOT_HELPERS:?}/.forgejo/bin/trivy-db.sh"
+  trivy_db_args db_args
   snapshot_engine plan gitlab-snapshot-pipeline --image-plan "$1" --output "$2" \
+    "${db_args[@]}" \
     --project "${SNAPSHOT_LAYER_PROJECT:?}" --forge-ci-sha "${SNAPSHOT_FORGE_CI_SHA:?}" \
     --registry "${RC_REGISTRY?}" --pipeline-id "${CI_PIPELINE_ID:?}" \
     --context-job "${SNAPSHOT_CONTEXT_JOB:-}" --job-image "${SNAPSHOT_JOB_IMAGE:?}" --build-image "${SNAPSHOT_BUILD_IMAGE:?}" \

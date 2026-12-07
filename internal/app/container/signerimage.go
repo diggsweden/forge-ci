@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/diggsweden/forge-ci/internal/domain/security"
+
 	"github.com/diggsweden/forge-ci/internal/cliio"
 	"github.com/diggsweden/forge-ci/internal/domain/ci"
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
@@ -141,7 +143,7 @@ type StagedLayoutEvidence struct {
 	// CheckLayout optionally supplies a policy-specific scan/inventory gate.
 	// It runs for every verified local layout before the first upload.
 	CheckLayout func(context.Context, string, string) error
-	Trivy       ImageEvidenceTrivy
+	Trivy       security.ImageScanner
 	Syft        ImageEvidenceSyft
 	Stderr      io.Writer
 	// TrivyOutputTemplate names each architecture's Trivy JSON; it must

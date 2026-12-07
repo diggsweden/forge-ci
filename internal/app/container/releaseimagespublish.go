@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/diggsweden/forge-ci/internal/domain/security"
+
 	appsecurity "github.com/diggsweden/forge-ci/internal/app/security"
 	"github.com/diggsweden/forge-ci/internal/cliio"
 	"github.com/diggsweden/forge-ci/internal/domain/ci"
@@ -48,7 +50,7 @@ type PublishReleaseImagesInput struct {
 	ServerURL     string
 	Repository    string
 	RetryAttempts int
-	Trivy         ImageEvidenceTrivy
+	Trivy         security.ImageScanner
 	Syft          ImageEvidenceSyft
 	// Opt-in preserves existing native release-image publication behavior.
 	PrepublicationSBOMs bool

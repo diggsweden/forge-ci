@@ -4,7 +4,6 @@
 package container
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -28,15 +27,9 @@ import (
 // vulnerability database download fails transiently, so a failed scan is run
 // again, three times in all with a linear backoff.
 const (
-	imageEvidenceTrivyTimeout           = "30m"
 	imageEvidenceTrivyAttempts          = 3
 	defaultImageEvidenceTrivyRetryDelay = 20 * time.Second
 )
-
-// ImageEvidenceTrivy is the Trivy surface needed for local OCI-layout evidence.
-type ImageEvidenceTrivy interface {
-	RunInherit(ctx context.Context, stdout, stderr io.Writer, args ...string) (int, error)
-}
 
 // ImageEvidenceSyft is the Syft surface needed for optional CycloneDX output.
 type ImageEvidenceSyft interface {
@@ -62,17 +55,16 @@ type imageEvidenceScan struct {
 
 // imageEvidenceDeps is the collaborator set the evidence pipeline shares: the
 // two scanners (trivy, syft) and the two writers it narrates on. They thread
-// down the scan tree; the innermost trivy primitive (runImageEvidenceTrivy)
-// keeps explicit parameters so it is plain what it touches.
+// down the scan tree; scanner command details live in the adapters.
 type imageEvidenceDeps struct {
-	trivy  ImageEvidenceTrivy
+	trivy  security.ImageScanner
 	syft   ImageEvidenceSyft
 	out    io.Writer // progress, user-facing
 	stderr io.Writer // underlying tool output
 }
 
 // ImageEvidence scans an OCI layout with Trivy and optionally writes a CycloneDX SBOM with Syft.
-func ImageEvidence(ctx context.Context, trivy ImageEvidenceTrivy, syft ImageEvidenceSyft, out, stderr io.Writer, in ImageEvidenceInput) error {
+func ImageEvidence(ctx context.Context, trivy security.ImageScanner, syft ImageEvidenceSyft, out, stderr io.Writer, in ImageEvidenceInput) error {
 	if err := validateImageEvidenceOutputPaths([]string{in.TrivyOutput, in.SBOMOutput}); err != nil {
 		return err
 	}
@@ -278,7 +270,7 @@ func retryImageEvidenceTrivy(ctx context.Context, deps imageEvidenceDeps, layout
 			return retry.Permanent(fmt.Errorf("remove previous trivy output %s: %w", trivyOutput, err))
 		}
 
-		err := runImageEvidenceTrivy(ctx, deps.trivy, deps.out, deps.stderr, layout, trivyOutput)
+		_, err := deps.trivy.ScanImage(ctx, deps.out, deps.stderr, security.ImageScanRequest{OCILayout: layout, ReportPath: trivyOutput})
 		if err != nil && !errs.Retriable(err) {
 			return retry.Permanent(err)
 		}
@@ -287,44 +279,6 @@ func retryImageEvidenceTrivy(ctx context.Context, deps imageEvidenceDeps, layout
 	}, retry.OnRetry(func(attempt, total int, wait time.Duration, _ error) {
 		_, _ = fmt.Fprintf(deps.out, "Trivy image scan failed (attempt %d/%d) for %s, retrying in %s...\n", attempt, total, layout, wait)
 	}))
-}
-
-// runImageEvidenceTrivy scans layout into trivyOutput. Trivy runs outside the
-// caller's directory, so both paths are made absolute.
-func runImageEvidenceTrivy(ctx context.Context, trivy ImageEvidenceTrivy, out, stderr io.Writer, layout, trivyOutput string) error {
-	input, err := filepath.Abs(layout)
-	if err != nil {
-		return retry.Permanent(fmt.Errorf("resolve %s: %w", layout, err))
-	}
-
-	output, err := filepath.Abs(trivyOutput)
-	if err != nil {
-		return retry.Permanent(fmt.Errorf("resolve %s: %w", trivyOutput, err))
-	}
-
-	args := append([]string{
-		"image",
-		"--input", input,
-		"--scanners", "vuln",
-		"--skip-version-check",
-		"--no-progress",
-		"--timeout", imageEvidenceTrivyTimeout,
-		"--format", "json",
-		"--output", output,
-	}, security.TrivyDBSourceArgs()...)
-
-	var said bytes.Buffer
-
-	code, err := trivy.RunInherit(ctx, out, io.MultiWriter(stderr, &said), args...)
-	if err != nil {
-		return retry.Permanent(fmt.Errorf("trivy image --input %s: %w", layout, err))
-	}
-
-	if code != 0 {
-		return fmt.Errorf("trivy image --input %s exited with status %d: %w", layout, code, errs.TrivyFailure(said.String()))
-	}
-
-	return nil
 }
 
 func validateImageEvidenceTrivyOutput(path string) error {

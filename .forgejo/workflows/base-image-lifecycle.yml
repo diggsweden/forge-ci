@@ -92,6 +92,22 @@ on:
         description: Enforcement setting; false lets publication report image vulnerability findings without failing. Every image is still scanned. Set it only in the administrator's entry point, since whoever writes this call can pass it; it is the administrator's only where that file is. See docs/admin-policy.md.
         type: boolean
         default: false
+      trivy-db-repository:
+        description: Internal vulnerability DB OCI reference; set with trivy-java-db-repository.
+        type: string
+        default: ''
+      trivy-java-db-repository:
+        description: Internal Java DB OCI reference; set with trivy-db-repository.
+        type: string
+        default: ''
+      trivy-cache-dir:
+        description: Absolute path to staged databases in the scan job; set with trivy-db-max-age instead of mirror inputs.
+        type: string
+        default: ''
+      trivy-db-max-age:
+        description: Maximum age of both staged databases, such as 48h; set with trivy-cache-dir.
+        type: string
+        default: ''
       signer-runs-on:
         description: JSON array of labels of the runner the signing job runs on, the one job that holds the signing credentials; it falls back to no other input.
         type: string
@@ -687,6 +703,10 @@ jobs:
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
           RELEASE_SHA: ${{ inputs['release-sha'] }}
           BASE_IMAGES_ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
+          TRIVY_VULN_MIRROR: ${{ inputs['trivy-db-repository'] }}
+          TRIVY_JAVA_MIRROR: ${{ inputs['trivy-java-db-repository'] }}
+          TRIVY_STAGED_CACHE: ${{ inputs['trivy-cache-dir'] }}
+          TRIVY_STAGED_MAX_AGE: ${{ inputs['trivy-db-max-age'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
           REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
         run: |
@@ -715,6 +735,9 @@ jobs:
           publish=(--enforce vulnerabilities="${BASE_IMAGES_ADMIN_VULNERABILITIES:?}"
             --layout-source "amd64=${GITHUB_WORKSPACE}/layouts-amd64" --layout-source "arm64=${GITHUB_WORKSPACE}/layouts-arm64"
             --output-dir "${payload}" --auth-file "${auth_file}")
+          source "${HELPERS_DIR:?}/.forgejo/bin/trivy-db.sh"
+          trivy_db_args db_args
+          publish+=("${db_args[@]}")
           cd source
           # A parent makes the stage a child stage; without one it is a root.
           if [ -n "${PARENT_BASE_JSON}" ]; then

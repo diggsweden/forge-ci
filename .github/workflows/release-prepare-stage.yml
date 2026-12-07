@@ -6,6 +6,10 @@ on:
   workflow_call: # yamllint disable-line rule:truthy
     inputs:
       canonical-delivery-json: {type: string, required: false, default: ""}
+      cargo-lock-offline:
+        description: Refresh Cargo.lock from staged dependencies without an online retry.
+        type: boolean
+        default: false
       release-policy:
         description: "Accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N"
         type: string
@@ -172,8 +176,9 @@ jobs:
         env:
           PREPARE_STAGE_PLAN_JSON: ${{ inputs['prepare-stage-plan-json'] }}
           VERSION: ${{ steps.relctx.outputs.version }}
+          CARGO_LOCK_OFFLINE: ${{ inputs['cargo-lock-offline'] }}
           MAVEN_CLI_OPTS: "--batch-mode --no-transfer-progress --errors --fail-at-end -Dstyle.color=always"
-        run: forge-ci version bump-plan --patch-output "$RUNNER_TEMP/native.patch"
+        run: forge-ci version bump-plan --cargo-lock-offline="${CARGO_LOCK_OFFLINE:?}" --patch-output "$RUNNER_TEMP/native.patch"
       - name: Upload version patch artifact
         # GitHub exposes the runtime upload token to actions, not run steps.
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

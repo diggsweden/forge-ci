@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
 # SPDX-License-Identifier: CC0-1.0
 
-# Install the repository-pinned Syft SBOM generator, independent of PATH.
+# Reuse the repository-pinned Syft on PATH only if its executable hash
+# matches; otherwise install it from a checksum-verified release archive.
 #
 # Usage: source this file, then call install_syft
 #   source "$(dirname "$0")/../bootstrap/install-syft.sh"
@@ -40,6 +41,11 @@ syft_is_pinned_binary() {
 }
 
 install_syft() {
+  if syft_is_pinned_binary; then
+    printf 'Syft %s already installed (verified SHA-256)\n\n' "$SYFT_VERSION"
+    return 0
+  fi
+
   ci_install_pinned syft "$SYFT_VERSION" "https://github.com/anchore/syft/releases/download/v{version}/{asset}" "$SYFT_PINS" || return 1
   ci_print_installed Syft "$(syft version --output json 2>/dev/null | grep -o '"version":[[:space:]]*"[^"]*"' | cut -d'"' -f4)"
 }

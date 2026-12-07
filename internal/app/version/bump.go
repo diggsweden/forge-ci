@@ -38,6 +38,9 @@ type BumpInput struct {
 
 	// MavenCLIOpts is the value of $MAVEN_CLI_OPTS, split into argv.
 	MavenCLIOpts []string
+
+	// CargoLockOffline forbids an online retry when refreshing Cargo.lock.
+	CargoLockOffline bool
 }
 
 // MavenOps abstracts the maven adapter for dependency injection. The
@@ -176,7 +179,7 @@ func Bump(ctx context.Context, ops BumpOps, out, stderr io.Writer, annot output.
 		return nil
 	case projecttype.Cargo:
 		return withVersionRoot(dir, target.file, func(root *os.Root, relative, display string) error {
-			return bumpCargo(ctx, ops.Cargo, root, relative, display, dir, in.Version, out, stderr, annot)
+			return bumpCargo(ctx, ops.Cargo, root, relative, display, dir, in, out, stderr, annot)
 		})
 	case projecttype.Meta:
 		_, _ = fmt.Fprintln(out, "Meta project type - no version file to update")
@@ -395,7 +398,8 @@ func bumpXcodeIOS(root *os.Root, relative, display, ver string, writer io.Writer
 	return nil
 }
 
-func bumpCargo(ctx context.Context, ops CargoOps, root *os.Root, relative, display, dir, ver string, writer, stderr io.Writer, annot output.Annotator) error {
+func bumpCargo(ctx context.Context, ops CargoOps, root *os.Root, relative, display, dir string, in BumpInput, writer, stderr io.Writer, annot output.Annotator) error {
+	ver := in.Version
 	body, err := readVersionFile(root, relative, display, cargoManifestName, annot)
 	if err != nil {
 		return err
@@ -433,7 +437,7 @@ func bumpCargo(ctx context.Context, ops CargoOps, root *os.Root, relative, displ
 	}
 
 	if locked {
-		if err := refreshCargoLock(ctx, ops, dir, writer, stderr); err != nil {
+		if err := refreshCargoLock(ctx, ops, dir, writer, stderr, in.CargoLockOffline); err != nil {
 			return err
 		}
 	}
@@ -448,9 +452,11 @@ func bumpCargo(ctx context.Context, ops CargoOps, root *os.Root, relative, displ
 // an error: a stale lock would be released, or refused a job later. A crates
 // index cargo says it could not reach ends as the dependency being
 // unavailable; every other failure is cargo's own.
-func refreshCargoLock(ctx context.Context, ops CargoOps, dir string, out, stderr io.Writer) error {
+func refreshCargoLock(ctx context.Context, ops CargoOps, dir string, out, stderr io.Writer, offlineOnly bool) error {
 	if err := ops.RunInherit(ctx, dir, out, stderr, "update", "--workspace", "--offline"); err == nil {
 		return nil
+	} else if offlineOnly {
+		return fmt.Errorf("refresh Cargo.lock offline (no network retry): %w", err)
 	}
 
 	// Try without --offline.

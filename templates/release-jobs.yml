@@ -4,6 +4,9 @@
 # CI configuration. Consumer-owned YAML is not a signing-policy boundary.
 spec:
   inputs:
+    cargo-lock-offline:
+      type: boolean
+      default: false
     release-policy:
       default: stable
       regex: '^(stable|stable-prerelease|fork:[a-z][a-z0-9-]{0,31})$'
@@ -113,6 +116,9 @@ spec:
       description: Commands exporting files from a Containerfile stage into dist/; EXPORT_PLATFORM and EXPORT_ARCH name the job's architecture. Requires export-files.
     changelog-creator:
       options: [git-chglog, git-cliff]
+    changelog-renderer-base-url:
+      default: ''
+      regex: '^$|^https://[a-zA-Z0-9._-]+(:[0-9]+)?(/[a-zA-Z0-9._/-]*)?$'
     changelog-config:
       regex: '^[A-Za-z0-9_.][A-Za-z0-9_./-]*$'
     commit-body-config:
@@ -135,6 +141,18 @@ spec:
       type: boolean
     enforce-vulnerabilities:
       type: boolean
+    trivy-db-repository:
+      default: ''
+      regex: '^[a-zA-Z0-9._:/@-]*$'
+    trivy-java-db-repository:
+      default: ''
+      regex: '^[a-zA-Z0-9._:/@-]*$'
+    trivy-cache-dir:
+      default: ''
+      regex: '^$|^/[a-zA-Z0-9._/-]*$'
+    trivy-db-max-age:
+      default: ''
+      regex: '^[0-9a-z.]*$'
     enforce-application-tests:
       type: boolean
     enforce-reproducible-builds:
@@ -266,6 +284,7 @@ stages: [check, prepare, build, images, sign, publish]
     # The policy, from the inputs as written. Each replaces any variable of
     # its name; the inputs' regexes and options keep quotes out of them.
     readonly RC_RELEASE_POLICY='$[[ inputs.release-policy ]]' \
+      RC_CARGO_LOCK_OFFLINE='$[[ inputs.cargo-lock-offline ]]' \
       RC_FORGE_CI_REPOSITORY='$[[ inputs.forge-ci-repository ]]' \
       RC_CONSUMER_PROJECT='$[[ inputs.consumer-project ]]' \
       RC_SERVER_URL='$[[ inputs.server-url ]]' \
@@ -284,6 +303,7 @@ stages: [check, prepare, build, images, sign, publish]
       RC_BOT_NAME='$[[ inputs.bot-name ]]' \
       RC_BOT_EMAIL='$[[ inputs.bot-email ]]' \
       RC_CHANGELOG_CREATOR='$[[ inputs.changelog-creator ]]' \
+      RC_CHANGELOG_RENDERER_BASE_URL='$[[ inputs.changelog-renderer-base-url ]]' \
       RC_CHANGELOG_CONFIG='$[[ inputs.changelog-config ]]' \
       RC_COMMIT_BODY_CONFIG='$[[ inputs.commit-body-config ]]' \
       RC_SIGN_DISTRO_PACKAGES='$[[ inputs.sign-distro-packages ]]' \
@@ -298,6 +318,10 @@ stages: [check, prepare, build, images, sign, publish]
       RC_ARTIFACTS_CONFIG='$[[ inputs.artifacts-config ]]' \
       RC_ADMIN_LINT='$[[ inputs.enforce-lint ]]' \
       RC_ADMIN_VULNERABILITIES='$[[ inputs.enforce-vulnerabilities ]]' \
+      TRIVY_VULN_MIRROR='$[[ inputs.trivy-db-repository ]]' \
+      TRIVY_JAVA_MIRROR='$[[ inputs.trivy-java-db-repository ]]' \
+      TRIVY_STAGED_CACHE='$[[ inputs.trivy-cache-dir ]]' \
+      TRIVY_STAGED_MAX_AGE='$[[ inputs.trivy-db-max-age ]]' \
       RC_ADMIN_APPLICATION_TESTS='$[[ inputs.enforce-application-tests ]]' \
       RC_ADMIN_REPRODUCIBLE_BUILDS='$[[ inputs.enforce-reproducible-builds ]]' \
       FORGE_CI_COSIGN_TRANSPARENCY='$[[ inputs.transparency-log ]]'

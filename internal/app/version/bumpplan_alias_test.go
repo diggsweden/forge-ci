@@ -6,6 +6,7 @@ package version_test
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"slices"
 	"testing"
@@ -301,6 +302,22 @@ func assertBumpPlanPropertySharing(t *testing.T, alias string, reverse bool) {
 			require.True(t, os.SameFile(base, info))
 		}
 	}
+}
+
+func TestBumpPlan_CargoOfflineOnlyDoesNotRetry(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	writeFile(t, root, "CHANGELOG.md", "# Release notes\n")
+	writeFile(t, root, "Cargo.toml", "[package]\nname = \"fixture\"\nversion = \"1.0.0\"\n")
+	writeFile(t, root, "Cargo.lock", "# fixture lock\n")
+	in := aliasPlanInput(t, []pipeline.PlannedArtifact{{Name: "rust", ProjectType: projecttype.Cargo, WorkingDirectory: "."}}, "")
+	in.ChangelogFile = "CHANGELOG.md"
+	in.CargoLockOffline = true
+	cargo := &fakeCargoOps{avail: true, failOne: true}
+	sink := fakeoutputsink.New(t)
+	err := appversion.BumpPlan(t.Context(), appversion.BumpOps{Cargo: cargo}, sink, io.Discard, io.Discard, output.Annotator{}, in)
+	require.ErrorContains(t, err, "refresh Cargo.lock offline (no network retry)")
+	require.Equal(t, [][]string{{"update", "--workspace", "--offline"}}, cargo.calls)
 }
 
 func TestBumpPlanAliases_DuplicatesCreationAndNativeOverrides(t *testing.T) {

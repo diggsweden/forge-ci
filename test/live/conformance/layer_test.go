@@ -72,12 +72,20 @@ func newLayerScenario(t *testing.T, name string, private bool, objectFormat stri
 
 func requireLayerRunner(t *testing.T) layerScenario {
 	t.Helper()
+	return requireLayerRunnerFor(t, "")
+}
+
+func requireLayerRunnerFor(t *testing.T, label string) layerScenario {
+	t.Helper()
 
 	target := livetest.Accept(t, provider.ForgeForgejo)
 	if !livetest.Requires(t, provider.ForgeForgejo, livetest.NeedsInRunner) {
 		t.Skip("no Forgejo runner in this environment, so the layer cannot run")
 	}
 
+	if label != "" {
+		return layerScenario{target: target, label: livetest.ExclusiveRunnerLabel(t, target, label)}
+	}
 	return layerScenario{target: target, label: livetest.RunnerLabel(t, target)}
 }
 

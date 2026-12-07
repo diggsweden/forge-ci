@@ -16,6 +16,37 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
 )
 
+func TestExclusiveRunnerLabel_NoOrdinaryFallback(t *testing.T) {
+	t.Parallel()
+	dedicated := labcontract.RunnerPool{Role: labcontract.RoleRestricted, Exclusive: true, Tags: []string{"acceptance"}}
+	ordinary := labcontract.RunnerPool{Role: labcontract.RoleRestricted, Tags: []string{"ubuntu-latest"}}
+	shared := ordinary
+	shared.Tags = dedicated.Tags
+	multiple := dedicated
+	multiple.Tags = []string{"acceptance", "other"}
+	privileged := dedicated
+	privileged.Role = labcontract.RolePrivileged
+	for _, tc := range []struct {
+		name  string
+		pools labcontract.Runners
+		ok    bool
+	}{
+		{"dedicated", labcontract.Runners{ordinary, dedicated}, true},
+		{"missing", labcontract.Runners{ordinary}, false},
+		{"ordinary", labcontract.Runners{shared}, false},
+		{"ambiguous", labcontract.Runners{dedicated, shared}, false},
+		{"multiple tags", labcontract.Runners{multiple}, false},
+		{"privileged", labcontract.Runners{privileged}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := checkExclusiveRunnerLabel(labcontract.Endpoint{Name: "forgejo", Runners: tc.pools}, "acceptance")
+			if tc.ok && err != nil || !tc.ok && !errors.Is(err, errs.ErrValidation) {
+				t.Fatalf("checkExclusiveRunnerLabel() = %v; want allowed=%t", err, tc.ok)
+			}
+		})
+	}
+}
+
 func TestLabRunnerArch_IsTheOneArchitectureTheRunnersPublish(t *testing.T) {
 	t.Parallel()
 

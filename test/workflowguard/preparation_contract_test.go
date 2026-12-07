@@ -11,7 +11,7 @@ import (
 
 // nativeBumpPlanRun runs the native tools and writes the patch of their
 // changes, which preparedBumpPlanRun applies.
-const nativeBumpPlanRun = `forge-ci version bump-plan --patch-output "$RUNNER_TEMP/native.patch"`
+const nativeBumpPlanRun = `forge-ci version bump-plan --cargo-lock-offline="${CARGO_LOCK_OFFLINE:?}" --patch-output "$RUNNER_TEMP/native.patch"`
 
 const preparedBumpPlanRun = `forge-ci version bump-plan --patch "$RUNNER_TEMP/prepared-version-bumps/native.patch" --patch-sha256 "$PATCH_DIGEST"`
 
@@ -42,6 +42,9 @@ func preparationViolations(body []byte) []string {
 	if prepareSteps != nil {
 		for _, step := range prepareSteps.Content {
 			if scalarChild(step, "run") == nativeBumpPlanRun {
+				if scalarChild(mappingChild(step, "env"), "CARGO_LOCK_OFFLINE") != "${{ inputs['cargo-lock-offline'] }}" {
+					return []string{"native version plan must take Cargo offline policy from its workflow input"}
+				}
 				nativeRuns++
 			}
 		}

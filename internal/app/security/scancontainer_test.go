@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 
+	trivyadapter "github.com/diggsweden/forge-ci/internal/adapters/trivy"
+
 	appenforcement "github.com/diggsweden/forge-ci/internal/app/enforcement"
 	appsecurity "github.com/diggsweden/forge-ci/internal/app/security"
 	"github.com/diggsweden/forge-ci/internal/domain/enforcement"
@@ -348,8 +350,6 @@ func TestScanContainer_ImageScanArgsCarryThresholdAndExitZero(t *testing.T) {
 		"--no-progress",
 		"--timeout", "30m",
 		"--exit-code", "0",
-		"--db-repository", "ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2",
-		"--java-db-repository", "ghcr.io/aquasecurity/trivy-java-db:1,mirror.gcr.io/aquasec/trivy-java-db:1",
 		"ghcr.io/example/img@sha256:deadbeef",
 	}
 	if !slices.Equal(trivy.runs[0], want) {
@@ -827,4 +827,16 @@ func TestScanContainer_HeaderNamesWhatBlocks(t *testing.T) {
 			}
 		})
 	}
+}
+
+func (f *recordingTrivy) ScanImage(ctx context.Context, out, stderr io.Writer, request security.ImageScanRequest) (security.TrivyDatabases, error) {
+	return trivyadapter.ImageRunner(f.RunInherit).ScanImage(ctx, out, stderr, request)
+}
+
+func (f versionTrivy) ScanImage(ctx context.Context, out, stderr io.Writer, request security.ImageScanRequest) (security.TrivyDatabases, error) {
+	return trivyadapter.ImageRunner(f.RunInherit).ScanImage(ctx, out, stderr, request)
+}
+
+func (f failingTrivy) ScanImage(ctx context.Context, out, stderr io.Writer, request security.ImageScanRequest) (security.TrivyDatabases, error) {
+	return trivyadapter.ImageRunner(f.RunInherit).ScanImage(ctx, out, stderr, request)
 }

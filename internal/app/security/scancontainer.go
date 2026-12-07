@@ -4,7 +4,6 @@
 package security
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -21,11 +20,6 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/output"
 	"github.com/diggsweden/forge-ci/internal/domain/security"
 )
-
-// TrivyOps abstracts the trivy adapter for dependency injection.
-type TrivyOps interface {
-	RunInherit(ctx context.Context, w, stderr io.Writer, args ...string) (int, error)
-}
 
 // ScanContainerInput drives ScanContainer.
 type ScanContainerInput struct {
@@ -119,7 +113,7 @@ func resolveIgnoreFile(named string) (string, error) {
 // after preflight; fresh validated reports are installed individually.
 func ScanContainer(
 	ctx context.Context,
-	trivy TrivyOps,
+	scanner security.ImageScanner,
 	out, stderr io.Writer,
 	annot output.Annotator,
 	in ScanContainerInput,
@@ -164,11 +158,10 @@ func ScanContainer(
 	_, _ = fmt.Fprintf(out, "   Blocking: %s\n", blockingRule(policy, threshold))
 	_, _ = fmt.Fprintf(out, "   Approved findings: %s\n\n", cmp.Or(ignoreFile, "none (no .trivyignore.yaml)"))
 
-	if scanErr := runTrivyContainerScan(ctx, trivy, out, stderr, rawReport, severity, ignoreFile, in); scanErr != nil {
-		return scanErr
-	}
-
-	databases, err := trivyDatabases(ctx, trivy, stderr)
+	databases, err := scanner.ScanImage(ctx, out, stderr, security.ImageScanRequest{
+		ImageRef: in.ImageRef, OCILayout: in.OCILayout, Platform: in.Platform,
+		ReportPath: rawReport, Severities: severity, IgnoreFile: ignoreFile, RequireDatabaseEvidence: true,
+	})
 	if err != nil {
 		return err
 	}
@@ -335,106 +328,6 @@ func plural(count int, one, many string) string {
 	}
 
 	return many
-}
-
-// containerScanTimeout is Trivy's limit for the gate's scan. It covers the
-// download of Trivy's databases as well, which alone can outlast Trivy's own
-// default of five minutes; the image evidence scan allows the same.
-const containerScanTimeout = "30m"
-
-// runTrivyContainerScan invokes `trivy image --format json` against
-// the image ref and writes the JSON output to jsonPath. It scans for
-// vulnerabilities only, the one result the gate and its reports read.
-// `--exit-code 0` keeps the scan-gate decision inside the Go code, and
-// `--no-progress` keeps the error Trivy ends on on a line of its own: without
-// a terminal, its progress bar writes no newline. Trivy runs outside the
-// caller's directory, so every path is made absolute.
-func runTrivyContainerScan(ctx context.Context, trivy TrivyOps, out, stderr io.Writer, jsonPath, severity, ignoreFile string, in ScanContainerInput) error {
-	paths, err := absPaths(jsonPath, ignoreFile, in.OCILayout)
-	if err != nil {
-		return err
-	}
-
-	jsonPath, ignoreFile, ociLayout := paths[0], paths[1], paths[2]
-
-	args := []string{
-		"image",
-		"--format", "json",
-		"--output", jsonPath,
-		"--severity", severity,
-		"--pkg-types", "os,library",
-		"--scanners", "vuln",
-		"--skip-version-check",
-		"--no-progress",
-		"--timeout", containerScanTimeout,
-		"--exit-code", "0",
-	}
-	args = append(args, security.TrivyDBSourceArgs()...)
-
-	if ignoreFile != "" {
-		args = append(args, "--ignorefile", ignoreFile)
-	}
-
-	if in.Platform != "" {
-		args = append(args, "--platform", in.Platform)
-	}
-
-	if ociLayout != "" {
-		args = append(args, "--input", ociLayout)
-	} else {
-		args = append(args, in.ImageRef)
-	}
-
-	var said bytes.Buffer
-
-	code, err := trivy.RunInherit(ctx, out, io.MultiWriter(stderr, &said), args...)
-	if err != nil {
-		return fmt.Errorf("trivy image: %w", err)
-	}
-
-	if code != 0 {
-		return fmt.Errorf("trivy image exited with status %d: %w", code, errs.TrivyFailure(said.String()))
-	}
-
-	return nil
-}
-
-// trivyDatabases asks Trivy which databases the scan just read, from the same
-// cache, so the verdict and its reports name them. A Trivy that scanned but
-// cannot say so fails the scan: the verdict would not be evidence.
-func trivyDatabases(ctx context.Context, trivy TrivyOps, stderr io.Writer) (security.TrivyDatabases, error) {
-	var body, said bytes.Buffer
-
-	code, err := trivy.RunInherit(ctx, &body, io.MultiWriter(stderr, &said), "version", "--format", "json")
-	if err != nil {
-		return security.TrivyDatabases{}, fmt.Errorf("trivy version: %w", err)
-	}
-
-	if code != 0 {
-		return security.TrivyDatabases{}, fmt.Errorf("trivy version exited with status %d: %w", code, errs.TrivyFailure(said.String()))
-	}
-
-	return security.ParseTrivyDatabases(body.Bytes())
-}
-
-// absPaths returns each non-empty path made absolute.
-func absPaths(paths ...string) ([]string, error) {
-	out := make([]string, len(paths))
-
-	for index, path := range paths {
-		if path == "" {
-			continue
-		}
-
-		absolute, err := filepath.Abs(path)
-		if err != nil {
-			return nil, fmt.Errorf("resolve %s: %w", path, err)
-		}
-
-		out[index] = absolute
-	}
-
-	return out, nil
 }
 
 // loadContainerFindings reads a fresh, bounded, regular Trivy report.
