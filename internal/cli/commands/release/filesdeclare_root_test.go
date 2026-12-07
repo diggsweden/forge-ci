@@ -128,7 +128,7 @@ func TestReleaseFilesRoot_DeclareBundlesEverySBOMUnderTheNamedProject(t *testing
 	require.NoError(t, os.WriteFile(env.Path("dist/linux-amd64/worker.cdx.json"), []byte("worker SBOM\n"), 0o600))
 
 	require.NoError(t, runReleaseFilesRoot(t, "declare", "--asset", "dist/*/app-*",
-		"--sbom", "dist/linux-amd64/worker.cdx.json", "--sbom", "dist/app.cdx.json", "--project-name", "suite", "--version", "2.0.0"))
+		"--sbom", "dist/linux-amd64/worker.cdx.json", "--sbom", "dist/app.cdx.json", "--project-name", "suite", "--tag", "2.0.0"))
 
 	require.Equal(t, []string{"dist/suite-2.0.0-sboms.tar.gz"}, declaredNames(t, env)["sboms"])
 	require.Equal(t, map[string]string{"app.cdx.json": "SBOM\n", "worker.cdx.json": "worker SBOM\n"},

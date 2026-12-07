@@ -72,7 +72,7 @@ func explicitValue(cmd *cli.Command, flag string) string {
 func sbomBundleFlags() []cli.Flag {
 	return []cli.Flag{
 		&cli.StringFlag{Name: flagProjectName, Sources: cli.EnvVars("PROJECT_NAME"), Usage: "project in the SBOM bundle name <project>-<version>-sboms.tar.gz (default: the name of --repository)"},
-		&cli.StringFlag{Name: flagVersion, Sources: cli.EnvVars("RELEASE_TAG"), Usage: "release version or tag in the SBOM bundle name; a v prefix is dropped; required when the release has an SBOM"},
+		&cli.StringFlag{Name: flagTag, Sources: cienv.ReleaseTag(), Usage: "release tag in the SBOM bundle name; a v prefix is dropped; required when the release has an SBOM"},
 	}
 }
 
@@ -82,13 +82,13 @@ func sbomBundleNaming(cmd *cli.Command) apprelease.SBOMBundleNaming {
 		project = domainrelease.ProjectNameFromRepo("", repository)
 	}
 
-	return apprelease.SBOMBundleNaming{ProjectName: project, Version: cmd.String(flagVersion)}
+	return apprelease.SBOMBundleNaming{ProjectName: project, Version: cmd.String(flagTag)}
 }
 
 // manifestSBOMBundleNaming names the bundle a hand-off without one gets: the
 // project is always the name of --repository.
 func manifestSBOMBundleNaming(cmd *cli.Command) apprelease.SBOMBundleNaming {
-	naming := apprelease.SBOMBundleNaming{Version: cmd.String(flagVersion)}
+	naming := apprelease.SBOMBundleNaming{Version: cmd.String(flagTag)}
 	if repository := cienv.RepositoryOf(cmd); repository != "" {
 		naming.ProjectName = domainrelease.ProjectNameFromRepo("", repository)
 	}
@@ -190,7 +190,7 @@ func filesManifestCmd() *cli.Command {
 		&cli.BoolFlag{Name: "image-sboms-from-ledger", Usage: "take the image SBOMs from the dist directory by the pins of --release-images-ledger instead of naming each; an entry without a pin, or a base image, has none to bundle; any other pinned SBOM outside the dist directory is refused"},
 		// Named by the trusted step that completes the bundle, not read from
 		// the job's environment as a producer's hand-off reads them.
-		&cli.StringFlag{Name: flagVersion, Usage: "with --release-images-ledger: release version or tag in the name of an SBOM bundle the hand-off does not have yet, and in the names of the files --image-sbom names; a v prefix is dropped"},
+		&cli.StringFlag{Name: flagTag, Usage: "with --release-images-ledger: release tag in the name of an SBOM bundle the hand-off does not have yet, and in the names of the files --image-sbom names; a v prefix is dropped"},
 	)
 
 	return &cli.Command{
@@ -223,7 +223,7 @@ is refused. A hand-off without an SBOM gets its bundle here.
 
 --image-sbom names each file a trusted publisher wrote; they must be exactly
 the ledger's set, named as the engine names a release image's SBOMs, with
-the version of --version and one release commit. --image-sboms-from-ledger takes them from the dist directory
+the tag of --tag and one release commit. --image-sboms-from-ledger takes them from the dist directory
 by the ledger's pins, for a ledger a consumer's jobs handed over: an entry
 without a pin has its SBOM generated and attested by the signer and none to
 bundle.`,
@@ -238,7 +238,7 @@ bundle.`,
 					Ledger:     cmd.String("release-images-ledger"),
 					Files:      cmd.StringSlice("image-sbom"),
 					FromLedger: cmd.Bool("image-sboms-from-ledger"),
-					ReleaseTag: cmd.String(flagVersion),
+					ReleaseTag: cmd.String(flagTag),
 				},
 				SBOMBundleNaming: manifestSBOMBundleNaming(cmd),
 			}

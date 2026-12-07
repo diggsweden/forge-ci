@@ -53,7 +53,7 @@ func ValidatePublishedRelease(ctx context.Context, reader provider.ReleaseReader
 
 	switch {
 	case tag == "":
-		return fmt.Errorf("tag is required: pass --tag <name> or set $TAG_NAME: %w", errs.ErrUsage)
+		return fmt.Errorf("tag is required: pass --tag <name> or set $RELEASE_TAG: %w", errs.ErrUsage)
 	case repo == "":
 		return fmt.Errorf("repository is required: pass --repository <owner/repo> or set $REPOSITORY: %w", errs.ErrUsage)
 	}

@@ -631,7 +631,7 @@ jobs:
             --dist-dir "${DIST_DIR:?}" \
             --release-images-ledger "${ledger}" \
             --image-sboms-from-ledger \
-            --version "${RELEASE_TAG:?}"
+            --tag "${RELEASE_TAG:?}"
 
       - name: Admit distro packages
         # Before anything is signed or published: a release that declares

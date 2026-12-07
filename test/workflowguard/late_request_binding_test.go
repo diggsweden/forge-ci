@@ -173,7 +173,7 @@ func TestNativePrivateBoundaries_RequireOriginalRequest(t *testing.T) {
 				require.Contains(t, step.Env["ALLOWED_SIGNERS_FILE"], "/release-request-metadata/.forge-ci/")
 				require.Contains(t, step.Env["ALLOWED_GPG_KEYS_FILE"], "/release-request-metadata/.forge-ci/")
 				require.Equal(t, "${{ runner.temp }}/release-source-metadata", step.WorkingDirectory)
-				require.Contains(t, step.Run, `forge-ci validate tag signature --tag "release-request/$TAG_NAME"`)
+				require.Contains(t, step.Run, `forge-ci validate tag signature --tag "release-request/$RELEASE_TAG"`)
 				require.Contains(t, step.Run, `forge-ci validate release-tag --expected-parent "$RELEASE_REQUEST_SHA"`)
 				require.True(t, strings.HasSuffix(strings.TrimSpace(step.Run), `forge-ci validate release-tag --expected-parent "$RELEASE_REQUEST_SHA"`))
 
@@ -242,7 +242,7 @@ esac
 				cmd := exec.CommandContext(t.Context(), "bash", "-c", script+"\nprintf 'key-setup sign publish\\n' >\"$EFFECTS\"\n")
 
 				cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"), "REMOTE_STATE="+state,
-					"TAG_NAME=v1.2.3", "RELEASE_REQUEST_SHA=original-Q", "CALLS="+filepath.Join(dir, "calls"), "EFFECTS="+filepath.Join(dir, "effects"))
+					"RELEASE_TAG=v1.2.3", "RELEASE_REQUEST_SHA=original-Q", "CALLS="+filepath.Join(dir, "calls"), "EFFECTS="+filepath.Join(dir, "effects"))
 
 				body, err := cmd.CombinedOutput()
 				if state == "valid-child" || state == "exact-P-retry" || state == "no-bump" {

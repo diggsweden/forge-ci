@@ -133,8 +133,6 @@ func sortedKeys[V any](m map[string]V) []string {
 func TestNoFlag_CarriesAPartialRunContextChain(t *testing.T) {
 	t.Parallel()
 
-	seenSites := map[string]bool{}
-
 	// env key -> the concept that owns it.
 	owners := map[string]string{}
 
@@ -148,7 +146,6 @@ func TestNoFlag_CarriesAPartialRunContextChain(t *testing.T) {
 		t.Fatal("runcontext.All() declared no keys; the accessor, not the flags, is what was measured")
 	}
 
-	declared := declaredPartialChains()
 	checked := 0
 
 	var walk func(path string, cmd *urfavecli.Command)
@@ -163,18 +160,6 @@ func TestNoFlag_CarriesAPartialRunContextChain(t *testing.T) {
 			checked++
 
 			site := path + " --" + flagName(flag)
-			if want, known := declared[site]; known {
-				seenSites[site] = true
-
-				if !slices.Equal(keys, want) {
-					t.Errorf("%s is a declared partial chain recorded as %v but now reads %v. "+
-						"Either it was fixed, in which case drop the row, or it drifted again, in which case "+
-						"the row needs to say what it is now and why.", site, want, keys)
-				}
-
-				continue
-			}
-
 			if _, exact := conceptOf(t, flag); exact {
 				continue
 			}
@@ -191,36 +176,6 @@ func TestNoFlag_CarriesAPartialRunContextChain(t *testing.T) {
 
 	if checked == 0 {
 		t.Fatal("no env-backed flags found; the walk, not the command tree, is what was measured")
-	}
-
-	// A declared site that no longer diverges must be removed, so the list
-	// cannot outlive the thing it describes.
-	for site := range declared {
-		if !seenSites[site] {
-			t.Errorf("declaredPartialChains names %q, which the command tree no longer has or which no longer "+
-				"carries a partial chain; drop the row", site)
-		}
-	}
-}
-
-// declaredPartialChains records the flags that list their env sources by hand
-// instead of binding cienv.Tag(), with what is known about each.
-//
-// These are not exempted because they are fine. They are recorded because
-// changing them changes how a required input on a RELEASE command resolves, and
-// that is a decision to make deliberately rather than as a side effect of
-// adding this check. The guard's job here is to stop the list growing.
-//
-// Each row records the chain the site has TODAY, not merely that it diverges.
-// Recording only the site would let a declared flag change its sources freely,
-// which is the drift this guard is about.
-func declaredPartialChains() map[string][]string {
-	return map[string][]string{
-		// The final tag in the SBOM bundle name of an unsigned hand-off. The
-		// build job runs for the release-request tag, so the ref-name
-		// fallbacks of cienv.Tag() would name the bundle after the request.
-		"forge-ci release files declare --version":           {"RELEASE_TAG"},
-		"forge-ci release files import-goreleaser --version": {"RELEASE_TAG"},
 	}
 }
 

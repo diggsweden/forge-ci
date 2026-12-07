@@ -815,7 +815,7 @@ rc_bundle_release_image_sboms() {
   done
   rc_engine release files manifest --unsigned --manifest "${RELEASE_FILES_MANIFEST:?}" \
     --dist-dir "${DIST_DIR}" --release-images-ledger "${DIST_DIR}/release-images.json" \
-    --version "${RELEASE_TAG:?}" "${sboms[@]}"
+    --tag "${RELEASE_TAG:?}" "${sboms[@]}"
 }
 
 rc_read_handoff() {

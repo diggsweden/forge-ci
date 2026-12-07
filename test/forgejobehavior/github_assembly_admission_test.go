@@ -151,7 +151,7 @@ func TestGitHubSigner_WritesTheProvenanceStatementItSigns(t *testing.T) {
 		}
 
 		statement = steps[at]
-		if statement.Run != `forge-ci release provenance --ref-name "$TAG_NAME" --source-sha "$RELEASE_SHA"` ||
+		if statement.Run != `forge-ci release provenance --ref-name "$RELEASE_TAG" --source-sha "$RELEASE_SHA"` ||
 			statement.If != "${{ inputs['sign-artifacts'] }}" || statement.ContinueOnError != nil {
 			t.Fatalf("%s: statement step = %+v", job, statement)
 		}
@@ -193,7 +193,7 @@ func TestGitHubSigner_WritesTheProvenanceStatementItSigns(t *testing.T) {
 			"GITHUB_WORKFLOW_REF=example/app/.github/workflows/release.yml@refs/tags/v1.2.3",
 			"SOURCE_DATE_EPOCH=1700000000",
 			"RELEASE_ASSEMBLY="+statement.Env["RELEASE_ASSEMBLY"],
-			"TAG_NAME=v1.2.3",
+			"RELEASE_TAG=v1.2.3",
 			"RELEASE_SHA="+strings.Repeat("a", 40))
 	}
 

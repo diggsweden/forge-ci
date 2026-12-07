@@ -40,7 +40,7 @@ The commands, in the order a release runs them:
    (`--asset 'dist/*/*'`). It puts the `--sbom` files into one SBOM bundle,
    `<project>-<version>-sboms.tar.gz`, which the release publishes in their
    place. The project name is the repository's unless `--project-name` says
-   otherwise, and the version is `--version` or `RELEASE_TAG`. For a
+   otherwise, and the version is `--tag` or `RELEASE_TAG`. For a
    GoReleaser build, use `release files import-goreleaser` instead: it
    bundles GoReleaser's SBOMs the same way and writes the same
    `checksums.sha256`. It refuses checksums GoReleaser wrote itself, so the

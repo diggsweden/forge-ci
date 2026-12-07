@@ -18,7 +18,7 @@ import (
 // and the assembly in its step's environment and passes no flag.
 func TestValidatePublished_ReadsItsInputFromTheStepEnvironment(t *testing.T) {
 	for _, draft := range []bool{true, false} {
-		t.Setenv("TAG_NAME", "v1.2.3")
+		t.Setenv("RELEASE_TAG", "v1.2.3")
 		t.Setenv("REPOSITORY", "owner/app")
 		t.Setenv("RELEASE_ASSEMBLY", ".forge-ci/release-assembly.json")
 

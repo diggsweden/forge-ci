@@ -73,20 +73,3 @@ func TestCLI_RunContextFlagExemptionFixtures(t *testing.T) {
 		})
 	}
 }
-
-func TestRunContextFlagShippedExemptions_StayNarrow(t *testing.T) {
-	t.Parallel()
-
-	for key, reason := range runContextFlagExemptions() {
-		t.Run(key.command+"/"+key.flag+"/"+key.key, func(t *testing.T) {
-			t.Parallel()
-
-			// Even a justified exemption must not silently survive removal of its
-			// command or name a non-owned key. The assembled-tree test proves use.
-			want := fmt.Sprintf("unused run-context exemption: %s --%s $%s", key.command, key.flag, key.key)
-			require.Equal(t, []string{want}, runContextFlagViolations(t, &urfavecli.Command{}, map[runContextFlagKey]string{key: reason}))
-			require.NotEmpty(t, reason)
-			require.Contains(t, []string{"RELEASE_TAG", "TAG_NAME"}, key.key)
-		})
-	}
-}

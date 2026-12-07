@@ -28,7 +28,7 @@ import (
 func TestRunContextEnvVars_GoThroughCienv(t *testing.T) {
 	t.Parallel()
 
-	offenders := runContextFlagViolations(t, cli.New(cli.BuildInfo{Version: "dev"}), runContextFlagExemptions())
+	offenders := runContextFlagViolations(t, cli.New(cli.BuildInfo{Version: "dev"}), nil)
 	if len(offenders) > 0 {
 		t.Errorf("run-context env vars wired outside cienv (use the matching cienv chain, "+
 			"extending it if a name is missing):\n  %s", strings.Join(offenders, "\n  "))
@@ -36,17 +36,6 @@ func TestRunContextEnvVars_GoThroughCienv(t *testing.T) {
 }
 
 type runContextFlagKey struct{ command, flag, key string }
-
-func runContextFlagExemptions() map[runContextFlagKey]string {
-	// These release operations require an explicit final tag, never an ambient
-	// branch/ref fallback. Each key is scoped separately so a new fallback
-	// cannot borrow this exception; unused exceptions fail the same
-	// assembled-tree guard.
-	return map[runContextFlagKey]string{
-		{"forge-ci release files declare", "version", "RELEASE_TAG"}:           "explicit final tag in the SBOM bundle name; the build job's ref is the release request",
-		{"forge-ci release files import-goreleaser", "version", "RELEASE_TAG"}: "explicit final tag in the SBOM bundle name; the build job's ref is the release request",
-	}
-}
 
 func runContextFlagViolations(t *testing.T, root *urfavecli.Command, exemptions map[runContextFlagKey]string) []string {
 	t.Helper()

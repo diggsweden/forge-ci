@@ -209,7 +209,7 @@ func newNativeReleaseJourney(t *testing.T, binary, cosignPath string, goMetadata
 
 	const sbomBundle = "hello-cli-0.94.0-sboms.tar.gz"
 
-	naming := []string{"--project-name", "hello-cli", "--version", "v0.94.0"}
+	naming := []string{"--project-name", "hello-cli", "--tag", "v0.94.0"}
 
 	// Both constructors write the one checksums file of every release.
 	checksum := domainrelease.ChecksumsFile
@@ -340,7 +340,7 @@ func addNativeImageEvidence(t *testing.T, binary, root string) {
 
 	args := make([]string, 0, 8+2*len(names))
 
-	args = append(args, "manifest", "--unsigned", "--manifest", "dist/release-files.json", "--release-images-ledger", "dist/release-images.json", "--version", "v0.94.0")
+	args = append(args, "manifest", "--unsigned", "--manifest", "dist/release-files.json", "--release-images-ledger", "dist/release-images.json", "--tag", "v0.94.0")
 	for _, name := range names {
 		args = append(args, "--image-sbom", "dist/"+name)
 	}

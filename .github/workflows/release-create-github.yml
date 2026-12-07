@@ -426,9 +426,9 @@ jobs:
         if: ${{ inputs['sign-artifacts'] }}
         env:
           RELEASE_ASSEMBLY: .forge-ci/release-assembly.json
-          TAG_NAME: ${{ inputs['release-name'] }}
+          RELEASE_TAG: ${{ inputs['release-name'] }}
           RELEASE_SHA: ${{ inputs['checkout-ref'] }}
-        run: forge-ci release provenance --ref-name "$TAG_NAME" --source-sha "$RELEASE_SHA"
+        run: forge-ci release provenance --ref-name "$RELEASE_TAG" --source-sha "$RELEASE_SHA"
       - &request-metadata
         name: Checkout immutable request trust metadata
         env:
@@ -453,7 +453,7 @@ jobs:
           RELEASE_SHA: ${{ inputs['checkout-ref'] }}
           RELEASE_REQUEST_SHA: ${{ inputs['authorized-source-sha'] }}
           RELEASE_REQUEST_IS_RELEASE: ${{ inputs['request-is-release'] }}
-          TAG_NAME: ${{ inputs['release-name'] }}
+          RELEASE_TAG: ${{ inputs['release-name'] }}
           REQUIRE_ALLOWLISTED_SIGNER: ${{ inputs['require-allowlisted-signer'] }}
           ALLOWED_SIGNERS_FILE: ${{ runner.temp }}/release-request-metadata/.forge-ci/allowed_signers
           ALLOWED_GPG_KEYS_FILE: ${{ runner.temp }}/release-request-metadata/.forge-ci/allowed_gpg_keys.asc
@@ -462,11 +462,11 @@ jobs:
           set -euo pipefail
           # The request keeps the prerequisite gate's policy: the plan's
           # allowlist requirement, with no validity requirement of its own.
-          forge-ci validate tag signature --tag "release-request/$TAG_NAME"
+          forge-ci validate tag signature --tag "release-request/$RELEASE_TAG"
           # The bot's final GPG signature must verify with the configured
           # public release key, not the request's GPG allowlist. SSH retains
           # its list.
-          forge-ci validate tag signature --tag "$TAG_NAME" --require-valid-signature --require-allowlisted-signer=false --allowed-gpg-keys-file /dev/null
+          forge-ci validate tag signature --tag "$RELEASE_TAG" --require-valid-signature --require-allowlisted-signer=false --allowed-gpg-keys-file /dev/null
           # Last read before key setup/publication: remote request object AND
           # peeled Q, exact final P and supersession. Not an atomic remote lease.
           forge-ci validate release-tag --expected-parent "$RELEASE_REQUEST_SHA"
@@ -644,7 +644,7 @@ jobs:
         working-directory: signed-release
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          TAG_NAME: ${{ inputs['release-name'] }}
+          RELEASE_TAG: ${{ inputs['release-name'] }}
           RELEASE_NAME: ${{ inputs['release-name'] }}
           DRAFT: ${{ inputs.draft }}
           MAKE_LATEST: ${{ inputs['make-latest'] }}
@@ -665,7 +665,7 @@ jobs:
         working-directory: signed-release
         env:
           GH_TOKEN: ${{ inputs.draft && secrets.RELEASE_TOKEN || github.token }}
-          TAG_NAME: ${{ inputs['release-name'] }}
+          RELEASE_TAG: ${{ inputs['release-name'] }}
           DRAFT: ${{ inputs.draft }}
           RELEASE_ASSEMBLY: .forge-ci/release-assembly.json
         run: forge-ci validate published

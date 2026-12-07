@@ -558,12 +558,12 @@ jobs:
           RELEASE_PLATFORMS: ${{ vars.RELEASE_PLATFORMS }}
 
           # The DERIVED release tag, so stable/draft classification keys off
-          # vX.Y.Z, not the release-request/ prefix. TAG_NAME, not
+          # vX.Y.Z, not the release-request/ prefix. RELEASE_TAG, not
           # GITHUB_REF_NAME: Actions ignores a step's value for its own
           # GITHUB_* variables, so that override never reached the planner,
           # which saw release-request/vX.Y.Z and planned a draft that was not
           # the latest release.
-          TAG_NAME: ${{ steps.relctx.outputs.release-tag }}
+          RELEASE_TAG: ${{ steps.relctx.outputs.release-tag }}
         run: |
           forge-ci plan release --release-policy "$RELEASE_POLICY" \
             --runner-input "runs-on=$RUNNER_ORDINARY" \
@@ -670,12 +670,12 @@ jobs:
           RELEASE_SHA: ${{ needs.execute-prepare-stage.outputs.release-sha }}
           RELEASE_REQUEST_SHA: ${{ github.sha }}
           RELEASE_REQUEST_IS_RELEASE: ${{ !fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
-          TAG_NAME: ${{ needs.parse-config.outputs.release-tag }}
+          RELEASE_TAG: ${{ needs.parse-config.outputs.release-tag }}
           GITHUB_TOKEN: ${{ github.token }}
         run: forge-ci validate release-tag
       - name: Validate final tag signature
         env:
-          TAG_NAME: ${{ needs.parse-config.outputs.release-tag }}
+          RELEASE_TAG: ${{ needs.parse-config.outputs.release-tag }}
           RELEASE_GPG_PUBLIC_KEY: ${{ secrets.RELEASE_GPG_PUBLIC_KEY }}
           REQUIRE_VALID_SIGNATURE: "true"
         run: forge-ci validate tag signature

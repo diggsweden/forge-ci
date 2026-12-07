@@ -140,7 +140,7 @@ func TestGoReleaserSnapshotImports_UnderTheSnapshotVersion(t *testing.T) {
 		t.Fatalf("snapshot import failed: %d: %s", got.status, got.stderr)
 	}
 
-	want := []string{"release", "files", "import-goreleaser", "--dist-dir", "dist", "--manifest", "dist/release-files.json", "--version", "v0.9.1-snapshot-feat-x-abc1234"}
+	want := []string{"release", "files", "import-goreleaser", "--dist-dir", "dist", "--manifest", "dist/release-files.json", "--tag", "v0.9.1-snapshot-feat-x-abc1234"}
 	if !slices.Equal(box.argv(), want) {
 		t.Fatalf("manifest import argv %q, expected %q", box.argv(), want)
 	}
@@ -174,7 +174,7 @@ func TestForgejoBehavior_GoReleaserBuildImportsThroughThePinnedEngine(t *testing
 		t.Fatalf("engine status lost: %d: %s", got.status, got.stderr)
 	}
 
-	want := []string{"release", "files", "import-goreleaser", "--dist-dir", "dist tree", "--manifest", "dist tree/release-files.json", "--version", "v1.2.3"}
+	want := []string{"release", "files", "import-goreleaser", "--dist-dir", "dist tree", "--manifest", "dist tree/release-files.json", "--tag", "v1.2.3"}
 	if !slices.Equal(box.argv(), want) {
 		t.Fatalf("manifest import argv %q, expected %q", box.argv(), want)
 	}

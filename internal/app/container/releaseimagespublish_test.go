@@ -858,7 +858,7 @@ DIST_DIR=dist RELEASE_FILES_MANIFEST=dist/release-files.json CI_PROJECT_PATH=org
 	require.NoError(t, err)
 
 	args := strings.Split(strings.TrimSuffix(string(output), "\x00"), "\x00")
-	require.Equal(t, []string{"release", "files", "manifest", "--unsigned", "--manifest", "dist/release-files.json", "--dist-dir", "dist", "--release-images-ledger", "dist/release-images.json", "--version", "v1.2.3"}, args[:12])
+	require.Equal(t, []string{"release", "files", "manifest", "--unsigned", "--manifest", "dist/release-files.json", "--dist-dir", "dist", "--release-images-ledger", "dist/release-images.json", "--tag", "v1.2.3"}, args[:12])
 
 	for i := 12; i < len(args); i += 2 {
 		require.Equal(t, "--image-sbom", args[i])

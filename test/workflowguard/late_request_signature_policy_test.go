@@ -71,9 +71,9 @@ func TestLateRequestSignature_AgreesWithPrerequisiteGate(t *testing.T) {
 		line = strings.TrimSpace(line)
 
 		switch {
-		case strings.HasPrefix(line, `forge-ci validate tag signature --tag "release-request/$TAG_NAME"`):
+		case strings.HasPrefix(line, `forge-ci validate tag signature --tag "release-request/$RELEASE_TAG"`):
 			requestLine = line
-		case strings.HasPrefix(line, `forge-ci validate tag signature --tag "$TAG_NAME"`):
+		case strings.HasPrefix(line, `forge-ci validate tag signature --tag "$RELEASE_TAG"`):
 			finalLine = line
 		}
 	}

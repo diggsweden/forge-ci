@@ -49,7 +49,7 @@ func CreateRelease(
 	in CreateReleaseInput,
 ) error {
 	if in.Tag == "" {
-		return fmt.Errorf("tag is required: pass --tag <name> or set $TAG_NAME: %w", errs.ErrUsage)
+		return fmt.Errorf("tag is required: pass --tag <name> or set $RELEASE_TAG: %w", errs.ErrUsage)
 	}
 
 	parsed, err := version.ValidateReleaseTag(in.Tag, in.ReleasePolicy)

@@ -222,7 +222,7 @@ jobs:
       - name: Revalidate exact-tag recovery lease
         if: ${{ inputs['existing-release-sha'] != '' }}
         env:
-          TAG_NAME: ${{ steps.relctx.outputs.release-tag }}
+          RELEASE_TAG: ${{ steps.relctx.outputs.release-tag }}
           BRANCH: ${{ inputs.branch }}
         run: forge-ci validate tag commit --require-head --branch "$BRANCH"
       - name: Download Full Changelog
