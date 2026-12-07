@@ -8,7 +8,6 @@ package forgejobehavior
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -100,7 +99,8 @@ func TestBlackboxGates_UseFreshBinaryFromTheExactCheckout(t *testing.T) {
 
 		test := jobStep(t, gate.file, gate.job, gate.test)
 		if candidate.Env["EXPECTED_SOURCE_SHA"] != "${{ github.sha }}" || candidate.Run != build.Run ||
-			test.Env["FORGE_CI_TEST_BINARY"] != "${{ runner.temp }}/forge-ci-candidate" {
+			test.Env["FORGE_CI_TEST_BINARY"] != "${{ runner.temp }}/forge-ci-candidate" ||
+			test.Env["FORGE_CI_TEST_SWAP_BINARY"] != "${{ runner.temp }}/forge-ci-candidate-swapfixture" {
 			t.Fatalf("%s: suite must use the fresh binary built from the exact source SHA", gate.file)
 		}
 	}
@@ -110,7 +110,8 @@ func TestBlackboxGates_UseFreshBinaryFromTheExactCheckout(t *testing.T) {
 			t.Parallel()
 			box := newSandbox(t, "candidate-build")
 			box.write("bin/git", "#!/bin/sh\nset -eu\ntest \"$*\" = 'rev-parse HEAD'\nprintf '%s\\n' \"$ACTUAL_SOURCE_SHA\"\n", 0o700)
-			box.write("bin/go", fakeEngine, 0o700)
+			// One line per build, so both candidate builds are seen.
+			box.write("bin/go", "#!/bin/sh\nprintf '%s ' \"$@\" >>\"$RUNNER_TEMP/go-builds\"\necho >>\"$RUNNER_TEMP/go-builds\"\n", 0o700)
 
 			sha := strings.Repeat("a", 40)
 
@@ -123,17 +124,21 @@ func TestBlackboxGates_UseFreshBinaryFromTheExactCheckout(t *testing.T) {
 				"PATH="+filepath.Join(box.root, "bin")+":"+os.Getenv("PATH"),
 				"RUNNER_TEMP="+box.root, "EXPECTED_SOURCE_SHA="+sha, "ACTUAL_SOURCE_SHA="+actual)
 			if !matching {
-				if result.status == 0 || len(box.argv()) != 0 {
+				if _, err := os.Stat(filepath.Join(box.root, "go-builds")); result.status == 0 || err == nil {
 					t.Fatal("source mismatch must refuse before compiling any candidate")
 				}
 
 				return
 			}
 
-			want := []string{"build", "-trimpath", "-buildvcs=false", "-ldflags", "-X main.commit=" + sha,
-				"-o", filepath.Join(box.root, "forge-ci-candidate"), "./cmd/forge-ci"}
-			if result.status != 0 || !slices.Equal(box.argv(), want) {
-				t.Fatalf("fresh candidate build: %v: %s", box.argv(), result.stderr)
+			flags := "build -trimpath -buildvcs=false "
+			ldflags := "-ldflags -X main.commit=" + sha + " -o " + filepath.Join(box.root, "forge-ci-candidate")
+			want := flags + ldflags + " ./cmd/forge-ci \n" +
+				flags + "-tags=swapfixture " + ldflags + "-swapfixture ./cmd/forge-ci \n"
+
+			builds, err := os.ReadFile(filepath.Join(box.root, "go-builds"))
+			if result.status != 0 || err != nil || string(builds) != want {
+				t.Fatalf("fresh candidate builds:\n%s\nwant:\n%s\n%s", builds, want, result.stderr)
 			}
 		})
 	}
