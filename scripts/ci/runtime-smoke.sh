@@ -5,6 +5,8 @@
 # Run inside the candidate image, natively and without publication credentials.
 # The caller supplies the Go version from the source Containerfile, not the image.
 set -euo pipefail
+# Tool checks create caches. Do not inherit a runner's permissive umask.
+umask 022
 target=${1:?runtime target required}
 if [[ "$target" == go ]]; then
   expected_go=${2:?Go version from the source Containerfile required}

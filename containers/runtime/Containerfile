@@ -117,9 +117,11 @@ COPY scripts/bootstrap /opt/forge-ci/scripts/bootstrap
 
 # Install the binary tools via the shared helpers, then promote them to
 # /usr/local/bin and clean up temporary files. PATH reuse is helper-specific:
-# cosign always bootstraps the repository-pinned verifier.
+# cosign always bootstraps the repository-pinned verifier. COPY can preserve
+# permissive modes from the build context, so protect the helpers here.
 # hadolint ignore=SC1091
-RUN bash -c 'set -euo pipefail \
+RUN chmod -R go-w /opt/forge-ci/scripts/bootstrap \
+  && bash -c 'set -euo pipefail \
   && source /opt/forge-ci/scripts/bootstrap/install-yq.sh && install_yq \
   && install -m 0755 "$(command -v yq)" /usr/local/bin/yq \
   && source /opt/forge-ci/scripts/bootstrap/install-publiccode-parser.sh && install_publiccode_parser \
@@ -195,11 +197,13 @@ WORKDIR /workspace
 # and stage it in cli-prebuilt. COPY preserves those bytes.
 # Version/commit/date-stamped release archives are a separate build product
 # and must not replace the delivery binary in runtimes.
+# COPY can preserve permissive modes from the build context. Strip group and
+# other write access from the bundled templates before running as non-root.
 FROM tools AS base
 
 COPY templates /opt/forge-ci/templates
 COPY cli-prebuilt/forge-ci /usr/local/bin/forge-ci
-RUN forge-ci --version
+RUN chmod -R go-w /opt/forge-ci/templates && forge-ci --version
 ENV HOME=/home/nonroot
 USER 65532:0
 
@@ -214,7 +218,7 @@ RUN bash -c 'set -euo pipefail \
 
 COPY templates /opt/forge-ci/templates
 COPY cli-prebuilt/forge-ci /usr/local/bin/forge-ci
-RUN forge-ci --version
+RUN chmod -R go-w /opt/forge-ci/templates && forge-ci --version
 ENV HOME=/home/nonroot
 USER 65532:0
 
@@ -284,6 +288,7 @@ RUN bash -c 'set -euo pipefail \
        && install -m 0755 "$(command -v cargo-cyclonedx)" /usr/local/bin/cargo-cyclonedx' \
   && rm -rf /tmp/cargo-cyclonedx-bin \
   && cargo cyclonedx --version \
+  && chmod -R go-w /opt/forge-ci/templates \
   && forge-ci --version
 ENV HOME=/home/nonroot
 USER 65532:0
@@ -324,7 +329,7 @@ RUN bash -c 'set -euo pipefail \
 
 COPY templates /opt/forge-ci/templates
 COPY cli-prebuilt/forge-ci /usr/local/bin/forge-ci
-RUN forge-ci --version
+RUN chmod -R go-w /opt/forge-ci/templates && forge-ci --version
 ENV HOME=/home/nonroot
 USER 65532:0
 
@@ -360,7 +365,7 @@ ENV NPM_CONFIG_PREFIX=/opt/job-tools
 
 COPY templates /opt/forge-ci/templates
 COPY cli-prebuilt/forge-ci /usr/local/bin/forge-ci
-RUN forge-ci --version
+RUN chmod -R go-w /opt/forge-ci/templates && forge-ci --version
 ENV HOME=/home/nonroot
 USER 65532:0
 
@@ -427,7 +432,7 @@ FROM java-tools AS java
 
 COPY templates /opt/forge-ci/templates
 COPY cli-prebuilt/forge-ci /usr/local/bin/forge-ci
-RUN forge-ci --version
+RUN chmod -R go-w /opt/forge-ci/templates && forge-ci --version
 ENV HOME=/home/nonroot
 USER 65532:0
 
@@ -482,6 +487,6 @@ RUN mkdir -p "$ANDROID_HOME/cmdline-tools" \
 
 COPY templates /opt/forge-ci/templates
 COPY cli-prebuilt/forge-ci /usr/local/bin/forge-ci
-RUN forge-ci --version
+RUN chmod -R go-w /opt/forge-ci/templates && forge-ci --version
 ENV HOME=/home/nonroot
 USER 65532:0
