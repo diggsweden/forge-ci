@@ -17,6 +17,7 @@ import (
 	appsummary "github.com/diggsweden/forge-ci/internal/app/summary"
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
+	"github.com/diggsweden/forge-ci/internal/cli/planfile"
 	domaingit "github.com/diggsweden/forge-ci/internal/domain/git"
 	"github.com/diggsweden/forge-ci/internal/domain/output"
 	"github.com/diggsweden/forge-ci/internal/domain/projecttype"
@@ -154,42 +155,62 @@ func compactChange(cmd *cli.Command) *appsummary.PRChange {
 	}
 }
 
+// planScopeRelease is the plan-file scope of `report release`.
+const planScopeRelease = "report release"
+
+// The stage result tables both the release and the dev summary read.
+const (
+	flagBuildStageResultJSON   = "build-stage-result-json"
+	flagPublishStageResultJSON = "publish-stage-result-json"
+)
+
 func releaseCmd() *cli.Command {
 	return &cli.Command{
 		DisableSliceFlagSeparator: true,
 		Name:                      "release",
 		Usage:                     "append the release step-summary: the verdict, where it failed and the next step, then the jobs and links",
-		Description: `EXAMPLE:
-   forge-ci report release --release-version v1.2.3 --release-branch main`,
+		Description: `GitHub's release orchestrator hands its summary job's needs over as
+--job-results (JOB_RESULTS), a {job:{result,outputs}} map of only the
+results and outputs read: each job's result, the stage plans and the stage
+calls' result-json come from there. Each per-job
+flag stays an override: set, or fed by the plan file under the "report
+release" scope or its variable, it replaces that job's value. GitLab and
+Forgejo name their own jobs with --job instead. Every flag but --job may
+also be fed from the $FORGE_CI_PLAN plan file (flag > plan > env > default).
+
+EXAMPLE:
+   forge-ci report release --release-version v1.2.3 --release-branch main \
+     --job "Build: release files=success"`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "release-version", Sources: cli.EnvVars("RELEASE_VERSION"), Usage: "release version (e.g. v1.2.3)"},
-			&cli.StringFlag{Name: "release-branch", Sources: cli.EnvVars("RELEASE_BRANCH"), Usage: "branch the release was cut from"},
-			&cli.StringFlag{Name: "release-commit", Sources: cli.EnvVars("RELEASE_COMMIT"), Usage: "commit SHA the release was cut from"},
-			&cli.StringFlag{Name: "release-actor", Sources: cli.EnvVars("RELEASE_ACTOR"), Usage: "user who triggered the release"},
-			&cli.StringFlag{Name: "run-url", Sources: cienv.RunURL(), Usage: "URL of the CI run linked from the summary"},
-			&cli.StringFlag{Name: "create-release-result", Sources: cli.EnvVars("CREATE_RELEASE_RESULT"), Usage: "outcome of the create-release step (success/failure/skipped)"},
-			&cli.StringFlag{Name: "setup-result", Sources: cli.EnvVars("SETUP_RESULT"), Usage: "outcome of the engine build (success/failure/skipped)"},
-			&cli.StringFlag{Name: "plan-result", Sources: cli.EnvVars("PLAN_RESULT"), Usage: "outcome of the release plan job (success/failure/skipped)"},
-			&cli.StringFlag{Name: "request-result", Sources: cli.EnvVars("REQUEST_RESULT"), Usage: "outcome of the release request check (success/failure/skipped)"},
-			&cli.StringFlag{Name: "release-tag-result", Sources: cli.EnvVars("RELEASE_TAG_RESULT"), Usage: "outcome of the final tag check (success/failure/skipped)"},
-			&cli.StringFlag{Name: "build-stage-plan-json", Sources: cli.EnvVars("BUILD_STAGE_PLAN_JSON"), Usage: "inline JSON of the build-stage plan; a planned target stays listed when skipped"},
-			&cli.StringFlag{Name: "publish-stage-plan-json", Sources: cli.EnvVars("PUBLISH_STAGE_PLAN_JSON"), Usage: "inline JSON of the publish-stage plan; a planned target stays listed when skipped"},
-			&cli.StringFlag{Name: "failed-at", Usage: "the failure, when the caller knows the release failed but not which job did"},
-			&cli.StringFlag{Name: "sign-images-result", Sources: cli.EnvVars("SIGN_IMAGES_RESULT"), Usage: "outcome of the image sign-images job (success/failure/skipped)"},
-			&cli.StringFlag{Name: "promote-final-result", Sources: cli.EnvVars("PROMOTE_FINAL_RESULT"), Usage: "outcome of the first promotion rung, the release (success/failure/skipped)"},
-			&cli.StringFlag{Name: "promote-dev-result", Sources: cli.EnvVars("PROMOTE_DEV_RESULT"), Usage: "outcome of the dev promotion rung (success/failure/skipped)"},
-			&cli.StringFlag{Name: "promote-staging-result", Sources: cli.EnvVars("PROMOTE_STAGING_RESULT"), Usage: "outcome of the staging promotion rung (success/failure/skipped)"},
-			&cli.StringFlag{Name: "promote-release-result", Sources: cli.EnvVars("PROMOTE_RELEASE_RESULT"), Usage: "outcome of the production promotion rung (success/failure/skipped)"},
-			&cli.StringFlag{Name: "promote-result", Sources: cli.EnvVars("PROMOTE_RESULT"), Usage: "outcome of the promotion call; a failure no rung reported fails the release"},
-			&cli.BoolFlag{Name: "promote-ladder", Sources: cli.EnvVars("PROMOTE_LADDER"), Usage: "the promotion call climbs dev, staging and production after the release rung"},
-			&cli.StringFlag{Name: "prepare-stage-result", Sources: cli.EnvVars("PREPARE_STAGE_RESULT"), Usage: "outcome of the prepare-stage call; a failure before its summary reported fails the release"},
-			&cli.StringFlag{Name: "build-stage-result", Sources: cli.EnvVars("BUILD_STAGE_RESULT"), Usage: "outcome of the build-stage call; a failure before its summary reported fails the release"},
-			&cli.StringFlag{Name: "publish-stage-result", Sources: cli.EnvVars("PUBLISH_STAGE_RESULT"), Usage: "outcome of the publish-stage call; a failure before its summary reported fails the release"},
-			&cli.StringFlag{Name: "prepare-stage-result-json", Sources: cli.EnvVars("PREPARE_STAGE_RESULT_JSON"), Usage: "inline JSON of the prepare-stage result table"},
-			&cli.StringFlag{Name: "build-stage-result-json", Sources: cli.EnvVars("BUILD_STAGE_RESULT_JSON"), Usage: "inline JSON of the build-stage result table"},
-			&cli.StringFlag{Name: "publish-stage-result-json", Sources: cli.EnvVars("PUBLISH_STAGE_RESULT_JSON"), Usage: "inline JSON of the publish-stage result table"},
-			&cli.StringFlag{Name: "server-url", Sources: cienv.ServerURL(), Usage: "CI server base URL (used to build release/run links)"},
-			&cli.StringFlag{Name: "repository", Sources: cienv.Repository(), Usage: "\"owner/repo\" used in the release link"}, //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
+			&cli.StringFlag{Name: "release-version", Sources: planfile.Vars(planScopeRelease, "release-version", "RELEASE_VERSION"), Usage: "release version (e.g. v1.2.3)"},
+			&cli.StringFlag{Name: "release-branch", Sources: planfile.Vars(planScopeRelease, "release-branch", "RELEASE_BRANCH"), Usage: "branch the release was cut from"},
+			&cli.StringFlag{Name: "release-commit", Sources: planfile.Vars(planScopeRelease, "release-commit", "RELEASE_COMMIT"), Usage: "commit SHA the release was cut from"},
+			&cli.StringFlag{Name: "release-actor", Sources: planfile.Vars(planScopeRelease, "release-actor", "RELEASE_ACTOR"), Usage: "user who triggered the release"},
+			&cli.StringFlag{Name: "run-url", Sources: planfile.Chain(planScopeRelease, "run-url", cienv.RunURL()), Usage: "URL of the CI run linked from the summary"},
+			&cli.StringFlag{Name: "create-release-result", Sources: planfile.Vars(planScopeRelease, "create-release-result", "CREATE_RELEASE_RESULT"), Usage: "outcome of the create-release step (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "setup-result", Sources: planfile.Vars(planScopeRelease, "setup-result", "SETUP_RESULT"), Usage: "outcome of the engine build (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "plan-result", Sources: planfile.Vars(planScopeRelease, "plan-result", "PLAN_RESULT"), Usage: "outcome of the release plan job (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "request-result", Sources: planfile.Vars(planScopeRelease, "request-result", "REQUEST_RESULT"), Usage: "outcome of the release request check (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "release-tag-result", Sources: planfile.Vars(planScopeRelease, "release-tag-result", "RELEASE_TAG_RESULT"), Usage: "outcome of the final tag check (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "build-stage-plan-json", Sources: planfile.Vars(planScopeRelease, "build-stage-plan-json", "BUILD_STAGE_PLAN_JSON"), Usage: "inline JSON of the build-stage plan; a planned target stays listed when skipped; overrides --job-results"},
+			&cli.StringFlag{Name: "publish-stage-plan-json", Sources: planfile.Vars(planScopeRelease, "publish-stage-plan-json", "PUBLISH_STAGE_PLAN_JSON"), Usage: "inline JSON of the publish-stage plan; a planned target stays listed when skipped; overrides --job-results"},
+			&cli.StringFlag{Name: "job-results", Sources: planfile.Vars(planScopeRelease, "job-results", "JOB_RESULTS"), Usage: "JSON {job:{result,outputs}} map of the GitHub release orchestrator's jobs in needs' shape, holding only the fields read: their results, stage plans and stage results; a per-job flag overrides its value"},
+			&cli.StringFlag{Name: "failed-at", Sources: planfile.Vars(planScopeRelease, "failed-at"), Usage: "the failure, when the caller knows the release failed but not which job did"},
+			&cli.StringFlag{Name: "sign-images-result", Sources: planfile.Vars(planScopeRelease, "sign-images-result", "SIGN_IMAGES_RESULT"), Usage: "outcome of the image sign-images job (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "promote-final-result", Sources: planfile.Vars(planScopeRelease, "promote-final-result", "PROMOTE_FINAL_RESULT"), Usage: "outcome of the first promotion rung, the release (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "promote-dev-result", Sources: planfile.Vars(planScopeRelease, "promote-dev-result", "PROMOTE_DEV_RESULT"), Usage: "outcome of the dev promotion rung (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "promote-staging-result", Sources: planfile.Vars(planScopeRelease, "promote-staging-result", "PROMOTE_STAGING_RESULT"), Usage: "outcome of the staging promotion rung (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "promote-release-result", Sources: planfile.Vars(planScopeRelease, "promote-release-result", "PROMOTE_RELEASE_RESULT"), Usage: "outcome of the production promotion rung (success/failure/skipped); overrides --job-results"},
+			&cli.StringFlag{Name: "promote-result", Sources: planfile.Vars(planScopeRelease, "promote-result", "PROMOTE_RESULT"), Usage: "outcome of the promotion call; a failure no rung reported fails the release; overrides --job-results"},
+			&cli.BoolFlag{Name: "promote-ladder", Sources: planfile.Vars(planScopeRelease, "promote-ladder", "PROMOTE_LADDER"), Usage: "the promotion call climbs dev, staging and production after the release rung; overrides --job-results"},
+			&cli.StringFlag{Name: "prepare-stage-result", Sources: planfile.Vars(planScopeRelease, "prepare-stage-result", "PREPARE_STAGE_RESULT"), Usage: "outcome of the prepare-stage call; a failure before its summary reported fails the release; overrides --job-results"},
+			&cli.StringFlag{Name: "build-stage-result", Sources: planfile.Vars(planScopeRelease, "build-stage-result", "BUILD_STAGE_RESULT"), Usage: "outcome of the build-stage call; a failure before its summary reported fails the release; overrides --job-results"},
+			&cli.StringFlag{Name: "publish-stage-result", Sources: planfile.Vars(planScopeRelease, "publish-stage-result", "PUBLISH_STAGE_RESULT"), Usage: "outcome of the publish-stage call; a failure before its summary reported fails the release; overrides --job-results"},
+			&cli.StringFlag{Name: "prepare-stage-result-json", Sources: planfile.Vars(planScopeRelease, "prepare-stage-result-json", "PREPARE_STAGE_RESULT_JSON"), Usage: "inline JSON of the prepare-stage result table; overrides --job-results"},
+			&cli.StringFlag{Name: "build-stage-result-json", Sources: planfile.Vars(planScopeRelease, "build-stage-result-json", "BUILD_STAGE_RESULT_JSON"), Usage: "inline JSON of the build-stage result table; overrides --job-results"},
+			&cli.StringFlag{Name: "publish-stage-result-json", Sources: planfile.Vars(planScopeRelease, "publish-stage-result-json", "PUBLISH_STAGE_RESULT_JSON"), Usage: "inline JSON of the publish-stage result table; overrides --job-results"},
+			&cli.StringFlag{Name: "server-url", Sources: planfile.Chain(planScopeRelease, "server-url", cienv.ServerURL()), Usage: "CI server base URL (used to build release/run links)"},
+			&cli.StringFlag{Name: "repository", Sources: planfile.Chain(planScopeRelease, "repository", cienv.Repository()), Usage: "\"owner/repo\" used in the release link"}, //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
 			&cli.StringSliceFlag{Name: "job", Usage: "job outcome as \"Name=result\" (repeatable); lists these jobs in the status table instead of GitHub's stage targets, for GitLab and Forgejo"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -201,43 +222,54 @@ func releaseCmd() *cli.Command {
 			annotator := deps.Annotator(cmd)
 
 			return deps.FromCmd(ctx, cmd, func(dependencies *deps.Deps) error {
-				return appsummary.ReleaseSummary(ctx, dependencies.SummarySink, appsummary.ReleaseSummaryInput{
-					SetupResult:      cmd.String("setup-result"),
-					PlanResult:       cmd.String("plan-result"),
-					RequestResult:    cmd.String("request-result"),
-					ReleaseTagResult: cmd.String("release-tag-result"),
-					BuildPlanJSON:    cmd.String("build-stage-plan-json"),
-					PublishPlanJSON:  cmd.String("publish-stage-plan-json"),
-					FailedAt:         cmd.String("failed-at"),
+				in := appsummary.ReleaseSummaryInput{
+					FailedAt: cmd.String("failed-at"),
 					Annotate: func(title, message string) {
 						annotator.ErrorAt(output.Annotation{Title: title}, "%s", message)
 					},
-					ReleaseVersion:       cmd.String("release-version"),
-					ReleaseBranch:        cmd.String("release-branch"),
-					ReleaseCommit:        cmd.String("release-commit"),
-					ReleaseActor:         cmd.String("release-actor"),
-					RunURL:               cmd.String("run-url"),
-					CreateReleaseResult:  cmd.String("create-release-result"),
-					SignImagesResult:     cmd.String("sign-images-result"),
-					PromoteFinalResult:   cmd.String("promote-final-result"),
-					PromoteDevResult:     cmd.String("promote-dev-result"),
-					PromoteStagingResult: cmd.String("promote-staging-result"),
-					PromoteReleaseResult: cmd.String("promote-release-result"),
-					PromoteResult:        cmd.String("promote-result"),
-					PromoteLadder:        cmd.Bool("promote-ladder"),
-					PrepareStageResult:   cmd.String("prepare-stage-result"),
-					BuildStageResult:     cmd.String("build-stage-result"),
-					PublishStageResult:   cmd.String("publish-stage-result"),
-					PrepareStageJSON:     cmd.String("prepare-stage-result-json"),
-					BuildStageJSON:       cmd.String("build-stage-result-json"),
-					PublishStageJSON:     cmd.String("publish-stage-result-json"),
-					Jobs:                 jobs,
-					URLs:                 dependencies.WebURLBuilder(),
-					ServerURL:            cmd.String("server-url"),
-					Repository:           cmd.String("repository"),
-				})
+					ReleaseVersion: cmd.String("release-version"),
+					ReleaseBranch:  cmd.String("release-branch"),
+					ReleaseCommit:  cmd.String("release-commit"),
+					ReleaseActor:   cmd.String("release-actor"),
+					RunURL:         cmd.String("run-url"),
+					Jobs:           jobs,
+					URLs:           dependencies.WebURLBuilder(),
+					ServerURL:      cmd.String("server-url"),
+					Repository:     cmd.String("repository"),
+				}
+				if err := in.ApplyJobResults(cmd.String("job-results")); err != nil {
+					return err
+				}
+
+				overrideReleaseJobResults(cmd, &in)
+
+				return appsummary.ReleaseSummary(ctx, dependencies.SummarySink, in)
 			})
 		},
+	}
+}
+
+// overrideReleaseJobResults lets a per-job flag, from the command line, the
+// plan file or its variable, replace the value --job-results gave.
+func overrideReleaseJobResults(cmd *cli.Command, in *appsummary.ReleaseSummaryInput) {
+	for name, field := range map[string]*string{
+		"setup-result": &in.SetupResult, "plan-result": &in.PlanResult, "request-result": &in.RequestResult,
+		"release-tag-result": &in.ReleaseTagResult, "build-stage-plan-json": &in.BuildPlanJSON,
+		"publish-stage-plan-json": &in.PublishPlanJSON, "prepare-stage-result": &in.PrepareStageResult,
+		"prepare-stage-result-json": &in.PrepareStageJSON, "build-stage-result": &in.BuildStageResult,
+		flagBuildStageResultJSON: &in.BuildStageJSON, "publish-stage-result": &in.PublishStageResult,
+		flagPublishStageResultJSON: &in.PublishStageJSON, "sign-images-result": &in.SignImagesResult,
+		"promote-result": &in.PromoteResult, "promote-final-result": &in.PromoteFinalResult,
+		"promote-dev-result": &in.PromoteDevResult, "promote-staging-result": &in.PromoteStagingResult,
+		"promote-release-result": &in.PromoteReleaseResult, "create-release-result": &in.CreateReleaseResult,
+	} {
+		if cmd.IsSet(name) {
+			*field = cmd.String(name)
+		}
+	}
+
+	if cmd.IsSet("promote-ladder") {
+		in.PromoteLadder = cmd.Bool("promote-ladder")
 	}
 }
 
@@ -254,8 +286,8 @@ func snapshotReleaseCmd() *cli.Command {
 			&cli.StringFlag{Name: "release-actor", Sources: cli.EnvVars("RELEASE_ACTOR"), Usage: "user who triggered the snapshot-release"},
 			&cli.StringFlag{Name: "release-repository", Sources: cli.EnvVars("RELEASE_REPOSITORY"), Usage: "\"owner/repo\" the snapshot-release was published from"},
 			&cli.StringFlag{Name: "run-url", Sources: cienv.RunURL(), Usage: "URL of the CI run linked from the summary"},
-			&cli.StringFlag{Name: "build-stage-result-json", Sources: cli.EnvVars("BUILD_STAGE_RESULT_JSON"), Usage: "inline JSON of the dev-build stage result table"},
-			&cli.StringFlag{Name: "publish-stage-result-json", Sources: cli.EnvVars("PUBLISH_STAGE_RESULT_JSON"), Usage: "inline JSON of the dev-publish stage result table"},
+			&cli.StringFlag{Name: flagBuildStageResultJSON, Sources: cli.EnvVars("BUILD_STAGE_RESULT_JSON"), Usage: "inline JSON of the dev-build stage result table"},
+			&cli.StringFlag{Name: flagPublishStageResultJSON, Sources: cli.EnvVars("PUBLISH_STAGE_RESULT_JSON"), Usage: "inline JSON of the dev-publish stage result table"},
 			&cli.StringFlag{Name: "snapshot-artifacts-json", Sources: cli.EnvVars("SNAPSHOT_ARTIFACTS_JSON"), Usage: "inline JSON listing the snapshot artifacts shown in the summary"},
 			&cli.StringFlag{Name: "snapshot-image-result", Sources: cli.EnvVars("SNAPSHOT_IMAGE_RESULT"), Usage: "snapshot image job result (success, failure, cancelled, skipped)"},
 			&cli.StringFlag{Name: "container-images-json", Sources: cli.EnvVars("CONTAINER_IMAGES_JSON"), Usage: "source-bound snapshot image receipt inventory"},
@@ -270,8 +302,8 @@ func snapshotReleaseCmd() *cli.Command {
 					ReleaseActor:          cmd.String("release-actor"),
 					ReleaseRepository:     cmd.String("release-repository"),
 					RunURL:                cmd.String("run-url"),
-					BuildStageJSON:        cmd.String("build-stage-result-json"),
-					PublishStageJSON:      cmd.String("publish-stage-result-json"),
+					BuildStageJSON:        cmd.String(flagBuildStageResultJSON),
+					PublishStageJSON:      cmd.String(flagPublishStageResultJSON),
 					SnapshotArtifactsJSON: cmd.String("snapshot-artifacts-json"),
 					SnapshotImageResult:   cmd.String("snapshot-image-result"),
 					ContainerImagesJSON:   cmd.String("container-images-json"),

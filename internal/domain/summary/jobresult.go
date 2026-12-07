@@ -173,3 +173,72 @@ func matchJobResult(byJob map[string]Result, target string) (Result, bool) {
 
 	return result, ok
 }
+
+// JobNeed is one needed job in GitHub's needs shape: its raw
+// result and its string outputs.
+type JobNeed struct {
+	Result  string
+	Outputs map[string]string
+}
+
+// ParseJobNeeds decodes a job-results map keeping each job's outputs, for a
+// summary that reads what the jobs handed on as well as how they ended. The
+// result stays raw: the reader normalizes it with the row it fills. A job
+// named twice, or a duplicate result or outputs member, is refused rather
+// than letting the last one win.
+func ParseJobNeeds(data []byte) (map[string]JobNeed, error) {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+
+	start, err := decoder.Token()
+	if err != nil || start != json.Delim('{') {
+		return nil, fmt.Errorf("parse job-results map: not a valid {job:{result,outputs}} object: %w", errs.ErrMalformedInput)
+	}
+
+	needs := map[string]JobNeed{}
+
+	for decoder.More() {
+		key, err := decoder.Token()
+		if err != nil {
+			return nil, fmt.Errorf("read job name: %w: %w", err, errs.ErrMalformedInput)
+		}
+
+		name, ok := key.(string)
+		if !ok || strings.TrimSpace(name) == "" {
+			return nil, fmt.Errorf("job name is empty or invalid: %w", errs.ErrMalformedInput)
+		}
+
+		if _, seen := needs[name]; seen {
+			return nil, fmt.Errorf("job %q is named twice: %w", name, errs.ErrMalformedInput)
+		}
+
+		var body json.RawMessage
+		if err := decoder.Decode(&body); err != nil {
+			return nil, fmt.Errorf("read job %q: %w: %w", name, err, errs.ErrMalformedInput)
+		}
+
+		if err := checkConsumedMembers(body, "job-result", "result", "outputs"); err != nil {
+			return nil, fmt.Errorf("read job %q: %w", name, err)
+		}
+
+		var record struct {
+			Result  string            `json:"result"`
+			Outputs map[string]string `json:"outputs"`
+		}
+		if err := json.Unmarshal(body, &record); err != nil {
+			return nil, fmt.Errorf("read job %q: %w: %w", name, err, errs.ErrMalformedInput)
+		}
+
+		needs[name] = JobNeed{Result: record.Result, Outputs: record.Outputs}
+	}
+
+	if _, err := decoder.Token(); err != nil {
+		return nil, fmt.Errorf("close job-results map: %w: %w", err, errs.ErrMalformedInput)
+	}
+
+	var extra any
+	if decoder.Decode(&extra) != io.EOF {
+		return nil, fmt.Errorf("trailing job-results data: %w", errs.ErrMalformedInput)
+	}
+
+	return needs, nil
+}

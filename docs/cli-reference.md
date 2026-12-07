@@ -4293,8 +4293,18 @@ EXAMPLE:
 append the release step-summary: the verdict, where it failed and the next step, then the jobs and links
 
 ```
+GitHub's release orchestrator hands its summary job's needs over as
+--job-results (JOB_RESULTS), a {job:{result,outputs}} map of only the
+results and outputs read: each job's result, the stage plans and the stage
+calls' result-json come from there. Each per-job
+flag stays an override: set, or fed by the plan file under the "report
+release" scope or its variable, it replaces that job's value. GitLab and
+Forgejo name their own jobs with --job instead. Every flag but --job may
+also be fed from the $FORGE_CI_PLAN plan file (flag > plan > env > default).
+
 EXAMPLE:
-   forge-ci report release --release-version v1.2.3 --release-branch main
+   forge-ci report release --release-version v1.2.3 --release-branch main \
+     --job "Build: release files=success"
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -4304,27 +4314,28 @@ EXAMPLE:
 | `--release-commit` | commit SHA the release was cut from | string | `""` | `$RELEASE_COMMIT` |
 | `--release-actor` | user who triggered the release | string | `""` | `$RELEASE_ACTOR` |
 | `--run-url` | URL of the CI run linked from the summary | string | `""` | `$CI_RUN_URL`, `$CI_PIPELINE_URL` |
-| `--create-release-result` | outcome of the create-release step (success/failure/skipped) | string | `""` | `$CREATE_RELEASE_RESULT` |
-| `--setup-result` | outcome of the engine build (success/failure/skipped) | string | `""` | `$SETUP_RESULT` |
-| `--plan-result` | outcome of the release plan job (success/failure/skipped) | string | `""` | `$PLAN_RESULT` |
-| `--request-result` | outcome of the release request check (success/failure/skipped) | string | `""` | `$REQUEST_RESULT` |
-| `--release-tag-result` | outcome of the final tag check (success/failure/skipped) | string | `""` | `$RELEASE_TAG_RESULT` |
-| `--build-stage-plan-json` | inline JSON of the build-stage plan; a planned target stays listed when skipped | string | `""` | `$BUILD_STAGE_PLAN_JSON` |
-| `--publish-stage-plan-json` | inline JSON of the publish-stage plan; a planned target stays listed when skipped | string | `""` | `$PUBLISH_STAGE_PLAN_JSON` |
+| `--create-release-result` | outcome of the create-release step (success/failure/skipped); overrides --job-results | string | `""` | `$CREATE_RELEASE_RESULT` |
+| `--setup-result` | outcome of the engine build (success/failure/skipped); overrides --job-results | string | `""` | `$SETUP_RESULT` |
+| `--plan-result` | outcome of the release plan job (success/failure/skipped); overrides --job-results | string | `""` | `$PLAN_RESULT` |
+| `--request-result` | outcome of the release request check (success/failure/skipped); overrides --job-results | string | `""` | `$REQUEST_RESULT` |
+| `--release-tag-result` | outcome of the final tag check (success/failure/skipped); overrides --job-results | string | `""` | `$RELEASE_TAG_RESULT` |
+| `--build-stage-plan-json` | inline JSON of the build-stage plan; a planned target stays listed when skipped; overrides --job-results | string | `""` | `$BUILD_STAGE_PLAN_JSON` |
+| `--publish-stage-plan-json` | inline JSON of the publish-stage plan; a planned target stays listed when skipped; overrides --job-results | string | `""` | `$PUBLISH_STAGE_PLAN_JSON` |
+| `--job-results` | JSON {job:{result,outputs}} map of the GitHub release orchestrator's jobs in needs' shape, holding only the fields read: their results, stage plans and stage results; a per-job flag overrides its value | string | `""` | `$JOB_RESULTS` |
 | `--failed-at` | the failure, when the caller knows the release failed but not which job did | string | `""` | n/a |
-| `--sign-images-result` | outcome of the image sign-images job (success/failure/skipped) | string | `""` | `$SIGN_IMAGES_RESULT` |
-| `--promote-final-result` | outcome of the first promotion rung, the release (success/failure/skipped) | string | `""` | `$PROMOTE_FINAL_RESULT` |
-| `--promote-dev-result` | outcome of the dev promotion rung (success/failure/skipped) | string | `""` | `$PROMOTE_DEV_RESULT` |
-| `--promote-staging-result` | outcome of the staging promotion rung (success/failure/skipped) | string | `""` | `$PROMOTE_STAGING_RESULT` |
-| `--promote-release-result` | outcome of the production promotion rung (success/failure/skipped) | string | `""` | `$PROMOTE_RELEASE_RESULT` |
-| `--promote-result` | outcome of the promotion call; a failure no rung reported fails the release | string | `""` | `$PROMOTE_RESULT` |
-| `--promote-ladder` | the promotion call climbs dev, staging and production after the release rung | bool | `false` | `$PROMOTE_LADDER` |
-| `--prepare-stage-result` | outcome of the prepare-stage call; a failure before its summary reported fails the release | string | `""` | `$PREPARE_STAGE_RESULT` |
-| `--build-stage-result` | outcome of the build-stage call; a failure before its summary reported fails the release | string | `""` | `$BUILD_STAGE_RESULT` |
-| `--publish-stage-result` | outcome of the publish-stage call; a failure before its summary reported fails the release | string | `""` | `$PUBLISH_STAGE_RESULT` |
-| `--prepare-stage-result-json` | inline JSON of the prepare-stage result table | string | `""` | `$PREPARE_STAGE_RESULT_JSON` |
-| `--build-stage-result-json` | inline JSON of the build-stage result table | string | `""` | `$BUILD_STAGE_RESULT_JSON` |
-| `--publish-stage-result-json` | inline JSON of the publish-stage result table | string | `""` | `$PUBLISH_STAGE_RESULT_JSON` |
+| `--sign-images-result` | outcome of the image sign-images job (success/failure/skipped); overrides --job-results | string | `""` | `$SIGN_IMAGES_RESULT` |
+| `--promote-final-result` | outcome of the first promotion rung, the release (success/failure/skipped); overrides --job-results | string | `""` | `$PROMOTE_FINAL_RESULT` |
+| `--promote-dev-result` | outcome of the dev promotion rung (success/failure/skipped); overrides --job-results | string | `""` | `$PROMOTE_DEV_RESULT` |
+| `--promote-staging-result` | outcome of the staging promotion rung (success/failure/skipped); overrides --job-results | string | `""` | `$PROMOTE_STAGING_RESULT` |
+| `--promote-release-result` | outcome of the production promotion rung (success/failure/skipped); overrides --job-results | string | `""` | `$PROMOTE_RELEASE_RESULT` |
+| `--promote-result` | outcome of the promotion call; a failure no rung reported fails the release; overrides --job-results | string | `""` | `$PROMOTE_RESULT` |
+| `--promote-ladder` | the promotion call climbs dev, staging and production after the release rung; overrides --job-results | bool | `false` | `$PROMOTE_LADDER` |
+| `--prepare-stage-result` | outcome of the prepare-stage call; a failure before its summary reported fails the release; overrides --job-results | string | `""` | `$PREPARE_STAGE_RESULT` |
+| `--build-stage-result` | outcome of the build-stage call; a failure before its summary reported fails the release; overrides --job-results | string | `""` | `$BUILD_STAGE_RESULT` |
+| `--publish-stage-result` | outcome of the publish-stage call; a failure before its summary reported fails the release; overrides --job-results | string | `""` | `$PUBLISH_STAGE_RESULT` |
+| `--prepare-stage-result-json` | inline JSON of the prepare-stage result table; overrides --job-results | string | `""` | `$PREPARE_STAGE_RESULT_JSON` |
+| `--build-stage-result-json` | inline JSON of the build-stage result table; overrides --job-results | string | `""` | `$BUILD_STAGE_RESULT_JSON` |
+| `--publish-stage-result-json` | inline JSON of the publish-stage result table; overrides --job-results | string | `""` | `$PUBLISH_STAGE_RESULT_JSON` |
 | `--server-url` | CI server base URL (used to build release/run links) | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--repository` | "owner/repo" used in the release link | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--job` | job outcome as "Name=result" (repeatable); lists these jobs in the status table instead of GitHub's stage targets, for GitLab and Forgejo | string | `""` | n/a |
@@ -4406,7 +4417,7 @@ EXAMPLE:
 | `--ref-type` | trigger ref type (tag/branch/…) | string | `""` | `$REF_TYPE`, `$FORGEJO_REF_TYPE`, `$GITHUB_REF_TYPE` |
 | `--config-plan-json` | typed config-plan JSON used to describe targets in the summary | string | `""` | `$CONFIG_PLAN_JSON` |
 | `--project-types` | comma-separated ecosystems detected in the project | string | `""` | `$PROJECT_TYPES` |
-| `--build-types` | comma-separated build types planned (library/application/...) | string | `""` | `$BUILD_TYPES` |
+| `--artifact-build-types` | comma-separated artifact build-type values planned (library/application); overrides --config-plan-json | string | `""` | `$ARTIFACT_BUILD_TYPES` |
 | `--registry` | container registry the release will push to | string | `""` | `$CONTAINER_REGISTRY` |
 | `--sign-artifacts` | GPG signing was requested for release artifacts | bool | `false` | `$SIGN_ARTIFACTS` |
 | `--require-allowlisted-signer` | the signer-allowlist gate is enforced for this release | bool | `false` | `$REQUIRE_ALLOWLISTED_SIGNER` |

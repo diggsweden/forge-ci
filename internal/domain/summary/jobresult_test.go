@@ -104,3 +104,17 @@ func TestParseJobResultsMap_SortsByNameAndKeepsDuplicatesInOrder(t *testing.T) {
 		t.Errorf("records = %v, want %v", got, want)
 	}
 }
+
+// A skipped job's outputs render as null through toJSON; they read as empty.
+func TestParseJobNeeds_NullIsEmpty(t *testing.T) {
+	t.Parallel()
+
+	needs, err := summary.ParseJobNeeds([]byte(`{"promote-images":{"result":"skipped","outputs":{"ladder":null}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := needs["promote-images"]; got.Result != "skipped" || got.Outputs["ladder"] != "" {
+		t.Errorf("need = %+v, want skipped with an empty ladder", got)
+	}
+}

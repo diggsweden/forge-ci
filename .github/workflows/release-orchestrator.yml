@@ -925,42 +925,22 @@ jobs:
           RELEASE_COMMIT: ${{ needs.execute-prepare-stage.outputs.release-sha || github.sha }}
           RELEASE_ACTOR: ${{ github.actor }}
 
-          # The checks before preparation, so a failure there is named.
-          SETUP_RESULT: ${{ needs.canonical-cli.result }}
-          PLAN_RESULT: ${{ needs.parse-config.result }}
-          REQUEST_RESULT: ${{ needs.validate-prerequisites.result }}
-          RELEASE_TAG_RESULT: ${{ needs.validate-release-tag.result }}
-
-          # The stage plans: a planned target a failure skipped stays listed.
-          BUILD_STAGE_PLAN_JSON: ${{ needs.parse-config.outputs.build-stage-plan-json }}
-          PUBLISH_STAGE_PLAN_JSON: ${{ needs.parse-config.outputs.publish-stage-plan-json }}
-
-          # The stage calls' own results: a call that ended before its
-          # summary job wrote result-json still fails the release.
-          PREPARE_STAGE_RESULT: ${{ needs.execute-prepare-stage.result }}
-          BUILD_STAGE_RESULT: ${{ needs.execute-build-stage.result }}
-          PUBLISH_STAGE_RESULT: ${{ needs.execute-publish-stage.result }}
-
-          # Release preparation result.
-          PREPARE_STAGE_RESULT_JSON: ${{ needs.execute-prepare-stage.outputs.result-json }}
-
-          # Build-stage results.
-          BUILD_STAGE_RESULT_JSON: ${{ needs.execute-build-stage.outputs.result-json }}
-
-          # Publish-stage results.
-          PUBLISH_STAGE_RESULT_JSON: ${{ needs.execute-publish-stage.outputs.result-json }}
-
-          # Image signing and promotion results (skipped when no container).
-          SIGN_IMAGES_RESULT: ${{ needs.sign-images.result }}
-          # Each rung's result, and the call's own: a call that ended before
-          # a rung reported is that rung's result, or the call's own row.
-          PROMOTE_FINAL_RESULT: ${{ needs.promote-images.outputs.first-result }}
-          PROMOTE_DEV_RESULT: ${{ needs.promote-images.outputs.dev-result }}
-          PROMOTE_STAGING_RESULT: ${{ needs.promote-images.outputs.staging-result }}
-          PROMOTE_RELEASE_RESULT: ${{ needs.promote-images.outputs.production-result }}
-          PROMOTE_RESULT: ${{ needs.promote-images.result }}
-          PROMOTE_LADDER: ${{ needs.promote-images.outputs.ladder }}
-
-          # Release-stage result.
-          CREATE_RELEASE_RESULT: ${{ needs.create-release.result }}
+          # Only what the summary reads of the jobs above, each value
+          # JSON-quoted: every job's result, the stage plans (a planned
+          # target a failure skipped stays listed), the stage calls'
+          # result-json and each promotion rung. Not toJson(needs): that
+          # carries every output, the config plan too, into one variable.
+          JOB_RESULTS: |
+            {
+            "canonical-cli":{"result":${{ toJSON(needs.canonical-cli.result) }},"outputs":{}},
+            "parse-config":{"result":${{ toJSON(needs.parse-config.result) }},"outputs":{"build-stage-plan-json":${{ toJSON(needs.parse-config.outputs.build-stage-plan-json) }},"publish-stage-plan-json":${{ toJSON(needs.parse-config.outputs.publish-stage-plan-json) }}}},
+            "validate-prerequisites":{"result":${{ toJSON(needs.validate-prerequisites.result) }},"outputs":{}},
+            "execute-prepare-stage":{"result":${{ toJSON(needs.execute-prepare-stage.result) }},"outputs":{"result-json":${{ toJSON(needs.execute-prepare-stage.outputs.result-json) }}}},
+            "validate-release-tag":{"result":${{ toJSON(needs.validate-release-tag.result) }},"outputs":{}},
+            "execute-build-stage":{"result":${{ toJSON(needs.execute-build-stage.result) }},"outputs":{"result-json":${{ toJSON(needs.execute-build-stage.outputs.result-json) }}}},
+            "execute-publish-stage":{"result":${{ toJSON(needs.execute-publish-stage.result) }},"outputs":{"result-json":${{ toJSON(needs.execute-publish-stage.outputs.result-json) }}}},
+            "sign-images":{"result":${{ toJSON(needs.sign-images.result) }},"outputs":{}},
+            "promote-images":{"result":${{ toJSON(needs.promote-images.result) }},"outputs":{"first-result":${{ toJSON(needs.promote-images.outputs.first-result) }},"dev-result":${{ toJSON(needs.promote-images.outputs.dev-result) }},"staging-result":${{ toJSON(needs.promote-images.outputs.staging-result) }},"production-result":${{ toJSON(needs.promote-images.outputs.production-result) }},"ladder":${{ toJSON(needs.promote-images.outputs.ladder) }}}},
+            "create-release":{"result":${{ toJSON(needs.create-release.result) }},"outputs":{}}
+            }
         run: forge-ci report release

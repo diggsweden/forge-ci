@@ -98,3 +98,40 @@ func TestStageResultCmd_WritesOutputsAndManifest(t *testing.T) {
 		t.Fatalf("manifest missing: %v", err)
 	}
 }
+
+// The job-results map is the normal source of `report release`; a per-job
+// flag, set on the command line or in the plan file, still overrides it.
+func TestReleaseCmd_PerJobFlagOverridesTheJobResults(t *testing.T) {
+	const needs = `{"canonical-cli":{"result":"success"},"parse-config":{"result":"success","outputs":{}},` +
+		`"validate-prerequisites":{"result":"success"},"create-release":{"result":"success"}}`
+
+	for name, tc := range map[string]struct {
+		args []string
+		plan string
+		want string
+	}{
+		"map alone":     {want: "| `Publish: release` | ✓"},
+		"flag override": {args: []string{"--create-release-result", "failure"}, want: "| `Publish: release` | ✗"},
+		"plan override": {plan: `{"report release":{"create-release-result":"failure"}}`, want: "| `Publish: release` | ✗"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := ghaenv.Setup(t)
+			fsys := testfs.NewReal(t)
+
+			env.Setenv("JOB_RESULTS", needs)
+
+			if tc.plan != "" {
+				env.Setenv("FORGE_CI_PLAN", fsys.WriteFile("plan.json", []byte(tc.plan)))
+			}
+
+			cmd := reportcmd.New()
+			if err := cmd.Run(context.Background(), append([]string{"report", "release", "--release-version", "v1.2.3"}, tc.args...)); err != nil {
+				t.Fatal(err)
+			}
+
+			if body := env.Summary(); !strings.Contains(body, tc.want) {
+				t.Errorf("summary lacks %q:\n%s", tc.want, body)
+			}
+		})
+	}
+}
