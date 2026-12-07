@@ -11,6 +11,7 @@ import (
 	"debug/macho"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -96,7 +97,7 @@ func TestHostedFetchBindsRunAndVerifiesBlob(t *testing.T) {
 					value = map[string]any{"total_count": 1, "jobs": []map[string]any{{"id": 14, "run_id": 12, "run_attempt": 1, "name": job,
 						"status": "completed", "conclusion": "success", "labels": []string{label}, "runner_group_name": "GitHub Actions"}}}
 				case path + "/runs/12/artifacts":
-					digest := fmt.Sprintf("%x", sha256.Sum256([]byte(body)))
+					digest := fmt.Sprintf("%x", sha256.Sum256(body))
 					if scenario == "wrong digest" {
 						digest = strings.Repeat("d", 64)
 					}

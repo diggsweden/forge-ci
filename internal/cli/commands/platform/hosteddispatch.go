@@ -29,7 +29,7 @@ func hostedDispatchCmd() *cli.Command {
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "lender-repository", Required: true, Usage: "GitHub OWNER/REPO of the lender"},
 			&cli.Int64Flag{Name: "lender-repository-id", Required: true, Usage: "immutable GitHub repository ID"},
-			&cli.StringFlag{Name: "commit", Usage: "full SHA that the chosen workflow ref must match; required with --tag"},
+			&cli.StringFlag{Name: flagCommit, Usage: "full SHA that the chosen workflow ref must match; required with --tag"},
 			&cli.StringFlag{Name: "tag", Usage: "operator-protected lightweight lender tag instead of the default branch"},
 			&cli.StringFlag{Name: flagProjectPlanSHA, Usage: "authorized project build plan object digest; enables project mode with --workflow-sha256"},
 			&cli.StringFlag{Name: "workflow-sha256", Usage: "SHA-256 of the reviewed forge-ci-hosted-project.yml bytes"},
@@ -43,7 +43,7 @@ func hostedDispatchCmd() *cli.Command {
 			}
 
 			request := github.HostedSmokeRequest{Repository: cmd.String("lender-repository"), RepositoryID: cmd.Int64("lender-repository-id"),
-				Commit: cmd.String("commit"), Target: cmd.String("target"), Tag: cmd.String("tag"), CheckOnly: cmd.Bool("check-only"),
+				Commit: cmd.String(flagCommit), Target: cmd.String("target"), Tag: cmd.String("tag"), CheckOnly: cmd.Bool("check-only"),
 				PlanSHA256: cmd.String(flagProjectPlanSHA), WorkflowSHA256: cmd.String("workflow-sha256")}
 			if err := request.Validate(); err != nil {
 				return err

@@ -21,7 +21,7 @@ func hostedPackCmd() *cli.Command {
 		Description: "Export committed source into a private tar archive (maximum 64 MiB) and emit a JSON SHA-256 receipt. Uses Git archive attributes. Does not read working-tree changes, fetch missing objects, upload source, or dispatch a workflow. Submodules and symlinks are unsupported.",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "repo-root", Required: true, Usage: "local source checkout root"},
-			&cli.StringFlag{Name: "commit", Required: true, Usage: "full local source commit SHA, not a branch or tag"},
+			&cli.StringFlag{Name: flagCommit, Required: true, Usage: "full local source commit SHA, not a branch or tag"},
 			&cli.StringFlag{Name: "out", Required: true, Usage: "new tar archive path; an existing file is never overwritten"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -31,7 +31,7 @@ func hostedPackCmd() *cli.Command {
 
 			repo := &git.Repo{Dir: cmd.String("repo-root")}
 
-			receipt, err := repo.PackSourceBundle(ctx, cmd.String("commit"), cmd.String("out"))
+			receipt, err := repo.PackSourceBundle(ctx, cmd.String(flagCommit), cmd.String("out"))
 			if err != nil {
 				return err
 			}

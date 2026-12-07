@@ -22,7 +22,7 @@ func hostedPlanCmd() *cli.Command {
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "recipe", Required: true, Usage: "go or rust"},
 			&cli.StringFlag{Name: "target", Required: true, Usage: "darwin/arm64 or darwin/amd64"},
-			&cli.StringFlag{Name: "commit", Required: true, Usage: "full source commit SHA"},
+			&cli.StringFlag{Name: flagCommit, Required: true, Usage: "full source commit SHA"},
 			&cli.StringFlag{Name: "bundle-sha256", Required: true, Usage: "SHA-256 reported by hosted-pack"},
 			&cli.StringFlag{Name: "toolchain-version", Required: true, Usage: "exact Go or Rust version, major.minor.patch"},
 			&cli.StringFlag{Name: "toolchain-lock-sha256", Required: true, Usage: "SHA-256 of the reviewed toolchain lock"},
@@ -43,7 +43,7 @@ func hostedPlanCmd() *cli.Command {
 			}
 
 			receipt, err := build.PlanHostedMacOS(build.HostedMacOSRequest{
-				Recipe: cmd.String("recipe"), Target: cmd.String("target"), SourceCommit: cmd.String("commit"), BundleSHA256: cmd.String("bundle-sha256"),
+				Recipe: cmd.String("recipe"), Target: cmd.String("target"), SourceCommit: cmd.String(flagCommit), BundleSHA256: cmd.String("bundle-sha256"),
 				ToolchainVersion: cmd.String("toolchain-version"), ToolchainLockSHA256: cmd.String("toolchain-lock-sha256"),
 				XcodeBuild: cmd.String("xcode-build"), MacOSMinimum: cmd.String("macos-minimum"), Binary: cmd.String("binary"),
 				GoPackage: cmd.String("go-package"), CGO: cmd.Bool("cgo"), ExpectedSHA256: cmd.String("expected-binary-sha256"),

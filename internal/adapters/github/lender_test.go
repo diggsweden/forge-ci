@@ -43,6 +43,8 @@ func TestLender_ReturnsTheCloudDispatchRunID(t *testing.T) {
 		{"legacy acknowledgment", http.StatusNoContent, "", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			lend := &github.Lender{Owner: "acme", Repository: "lender", Ref: "main", Token: runcontext.OperatorCredential("lender-test")}
 			lend.HTTPClient = &http.Client{Transport: lenderTransport(func(req *http.Request) (*http.Response, error) {
 				var dispatch struct {
@@ -101,7 +103,7 @@ func TestLender_RejectsUnsafeAPIRootBeforeTransport(t *testing.T) {
 		lend := &github.Lender{APIBase: base, Token: runcontext.OperatorCredential("lender-canary"), HTTPClient: &http.Client{Transport: lenderTransport(func(*http.Request) (*http.Response, error) {
 			t.Fatal("an unsafe API root reached the transport")
 
-			return nil, nil
+			return nil, errs.ErrValidation
 		})}}
 		if _, err := lend.Request(t.Context(), lender.Request{Platform: lender.LinuxAMD64, TTL: 20 * time.Minute}); !errors.Is(err, errs.ErrUsage) {
 			t.Errorf("API base %q: got %v, want usage error", base, err)

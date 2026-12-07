@@ -97,10 +97,10 @@ func TestHostedSmoke_OperatorSelectedRepoAndReviewedTemplate(t *testing.T) {
 			posts := 0
 			nonce := ""
 
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				respond := func(body any) { _ = json.NewEncoder(w).Encode(body) }
+			server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, incoming *http.Request) {
+				respond := func(body any) { _ = json.NewEncoder(response).Encode(body) }
 
-				switch r.Method + " " + r.URL.Path {
+				switch incoming.Method + " " + incoming.URL.Path {
 				case "GET " + path:
 					respond(map[string]any{"id": 51, "full_name": repository, "default_branch": "trunk", "private": project})
 				case "GET " + path + "/branches/trunk":
@@ -108,9 +108,9 @@ func TestHostedSmoke_OperatorSelectedRepoAndReviewedTemplate(t *testing.T) {
 				case "GET " + path + "/git/ref/tags/build-v1":
 					respond(map[string]any{"ref": "refs/tags/build-v1", "object": map[string]any{"type": "commit", "sha": commit}})
 				case "GET " + path + "/git/ref/heads/build-v1":
-					w.WriteHeader(http.StatusNotFound)
+					response.WriteHeader(http.StatusNotFound)
 				case "GET " + path + "/contents/" + workflowPath:
-					if r.URL.Query().Get("ref") != commit {
+					if incoming.URL.Query().Get("ref") != commit {
 						t.Error("workflow was not read at the reviewed commit")
 					}
 
@@ -126,7 +126,7 @@ func TestHostedSmoke_OperatorSelectedRepoAndReviewedTemplate(t *testing.T) {
 					posts++
 
 					var input sdk.CreateWorkflowDispatchEventRequest
-					if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+					if err := json.NewDecoder(incoming.Body).Decode(&input); err != nil {
 						t.Error(err)
 					}
 
@@ -136,15 +136,15 @@ func TestHostedSmoke_OperatorSelectedRepoAndReviewedTemplate(t *testing.T) {
 					}
 
 					if tc.noReceipt {
-						w.WriteHeader(http.StatusNoContent)
+						response.WriteHeader(http.StatusNoContent)
 
 						return
 					}
 
 					respond(map[string]any{"workflow_run_id": 987})
 				default:
-					t.Errorf("unexpected HTTP request: %s %s", r.Method, r.URL.Path)
-					w.WriteHeader(http.StatusBadRequest)
+					t.Errorf("unexpected HTTP request: %s %s", incoming.Method, incoming.URL.Path)
+					response.WriteHeader(http.StatusBadRequest)
 				}
 			}))
 			defer server.Close()

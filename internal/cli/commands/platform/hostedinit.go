@@ -84,6 +84,10 @@ func installHostedWorkflow(repo string) error {
 		}
 	}
 
+	return installSmokeFile(root)
+}
+
+func installSmokeFile(root *os.Root) error {
 	workflow := filepath.Join(hostedWorkflowDir, hostedworkflow.File)
 
 	temp := filepath.Join(hostedWorkflowDir, ".forge-ci-hosted-init-"+rand.Text())

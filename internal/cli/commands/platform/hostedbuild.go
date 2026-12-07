@@ -18,16 +18,23 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
 
+const (
+	usageProjectPlan    = "received JSON plan receipt"
+	usageProjectPlanSHA = "authorized SHA-256 of the plan object"
+	flagToolchainLock   = "toolchain-lock"
+	flagCommit          = "commit"
+)
+
 func hostedBuildCmd() *cli.Command {
 	return &cli.Command{
 		Name: "hosted-build", Usage: "build verified Go or Rust source on an already provisioned native Mac",
 		Description: "Verify the authorized plan, installed toolchain and source bundle, then run the fixed recipe and verify its binary. " +
 			"Use only reviewed project source and a disposable runner with no credentials. Dependencies must already be staged. Does not sandbox source, transfer files, sign, or publish.",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagProjectPlan, Required: true, Usage: "received JSON plan receipt"},
-			&cli.StringFlag{Name: flagProjectPlanSHA, Required: true, Usage: "authorized SHA-256 of the plan object"},
+			&cli.StringFlag{Name: flagProjectPlan, Required: true, Usage: usageProjectPlan},
+			&cli.StringFlag{Name: flagProjectPlanSHA, Required: true, Usage: usageProjectPlanSHA},
 			&cli.StringFlag{Name: "bundle", Required: true, Usage: "received source tar archive"},
-			&cli.StringFlag{Name: "toolchain-lock", Required: true, Usage: "reviewed JSON toolchain lock"},
+			&cli.StringFlag{Name: flagToolchainLock, Required: true, Usage: "reviewed JSON toolchain lock"},
 			&cli.StringFlag{Name: "workspace", Required: true, Usage: "new private build workspace"},
 			&cli.StringFlag{Name: "compiler", Required: true, Usage: "absolute path to provisioned go or real rustc (with sibling Cargo)"},
 			&cli.StringFlag{Name: "developer-dir", Required: true, Usage: "absolute path to the trusted Xcode Contents/Developer directory"},
@@ -42,7 +49,7 @@ func hostedBuildCmd() *cli.Command {
 			defer cancel()
 
 			planPath := cmd.String(flagProjectPlan)
-			inputs := xcode.HostedBuildInputs{PlanSHA: cmd.String(flagProjectPlanSHA), LockPath: cmd.String("toolchain-lock"), Workspace: cmd.String("workspace"),
+			inputs := xcode.HostedBuildInputs{PlanSHA: cmd.String(flagProjectPlanSHA), LockPath: cmd.String(flagToolchainLock), Workspace: cmd.String("workspace"),
 				Compiler: cmd.String("compiler"), DeveloperDir: cmd.String("developer-dir"), DependencyCache: cmd.String("dependency-cache")}
 			probe, stop := context.WithTimeout(call, time.Minute)
 			observation, err := xcode.CheckHostedMacOS(probe, planPath, inputs.PlanSHA, inputs.LockPath, inputs.Compiler, inputs.DeveloperDir)

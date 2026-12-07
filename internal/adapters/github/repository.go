@@ -56,7 +56,7 @@ func repositoryServerKey(raw string) string {
 	parsed.Scheme = strings.ToLower(parsed.Scheme)
 	parsed.Host = strings.ToLower(parsed.Host)
 
-	defaultPort := map[string]string{"http": "80", "https": "443"}[parsed.Scheme]
+	defaultPort := map[string]string{"http": "80", httpsScheme: "443"}[parsed.Scheme]
 	if defaultPort == "" {
 		return ""
 	}

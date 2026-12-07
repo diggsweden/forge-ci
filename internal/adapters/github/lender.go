@@ -61,7 +61,7 @@ func (l *Lender) Request(ctx context.Context, req lender.Request) (lender.Dispat
 	base := l.apiBase()
 
 	root, err := url.Parse(base + "/")
-	if err != nil || root.Scheme != "https" || root.Hostname() == "" || root.User != nil || root.RawQuery != "" || root.ForceQuery || root.Fragment != "" {
+	if err != nil || root.Scheme != httpsScheme || root.Hostname() == "" || root.User != nil || root.RawQuery != "" || root.ForceQuery || root.Fragment != "" {
 		return lender.Dispatch{}, fmt.Errorf("lender API URL must be an absolute HTTPS URL without credentials, query or fragment: %w", errs.ErrUsage)
 	}
 

@@ -367,7 +367,7 @@ func usableSignedUploadURL(signedURL, resultsURL string) bool {
 	}
 
 	switch parsed.Scheme {
-	case "https":
+	case httpsScheme:
 		return true
 	case "http":
 		return strings.HasPrefix(resultsURL, "http://")

@@ -20,8 +20,8 @@ func hostedVerifyBinaryCmd() *cli.Command {
 		Usage:       "check the returned macOS binary against an authorized build plan",
 		Description: "Without running the binary, check its Mach-O architecture, declared macOS deployment floor, and any independently expected SHA-256. Print a JSON receipt. This does not verify build provenance or sign a release.",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagProjectPlan, Required: true, Usage: "received JSON plan receipt"},
-			&cli.StringFlag{Name: flagProjectPlanSHA, Required: true, Usage: "authorized SHA-256 of the plan object"},
+			&cli.StringFlag{Name: flagProjectPlan, Required: true, Usage: usageProjectPlan},
+			&cli.StringFlag{Name: flagProjectPlanSHA, Required: true, Usage: usageProjectPlanSHA},
 			&cli.StringFlag{Name: "binary", Required: true, Usage: "local path of the returned Mach-O binary"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {

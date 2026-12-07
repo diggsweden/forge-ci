@@ -33,6 +33,7 @@ var (
 	hostedTag    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 )
 
+// HostedSmokeRequest names the lender and workflow revision authorized for dispatch.
 type HostedSmokeRequest struct {
 	Repository, Commit, Target, Tag string
 	RepositoryID                    int64
@@ -40,6 +41,7 @@ type HostedSmokeRequest struct {
 	PlanSHA256, WorkflowSHA256      string
 }
 
+// HostedSmokeReceipt records the checked workflow identity and dispatch result.
 type HostedSmokeReceipt struct {
 	Repository   string `json:"repository"`
 	RepositoryID int64  `json:"repository_id"`
@@ -52,19 +54,15 @@ type HostedSmokeReceipt struct {
 	PlanSHA256   string `json:"plan_sha256,omitempty"`
 }
 
+// Validate checks the dispatch inputs before contacting the lender.
 func (request HostedSmokeRequest) Validate() error {
 	owner, repo, split := strings.Cut(request.Repository, "/")
 	if !split || !githubcontext.ValidLogin(owner) || !githubcontext.ValidRepositoryName(repo) || request.RepositoryID <= 0 {
 		return fmt.Errorf("supply OWNER/REPO and its positive GitHub repository ID: %w", errs.ErrUsage)
 	}
 
-	if request.Commit != "" && !hostedCommit.MatchString(request.Commit) {
-		return fmt.Errorf("--commit must be a full GitHub commit SHA: %w", errs.ErrUsage)
-	}
-
-	if request.Tag != "" && (request.Commit == "" || !hostedTag.MatchString(request.Tag) ||
-		strings.Contains(request.Tag, "..") || strings.HasSuffix(request.Tag, ".lock") || strings.HasSuffix(request.Tag, ".")) {
-		return fmt.Errorf("--tag requires a simple tag name and --commit with its full GitHub commit SHA: %w", errs.ErrUsage)
+	if err := request.validateWorkflowRef(); err != nil {
+		return err
 	}
 
 	if _, ok := hostedSmokeTargets[request.Target]; !ok {
@@ -105,7 +103,7 @@ func hostedSmokeClient(token runcontext.Credential) (*sdk.Client, *http.Client, 
 
 	transport, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
-		return nil, nil, nil, errors.New("default HTTPS transport is unavailable")
+		return nil, nil, nil, fmt.Errorf("default HTTPS transport is unavailable: %w", errs.ErrPrerequisite)
 	}
 
 	base := transport.Clone()
@@ -132,7 +130,7 @@ func dispatchHostedSmoke(ctx context.Context, api *sdk.Client, request HostedSmo
 	}
 
 	project := request.PlanSHA256 != ""
-	if repo.GetID() != request.RepositoryID || !strings.EqualFold(repo.GetFullName(), request.Repository) || repo.GetFork() || repo.GetArchived() || repo.GetDefaultBranch() == "" || (project && !repo.GetPrivate()) {
+	if !request.matchesLender(repo) {
 		return HostedSmokeReceipt{}, fmt.Errorf("lender repository identity or state does not match: %w", errs.ErrValidation)
 	}
 
@@ -146,19 +144,8 @@ func dispatchHostedSmoke(ctx context.Context, api *sdk.Client, request HostedSmo
 		path, filename = hostedProjectPath, hostedProjectFile
 	}
 
-	file, _, res, err := api.Repositories.GetContents(ctx, owner, name, path, &sdk.RepositoryContentGetOptions{Ref: commit})
-	if err != nil {
-		return HostedSmokeReceipt{}, hostedSmokeAPIError("read lender workflow; install it with platform hosted-init", res, err)
-	}
-
-	if file.GetType() != "file" || file.GetPath() != path || file.GetSize() <= 0 || file.GetSize() > 64<<10 {
-		return HostedSmokeReceipt{}, fmt.Errorf("lender workflow is not a bounded regular file at the expected path: %w", errs.ErrValidation)
-	}
-
-	body, err := file.GetContent()
-	if err != nil || len(body) != file.GetSize() || (!project && body != hostedworkflow.Smoke()) ||
-		(project && fmt.Sprintf("%x", sha256.Sum256([]byte(body))) != request.WorkflowSHA256) {
-		return HostedSmokeReceipt{}, fmt.Errorf("lender workflow does not match the reviewed bytes: %w", errs.ErrValidation)
+	if err := checkHostedWorkflow(ctx, api, owner, name, path, commit, request.WorkflowSHA256); err != nil {
+		return HostedSmokeReceipt{}, err
 	}
 
 	workflow, res, err := api.Actions.GetWorkflowByFileName(ctx, owner, name, filename)
@@ -175,30 +162,7 @@ func dispatchHostedSmoke(ctx context.Context, api *sdk.Client, request HostedSmo
 		return receipt, nil
 	}
 
-	var unique [16]byte
-	if _, err := rand.Read(unique[:]); err != nil {
-		return HostedSmokeReceipt{}, fmt.Errorf("generate hosted request ID: %w", err)
-	}
-
-	receipt.RequestID = hex.EncodeToString(unique[:])
-
-	inputs := map[string]any{"request-id": receipt.RequestID, "target": request.Target, "expected-commit": commit}
-	if project {
-		inputs["plan-sha256"] = request.PlanSHA256
-	}
-
-	details, res, err := api.Actions.CreateWorkflowDispatchEventByID(ctx, owner, name, workflow.GetID(), sdk.CreateWorkflowDispatchEventRequest{
-		Ref: ref, ReturnRunDetails: new(true),
-		Inputs: inputs,
-	})
-	if err != nil || details.GetWorkflowRunID() <= 0 {
-		return HostedSmokeReceipt{}, fmt.Errorf("request %s has no exact run receipt; reconcile before retrying: %w", receipt.RequestID, hostedSmokeAPIError("dispatch fixed workflow", res, err))
-	}
-
-	receipt.RunID = details.GetWorkflowRunID()
-	receipt.WorkflowID = workflow.GetID()
-
-	return receipt, nil
+	return dispatchVerifiedWorkflow(ctx, api, owner, name, workflow.GetID(), ref, receipt)
 }
 
 func resolveHostedSmokeRef(ctx context.Context, api *sdk.Client, request HostedSmokeRequest, owner, name, branchName string) (string, string, error) {
@@ -225,7 +189,7 @@ func resolveHostedSmokeRef(ctx context.Context, api *sdk.Client, request HostedS
 		return "", "", hostedSmokeAPIError("read exact lender tag", res, err)
 	}
 
-	if ref.GetRef() != "refs/tags/"+request.Tag || ref.GetObject().GetType() != "commit" || ref.GetObject().GetSHA() != request.Commit {
+	if ref.GetRef() != "refs/tags/"+request.Tag || ref.GetObject().GetType() != gitCommitObjectType || ref.GetObject().GetSHA() != request.Commit {
 		return "", "", fmt.Errorf("lender tag must be a lightweight tag at the reviewed commit: %w", errs.ErrValidation)
 	}
 	// GitHub's dispatch API takes a branch or tag name. Fail closed if that
@@ -244,12 +208,77 @@ func resolveHostedSmokeRef(ctx context.Context, api *sdk.Client, request HostedS
 
 func hostedSmokeAPIError(operation string, res *sdk.Response, err error) error {
 	if res != nil {
-		return fmt.Errorf("%s: GitHub HTTP %d", operation, res.StatusCode)
+		return fmt.Errorf("%s: GitHub HTTP %d: %w", operation, res.StatusCode, errs.ErrValidation)
 	}
 
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return fmt.Errorf("%s: %w", operation, err)
 	}
 
-	return fmt.Errorf("%s: no usable GitHub response", operation)
+	return fmt.Errorf("%s: no usable GitHub response: %w", operation, errs.ErrValidation)
+}
+
+func (request HostedSmokeRequest) validateWorkflowRef() error {
+	if request.Commit != "" && !hostedCommit.MatchString(request.Commit) {
+		return fmt.Errorf("--commit must be a full GitHub commit SHA: %w", errs.ErrUsage)
+	}
+
+	if request.Tag != "" && (request.Commit == "" || !hostedTag.MatchString(request.Tag) ||
+		strings.Contains(request.Tag, "..") || strings.HasSuffix(request.Tag, ".lock") || strings.HasSuffix(request.Tag, ".")) {
+		return fmt.Errorf("--tag requires a simple tag name and --commit with its full GitHub commit SHA: %w", errs.ErrUsage)
+	}
+
+	return nil
+}
+
+func checkHostedWorkflow(ctx context.Context, api *sdk.Client, owner, name, path, commit, digest string) error {
+	project := digest != ""
+
+	file, _, res, err := api.Repositories.GetContents(ctx, owner, name, path, &sdk.RepositoryContentGetOptions{Ref: commit})
+	if err != nil {
+		return hostedSmokeAPIError("read lender workflow; install it with platform hosted-init", res, err)
+	}
+
+	if file.GetType() != "file" || file.GetPath() != path || file.GetSize() <= 0 || file.GetSize() > 64<<10 {
+		return fmt.Errorf("lender workflow is not a bounded regular file at the expected path: %w", errs.ErrValidation)
+	}
+
+	body, err := file.GetContent()
+	if err != nil || len(body) != file.GetSize() || (!project && body != hostedworkflow.Smoke()) ||
+		(project && fmt.Sprintf("%x", sha256.Sum256([]byte(body))) != digest) {
+		return fmt.Errorf("lender workflow does not match the reviewed bytes: %w", errs.ErrValidation)
+	}
+
+	return nil
+}
+
+func dispatchVerifiedWorkflow(ctx context.Context, api *sdk.Client, owner, name string, workflowID int64, ref string, receipt HostedSmokeReceipt) (HostedSmokeReceipt, error) {
+	var unique [16]byte
+	if _, err := rand.Read(unique[:]); err != nil {
+		return HostedSmokeReceipt{}, fmt.Errorf("generate hosted request ID: %w", err)
+	}
+
+	receipt.RequestID = hex.EncodeToString(unique[:])
+
+	inputs := map[string]any{"request-id": receipt.RequestID, "target": receipt.Target, "expected-commit": receipt.Commit}
+	if receipt.PlanSHA256 != "" {
+		inputs["plan-sha256"] = receipt.PlanSHA256
+	}
+
+	details, res, err := api.Actions.CreateWorkflowDispatchEventByID(ctx, owner, name, workflowID, sdk.CreateWorkflowDispatchEventRequest{
+		Ref: ref, ReturnRunDetails: new(true),
+		Inputs: inputs,
+	})
+	if err != nil || details.GetWorkflowRunID() <= 0 {
+		return HostedSmokeReceipt{}, fmt.Errorf("request %s has no exact run receipt; reconcile before retrying: %w", receipt.RequestID, hostedSmokeAPIError("dispatch fixed workflow", res, err))
+	}
+
+	receipt.RunID = details.GetWorkflowRunID()
+	receipt.WorkflowID = workflowID
+
+	return receipt, nil
+}
+
+func (request HostedSmokeRequest) matchesLender(repo *sdk.Repository) bool {
+	return repo.GetID() == request.RepositoryID && strings.EqualFold(repo.GetFullName(), request.Repository) && !repo.GetFork() && !repo.GetArchived() && repo.GetDefaultBranch() != "" && (request.PlanSHA256 == "" || repo.GetPrivate())
 }

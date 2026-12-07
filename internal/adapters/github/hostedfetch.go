@@ -29,6 +29,11 @@ import (
 	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
+const (
+	httpsScheme         = "https"
+	gitCommitObjectType = "commit"
+)
+
 const hostedArchiveLimit = 256 << 10
 const hostedProjectBinaryLimit = 128 << 20
 const hostedProjectArchiveLimit = hostedProjectBinaryLimit + 1<<20
@@ -39,6 +44,7 @@ var (
 	errHostedRunPending = errors.New("run is not complete; fetch the same run again, do not redispatch")
 )
 
+// HostedArtifactReceipt binds a fetched artifact to the dispatched run and job.
 type HostedArtifactReceipt struct {
 	HostedSmokeReceipt
 
@@ -152,52 +158,23 @@ func readHostedResult(ctx context.Context, api *sdk.Client, blob *http.Client, r
 
 	owner, repo, _ := strings.Cut(receipt.Repository, "/")
 
-	run, res, err := api.Actions.GetWorkflowRunByID(ctx, owner, repo, receipt.RunID)
+	if err := checkHostedRun(ctx, api, owner, repo, receipt, path, title); err != nil {
+		return HostedArtifactReceipt{}, nil, err
+	}
+
+	jobID, err := checkedHostedJobID(ctx, api, owner, repo, receipt)
 	if err != nil {
-		return HostedArtifactReceipt{}, nil, hostedSmokeAPIError("read exact run", res, err)
+		return HostedArtifactReceipt{}, nil, err
 	}
 
-	if run.GetID() != receipt.RunID || run.GetRunAttempt() > 1 {
-		return HostedArtifactReceipt{}, nil, errors.New("GitHub returned a different run or a rerun")
-	}
-
-	if run.GetStatus() != "completed" {
-		return HostedArtifactReceipt{}, nil, errHostedRunPending
-	}
-
-	if run.GetRunAttempt() != 1 || run.GetWorkflowID() != receipt.WorkflowID || run.GetRepository().GetID() != receipt.RepositoryID ||
-		!strings.EqualFold(run.GetRepository().GetFullName(), receipt.Repository) || run.GetHeadSHA() != receipt.Commit || run.GetEvent() != "workflow_dispatch" ||
-		run.GetPath() != path || run.GetDisplayTitle() != title || run.GetConclusion() != "success" {
-		return HostedArtifactReceipt{}, nil, errors.New("completed run is not the successful first attempt of the authorized workflow")
-	}
-
-	jobs, res, err := api.Actions.ListWorkflowJobsAttempt(ctx, owner, repo, receipt.RunID, 1, &sdk.ListOptions{PerPage: 2})
+	artifact, err := checkedHostedArtifact(ctx, api, owner, repo, receipt.RunID, artifactName, int64(limit))
 	if err != nil {
-		return HostedArtifactReceipt{}, nil, hostedSmokeAPIError("read run jobs", res, err)
-	}
-
-	if res == nil || res.NextPage != 0 || jobs.GetTotalCount() != 1 || len(jobs.Jobs) != 1 || !hostedJobMatches(jobs.Jobs[0], receipt) {
-		return HostedArtifactReceipt{}, nil, errors.New("run did not return one successful job on the expected hosted target")
-	}
-
-	artifacts, res, err := api.Actions.ListWorkflowRunArtifacts(ctx, owner, repo, receipt.RunID, &sdk.ListOptions{PerPage: 2})
-	if err != nil {
-		return HostedArtifactReceipt{}, nil, hostedSmokeAPIError("read run artifacts", res, err)
-	}
-
-	if res == nil || res.NextPage != 0 || artifacts.GetTotalCount() != 1 || len(artifacts.Artifacts) != 1 {
-		return HostedArtifactReceipt{}, nil, errors.New("run did not return exactly one artifact")
-	}
-
-	artifact := artifacts.Artifacts[0]
-	if artifact == nil || artifact.GetID() <= 0 || artifact.GetName() != artifactName || artifact.Expired == nil || artifact.GetExpired() ||
-		artifact.GetSizeInBytes() <= 0 || artifact.GetSizeInBytes() > int64(limit) || !domaincontainer.ValidDigest(artifact.GetDigest()) {
-		return HostedArtifactReceipt{}, nil, errors.New("run artifact lacks the required identity, digest, or bounded size")
+		return HostedArtifactReceipt{}, nil, err
 	}
 
 	location, _, err := api.Actions.DownloadArtifact(ctx, owner, repo, artifact.GetID(), 0)
 	if err != nil || !hostedArtifactLocation(location) {
-		return HostedArtifactReceipt{}, nil, errors.New("GitHub did not return an approved HTTPS artifact location")
+		return HostedArtifactReceipt{}, nil, fmt.Errorf("GitHub did not return an approved HTTPS artifact location: %w", errs.ErrValidation)
 	}
 
 	archive, err := readHostedArtifactBlob(ctx, blob, location, artifact, int64(limit))
@@ -216,7 +193,7 @@ func readHostedResult(ctx context.Context, api *sdk.Client, blob *http.Client, r
 			return HostedArtifactReceipt{}, nil, err
 		}
 
-		return HostedArtifactReceipt{HostedSmokeReceipt: receipt, Attempt: 1, JobID: jobs.Jobs[0].GetID(), ArtifactID: artifact.GetID(),
+		return HostedArtifactReceipt{HostedSmokeReceipt: receipt, Attempt: 1, JobID: jobID, ArtifactID: artifact.GetID(),
 			ArchiveSHA256: strings.TrimPrefix(artifact.GetDigest(), "sha256:"), BinarySHA256: verified.SHA256, Bytes: len(archive)}, binary, nil
 	}
 
@@ -225,7 +202,7 @@ func readHostedResult(ctx context.Context, api *sdk.Client, blob *http.Client, r
 		return HostedArtifactReceipt{}, nil, err
 	}
 
-	return HostedArtifactReceipt{HostedSmokeReceipt: receipt, Attempt: 1, JobID: jobs.Jobs[0].GetID(), ArtifactID: artifact.GetID(),
+	return HostedArtifactReceipt{HostedSmokeReceipt: receipt, Attempt: 1, JobID: jobID, ArtifactID: artifact.GetID(),
 		ArchiveSHA256: strings.TrimPrefix(artifact.GetDigest(), "sha256:"), BinarySHA256: binarySHA, Bytes: len(archive)}, archive, nil
 }
 
@@ -243,7 +220,7 @@ func hostedJobMatches(job *sdk.WorkflowJob, receipt HostedSmokeReceipt) bool {
 }
 
 func hostedArtifactLocation(location *url.URL) bool {
-	if location == nil || location.Scheme != "https" || location.User != nil || location.Port() != "" || location.Opaque != "" || location.Fragment != "" {
+	if location == nil || location.Scheme != httpsScheme || location.User != nil || location.Port() != "" || location.Opaque != "" || location.Fragment != "" {
 		return false
 	}
 
@@ -255,7 +232,7 @@ func hostedArtifactLocation(location *url.URL) bool {
 func readHostedArtifactBlob(ctx context.Context, blob *http.Client, location *url.URL, artifact *sdk.Artifact, limit int64) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, location.String(), nil)
 	if err != nil {
-		return nil, errors.New("could not prepare artifact download")
+		return nil, fmt.Errorf("could not prepare artifact download: %w", errs.ErrValidation)
 	}
 
 	req.Header.Set("Accept-Encoding", "identity")
@@ -265,22 +242,22 @@ func readHostedArtifactBlob(ctx context.Context, blob *http.Client, location *ur
 
 	res, err := client.Do(req)
 	if err != nil {
-		return nil, errors.New("artifact download failed")
+		return nil, fmt.Errorf("artifact download failed: %w", errs.ErrDependencyUnavailable)
 	}
 
 	defer func() { _ = res.Body.Close() }()
 
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("artifact download returned HTTP %d", res.StatusCode)
+		return nil, fmt.Errorf("artifact download returned HTTP %d: %w", res.StatusCode, errs.ErrValidation)
 	}
 
 	if encoding := res.Header.Get("Content-Encoding"); encoding != "" && encoding != "identity" {
-		return nil, errors.New("artifact storage returned an unexpected content encoding")
+		return nil, fmt.Errorf("artifact storage returned an unexpected content encoding: %w", errs.ErrValidation)
 	}
 
 	archive, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil || int64(len(archive)) != artifact.GetSizeInBytes() || "sha256:"+fmt.Sprintf("%x", sha256.Sum256(archive)) != artifact.GetDigest() {
-		return nil, errors.New("downloaded artifact did not match GitHub's declared size and SHA-256")
+		return nil, fmt.Errorf("downloaded artifact did not match GitHub's declared size and SHA-256: %w", errs.ErrValidation)
 	}
 
 	return archive, nil
@@ -289,22 +266,22 @@ func readHostedArtifactBlob(ctx context.Context, blob *http.Client, location *ur
 func readHostedProjectBinary(archive []byte) ([]byte, error) {
 	z, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
 	if err != nil || len(z.File) != 1 {
-		return nil, errors.New("project artifact must contain exactly one file: binary")
+		return nil, fmt.Errorf("project artifact must contain exactly one file: binary: %w", errs.ErrValidation)
 	}
 
 	entry := z.File[0]
 	if entry.Name != "binary" || !entry.Mode().IsRegular() || entry.UncompressedSize64 > hostedProjectBinaryLimit {
-		return nil, errors.New("project artifact must contain one bounded regular file named binary")
+		return nil, fmt.Errorf("project artifact must contain one bounded regular file named binary: %w", errs.ErrValidation)
 	}
 
 	f, err := entry.Open()
 	if err != nil {
-		return nil, errors.New("could not open the project artifact binary")
+		return nil, fmt.Errorf("could not open the project artifact binary: %w", errs.ErrValidation)
 	}
 
 	data, err := io.ReadAll(io.LimitReader(f, hostedProjectBinaryLimit+1))
 	if errors.Join(err, f.Close()) != nil || len(data) > hostedProjectBinaryLimit || uint64(len(data)) != entry.UncompressedSize64 {
-		return nil, errors.New("project artifact binary failed its size or integrity check")
+		return nil, fmt.Errorf("project artifact binary failed its size or integrity check: %w", errs.ErrValidation)
 	}
 
 	return data, nil
@@ -329,4 +306,59 @@ func saveHostedArtifact(path string, data []byte, mode os.FileMode) error {
 	}
 
 	return os.Link(file.Name(), path)
+}
+
+func checkHostedRun(ctx context.Context, api *sdk.Client, owner, repo string, receipt HostedSmokeReceipt, path, title string) error {
+	run, res, err := api.Actions.GetWorkflowRunByID(ctx, owner, repo, receipt.RunID)
+	if err != nil {
+		return hostedSmokeAPIError("read exact run", res, err)
+	}
+
+	if run.GetID() != receipt.RunID || run.GetRunAttempt() > 1 {
+		return fmt.Errorf("GitHub returned a different run or a rerun: %w", errs.ErrValidation)
+	}
+
+	if run.GetStatus() != "completed" {
+		return errHostedRunPending
+	}
+
+	if run.GetRunAttempt() != 1 || run.GetWorkflowID() != receipt.WorkflowID || run.GetRepository().GetID() != receipt.RepositoryID ||
+		!strings.EqualFold(run.GetRepository().GetFullName(), receipt.Repository) || run.GetHeadSHA() != receipt.Commit || run.GetEvent() != "workflow_dispatch" ||
+		run.GetPath() != path || run.GetDisplayTitle() != title || run.GetConclusion() != "success" {
+		return fmt.Errorf("completed run is not the successful first attempt of the authorized workflow: %w", errs.ErrValidation)
+	}
+
+	return nil
+}
+
+func checkedHostedArtifact(ctx context.Context, api *sdk.Client, owner, repo string, runID int64, artifactName string, limit int64) (*sdk.Artifact, error) {
+	artifacts, res, err := api.Actions.ListWorkflowRunArtifacts(ctx, owner, repo, runID, &sdk.ListOptions{PerPage: 2})
+	if err != nil {
+		return nil, hostedSmokeAPIError("read run artifacts", res, err)
+	}
+
+	if res == nil || res.NextPage != 0 || artifacts.GetTotalCount() != 1 || len(artifacts.Artifacts) != 1 {
+		return nil, fmt.Errorf("run did not return exactly one artifact: %w", errs.ErrValidation)
+	}
+
+	artifact := artifacts.Artifacts[0]
+	if artifact == nil || artifact.GetID() <= 0 || artifact.GetName() != artifactName || artifact.Expired == nil || artifact.GetExpired() ||
+		artifact.GetSizeInBytes() <= 0 || artifact.GetSizeInBytes() > limit || !domaincontainer.ValidDigest(artifact.GetDigest()) {
+		return nil, fmt.Errorf("run artifact lacks the required identity, digest, or bounded size: %w", errs.ErrValidation)
+	}
+
+	return artifact, nil
+}
+
+func checkedHostedJobID(ctx context.Context, api *sdk.Client, owner, repo string, receipt HostedSmokeReceipt) (int64, error) {
+	jobs, res, err := api.Actions.ListWorkflowJobsAttempt(ctx, owner, repo, receipt.RunID, 1, &sdk.ListOptions{PerPage: 2})
+	if err != nil {
+		return 0, hostedSmokeAPIError("read run jobs", res, err)
+	}
+
+	if res == nil || res.NextPage != 0 || jobs.GetTotalCount() != 1 || len(jobs.Jobs) != 1 || !hostedJobMatches(jobs.Jobs[0], receipt) {
+		return 0, fmt.Errorf("run did not return one successful job on the expected hosted target: %w", errs.ErrValidation)
+	}
+
+	return jobs.Jobs[0].GetID(), nil
 }

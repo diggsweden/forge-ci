@@ -20,10 +20,10 @@ func hostedUnpackCmd() *cli.Command {
 		Usage:       "verify a received build plan, toolchain lock and source bundle before extraction",
 		Description: "Require the expected plan SHA-256 from the authorized request, not from the received files. Verify and extract source into a new private destination. Does not install toolchains or run project code.",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagProjectPlan, Required: true, Usage: "received JSON plan receipt"},
-			&cli.StringFlag{Name: flagProjectPlanSHA, Required: true, Usage: "authorized SHA-256 of the plan object"},
+			&cli.StringFlag{Name: flagProjectPlan, Required: true, Usage: usageProjectPlan},
+			&cli.StringFlag{Name: flagProjectPlanSHA, Required: true, Usage: usageProjectPlanSHA},
 			&cli.StringFlag{Name: "bundle", Required: true, Usage: "received source tar archive"},
-			&cli.StringFlag{Name: "toolchain-lock", Required: true, Usage: "received toolchain lock file"},
+			&cli.StringFlag{Name: flagToolchainLock, Required: true, Usage: "received toolchain lock file"},
 			&cli.StringFlag{Name: "destination", Required: true, Usage: "new private directory to hold the verified source"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -33,7 +33,7 @@ func hostedUnpackCmd() *cli.Command {
 
 			destination := cmd.String("destination")
 
-			plan, err := git.UnpackHostedSource(ctx, cmd.String(flagProjectPlan), cmd.String(flagProjectPlanSHA), cmd.String("bundle"), cmd.String("toolchain-lock"), destination)
+			plan, err := git.UnpackHostedSource(ctx, cmd.String(flagProjectPlan), cmd.String(flagProjectPlanSHA), cmd.String("bundle"), cmd.String(flagToolchainLock), destination)
 			if err != nil {
 				return err
 			}

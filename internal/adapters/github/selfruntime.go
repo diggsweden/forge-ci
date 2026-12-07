@@ -309,7 +309,7 @@ func requireFreshGitHubSourceRef(ctx context.Context, client *gogithub.Client, o
 	}
 
 	object := ref.GetObject()
-	if object == nil || object.GetType() != "commit" || object.GetSHA() != targetSHA {
+	if object == nil || object.GetType() != gitCommitObjectType || object.GetSHA() != targetSHA {
 		return fmt.Errorf("publication source ref %q no longer resolves to target %s: %w", sourceRef, targetSHA, errs.ErrValidation)
 	}
 
@@ -499,7 +499,7 @@ func resolveGitHubTag(ctx context.Context, client *gogithub.Client, owner, repo,
 	}
 
 	object := ref.GetObject()
-	if object == nil || object.GetType() != "commit" || object.GetSHA() == "" {
+	if object == nil || object.GetType() != gitCommitObjectType || object.GetSHA() == "" {
 		return "", fmt.Errorf("resolve self-runtime tag %q: expected a lightweight tag targeting a commit: %w", tag, errs.ErrValidation)
 	}
 

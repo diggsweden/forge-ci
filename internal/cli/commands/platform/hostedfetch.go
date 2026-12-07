@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/diggsweden/forge-ci/internal/cliio"
 	"io"
 	"os"
 
@@ -96,7 +97,7 @@ func readHostedReceiptFile(path string) ([]byte, error) {
 		return nil, fmt.Errorf("receipt must be a small regular file: %w", errs.ErrUsage)
 	}
 
-	f, err := os.Open(path)
+	f, err := cliio.OpenRegularNoFollow(path)
 	if err != nil {
 		return nil, err
 	}
