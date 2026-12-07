@@ -29,13 +29,7 @@ func (p *Provider) FetchRepoMetadata(ctx context.Context, repo string) (*provide
 		return nil, err
 	}
 
-	get := p.envFunc()
-
-	body, err := getJSON(ctx, p.HTTPClient, p.restURL("/repos/"+repo), map[string]string{
-		"Accept":               acceptJSONHeader,                  //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
-		"X-GitHub-Api-Version": apiVersionHeader,                  //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
-		"Authorization":        bearerHeader(get("GITHUB_TOKEN")), //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
-	})
+	body, err := getJSON(ctx, p.HTTPClient, p.restURL("/repos/"+repo), apiHeaders(p.apiToken()))
 	if err != nil {
 		return nil, fmt.Errorf("github fetch repo metadata: %w", err)
 	}

@@ -28,11 +28,7 @@ func (p *Provider) ValidateToken(ctx context.Context, token, repo string) error 
 		return fmt.Errorf("repo is empty: %w", errs.ErrUsage)
 	}
 
-	_, err := getJSON(ctx, p.HTTPClient, p.restURL("/repos/"+repo), map[string]string{
-		"Accept":               acceptJSONHeader,    //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
-		"X-GitHub-Api-Version": apiVersionHeader,    //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
-		"Authorization":        bearerHeader(token), //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
-	})
+	_, err := getJSON(ctx, p.HTTPClient, p.restURL("/repos/"+repo), apiHeaders(token))
 	if err != nil {
 		return fmt.Errorf("github token validation: %w", err)
 	}
@@ -57,11 +53,7 @@ func (p *Provider) ValidateBotPermissions(ctx context.Context, repo string) (*pr
 	get := p.envFunc()
 	token := get("GITHUB_TOKEN")
 
-	headers := map[string]string{
-		"Accept":               acceptJSONHeader,
-		"X-GitHub-Api-Version": apiVersionHeader,
-		"Authorization":        bearerHeader(token),
-	}
+	headers := apiHeaders(token)
 	probe := func(path string) func() error {
 		return func() error {
 			_, err := getJSON(ctx, p.HTTPClient, p.restURL(path), headers)

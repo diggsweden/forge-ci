@@ -416,8 +416,8 @@ func (p *Provider) twirpPOST(ctx context.Context, baseURL, method, token string,
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set(headerAccept, "application/json")
+	req.Header.Set(headerAuthorization, "Bearer "+token)
 
 	resp, err := p.httpClient().Do(req)
 	if err != nil {

@@ -22,6 +22,21 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
 
+// Request header names the REST calls set.
+const (
+	headerAccept        = "Accept"
+	headerAuthorization = "Authorization"
+)
+
+// apiHeaders are the headers of a REST API call made with token.
+func apiHeaders(token string) map[string]string {
+	return map[string]string{
+		headerAccept:           acceptJSONHeader,
+		"X-GitHub-Api-Version": apiVersionHeader,
+		headerAuthorization:    bearerHeader(token),
+	}
+}
+
 // defaultHTTPClient returns a client backed by the retry transport and
 // bounded by httpretry.NewClient. An ordinary request is capped at
 // FORGE_CI_HTTP_TIMEOUT (default 30s) of total wall time, retries and
@@ -67,10 +82,7 @@ func (p *Provider) releaseClient(_ context.Context) (*gogithub.Client, error) {
 		// The token transport below adds the credential to every request the
 		// client sends, redirects included, so a redirect must not leave the API.
 		c := gogithub.NewClient(httpretry.SameAuthority(httpClient, "GitHub")) //nolint:varnamelen // idiomatic short name (testing/http/io conventions).
-		get := p.envFunc()
-
-		token := cmp.Or(get("GH_TOKEN"), get("GITHUB_TOKEN"))
-		if token != "" {
+		if token := p.apiToken(); token != "" {
 			c = c.WithAuthToken(token)
 		}
 
@@ -109,6 +121,14 @@ func githubUploadURL(apiURL *url.URL) *url.URL {
 // restURL joins path onto the REST API root (see apiBase).
 func (p *Provider) restURL(path string) string {
 	return strings.TrimRight(p.apiBase(), "/") + path
+}
+
+// apiToken is the token the adapter's REST calls authenticate with: GH_TOKEN,
+// else GITHUB_TOKEN.
+func (p *Provider) apiToken() string {
+	get := p.envFunc()
+
+	return cmp.Or(get("GH_TOKEN"), get("GITHUB_TOKEN"))
 }
 
 // bearerHeader returns "Bearer <token>" or "" when token is empty.

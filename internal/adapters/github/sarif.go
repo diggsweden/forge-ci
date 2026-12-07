@@ -51,9 +51,9 @@ func (p *Provider) UploadSARIF(ctx context.Context, up provider.SARIFUpload) err
 	}
 
 	headers := map[string]string{
-		"Authorization": "token " + up.Token, //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
-		"Accept":        acceptJSONHeader,    //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
-		"Content-Type":  "application/json",
+		headerAuthorization: "token " + up.Token,
+		headerAccept:        acceptJSONHeader,
+		"Content-Type":      "application/json",
 	}
 
 	// Code Scanning answers a burst of uploads with an occasional 502, and
