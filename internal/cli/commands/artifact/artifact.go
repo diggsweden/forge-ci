@@ -162,7 +162,6 @@ func downloadCmd() *cli.Command {
 			&cli.BoolFlag{Name: "merge-multiple", Usage: "with --pattern: flatten all matches into --dir instead of --dir/<name>/"},
 			&cli.StringFlag{Name: flagDir, Value: ".", Usage: "destination directory"},
 			&cli.StringFlag{Name: "run-id", Sources: cienv.RunID(), Usage: "run the artifact belongs to (default: current run)"},
-			&cli.StringFlag{Name: "repository", Sources: cienv.Repository(), Usage: "owner/repo the run belongs to (default: current repo)"},
 			&cli.StringFlag{Name: flagBlobStore, Usage: "with --name, current run only: restore the blobs the artifact was uploaded without from this blob store, each verified against its sha256 digest"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -178,7 +177,7 @@ func downloadCmd() *cli.Command {
 					MergeMultiple: cmd.Bool("merge-multiple"),
 					Dir:           cmd.String(flagDir),
 					RunID:         cmd.String("run-id"),
-					Repository:    cmd.String("repository"),
+					Repository:    cienv.RepositoryOf(cmd),
 				}
 
 				if body := cmd.String("context-inputs-json"); body != "" {

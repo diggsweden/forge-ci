@@ -13,21 +13,21 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/urfave/cli/v3"
+
 	"github.com/diggsweden/forge-ci/internal/adapters/ociregistry"
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
-	"github.com/urfave/cli/v3"
 )
 
 func releaseBuildInputFlags() []cli.Flag {
 	return []cli.Flag{
 		&cli.StringFlag{Name: "build-json", Usage: "one build entry from the admitted release image plan"},
 		&cli.StringFlag{Name: flagReleaseSHA, Required: true, Usage: "prepared release source commit"},
-		&cli.StringFlag{Name: flagServerURL, Required: true, Usage: "source forge URL"},
-		&cli.StringFlag{Name: flagRepository, Required: true, Usage: "source owner/repository"},
 		&cli.StringFlag{Name: flagInputsDir, Required: true, Usage: "relative run-scoped directory holding only fetched build inputs"},
 	}
 }
@@ -71,6 +71,14 @@ are created. A plan with no registry inputs on --arch fetches nothing.`,
 			&cli.StringFlag{Name: flagImageRepository, Usage: "with --image-plan, the one repository the plan publishes to; the plan is checked against it"},
 			&cli.StringFlag{Name: flagReleaseTag, Usage: "with --image-plan, the release tag the plan was made for"}),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			if _, err := cienv.RequireServerURL(cmd); err != nil {
+				return err
+			}
+
+			if _, err := cienv.RequireRepository(cmd); err != nil {
+				return err
+			}
+
 			builds, directory, err := releaseFetchBuilds(cmd)
 			if err != nil || len(builds) == 0 {
 				return err

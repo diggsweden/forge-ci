@@ -11,6 +11,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	apprelease "github.com/diggsweden/forge-ci/internal/app/release"
+	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
 )
 
 // The GitHub release job names the tag, the repository, the draft setting
@@ -36,7 +37,7 @@ func TestValidatePublished_ReadsItsInputFromTheStepEnvironment(t *testing.T) {
 			return nil
 		}
 
-		require.NoError(t, cmd.Run(t.Context(), []string{"published"}))
+		require.NoError(t, cliroot.Run(t.Context(), cmd, []string{"published"}))
 		require.Equal(t, apprelease.ValidatePublishedInput{
 			Tag: "v1.2.3", Repository: "owner/app", Draft: draft, AssemblyFile: ".forge-ci/release-assembly.json",
 			Assets: []string{}, Files: got.Files,

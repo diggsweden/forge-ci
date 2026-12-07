@@ -17,6 +17,7 @@ import (
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/imageledger"
+	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
 	"github.com/diggsweden/forge-ci/internal/testutil/mockbinary"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 )
@@ -38,7 +39,7 @@ func TestBaseImagesSign_ExpectedRepositoryIsTheOneValidateDerives(t *testing.T) 
 			return err
 		}
 
-		require.NoError(t, cmd.Run(t.Context(), append([]string{cmd.Name}, args...)))
+		require.NoError(t, cliroot.Run(t.Context(), cmd, append([]string{cmd.Name}, args...)))
 
 		return common.ExpectedRepository
 	}
@@ -220,7 +221,7 @@ func TestBaseImagesSign_RefusesBeforeAnyRegistryOrSigningEffect(t *testing.T) {
 				argv = append(argv, flag, value)
 			}
 
-			err := cmd.Run(t.Context(), argv)
+			err := cliroot.Run(t.Context(), cmd, argv)
 			require.ErrorContains(t, err, tc.contains)
 
 			if tc.want != nil {

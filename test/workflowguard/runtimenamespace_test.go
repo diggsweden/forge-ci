@@ -75,7 +75,10 @@ func TestWorkflowGuard_RuntimePublicationNamespaceCoherence(t *testing.T) {
 	require.Equal(t, 1, count, "retention; shared jobs derive publication and promotion coordinates from the admitted runtime plan")
 	require.Equal(t, 2, strings.Count(text, "RUNTIME_IMAGE_NAMESPACE: "+namespace))
 	helper := string(reporoot.ReadFile(t, "scripts/ci/runtime-github.sh"))
-	require.Contains(t, helper, `--server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY"`)
+	// The run's own forge and repository reach the engine from the runner's
+	// environment, not from arguments.
+	require.NotContains(t, helper, "--server-url")
+	require.NotContains(t, helper, "--repository ")
 	require.Contains(t, helper, `--image-repository "$repo"`)
 	require.Contains(t, text, "BUILD_CACHE_REPO: ${{ needs.image-coordinates.outputs.build-cache-repo }}")
 	require.Contains(t, text, `"${IMAGE_NAMESPACE:-ghcr.io/${GITHUB_REPOSITORY_OWNER,,}}"`)

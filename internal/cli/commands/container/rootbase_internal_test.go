@@ -11,6 +11,7 @@ import (
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
+	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
 	"github.com/diggsweden/forge-ci/internal/testutil/mockbinary"
 	"github.com/stretchr/testify/require"
 )
@@ -19,7 +20,7 @@ func TestRootBaseVerbsIndependentlyRefuseUnsupported_Plans(t *testing.T) {
 	for _, defect := range []string{"parent", "parent lineage", "mixed", "prepared parent", "release", "partition"} {
 		t.Run(defect, func(t *testing.T) {
 			writeReleaseJobsArtifacts(t)
-			require.NoError(t, releaseImagesPlanCmd().Run(t.Context(), releaseJobsPlanArgs("--output", "ordinary.json")))
+			require.NoError(t, cliroot.Run(t.Context(), releaseImagesPlanCmd(), releaseJobsPlanArgs("--output", "ordinary.json")))
 
 			body, err := os.ReadFile("ordinary.json")
 			require.NoError(t, err)
@@ -76,7 +77,7 @@ func TestRootBaseVerbsIndependentlyRefuseUnsupported_Plans(t *testing.T) {
 					args = append(args, "--layout-source", "amd64=missing-layouts", "--output-dir", "never-payload", "--auth-file", "missing-auth")
 				}
 
-				require.ErrorIs(t, rootBaseGroup().Run(t.Context(), args), errs.ErrInvalidConfig, verb)
+				require.ErrorIs(t, cliroot.Run(t.Context(), rootBaseGroup(), args), errs.ErrInvalidConfig, verb)
 			}
 
 			for _, tool := range []string{"buildah", "trivy", "syft", "cosign"} {

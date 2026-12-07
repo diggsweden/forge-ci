@@ -15,6 +15,7 @@ import (
 
 	apprelease "github.com/diggsweden/forge-ci/internal/app/release"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
+	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
 	"github.com/diggsweden/forge-ci/internal/testutil/ghaenv"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 	"github.com/stretchr/testify/require"
@@ -52,7 +53,7 @@ func TestGPGImportCommand_ForwardsResolvedPassphraseWithoutOutput(t *testing.T) 
 				args = append(args, "--passphrase-file", file)
 			}
 
-			require.NoError(t, command.Run(t.Context(), args))
+			require.NoError(t, cliroot.Run(t.Context(), command, args))
 			require.Equal(t, 1, calls)
 			require.Equal(t, apprelease.GPGImportInput{PrivateKey: "synthetic-private-key", Passphrase: want, GitUserSigningKey: true, GitCommitGPGSign: true, GitConfigGlobal: true}, got)
 			require.Empty(t, out.String())
@@ -80,7 +81,7 @@ func TestProvenanceCommand_ExternalParametersReachStatement(t *testing.T) {
 			require.NoError(t, os.WriteFile("checksums", []byte(strings.Repeat("b", 64)+"  asset.tgz\n"), 0o600))
 
 			args := []string{New().Name, "provenance", "--checksums-file", "checksums", "--go-sum", "", "--started-on", "2026-01-01T00:00:00Z", "--external-parameters-json", tc.value, "--output", "statement.json"}
-			err := New().Run(t.Context(), args)
+			err := cliroot.Run(t.Context(), New(), args)
 			require.ErrorIs(t, err, tc.want)
 
 			if tc.want != nil {
@@ -132,7 +133,7 @@ func TestPublishCommand_ForwardsEveryAssetInOrder(t *testing.T) {
 				args = append(args, "--asset", "dist/z.tgz", "--asset", "dist/a.tgz", "--asset", "dist/checksums.sha256")
 			}
 
-			require.NoError(t, New().Run(t.Context(), args))
+			require.NoError(t, cliroot.Run(t.Context(), New(), args))
 
 			body, err := os.ReadFile(log.Name())
 			require.NoError(t, err)

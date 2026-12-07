@@ -12,6 +12,7 @@ import (
 
 	"github.com/diggsweden/forge-ci/internal/adapters/ociregistry"
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
@@ -116,7 +117,7 @@ func runtimeImagesInput(cmd *cli.Command) appcontainer.RuntimePublicationInput {
 func runtimeManifestInput(cmd *cli.Command) appcontainer.SignerImageAssembleInput {
 	return appcontainer.SignerImageAssembleInput{
 		AuthFile: cmd.String(flagAuthFile), SourceSHA: cmd.String(flagSourceSHA),
-		ServerURL: cmd.String(flagServerURL), Repository: cmd.String(flagRepository),
+		ServerURL: cienv.ServerURLOf(cmd), Repository: cienv.RepositoryOf(cmd),
 		ImageRepository: cmd.String(flagImageRepository), RepositorySuffix: cmd.String("repository-suffix"),
 		TagPrefix: cmd.String("tag-prefix"), TagName: cmd.String("tag"),
 		Name: cmd.String(flagName), Archs: splitSignerLines(cmd.String(flagArchs)),

@@ -35,14 +35,18 @@ func resolveMetadataCmd() *cli.Command {
    forge-ci release resolve metadata --version v1.2.3 --repository org/app`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagVersion, Required: true, Sources: cli.EnvVars("VERSION"), Usage: "release version (e.g. v1.2.3 or 1.2.3)"},
-			&cli.StringFlag{Name: flagRepository, Required: true, Sources: cienv.Repository(), Usage: "\"owner/repo\" slug used to derive the default project name"},
 			&cli.StringFlag{Name: flagArtifactName, Sources: cli.EnvVars("ARTIFACT_NAME"), Usage: "explicit project name override (skips the repo-basename heuristic)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			repository, err := cienv.RequireRepository(cmd)
+			if err != nil {
+				return err
+			}
+
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				return apprelease.ResolveMetadata(ctx, d.OutputSink, os.Stderr, apprelease.ResolveMetadataInput{
 					Version:      cmd.String(flagVersion),
-					Repository:   cmd.String(flagRepository),
+					Repository:   repository,
 					ArtifactName: cmd.String(flagArtifactName),
 				})
 			})

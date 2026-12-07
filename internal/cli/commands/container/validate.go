@@ -115,12 +115,6 @@ func validateNamespaceCmd() *cli.Command {
 				Usage:    "image ref (registry/owner/name) whose namespace is checked",
 			},
 			&cli.StringFlag{
-				Name:     flagRepository,
-				Required: true,
-				Sources:  cienv.Repository(),
-				Usage:    "\"owner/repo\" the image must be namespaced under on an enforced registry",
-			},
-			&cli.StringFlag{
 				Name:     "registry",
 				Required: true,
 				Sources:  cli.EnvVars("CONTAINER_REGISTRY"),
@@ -139,9 +133,14 @@ func validateNamespaceCmd() *cli.Command {
 			},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
-			err := domaincontainer.ValidateNamespace(domaincontainer.ValidateNamespaceInput{
+			repository, err := cienv.RequireRepository(cmd)
+			if err != nil {
+				return err
+			}
+
+			err = domaincontainer.ValidateNamespace(domaincontainer.ValidateNamespaceInput{
 				ImageName:               cmd.String(flagImageName),
-				Repository:              cmd.String(flagRepository),
+				Repository:              repository,
 				Registry:                cmd.String("registry"),
 				EnforceNamespace:        cmd.String("enforce-namespace"),
 				ExpectedImageRepository: cmd.String(flagExpectedImageRepository),

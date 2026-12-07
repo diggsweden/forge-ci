@@ -13,17 +13,19 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/urfave/cli/v3"
+
 	gitadapter "github.com/diggsweden/forge-ci/internal/adapters/git"
 	"github.com/diggsweden/forge-ci/internal/adapters/ociregistry"
 	"github.com/diggsweden/forge-ci/internal/adapters/syft"
 	"github.com/diggsweden/forge-ci/internal/adapters/trivy"
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	appsnapshot "github.com/diggsweden/forge-ci/internal/app/snapshotimage"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
 	"github.com/diggsweden/forge-ci/internal/domain/snapshotimage"
-	"github.com/urfave/cli/v3"
 )
 
 func snapshotImagesGroup() *cli.Command {
@@ -218,7 +220,7 @@ func snapshotImagesBuildCmd() *cli.Command {
 			return err
 		}
 
-		return appsnapshot.Build(ctx, gitadapter.New(), signerImageTool{builder}, ociregistry.NewAnonymous(), os.Stderr, deps.Annotator(cmd), p, appsnapshot.BuildInput{Name: cmd.String(flagName), Arch: cmd.String("arch"), HostArch: runtime.GOARCH, MetadataDir: cmd.String(flagMetadataDir), AuthFile: cmd.String(flagAuthFile), ServerURL: cmd.String(flagServerURL), Repository: cmd.String(flagRepository), DependenciesFile: cmd.String("dependencies-file")})
+		return appsnapshot.Build(ctx, gitadapter.New(), signerImageTool{builder}, ociregistry.NewAnonymous(), os.Stderr, deps.Annotator(cmd), p, appsnapshot.BuildInput{Name: cmd.String(flagName), Arch: cmd.String("arch"), HostArch: runtime.GOARCH, MetadataDir: cmd.String(flagMetadataDir), AuthFile: cmd.String(flagAuthFile), ServerURL: cienv.ServerURLOf(cmd), Repository: cienv.RepositoryOf(cmd), DependenciesFile: cmd.String("dependencies-file")})
 	}}
 }
 
@@ -240,7 +242,7 @@ func snapshotImagesPublishCmd() *cli.Command {
 
 		return snapshotImageAuth(cmd, im, func(authFile string) error {
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
-				r, err := appsnapshot.Publish(ctx, ociregistry.WithAuthFile(authFile), trivy.New(), syft.New(), dep.OutputSink, dep.SummarySink, os.Stderr, deps.Annotator(cmd), p, appsnapshot.PublishInput{Name: im.Name, MetadataDir: cmd.String(flagMetadataDir), AuthFile: authFile, ServerURL: cmd.String(flagServerURL), Repository: cmd.String(flagRepository), EvidenceDir: cmd.String("evidence-dir")})
+				r, err := appsnapshot.Publish(ctx, ociregistry.WithAuthFile(authFile), trivy.New(), syft.New(), dep.OutputSink, dep.SummarySink, os.Stderr, deps.Annotator(cmd), p, appsnapshot.PublishInput{Name: im.Name, MetadataDir: cmd.String(flagMetadataDir), AuthFile: authFile, ServerURL: cienv.ServerURLOf(cmd), Repository: cienv.RepositoryOf(cmd), EvidenceDir: cmd.String("evidence-dir")})
 				if err != nil {
 					return err
 				}

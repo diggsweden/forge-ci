@@ -39,13 +39,17 @@ behind links, the upload is deleted with its link.
 EXAMPLE:
    forge-ci release asset-retention --repository examplescope/myapp --keep 6`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagRepository, Required: true, Sources: cienv.Repository(), Usage: "\"owner/repo\" whose releases to trim"},
 			&cli.IntFlag{Name: "keep", Required: true, Sources: cli.EnvVars("RELEASE_ASSET_RETENTION"), Usage: "how many of the newest published releases keep every file"},
 			&cli.StringFlag{Name: "keep-files", Value: apprelease.DefaultAssetRetentionKeepFiles, Sources: cli.EnvVars("RELEASE_ASSET_RETENTION_KEEP_FILES"), Usage: "regular expression of the file names older releases keep"},
 			&cli.IntFlag{Name: "max-delete", Value: 200, Sources: cli.EnvVars("RELEASE_ASSET_RETENTION_MAX_DELETE"), Usage: "refuse a pass that would delete more files than this (0 disables the bound)"},
 			dryrun.DeletionFlag("RELEASE_ASSET_RETENTION_DRY_RUN"),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			repository, err := cienv.RequireRepository(cmd)
+			if err != nil {
+				return err
+			}
+
 			keepFiles, err := regexp.Compile(cmd.String("keep-files"))
 			if err != nil {
 				return fmt.Errorf("--keep-files: %w: %w", err, errs.ErrUsage)
@@ -58,7 +62,7 @@ EXAMPLE:
 				}
 
 				_, err = apprelease.ApplyAssetRetention(ctx, pruner, os.Stdout, apprelease.AssetRetentionInput{
-					Repository: cmd.String(flagRepository),
+					Repository: repository,
 					Keep:       cmd.Int("keep"),
 					KeepFiles:  keepFiles,
 					MaxDelete:  cmd.Int("max-delete"),

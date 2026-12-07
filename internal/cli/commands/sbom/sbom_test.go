@@ -15,6 +15,7 @@ import (
 
 	sbomcmd "github.com/diggsweden/forge-ci/internal/cli/commands/sbom"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
+	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
 	"github.com/diggsweden/forge-ci/internal/testutil/mockbinary"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 	"github.com/diggsweden/forge-ci/internal/testutil/testfs"
@@ -26,7 +27,7 @@ func TestAssembleCmd_InvalidProjectTypeFailsFast(t *testing.T) {
 
 	cmd := sbomcmd.New()
 
-	err := cmd.Run(context.Background(), []string{"sbom", "assemble", "--project-type", "unknown"})
+	err := cliroot.Run(context.Background(), cmd, []string{"sbom", "assemble", "--project-type", "unknown"})
 	if !errors.Is(err, errs.ErrUsage) {
 		t.Fatalf("err = %v, want ErrUsage", err)
 	}
@@ -44,7 +45,7 @@ func TestBuildCmd_UnsupportedEcoIsUsageError(t *testing.T) {
 	cmd := sbomcmd.New()
 
 	// maven's build BOM is a build byproduct, not a standalone generate.
-	err := cmd.Run(context.Background(), []string{"sbom", "build", "--project-type", "maven"})
+	err := cliroot.Run(context.Background(), cmd, []string{"sbom", "build", "--project-type", "maven"})
 	// The name is the claim: this is misuse of the verb, not a missing tool.
 	if !errors.Is(err, errs.ErrUsage) {
 		t.Fatalf("err = %v, want ErrUsage", err)
@@ -72,7 +73,7 @@ done
 	fsys.Chdir()
 
 	cmd := sbomcmd.New()
-	if err := cmd.Run(context.Background(), []string{"sbom", "build", "--project-type", "go", "--artifact-name", "myapp"}); err != nil {
+	if err := cliroot.Run(context.Background(), cmd, []string{"sbom", "build", "--project-type", "go", "--artifact-name", "myapp"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -92,7 +93,7 @@ func TestAssembleContainerMode_RequiresRefNameFromEnv(t *testing.T) {
 
 	cmd := sbomcmd.New()
 
-	err := cmd.Run(context.Background(), []string{"sbom", "assemble"})
+	err := cliroot.Run(context.Background(), cmd, []string{"sbom", "assemble"})
 	if !errors.Is(err, errs.ErrUsage) {
 		t.Fatalf("err = %v, want ErrUsage", err)
 	}
@@ -130,7 +131,7 @@ done
 	env.Setenv("PLATFORM", "linux/arm64")
 
 	cmd := sbomcmd.New()
-	if err := cmd.Run(context.Background(), []string{"sbom", "assemble"}); err != nil {
+	if err := cliroot.Run(context.Background(), cmd, []string{"sbom", "assemble"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -216,7 +217,7 @@ done
 	env.Setenv("FORGEJO_TOKEN", "fixture-token")
 	env.Setenv("REGISTRY_AUTH_FILE", "/run/auth.json")
 
-	if err := sbomcmd.New().Run(t.Context(), []string{"sbom", "assemble", "--key", "env://MY_SIGNING_KEY"}); err != nil {
+	if err := cliroot.Run(t.Context(), sbomcmd.New(), []string{"sbom", "assemble", "--key", "env://MY_SIGNING_KEY"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -243,7 +244,7 @@ func TestAssembleContainerMode_RefusesANonCanonicalDigestBeforeSyft(t *testing.T
 		env.Setenv("IMAGE_NAME", "registry.example.com/team/app")
 		env.Setenv("IMAGE_DIGEST", digest)
 
-		err := sbomcmd.New().Run(context.Background(), []string{"sbom", "assemble"})
+		err := cliroot.Run(context.Background(), sbomcmd.New(), []string{"sbom", "assemble"})
 		if !errors.Is(err, errs.ErrUsage) || !strings.Contains(err.Error(), "digest") {
 			t.Errorf("digest %q: err = %v, want a usage error naming the digest", digest, err)
 		}
@@ -262,7 +263,7 @@ func TestAssembleCmd_InvalidSignMethodIsUsageError(t *testing.T) {
 
 	// The shared spelling and the verb's former alias reach the same check.
 	for _, spelling := range []string{"--method", "--sign-method"} {
-		err := cmd.Run(context.Background(), []string{"sbom", "assemble", "--sign", spelling, "bogus"})
+		err := cliroot.Run(context.Background(), cmd, []string{"sbom", "assemble", "--sign", spelling, "bogus"})
 		if !errors.Is(err, errs.ErrUsage) {
 			t.Fatalf("%s: err = %v, want ErrUsage", spelling, err)
 		}

@@ -495,7 +495,6 @@ EXAMPLE (as a workflow step):
 			&cli.BoolFlag{Name: "isolated", Usage: "acquire into a fresh directory outside the checkout; emit acquisition-dir for assembly (runner cleans it at job end)"},
 			&cli.StringFlag{Name: flagArtifactTransferPlanJSON, Sources: cli.EnvVars("ARTIFACT_TRANSFER_PLAN_JSON"), Usage: "typed transfer plan JSON listing which CI artifacts to download"},
 			&cli.StringFlag{Name: "run-id", Sources: cienv.RunID(), Usage: "CI run ID artifacts are downloaded from"},
-			&cli.StringFlag{Name: flagRepository, Sources: cienv.Repository(), Usage: "\"owner/repo\" the run belongs to"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
@@ -507,7 +506,7 @@ EXAMPLE (as a workflow step):
 				in := apprelease.DownloadArtifactsInput{
 					ArtifactTransferPlanJSON: cmd.String(flagArtifactTransferPlanJSON),
 					RunID:                    cmd.String("run-id"),
-					Repository:               cmd.String(flagRepository),
+					Repository:               cienv.RepositoryOf(cmd),
 				}
 				if cmd.Bool("isolated") {
 					_, err := apprelease.AcquireArtifacts(ctx, dl, d.OutputSink, os.Stderr, in)

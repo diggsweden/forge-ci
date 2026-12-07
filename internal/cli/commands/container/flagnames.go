@@ -55,12 +55,10 @@ const (
 	flagRegistryPasswordFile    = regflags.FlagPasswordFile
 	flagRegistryUsername        = regflags.FlagUsername
 	flagRefName                 = "ref-name"
-	flagRepository              = "repository"
 	flagRevision                = "revision"
 	flagSBOM                    = "sbom"
 	flagSBOMPathPattern         = "sbom-path-pattern"
 	flagSBOMSHA256              = "sbom-sha256"
-	flagServerURL               = "server-url"
 	flagSource                  = "source"
 	flagSourceSHA               = "source-sha"
 	flagStartedOn               = "started-on"

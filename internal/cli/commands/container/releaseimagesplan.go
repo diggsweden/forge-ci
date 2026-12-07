@@ -109,8 +109,6 @@ EXAMPLE:
 			&cli.StringFlag{Name: flagImagePlanJSON, Sources: cli.EnvVars("IMAGE_PLAN_JSON"), Usage: "resolved consumer image policy as builds/images JSON; admitted against --image-repository instead of loading artifacts.yml; release images only"},
 			&cli.StringFlag{Name: flagFile, Value: defaultArtifactsFile, Sources: cli.EnvVars("ARTIFACTS_CONFIG"), Usage: "path to the artifacts.yml file declaring the containers; without it and the default file, the root Containerfile is the repository's image"},
 			&cli.StringFlag{Name: flagImageRepository, Sources: cli.EnvVars("IMAGE_REPOSITORY"), Usage: "the one repository the release's images publish to, e.g. ghcr.io/owner/app; empty is the forge's own registry, <server host>/<owner>/<repository>"},
-			&cli.StringFlag{Name: flagServerURL, Sources: cienv.ServerURL(), Usage: "forge server URL, whose registry an empty --image-repository names"},
-			&cli.StringFlag{Name: flagRepository, Sources: cienv.Repository(), Usage: "owner/repo the image repositories are derived from"},
 			// No environment source: the event's ref name, which the tag chain
 			// falls back to, is not the release tag on a release-request push.
 			&cli.StringFlag{Name: flagReleaseTag, Usage: "release tag the image tags are made of, e.g. v1.2.3; required outside runtime-policy mode"},
@@ -210,7 +208,7 @@ func emitConfiguredReleaseImagesPlan(ctx context.Context, cmd *cli.Command, dep 
 		Runners:           runnerInputs,
 		Images: pipeline.ReleaseImagesInput{
 			ImageRepository:  imageRepository,
-			Repository:       cmd.String(flagRepository),
+			Repository:       cienv.RepositoryOf(cmd),
 			ReleaseTag:       cmd.String(flagReleaseTag),
 			ReleasePlatforms: cmd.String(flagReleasePlatforms),
 			Labels:           cmd.StringSlice(flagLabel),
@@ -258,7 +256,7 @@ func runReleaseImagesPlan(ctx context.Context, cmd *cli.Command, dep *deps.Deps,
 // by the rule the signer's verbs apply, so a release that cannot log in stops
 // before it builds.
 func releasePlanRegistryUser(cmd *cli.Command, imageRepository string) (string, error) {
-	serverHost, err := appcontainer.OptionalRegistryHost(appcontainer.NormalizedServerURL(cmd.String(flagServerURL)))
+	serverHost, err := appcontainer.OptionalRegistryHost(appcontainer.NormalizedServerURL(cienv.ServerURLOf(cmd)))
 	if err != nil {
 		return "", err
 	}
@@ -271,7 +269,7 @@ func releasePlanRegistryUser(cmd *cli.Command, imageRepository string) (string, 
 	// Without a forge to compare with, the owner is no safer a guess.
 	registry.Foreign = registry.Foreign || serverHost == ""
 
-	username, err := registryLoginUser(strings.TrimSpace(cmd.String(regflags.FlagUsername)), cmd.String(flagRepository), registry, releaseUserSettings)
+	username, err := registryLoginUser(strings.TrimSpace(cmd.String(regflags.FlagUsername)), cienv.RepositoryOf(cmd), registry, releaseUserSettings)
 	if err != nil {
 		return "", fmt.Errorf("release images: %w", err)
 	}
@@ -286,12 +284,12 @@ func releasePlanImageRepository(cmd *cli.Command) (string, error) {
 		return repository, nil
 	}
 
-	serverHost, err := appcontainer.OptionalRegistryHost(appcontainer.NormalizedServerURL(cmd.String(flagServerURL)))
+	serverHost, err := appcontainer.OptionalRegistryHost(appcontainer.NormalizedServerURL(cienv.ServerURLOf(cmd)))
 	if err != nil {
 		return "", err
 	}
 
-	repository := cmd.String(flagRepository)
+	repository := cienv.RepositoryOf(cmd)
 	if serverHost == "" || repository == "" {
 		return "", fmt.Errorf("release images: --image-repository, or --server-url and --repository for the forge's own registry: %w", errs.ErrUsage)
 	}

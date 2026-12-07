@@ -24,6 +24,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/adapters/ociregistry"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/imageledger"
+	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 )
 
@@ -243,7 +244,7 @@ func TestReleaseImagesStage_SingleSuffixRequiresExplicitMatchingTag(t *testing.T
 
 			for _, command := range releaseImagesGroup().Commands {
 				if command.Name == subCmdPromote {
-					err = command.Run(t.Context(), args)
+					err = cliroot.Run(t.Context(), command, args)
 				}
 			}
 
@@ -450,7 +451,7 @@ func TestReleaseImagesStage_ReleaseIgnoresTheStageRegistryVariables(t *testing.T
 				return err
 			},
 		}
-		require.NoError(t, cmd.Run(t.Context(), append([]string{"stage"}, args...)))
+		require.NoError(t, cliroot.Run(t.Context(), cmd, append([]string{"stage"}, args...)))
 
 		return got
 	}

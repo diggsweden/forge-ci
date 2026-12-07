@@ -19,6 +19,7 @@ import (
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/cmdmeta"
 	cmdartifact "github.com/diggsweden/forge-ci/internal/cli/commands/artifact"
 	cmdbuild "github.com/diggsweden/forge-ci/internal/cli/commands/build"
@@ -371,7 +372,7 @@ func newRoot(info BuildInfo, versionString string) *cli.Command {
 				Value:   flagAuto,
 				Sources: cli.EnvVars("FORGE_CI_RUNNER"),
 			},
-		}, adminPolicyFlags()...),
+		}, slices.Concat(cienv.GlobalFlags(), adminPolicyFlags())...),
 		// Action handles the two things that reach the root itself: no command
 		// at all, and a first argument that is not a command. See rootAction.
 		// It gets the bare version (info.Version), not cmd.Version, which is

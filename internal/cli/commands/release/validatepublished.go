@@ -17,7 +17,6 @@ import (
 func validatePublishedCmd() *cli.Command {
 	flags := append([]cli.Flag{
 		&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.ReleaseTag(), Usage: "tag of the published release (e.g. v1.2.3)"},
-		&cli.StringFlag{Name: flagRepository, Required: true, Sources: cienv.Repository(), Usage: "\"owner/repo\" release repository"},
 		&cli.BoolFlag{Name: "draft", Sources: cli.EnvVars("RELEASE_DRAFT", "DRAFT"), Usage: "the release was published as a draft and may still be one; the token must be able to read drafts"},
 		&cli.StringSliceFlag{Name: flagAsset, Usage: "planned release file (repeatable); defaults to the assets of the finalized --manifest"},
 		&cli.StringFlag{Name: flagAssembly, Sources: cli.EnvVars("RELEASE_ASSEMBLY"), Usage: "release assembly manifest whose assets were published (--strategy=recreate)"},
@@ -59,6 +58,10 @@ EXAMPLES:
        --assembly=.forge-ci/release-assembly.json`,
 		Flags: flags,
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			if _, err := cienv.RequireRepository(cmd); err != nil {
+				return err
+			}
+
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				reader, err := d.RequireReleaseReader()
 				if err != nil {
@@ -74,7 +77,7 @@ EXAMPLES:
 func validatePublishedInput(cmd *cli.Command) apprelease.ValidatePublishedInput {
 	return apprelease.ValidatePublishedInput{
 		Tag:          cmd.String(flagTag),
-		Repository:   cmd.String(flagRepository),
+		Repository:   cienv.RepositoryOf(cmd),
 		Draft:        cmd.Bool("draft"),
 		AssemblyFile: cmd.String(flagAssembly),
 		Assets:       cmd.StringSlice(flagAsset),

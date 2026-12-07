@@ -87,7 +87,6 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 			&cli.StringFlag{Name: "artifact-types", Sources: cli.EnvVars("ARTIFACT_TYPES"), Usage: "container mode: ecosystems embedded in the multi-artifact container SBOM"},
 			&cli.StringFlag{Name: "platform", Sources: cli.EnvVars("PLATFORM"), Usage: "container mode: platform the digest is the image of, os/arch[/variant]; named in the SBOM filenames"},
 			&cli.StringFlag{Name: "ref-name", Sources: cienv.RefName(), Usage: "container mode: git ref name (leading \"v\" stripped) used in the SBOM filename"},
-			&cli.StringFlag{Name: "repository", Sources: cienv.Repository(), Usage: "container mode: \"owner/repo\" used to derive the project slug"},
 			// Signing (any mode): cosign-sign each assembled SBOM into a .bundle.
 			&cli.BoolFlag{Name: "sign", Sources: cli.EnvVars("SIGN_SBOMS"), Usage: "cosign-sign each assembled SBOM (produces <file>.bundle); reuses the \"release sign\" signing path"},
 		}, assembleSignFlags()...),
@@ -156,7 +155,7 @@ func runAssembleMode(ctx context.Context, cmd *cli.Command) error {
 			Name:          cmd.String("name"),
 			ArtifactTypes: cmd.String("artifact-types"),
 			RefName:       cmd.String("ref-name"),
-			Repo:          cmd.String("repository"),
+			Repo:          cienv.RepositoryOf(cmd),
 			ImageName:     cmd.String("image-name"),
 			ImageDigest:   cmd.String("image-digest"),
 			Platform:      cmd.String("platform"),

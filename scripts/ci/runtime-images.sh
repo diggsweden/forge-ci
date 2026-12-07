@@ -71,7 +71,7 @@ build)
   fi
   "$engine" container release-images build \
     --image-plan .git/runtime-plan.json --runtime-target "$target" --arch "$arch" \
-    --release-sha "$SOURCE_SHA" --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" \
+    --release-sha "$SOURCE_SHA" \
     --image-repository "$repo" --release-tag "${tag#staging-}" \
     --created "$created" --metadata-dir .git/runtime-layouts
   "$engine" artifact upload --name "runtime-layouts-$target-$arch" --dir .git/runtime-layouts/ --retention-days 1 --if-no-files error
@@ -91,7 +91,6 @@ assemble)
   forge-ci container release-images publish \
     --image-plan .git/runtime-plan.json --runtime-target "$target" \
     --image-repository "$repo" --release-tag "${tag#staging-}" --release-sha "$SOURCE_SHA" \
-    --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" \
     "${sources[@]}" --output-dir evidence --auth-file "${REGISTRY_AUTH_FILE:?}" \
     --prepublication-sboms --enforce vulnerabilities="${RUNTIME_IMAGES_ADMIN_VULNERABILITIES:?}" || status=$?
   if [ "$status" -ne 0 ]; then

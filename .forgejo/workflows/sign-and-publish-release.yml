@@ -631,7 +631,6 @@ jobs:
             --dist-dir "${DIST_DIR:?}" \
             --release-images-ledger "${ledger}" \
             --image-sboms-from-ledger \
-            --repository "${FORGEJO_REPO:?}" \
             --version "${RELEASE_TAG:?}"
 
       - name: Admit distro packages
@@ -1446,7 +1445,6 @@ jobs:
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci release publish \
               --tag "${RELEASE_TAG:?}" \
-              --repository "${FORGEJO_REPO:?}" \
               --release-name-from-repository \
               --release-notes-file "${DIST_DIR:?}/release-notes.md" \
               --draft="${RELEASE_DRAFT:-true}" \
@@ -1472,7 +1470,6 @@ jobs:
             FORGEJO_REPOSITORY="${FORGEJO_REPO:?}" \
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci release asset-retention \
-              --repository "${FORGEJO_REPO:?}" \
               --keep "${KEEP_RELEASES:?}" \
               --dry-run=false
 
@@ -1499,7 +1496,6 @@ jobs:
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci validate published \
               --tag "${RELEASE_TAG:?}" \
-              --repository "${FORGEJO_REPO:?}" \
               --draft="${RELEASE_DRAFT:-true}" \
               --manifest "${RELEASE_FILES_MANIFEST:?}" \
               --dist-dir "${DIST_DIR:?}"

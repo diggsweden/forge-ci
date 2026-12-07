@@ -23,6 +23,8 @@ then the environment variables listed per flag, then the flag default.
 | `--no-color` | disable colored ✓/✗ output (also: $NO_COLOR, non-terminal output) | bool | `false` | `$FORGE_CI_NO_COLOR` |
 | `--provider` | forge API override: auto, github, gitlab, forgejo, local | string | `"auto"` | `$FORGE_CI_PROVIDER` |
 | `--runner` | runner conventions override: auto, github, forgejo, gitlab, local | string | `"auto"` | `$FORGE_CI_RUNNER` |
+| `--repository` | forge repository the command acts for, "owner/repo" or "group/project[/sub]" (default: the run's own) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
+| `--server-url` | forge base URL, e.g. https://forge.example (default: the run's own) | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--enforce` | enforcement setting as NAME=true\|false, NAME one of lint, vulnerabilities, application-tests, reproducible-builds, swap-protection, restricted-profile (default: the engine's embedded policy); false reports that check's findings without blocking. Repeatable, each NAME once. Read only from the command line, never from the environment; the receipt names its source as flag | string | `""` | n/a |
 
 ## Commands to run directly
@@ -117,7 +119,6 @@ EXAMPLES (as a workflow step):
 | `--merge-multiple` | with --pattern: flatten all matches into --dir instead of --dir/<name>/ | bool | `false` | n/a |
 | `--dir` | destination directory | string | `"."` | n/a |
 | `--run-id` | run the artifact belongs to (default: current run) | string | `""` | `$CI_RUN_ID`, `$FORGEJO_RUN_ID`, `$GITHUB_RUN_ID` |
-| `--repository` | owner/repo the run belongs to (default: current repo) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--blob-store` | with --name, current run only: restore the blobs the artifact was uploaded without from this blob store, each verified against its sha256 digest | string | `""` | n/a |
 
 ### `forge-ci artifact upload`
@@ -705,8 +706,6 @@ approval of a child plan. Does not build, sign or promote.
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--server-url` | forge server URL used to derive the registry host and expected source | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo used to derive the expected source and base-image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
 | `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$BASE_IMAGES_EXPECTED_REPOSITORY` |
 | `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE`, `$BASE_IMAGES_EXPECTED_SOURCE` |
@@ -742,8 +741,6 @@ Requires --inputs-dir from the existing release-images fetch-inputs boundary. No
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--server-url` | forge server URL the source labels name | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo the source labels name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--cache-repo` | optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers | string | `""` | n/a |
 | `--arch` | architecture to build, the host's own: amd64 or arm64 (required) | string | `""` | n/a |
@@ -779,8 +776,6 @@ build's directory yet. A stage with no build of --arch fetches nothing.
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--server-url` | forge server URL the source labels name | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo the source labels name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--auth-file` | registry auth file for parent pulls; not with the parent-registry-* credential; omitted pulls anonymously | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--parent-registry-repository` | exact repository authorized for the pull-only credential | string | `""` | n/a |
@@ -811,8 +806,6 @@ planned unchecked: without any --runner-input the plan is refused.
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--server-url` | forge server URL the source labels name | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo the source labels name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--output` | admitted plan output file (required) | string | `""` | n/a |
 | `--runner-input` | runner input of the calling layer as it passed it, name=value, such as build-runs-on-linux-arm64=["arm64"] (repeatable, at least one); a planned build whose image build runner input has no value is refused | string | `""` | n/a |
@@ -831,8 +824,6 @@ scan/gate every child layout of the stage and publish unsigned canonical evidenc
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--server-url` | forge server URL the source labels name | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo the source labels name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--auth-file` | staging registry auth file; never signing/publication credentials | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--layout-source` | native job artifact root as amd64=PATH or arm64=PATH, one per built architecture (repeatable), as release-images publish takes them; admitted and read without copying | string | `""` | n/a |
@@ -863,8 +854,6 @@ delete; pass --dry-run=false to delete them.
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--server-url` | forge server URL used to derive the registry host and expected source | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo used to derive the expected source and base-image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
 | `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$BASE_IMAGES_EXPECTED_REPOSITORY` |
 | `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE`, `$BASE_IMAGES_EXPECTED_SOURCE` |
@@ -927,8 +916,6 @@ never used. A refused link is a warning; the images stay promoted.
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--server-url` | forge server URL used to derive the registry host and expected source | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo used to derive the expected source and base-image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
 | `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$BASE_IMAGES_EXPECTED_REPOSITORY` |
 | `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE`, `$BASE_IMAGES_EXPECTED_SOURCE` |
@@ -980,8 +967,6 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--server-url` | forge server URL used to derive the registry host and expected source | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo used to derive the expected source and base-image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
 | `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$BASE_IMAGES_EXPECTED_REPOSITORY` |
 | `--cosign-public-key-path` | relative path to the trusted Cosign public key in the consumer checkout | string | `""` | `$COSIGN_PUBLIC_KEY_PATH` |
@@ -1015,8 +1000,6 @@ Builds a plan admitted by root-base plan using the existing native builder. Pare
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--server-url` | forge server URL the source labels name | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo the source labels name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--cache-repo` | optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers | string | `""` | n/a |
 | `--arch` | architecture to build, the host's own: amd64 or arm64 (required) | string | `""` | n/a |
@@ -1051,8 +1034,6 @@ planned unchecked: without any --runner-input the plan is refused.
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--server-url` | forge server URL the source labels name | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo the source labels name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--output` | admitted plan output file (required) | string | `""` | n/a |
 | `--runner-input` | runner input of the calling layer as it passed it, name=value, such as build-runs-on-linux-arm64=["arm64"] (repeatable, at least one); a planned build whose image build runner input has no value is refused | string | `""` | n/a |
@@ -1074,8 +1055,6 @@ Output is a new workspace containing dist/base-images.json and premade-sboms/. T
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--server-url` | forge server URL the source labels name | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo the source labels name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--auth-file` | staging registry auth file; never signing/publication credentials | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--layout-source` | native job artifact root as amd64=PATH or arm64=PATH, one per built architecture (repeatable), as release-images publish takes them; admitted and read without copying | string | `""` | n/a |
@@ -1133,8 +1112,6 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--server-url` | forge server URL used to derive the registry host and expected source | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo used to derive the expected source and base-image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
 | `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$BASE_IMAGES_EXPECTED_REPOSITORY` |
 | `--evidence-root` | verified canonical workspace root for producer-pinned SBOMs; ledger and provenance paths remain unchanged (no SBOM generation) | string | `""` | n/a |
@@ -1168,8 +1145,6 @@ for an exact ref. Without --auth-file the object is empty.
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--server-url` | forge server URL used to derive the registry host and expected source | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo used to derive the expected source and base-image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
 | `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$BASE_IMAGES_EXPECTED_REPOSITORY` |
 | `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE`, `$BASE_IMAGES_EXPECTED_SOURCE` |
@@ -1312,10 +1287,8 @@ EXAMPLES:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--registry` | registry host (e.g. ghcr.io, forge.example), or an image repository on it | string | `"ghcr.io"` | `$CONTAINER_REGISTRY` |
-| `--server-url` | forge/server URL used to derive the registry host when --registry is empty or omitted | string | `""` | n/a |
 | `--registry-username` | registry username; empty is the --repository owner on the forge's own registry (--server-url's host) and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
-| `--repository` | owner/repo whose owner logs in to the forge's own registry when --registry-username is empty | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--auth-file` | override the auth config path (default: $REGISTRY_AUTH_FILE, else $DOCKER_CONFIG/config.json, else ~/.docker/config.json) | string | `""` | n/a |
 | `--create-auth-file` | when --auth-file is empty, create a fresh job-local auth file under $RUNNER_TEMP | bool | `false` | `$REGISTRY_CREATE_AUTH_FILE` |
 | `--export-env` | append REGISTRY_AUTH_FILE=<auth-file> to --env-file; requires an explicit or created auth file | bool | `false` | `$REGISTRY_EXPORT_AUTH_FILE_ENV` |
@@ -1439,7 +1412,6 @@ EXAMPLES:
 |------|-------------|------|---------|----------|
 | `--registry` | registry hostname (e.g. ghcr.io) (required) | string | `""` | `$CONTAINER_REGISTRY` |
 | `--image-name` | explicit image name override (defaults to <owner>/<repo>) | string | `""` | `$IMAGE_NAME` |
-| `--repository` | "owner/repo" used to build the default image name (required) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--repository-owner` | namespace for bare Docker Hub image overrides; resolved OCI repositories are fully qualified and lowercased (required) | string | `""` | `$REPOSITORY_OWNER`, `$CI_PROJECT_NAMESPACE`, `$FORGEJO_REPOSITORY_OWNER`, `$GITHUB_REPOSITORY_OWNER` |
 | `--name` | optional sub-name for multi-container projects | string | `""` | `$CONTAINER_NAME` |
 
@@ -1494,8 +1466,6 @@ EXAMPLE:
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--server-url` | forge server URL the source labels name | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo the source labels name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--cache-repo` | optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers | string | `""` | n/a |
 | `--arch` | architecture to build, the host's own: amd64 or arm64 (required) | string | `""` | n/a |
@@ -1520,8 +1490,6 @@ delete release candidate tags after verifying the release's final and moving tag
 | `--ledger` | release-image ledger path; defaults to <dist-dir>/release-images.json and must remain under <dist-dir>/ | string | `""` | `$RELEASE_IMAGES_PATH` |
 | `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--stage` | promotion stage: 'release' promotes each image to its final and moving tags; another ASCII alphanumeric token (at most 63 characters, no punctuation) such as 'dev' retains immutable finals and moves <repository>:stage-<stage><image-suffix>, with a journal of its own. --tag must match the release prefix. sign takes 'release' only | string | `"release"` | `$PROMOTE_STAGE` |
-| `--server-url` | forge server URL used to derive the registry host and provider API base | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo used to derive the expected image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--registry-username` | user the registry token logs in as; empty is the --repository owner on the forge's own registry and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
@@ -1560,8 +1528,6 @@ are created. A plan with no registry inputs on --arch fetches nothing.
 |------|-------------|------|---------|----------|
 | `--build-json` | one build entry from the admitted release image plan | string | `""` | n/a |
 | `--release-sha` | prepared release source commit (required) | string | `""` | n/a |
-| `--server-url` | source forge URL (required) | string | `""` | n/a |
-| `--repository` | source owner/repository (required) | string | `""` | n/a |
 | `--inputs-dir` | relative run-scoped directory holding only fetched build inputs (required) | string | `""` | n/a |
 | `--auth-file` | registry auth file for parent pulls; not with the parent-registry-* credential; omitted pulls anonymously | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--parent-registry-repository` | exact repository authorized for the pull-only credential | string | `""` | n/a |
@@ -1584,8 +1550,6 @@ copy unsigned release-image digests to a separate publication repository and wri
 | `--ledger` | release-image ledger path; defaults to <dist-dir>/release-images.json and must remain under <dist-dir>/ | string | `""` | `$RELEASE_IMAGES_PATH` |
 | `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--stage` | promotion stage: 'release' promotes each image to its final and moving tags; another ASCII alphanumeric token (at most 63 characters, no punctuation) such as 'dev' retains immutable finals and moves <repository>:stage-<stage><image-suffix>, with a journal of its own. --tag must match the release prefix. sign takes 'release' only | string | `"release"` | `$PROMOTE_STAGE` |
-| `--server-url` | forge server URL used to derive the registry host and provider API base | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo used to derive the expected image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--registry-username` | user the registry token logs in as; empty is the --repository owner on the forge's own registry and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
@@ -1672,8 +1636,6 @@ EXAMPLE:
 | `--image-plan-json` | resolved consumer image policy as builds/images JSON; admitted against --image-repository instead of loading artifacts.yml; release images only | string | `""` | `$IMAGE_PLAN_JSON` |
 | `--file` | path to the artifacts.yml file declaring the containers; without it and the default file, the root Containerfile is the repository's image | string | `".forge-ci/artifacts.yml"` | `$ARTIFACTS_CONFIG` |
 | `--image-repository` | the one repository the release's images publish to, e.g. ghcr.io/owner/app; empty is the forge's own registry, <server host>/<owner>/<repository> | string | `""` | `$IMAGE_REPOSITORY` |
-| `--server-url` | forge server URL, whose registry an empty --image-repository names | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo the image repositories are derived from | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--release-tag` | release tag the image tags are made of, e.g. v1.2.3; required outside runtime-policy mode | string | `""` | n/a |
 | `--release-platforms` | comma-separated subset of each container's platforms to build; empty builds every declared platform, linux/amd64 when a container declares none | string | `""` | `$RELEASE_PLATFORMS` |
 | `--label` | key=value label every image carries after the standard ones, such as org.opencontainers.image.licenses=MIT (repeatable); a standard provenance label is refused | string | `""` | n/a |
@@ -1691,8 +1653,6 @@ promote signed release image candidates to their final/moving release tags, or t
 | `--ledger` | release-image ledger path; defaults to <dist-dir>/release-images.json and must remain under <dist-dir>/ | string | `""` | `$RELEASE_IMAGES_PATH` |
 | `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--stage` | promotion stage: 'release' promotes each image to its final and moving tags; another ASCII alphanumeric token (at most 63 characters, no punctuation) such as 'dev' retains immutable finals and moves <repository>:stage-<stage><image-suffix>, with a journal of its own. --tag must match the release prefix. sign takes 'release' only | string | `"release"` | `$PROMOTE_STAGE` |
-| `--server-url` | forge server URL used to derive the registry host and provider API base | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo used to derive the expected image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--registry-username` | user the registry token logs in as; empty is the --repository owner on the forge's own registry and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
@@ -1744,8 +1704,6 @@ EXAMPLE:
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
-| `--server-url` | forge server URL the source labels name | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo the source labels name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--auth-file` | registry auth file that may push to --image-repository | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--layout-source` | native job artifact root as amd64=PATH or arm64=PATH, one per built architecture (repeatable); admitted and read in place, not copied | string | `""` | n/a |
@@ -1765,8 +1723,6 @@ roll back a failed release-image promotion to a stage from its promotion journal
 | `--ledger` | release-image ledger path; defaults to <dist-dir>/release-images.json and must remain under <dist-dir>/ | string | `""` | `$RELEASE_IMAGES_PATH` |
 | `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--stage` | promotion stage: 'release' promotes each image to its final and moving tags; another ASCII alphanumeric token (at most 63 characters, no punctuation) such as 'dev' retains immutable finals and moves <repository>:stage-<stage><image-suffix>, with a journal of its own. --tag must match the release prefix. sign takes 'release' only | string | `"release"` | `$PROMOTE_STAGE` |
-| `--server-url` | forge server URL used to derive the registry host and provider API base | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo used to derive the expected image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--registry-username` | user the registry token logs in as; empty is the --repository owner on the forge's own registry and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
@@ -1790,8 +1746,6 @@ sign and attest release images from the confined release-image ledger
 | `--ledger` | release-image ledger path; defaults to <dist-dir>/release-images.json and must remain under <dist-dir>/ | string | `""` | `$RELEASE_IMAGES_PATH` |
 | `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--stage` | promotion stage: 'release' promotes each image to its final and moving tags; another ASCII alphanumeric token (at most 63 characters, no punctuation) such as 'dev' retains immutable finals and moves <repository>:stage-<stage><image-suffix>, with a journal of its own. --tag must match the release prefix. sign takes 'release' only | string | `"release"` | `$PROMOTE_STAGE` |
-| `--server-url` | forge server URL used to derive the registry host and provider API base | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | owner/repo used to derive the expected image repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--registry-username` | user the registry token logs in as; empty is the --repository owner on the forge's own registry and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
@@ -1862,8 +1816,6 @@ Run from the downloaded evidence directory. Requires a provider with authenticat
 |------|-------------|------|---------|----------|
 | `--auth-file` | registry authentication for trusted fetch/publication operations | string | `""` | `$FORGE_CI_IMAGE_AUTH_FILE` |
 | `--source-sha` | expected full source commit | string | `""` | `$SOURCE_SHA` |
-| `--server-url` | source forge URL | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | source owner/repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--repository-suffix` | suffix for the derived image repository; unused with image-repository | string | `""` | `$IMAGE_REPOSITORY_SUFFIX` |
 | `--image-repository` | expected full destination OCI repository | string | `""` | `$IMAGE_REPOSITORY` |
 | `--tag-prefix` | prefix prepended to the source-SHA tag | string | `""` | `$IMAGE_TAG_PREFIX` |
@@ -1888,8 +1840,6 @@ Run from shared publication evidence containing release-images.json, index-<name
 |------|-------------|------|---------|----------|
 | `--auth-file` | registry authentication for trusted fetch/publication operations | string | `""` | `$FORGE_CI_IMAGE_AUTH_FILE` |
 | `--source-sha` | expected full source commit | string | `""` | `$SOURCE_SHA` |
-| `--server-url` | source forge URL | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | source owner/repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--repository-suffix` | suffix for the derived image repository; unused with image-repository | string | `""` | `$IMAGE_REPOSITORY_SUFFIX` |
 | `--image-repository` | expected full destination OCI repository | string | `""` | `$IMAGE_REPOSITORY` |
 | `--tag-prefix` | prefix prepended to the source-SHA tag | string | `""` | `$IMAGE_TAG_PREFIX` |
@@ -1997,8 +1947,6 @@ stage one planned architecture natively, after dependency validation; no uploads
 | `--name` | planned image name (required) | string | `""` | n/a |
 | `--auth-file` | registry authentication for trusted fetch/publication operations | string | `""` | `$FORGE_CI_IMAGE_AUTH_FILE` |
 | `--source-sha` | expected full source commit | string | `""` | `$SOURCE_SHA` |
-| `--server-url` | source forge URL | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | source owner/repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--image-builder` | image builder type: buildah (default; rootless, needs user namespaces) or kaniko (for a pool that denies them; runs as root in the job image CI_IMAGE_BUILDER_JOB_IMAGE names, builds to a layout, exports a stage's files in local mode, no load mode, no build secrets). Set CI_IMAGE_BUILDER on the repository to select it. | string | `"buildah"` | `$CI_IMAGE_BUILDER` |
 | `--kaniko-executor` | path of the kaniko executor (default /kaniko/executor) | string | `""` | `$KANIKO_EXECUTOR` |
 | `--kaniko-bootstrap-runtime-dir` | explicit absolute kaniko-bootstrap tool directory, disjoint from context/layout; requires its executor and verified forge-ci; not read from ambient KANIKO_DIR | string | `""` | n/a |
@@ -2082,8 +2030,6 @@ verify and scan the complete planned platform set before upload; write one bound
 | `--name` | planned image name (required) | string | `""` | n/a |
 | `--auth-file` | registry authentication for trusted fetch/publication operations | string | `""` | `$FORGE_CI_IMAGE_AUTH_FILE` |
 | `--source-sha` | expected full source commit | string | `""` | `$SOURCE_SHA` |
-| `--server-url` | source forge URL | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | source owner/repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--registry-username` | registry username; the password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
 | `--output` | publication receipt file to write (required) | string | `""` | n/a |
@@ -2163,7 +2109,6 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--image-name` | image ref (registry/owner/name) whose namespace is checked (required) | string | `""` | `$IMAGE_NAME` |
-| `--repository` | "owner/repo" the image must be namespaced under on an enforced registry (required) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--registry` | registry hostname the image is pushed to; the image must be under its --enforce-namespace (required) | string | `""` | `$CONTAINER_REGISTRY` |
 | `--enforce-namespace` | required namespace prefix (e.g. the owner) the image name must start with (required) | string | `""` | `$ENFORCE_NAMESPACE` |
 | `--expected-image-repository` | explicit allowed OCI repository base, constrained to the enforced registry/namespace; set independently of image-name for source names requiring a mapping | string | `""` | `$EXPECTED_IMAGE_REPOSITORY` |
@@ -2519,7 +2464,6 @@ render a native GitLab snapshot child pipeline from its frozen image plan
 | `--output` | destination path for the child pipeline (default: stdout) | string | `""` | n/a |
 | `--project` | GitLab project path of forge-ci whose templates the child pipeline includes | string | `""` | n/a |
 | `--forge-ci-sha` | full forge-ci commit SHA the included templates and engine are pinned to | string | `""` | n/a |
-| `--server-url` | this GitLab instance's URL as $CI_SERVER_URL reads, https://host[:port] | string | `""` | n/a |
 | `--registry` | this instance's container registry as $CI_REGISTRY reads, host[:port], or empty | string | `""` | n/a |
 | `--pipeline-id` | numeric ID of the parent pipeline whose plan and context jobs the child needs | string | `""` | n/a |
 | `--context-job` | parent job that exports the prepared snapshot context; empty or "Check: snapshot plan" builds the artifacts in the child pipeline | string | `""` | n/a |
@@ -2773,8 +2717,6 @@ EXAMPLES:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--repository` | owner/name to check out | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
-| `--server-url` | forge base URL (e.g. https://forge.example) | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--ref` | commit SHA, refs/tags/…, refs/heads/…, or a bare tag/branch name to check out. Set via $CHECKOUT_REF; defaults to the triggering commit. | string | `""` | `$CHECKOUT_REF`, `$CI_COMMIT`, `$CI_COMMIT_SHA`, `$FORGEJO_SHA`, `$GITHUB_SHA` |
 | `--workspace` | target directory (default: current directory) | string | `""` | `$CI_WORKSPACE`, `$FORGEJO_WORKSPACE`, `$GITHUB_WORKSPACE` |
 | `--token-file` | token for a private checkout, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
@@ -2877,8 +2819,6 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--remote-url` | remote git URL queried with 'git ls-remote' (default: this repository, derived from --server-url + --repository) | string | `""` | `$REMOTE_URL` |
-| `--server-url` | forge base URL used to derive --remote-url when it is unset | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | "owner/repo" used to derive --remote-url when it is unset | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--ref` | ref to resolve (tag, branch, or full refs/X/Y) | string | `""` | `$REF`, `$FORGEJO_REF`, `$GITHUB_REF` |
 
 ### `forge-ci platform stage-public-key`
@@ -3372,7 +3312,6 @@ EXAMPLE:
 | `--ledger` | merged release image ledger path (default: <dist-dir>/release-images.json) | string | `""` | `$RELEASE_IMAGES_PATH` |
 | `--prune-dirs` | remove top-level directories before digesting | bool | `false` | `$PRUNE_DIRS` |
 | `--run-id` | run the artifact belongs to (default: current run) | string | `""` | `$CI_RUN_ID`, `$FORGEJO_RUN_ID`, `$GITHUB_RUN_ID` |
-| `--repository` | owner/repo the run belongs to (default: current repo) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 
 ### `forge-ci release assembly`
 
@@ -3407,7 +3346,6 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--repository` | "owner/repo" whose releases to trim (required) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--keep` | how many of the newest published releases keep every file (required) | int | `0` | `$RELEASE_ASSET_RETENTION` |
 | `--keep-files` | regular expression of the file names older releases keep | string | `"(?i)(checksums\\.(txt\|sha256)\|sha256sums)\|-sboms\\.(tar\\.gz\|zip)$\|\\.(bundle\|sig\|asc\|pem\|intoto\\.jsonl?)$\|\\.(sbom\|cdx\|cyclonedx\|spdx)\\.json$\|^(sbom-[a-z0-9][a-z0-9._-]*\|release-plan)\\.json$"` | `$RELEASE_ASSET_RETENTION_KEEP_FILES` |
 | `--max-delete` | refuse a pass that would delete more files than this (0 disables the bound) | int | `200` | `$RELEASE_ASSET_RETENTION_MAX_DELETE` |
@@ -3495,7 +3433,6 @@ EXAMPLE (as a workflow step):
 | `--isolated` | acquire into a fresh directory outside the checkout; emit acquisition-dir for assembly (runner cleans it at job end) | bool | `false` | n/a |
 | `--artifact-transfer-plan-json` | typed transfer plan JSON listing which CI artifacts to download | string | `""` | `$ARTIFACT_TRANSFER_PLAN_JSON` |
 | `--run-id` | CI run ID artifacts are downloaded from | string | `""` | `$CI_RUN_ID`, `$FORGEJO_RUN_ID`, `$GITHUB_RUN_ID` |
-| `--repository` | "owner/repo" the run belongs to | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 
 ### `forge-ci release files`
 
@@ -3549,7 +3486,6 @@ EXAMPLE:
 | `--evidence-file` | additional dist file to sign and publish as evidence (repeatable) | string | `""` | n/a |
 | `--checksums-file` | checksums file to write; it must not exist (default: checksums.sha256 in --dist-dir) | string | `""` | n/a |
 | `--project-name` | project in the SBOM bundle name <project>-<version>-sboms.tar.gz (default: the name of --repository) | string | `""` | `$PROJECT_NAME` |
-| `--repository` | "owner/repo" slug whose name is the default --project-name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--version` | release version or tag in the SBOM bundle name; a v prefix is dropped; required when the release has an SBOM | string | `""` | `$RELEASE_TAG` |
 
 #### `forge-ci release files import-goreleaser`
@@ -3577,7 +3513,6 @@ unsigned hand-off, as "release files validate --unsigned" checks it.
 | `--manifest` | release file manifest path; a manifest named here must exist | string | `"dist/release-files.json"` | `$RELEASE_FILES_MANIFEST` |
 | `--evidence-file` | additional dist file to sign and publish as evidence (repeatable) | string | `""` | n/a |
 | `--project-name` | project in the SBOM bundle name <project>-<version>-sboms.tar.gz (default: the name of --repository) | string | `""` | `$PROJECT_NAME` |
-| `--repository` | "owner/repo" slug whose name is the default --project-name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--version` | release version or tag in the SBOM bundle name; a v prefix is dropped; required when the release has an SBOM | string | `""` | `$RELEASE_TAG` |
 
 #### `forge-ci release files manifest`
@@ -3629,7 +3564,6 @@ bundle.
 | `--image-sbom` | image SBOM file a trusted publisher wrote, admitted against --release-images-ledger; the named files must be exactly the index SBOMs and platform inventories the ledger pins (repeatable) | string | `""` | n/a |
 | `--image-sboms-from-ledger` | take the image SBOMs from the dist directory by the pins of --release-images-ledger instead of naming each; an entry without a pin, or a base image, has none to bundle; any other pinned SBOM outside the dist directory is refused | bool | `false` | n/a |
 | `--project-name` | with --release-images-ledger: project in the name of an SBOM bundle the hand-off does not have yet (default: the name of --repository) | string | `""` | n/a |
-| `--repository` | with --release-images-ledger: "owner/repo" slug whose name is the default --project-name | string | `""` | n/a |
 | `--version` | with --release-images-ledger: release version or tag in the name of an SBOM bundle the hand-off does not have yet, and in the names of the files --image-sbom names; a v prefix is dropped | string | `""` | n/a |
 
 #### `forge-ci release files validate`
@@ -3927,7 +3861,6 @@ EXAMPLES:
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--strategy` | reconcile publishes manifest/assets; recreate publishes an assembly; published versions are never replaced | string | `"reconcile"` | `$RELEASE_STRATEGY` |
 | `--tag` | tag the release is created from (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
-| `--repository` | "owner/repo" release repository (required) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--release-name` | human-readable release title (defaults to the tag) | string | `""` | `$RELEASE_NAME` |
 | `--release-name-from-repository` | when --release-name is empty, default to '<repo-name> <tag>' instead of the tag (reconcile only) | bool | `false` | `$RELEASE_NAME_FROM_REPOSITORY` |
 | `--draft` | publish/update the release as a draft (default true) | bool | `true` | `$RELEASE_DRAFT`, `$DRAFT` |
@@ -3955,7 +3888,6 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--version` | release version (e.g. v1.2.3 or 1.2.3) (required) | string | `""` | `$VERSION` |
-| `--repository` | "owner/repo" slug used to derive the default project name (required) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--artifact-name` | explicit project name override (skips the repo-basename heuristic) | string | `""` | `$ARTIFACT_NAME` |
 
 ### `forge-ci release sbom-bundle`
@@ -4210,7 +4142,6 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--token-file` | path to a file containing the comment token (use "-" for stdin; defaults to $PR_COMMENT_TOKEN) | string | `""` | n/a |
-| `--repository` | "group/project[/sub]" receiving the request (required) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--pr-number` | pull or merge request number (required) | int | `0` | `$PR_NUMBER` |
 | `--file` | Markdown file that forge-ci report pr wrote (required) | string | `""` | n/a |
 
@@ -4246,7 +4177,6 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--repository` | "owner/repo" the package was published from | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--package-type` | package type (maven/npm/container/…) | string | `""` | `$PACKAGE_TYPE` |
 | `--registry-name` | registry display name for the summary; defaults to the detected forge's (e.g. "GitHub Packages") | string | `""` | `$REGISTRY_NAME` |
 
@@ -4331,8 +4261,6 @@ EXAMPLE:
 | `--prepare-stage-result-json` | inline JSON of the prepare-stage result table; overrides --job-results | string | `""` | `$PREPARE_STAGE_RESULT_JSON` |
 | `--build-stage-result-json` | inline JSON of the build-stage result table; overrides --job-results | string | `""` | `$BUILD_STAGE_RESULT_JSON` |
 | `--publish-stage-result-json` | inline JSON of the publish-stage result table; overrides --job-results | string | `""` | `$PUBLISH_STAGE_RESULT_JSON` |
-| `--server-url` | CI server base URL (used to build release/run links) | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
-| `--repository` | "owner/repo" used in the release link | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--job` | job outcome as "Name=result" (repeatable); lists these jobs in the status table instead of GitHub's stage targets, for GitLab and Forgejo | string | `""` | n/a |
 
 ### `forge-ci report snapshot-release`
@@ -4357,7 +4285,6 @@ EXAMPLE:
 | `--snapshot-artifacts-json` | inline JSON listing the snapshot artifacts shown in the summary | string | `""` | `$SNAPSHOT_ARTIFACTS_JSON` |
 | `--snapshot-image-result` | snapshot image job result (success, failure, cancelled, skipped) | string | `""` | `$SNAPSHOT_IMAGE_RESULT` |
 | `--container-images-json` | source-bound snapshot image receipt inventory | string | `""` | `$CONTAINER_IMAGES_JSON` |
-| `--server-url` | CI server base URL (used to build artifact/run links) | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 
 ### `forge-ci report stage-result`
 
@@ -4530,7 +4457,6 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 | `--artifact-types` | container mode: ecosystems embedded in the multi-artifact container SBOM | string | `""` | `$ARTIFACT_TYPES` |
 | `--platform` | container mode: platform the digest is the image of, os/arch[/variant]; named in the SBOM filenames | string | `""` | `$PLATFORM` |
 | `--ref-name` | container mode: git ref name (leading "v" stripped) used in the SBOM filename | string | `""` | `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
-| `--repository` | container mode: "owner/repo" used to derive the project slug | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--sign` | cosign-sign each assembled SBOM (produces <file>.bundle); reuses the "release sign" signing path | bool | `false` | `$SIGN_SBOMS` |
 | `--method`, `--sign-method` | signing backend: sigstore (keyless cosign + OIDC) or kms (cosign + --key). Applies with --sign; sigstore when omitted. | string | `""` | `$SIGN_METHOD` |
 | `--key`, `--sign-key` | cosign --key for --method=kms: KMS/PKCS#11 URI (awskms://, gcpkms://, hashivault://, azurekms://, pkcs11:), env://VAR, or file path. Forbidden for --method=sigstore. Applies with --sign. | string | `""` | `$SIGN_KEY` |
@@ -4640,7 +4566,6 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--sarif-file` | SARIF file to upload to Code Scanning ("-" reads stdin) | string | `""` | `$SARIF_FILE` |
 | `--token-file` | path to a file containing the code-scanning token (use "-" for stdin; defaults to $CODE_SCANNING_TOKEN) | string | `""` | n/a |
-| `--repository` | "owner/repo" the SARIF findings are attributed to | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--commit` | commit SHA the SARIF findings are attributed to | string | `""` | `$CI_COMMIT`, `$CI_COMMIT_SHA`, `$COMMIT_SHA`, `$FORGEJO_SHA`, `$GITHUB_SHA` |
 | `--ref` | fully-qualified ref (refs/heads/X or refs/tags/X) for attribution | string | `""` | `$REF`, `$FORGEJO_REF`, `$GITHUB_REF` |
 | `--category` | Code Scanning category label (groups multi-scanner results) | string | `""` | `$SARIF_CATEGORY` |
@@ -5065,7 +4990,6 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--token-file` | path to a file containing the release-bot token (use "-" for stdin; defaults to $RELEASE_TOKEN) | string | `""` | n/a |
-| `--repository` | "owner/repo" on GitHub; "group/project[/sub]" on GitLab (required) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 
 ### `forge-ci validate cargo`
 
@@ -5340,7 +5264,6 @@ EXAMPLE:
 | `--ref` | fully-qualified ref (refs/tags/X) for prefix verification | string | `""` | `$REF`, `$FORGEJO_REF`, `$GITHUB_REF` |
 | `--branch` | branch the tag commit must be reachable from | string | `""` | `$BRANCH` |
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
-| `--repository` | "owner/repo" on GitHub; "group/project[/sub]" on GitLab | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--require-allowlisted-signer` | require the tag signer to be allowlisted in .forge-ci/allowed_signers (SSH) or .forge-ci/allowed_gpg_keys.asc (GPG) | bool | `false` | `$REQUIRE_ALLOWLISTED_SIGNER` |
 | `--sign-artifacts` | release-artifact signing is enabled | bool | `false` | `$SIGN_ARTIFACTS` |
 | `--requires-gpg-signing` | artifact signing and/or git-object signing uses GPG (enables public-key check) | bool | `false` | `$REQUIRES_GPG_SIGNING` |
@@ -5391,7 +5314,6 @@ EXAMPLES:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--tag` | tag of the published release (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
-| `--repository` | "owner/repo" release repository (required) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--draft` | the release was published as a draft and may still be one; the token must be able to read drafts | bool | `false` | `$RELEASE_DRAFT`, `$DRAFT` |
 | `--asset` | planned release file (repeatable); defaults to the assets of the finalized --manifest | string | `""` | n/a |
 | `--assembly` | release assembly manifest whose assets were published (--strategy=recreate) | string | `""` | `$RELEASE_ASSEMBLY` |
@@ -5412,10 +5334,6 @@ validate the release commit identity and, when required, the SSH host key pin wi
 ### `forge-ci validate release-provider`
 
 refuse release workflows on provider instances their pinned actions do not support
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--server-url` | forge server URL supplied by the runner | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 
 ### `forge-ci validate release-request`
 
@@ -5531,7 +5449,6 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--tag` | tag name (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
-| `--repository` | repository slug used in error messages and SSH allowed-signers lookup | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--release-gpg-public-key` | armored GPG public key to import before verification | string | `""` | `$RELEASE_GPG_PUBLIC_KEY` |
 | `--require-allowlisted-signer` | require the signer to appear in .forge-ci/allowed_signers (SSH) or .forge-ci/allowed_gpg_keys.asc (GPG); missing/empty allowlist or unverifiable signature fails closed | bool | `false` | `$REQUIRE_ALLOWLISTED_SIGNER` |
 | `--require-valid-signature` | fail unless the signature verifies with configured GPG key material or SSH allowed_signers | bool | `false` | `$REQUIRE_VALID_SIGNATURE` |
@@ -5644,7 +5561,6 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--tag` | final release tag to create under release-policy (required) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME` |
-| `--repository` | repository in namespace/project form, including GitLab subgroups (required) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--branch` | branch to push the signed changelog commit to | string | `"main"` | n/a |
 | `--changelog-file` | pre-generated changelog file to commit | string | `"CHANGELOG.md"` | `$CHANGELOG_FILE` |
 | `--commit-message-file` | pre-generated commit message file used with git commit -F | string | `"commit-msg.txt"` | `$COMMIT_MESSAGE_FILE` |
@@ -5654,7 +5570,6 @@ EXAMPLE:
 | `--author-email` | git user.email for the release bump commit (required; no org default) | string | `""` | `$GIT_USER_EMAIL`, `$COMMIT_AUTHOR_EMAIL` |
 | `--private-key-file` | path to the OpenSSH private signing key (use '-' for stdin; defaults to $SSH_SIGNING_KEY) | string | `""` | n/a |
 | `--git-url` | SSH origin URL in ssh://git@host[:port]/owner/repository.git form; defaults to the repository on the host of --server-url, port 22 | string | `""` | `$RELEASE_GIT_URL` |
-| `--server-url` | forge server URL supplied by the runner, whose host the default --git-url names | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--host-key-type` | host key type to pin: ed25519, ecdsa or rsa | string | `"ed25519"` | `$RELEASE_GIT_HOST_KEY_TYPE` |
 | `--host-key-fingerprint` | expected SSH host key fingerprint, SHA256:<base64> alone, required (a trust anchor, never defaulted; take it from the forge operator, not from the host it verifies) | string | `""` | `$RELEASE_GIT_HOST_KEY_FINGERPRINT` |
 | `--signed` | create a signed final tag; set TAG_RELEASE_SIGNED=false for unsigned annotated test tags | bool | `true` | `$TAG_RELEASE_SIGNED` |

@@ -84,10 +84,8 @@ EXAMPLES:
    forge-ci container login --registry forge.example --registry-username bot   # password from $REGISTRY_TOKEN / $REGISTRY_PASSWORD`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagRegistry, Value: domaincontainer.DefaultRegistry, Sources: cli.EnvVars("CONTAINER_REGISTRY"), Usage: "registry host (e.g. ghcr.io, forge.example), or an image repository on it"},
-			&cli.StringFlag{Name: flagServerURL, Usage: "forge/server URL used to derive the registry host when --registry is empty or omitted"},
 			regflags.UsernameFor("registry username; empty is the --repository owner on the forge's own registry (--server-url's host) and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD"),
 			regflags.PasswordFile(),
-			&cli.StringFlag{Name: flagRepository, Sources: cienv.Repository(), Usage: "owner/repo whose owner logs in to the forge's own registry when --registry-username is empty"},
 			&cli.StringFlag{Name: flagAuthFile, Usage: "override the auth config path (default: $REGISTRY_AUTH_FILE, else $DOCKER_CONFIG/config.json, else ~/.docker/config.json)"},
 			&cli.BoolFlag{Name: "create-auth-file", Sources: cli.EnvVars("REGISTRY_CREATE_AUTH_FILE"), Usage: "when --auth-file is empty, create a fresh job-local auth file under $RUNNER_TEMP"},
 			&cli.BoolFlag{Name: "export-env", Sources: cli.EnvVars("REGISTRY_EXPORT_AUTH_FILE_ENV"), Usage: "append REGISTRY_AUTH_FILE=<auth-file> to --env-file; requires an explicit or created auth file"},
@@ -95,7 +93,7 @@ EXAMPLES:
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
-				registry, err := registryForLogin(cmd.String(flagRegistry), cmd.String(flagServerURL), cmd.IsSet(flagRegistry))
+				registry, err := registryForLogin(cmd.String(flagRegistry), cienv.ServerURLOf(cmd), cmd.IsSet(flagRegistry))
 				if err != nil {
 					return err
 				}
@@ -117,7 +115,7 @@ EXAMPLES:
 					return err
 				}
 
-				if username, err = loginUser(username, cmd.String(flagRepository), registry, cmd.String(flagServerURL)); err != nil {
+				if username, err = loginUser(username, cienv.RepositoryOf(cmd), registry, cienv.ServerURLOf(cmd)); err != nil {
 					return err
 				}
 

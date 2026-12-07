@@ -77,7 +77,7 @@ snapshot_gitlab_publish() {
 snapshot_gitlab_generate() {
   snapshot_engine plan gitlab-snapshot-pipeline --image-plan "$1" --output "$2" \
     --project "${SNAPSHOT_LAYER_PROJECT:?}" --forge-ci-sha "${SNAPSHOT_ENGINE_SHA:?}" \
-    --server-url "${RC_SERVER_URL:?}" --registry "${RC_REGISTRY?}" --pipeline-id "${CI_PIPELINE_ID:?}" \
+    --registry "${RC_REGISTRY?}" --pipeline-id "${CI_PIPELINE_ID:?}" \
     --context-job "${SNAPSHOT_CONTEXT_JOB:-}" --job-image "${SNAPSHOT_JOB_IMAGE:?}" --build-image "${SNAPSHOT_BUILD_IMAGE:?}" \
     --image-builder "${CI_IMAGE_BUILDER:-buildah}" --builder-job-image "${CI_IMAGE_BUILDER_JOB_IMAGE:-}" \
     --runtime-image-go "${SNAPSHOT_ARTIFACT_IMAGE_GO:-${SNAPSHOT_JOB_IMAGE}}" \

@@ -101,8 +101,6 @@ func baseImagesRepositoryFlags() []cli.Flag {
 // expectations a verifier adds: it records the lineage instead.
 func baseImagesLocationFlags() []cli.Flag {
 	return []cli.Flag{
-		&cli.StringFlag{Name: flagServerURL, Sources: cienv.ServerURL(), Usage: "forge server URL used to derive the registry host and expected source"},
-		&cli.StringFlag{Name: flagRepository, Sources: cienv.Repository(), Usage: "owner/repo used to derive the expected source and base-image repository"},
 		&cli.StringFlag{Name: "repository-suffix", Sources: cli.EnvVars("REPOSITORY_SUFFIX"), Usage: "optional suffix appended to the repository package name, e.g. -base"},
 		&cli.StringFlag{Name: "expected-repository", Sources: cli.EnvVars("EXPECTED_REPOSITORY", "BASE_IMAGES_EXPECTED_REPOSITORY"), Usage: "exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host"},
 	}
@@ -146,7 +144,7 @@ func baseImagesCommonFromCmd(cmd *cli.Command, requireRegistry, requirePublicKey
 // baseImagesCommonFromCmd; the signer stops here, since it records the
 // lineage the verifiers will later expect.
 func baseImagesLocationFromCmd(cmd *cli.Command, requireRegistry bool) (baseImagesCommon, error) {
-	serverURL := appcontainer.NormalizedServerURL(cmd.String(flagServerURL))
+	serverURL := appcontainer.NormalizedServerURL(cienv.ServerURLOf(cmd))
 
 	serverHost, err := appcontainer.OptionalRegistryHost(serverURL)
 	if err != nil {
@@ -158,7 +156,7 @@ func baseImagesLocationFromCmd(cmd *cli.Command, requireRegistry bool) (baseImag
 		return baseImagesCommon{}, fmt.Errorf("base images: repository-suffix must be empty or match -[A-Za-z0-9][A-Za-z0-9._-]*: %w", errs.ErrUsage)
 	}
 
-	repository := strings.TrimSpace(cmd.String(flagRepository))
+	repository := strings.TrimSpace(cienv.RepositoryOf(cmd))
 
 	expectedRepository, err := baseImagesExpectedRepository(cmd, serverHost, repository, repositorySuffix)
 	if err != nil {

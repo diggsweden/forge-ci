@@ -111,11 +111,6 @@ func tagSignatureCmd() *cli.Command {
 				Usage:    "tag name (e.g. v1.2.3)",
 			},
 			&cli.StringFlag{
-				Name:    "repository", //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
-				Sources: cienv.Repository(),
-				Usage:   "repository slug used in error messages and SSH allowed-signers lookup",
-			},
-			&cli.StringFlag{
 				Name:    "release-gpg-public-key",
 				Sources: cli.EnvVars("RELEASE_GPG_PUBLIC_KEY"),
 				Usage:   "armored GPG public key to import before verification",
@@ -144,7 +139,7 @@ func tagSignatureCmd() *cli.Command {
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			in := appvalidate.TagSignatureInput{
 				Tag:                      cmd.String("tag"),
-				Repository:               cmd.String("repository"),
+				Repository:               cienv.RepositoryOf(cmd),
 				RequireAllowlistedSigner: cmd.Bool("require-allowlisted-signer"),
 				RequireValidSignature:    cmd.Bool("require-valid-signature"),
 				AllowedSignersPath:       cmd.String("allowed-signers-file"),

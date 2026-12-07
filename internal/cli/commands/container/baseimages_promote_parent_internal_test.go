@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appbaseimages "github.com/diggsweden/forge-ci/internal/app/baseimages"
+	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
 )
 
 func TestPromoteExpectedInputs_RefusedBeforeLogin(t *testing.T) {
@@ -58,7 +59,7 @@ func TestPromoteExpectedInputs_RefusedBeforeLogin(t *testing.T) {
 				args = append(args, "--base-inputs-json", raw)
 			}
 
-			err = baseImagesPromoteCmd().Run(t.Context(), args)
+			err = cliroot.Run(t.Context(), baseImagesPromoteCmd(), args)
 			require.ErrorContains(t, err, "base-input")
 			entries, err := os.ReadDir(dir)
 			require.NoError(t, err)

@@ -14,6 +14,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	internalcli "github.com/diggsweden/forge-ci/internal/cli"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 )
 
 // urfave/cli takes the first backticked word of a flag's Usage as the value
@@ -188,4 +189,42 @@ func TestFlagNames_NoBarePlan(t *testing.T) {
 	}
 
 	walk(internalcli.New(internalcli.BuildInfo{}), "forge-ci")
+}
+
+// A root flag reaches every command, and urfave/cli lets a command's own flag
+// of the same name take its place without a word. A command flag named like a
+// run fact the root reads from the forge (--repository, --server-url) would
+// read another value than the one the global's help and sources promise, so
+// none may.
+func TestCommandFlags_ShadowNoRunFact(t *testing.T) {
+	t.Parallel()
+
+	root := internalcli.New(internalcli.BuildInfo{})
+
+	globals := map[string]bool{}
+	for _, flag := range cienv.GlobalFlags() {
+		for _, name := range flag.Names() {
+			globals[name] = true
+		}
+	}
+
+	var walk func(cmd *cli.Command, path string)
+
+	walk = func(cmd *cli.Command, path string) {
+		for _, flag := range cmd.Flags {
+			for _, name := range flag.Names() {
+				if globals[name] {
+					t.Errorf("%s --%s: shadows the global --%s; read the global instead", path, name, name)
+				}
+			}
+		}
+
+		for _, sub := range cmd.Commands {
+			walk(sub, path+" "+sub.Name)
+		}
+	}
+
+	for _, sub := range root.Commands {
+		walk(sub, "forge-ci "+sub.Name)
+	}
 }

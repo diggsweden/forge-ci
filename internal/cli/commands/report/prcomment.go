@@ -18,10 +18,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
 
-const (
-	prCommentTokenEnv = "PR_COMMENT_TOKEN"
-	repositoryFlag    = "repository"
-)
+const prCommentTokenEnv = "PR_COMMENT_TOKEN"
 
 func prCommentCmd() *cli.Command {
 	return &cli.Command{
@@ -38,16 +35,15 @@ EXAMPLE:
 				Name:  "token-file",
 				Usage: "path to a file containing the comment token (use \"-\" for stdin; defaults to $" + prCommentTokenEnv + ")",
 			},
-			&cli.StringFlag{
-				Name:     repositoryFlag,
-				Required: true,
-				Sources:  cienv.Repository(),
-				Usage:    "\"group/project[/sub]\" receiving the request",
-			},
 			&cli.IntFlag{Name: "pr-number", Required: true, Sources: cli.EnvVars("PR_NUMBER"), Usage: "pull or merge request number"},
 			&cli.StringFlag{Name: "file", Required: true, Usage: "Markdown file that forge-ci report pr wrote"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			repository, err := cienv.RequireRepository(cmd)
+			if err != nil {
+				return err
+			}
+
 			token, err := secret.Resolve(cmd.String("token-file"), prCommentTokenEnv)
 			if err != nil {
 				return err
@@ -69,7 +65,7 @@ EXAMPLE:
 				}
 
 				return appsummary.PRComment(ctx, commenter, os.Stdout, appsummary.PRCommentInput{
-					Repository: cmd.String(repositoryFlag),
+					Repository: repository,
 					Number:     cmd.Int("pr-number"),
 					Body:       string(body),
 					Token:      token,

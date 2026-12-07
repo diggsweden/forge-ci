@@ -104,7 +104,7 @@ rc_checkout() {
   local ref=$1 format=sha1
   if [ "${#RELEASE_REQUEST_SHA}" -eq 64 ]; then format=sha256; fi
   rc_engine platform checkout \
-    --workspace "${RC_WORK}/consumer" --server-url "${RC_SERVER_URL}" \
+    --workspace "${RC_WORK}/consumer" \
     --repository "${CI_PROJECT_PATH:?}" --ref "${ref}" --object-format "${format}" --fetch-all-refs
   cd -- "${RC_WORK}/consumer" || return
 }
@@ -588,7 +588,7 @@ rc_plan_release_images() {
   done <<<"${RC_IMAGE_LABELS?}"
   IMAGE_PLAN_JSON="${resolved}" rc_engine container release-images plan --file "${config}" \
     --release-tag "${RELEASE_TAG}" --release-platforms "${platforms}" "${labels[@]}" \
-    --image-repository "${RC_REGISTRY_IMAGE:?}" --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}" \
+    --image-repository "${RC_REGISTRY_IMAGE:?}" --repository "${CI_PROJECT_PATH}" \
     --registry-username gitlab-ci-token \
     --runner-input "runner-tags=${RC_RUNNER_TAGS?}" \
     --runner-input "signer-runner-tags=${RC_SIGNER_RUNNER_TAGS?}" \
@@ -687,7 +687,7 @@ rc_images_build() {
       --digest-file "${context}.digest" --overlay-dir . || return
   fi
   local -a plan=(--image-plan "${CI_PROJECT_DIR}/_release-images-plan/plan.json" --image-repository "${RC_REGISTRY_IMAGE:?}"
-    --release-tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}")
+    --release-tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" --repository "${CI_PROJECT_PATH}")
   (
     cd -- "${RC_WORK}" || exit
     unset CI_JOB_TOKEN CI_REGISTRY_PASSWORD CI_DEPLOY_PASSWORD CI_DEPENDENCY_PROXY_PASSWORD
@@ -785,7 +785,7 @@ rc_images_publish() {
   rc_engine container release-images publish --enforce vulnerabilities="${RC_ADMIN_VULNERABILITIES:?}" \
     --image-plan "${CI_PROJECT_DIR}/_release-images-plan/plan.json" \
     --image-repository "${RC_REGISTRY_IMAGE:?}" --release-tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" \
-    --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}" \
+    --repository "${CI_PROJECT_PATH}" \
     --layout-source "amd64=${CI_PROJECT_DIR}/_release-images-amd64" \
     --layout-source "arm64=${CI_PROJECT_DIR}/_release-images-arm64" \
     --prepublication-sboms \
@@ -986,7 +986,7 @@ rc_sign_release() {
     rc_publication_scope
     REGISTRY_USER="${RELEASE_REGISTRY_USER:?}" REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" \
       rc_engine container release-images import --dist-dir "${DIST_DIR}" --ledger "${DIST_DIR}/release-images.json" \
-      --tag "${RELEASE_TAG}" --registry "${RC_REGISTRY}" --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}" \
+      --tag "${RELEASE_TAG}" --registry "${RC_REGISTRY}" --repository "${CI_PROJECT_PATH}" \
       --expected-image-repository "${RC_REGISTRY_IMAGE}" --destination-repository "${RC_PUBLICATION_IMAGE_REPOSITORY:?}" \
       --output "${DIST_DIR}/release-images-publication.json"
   fi
@@ -1008,7 +1008,7 @@ rc_sign_release() {
     if [ -n "${RC_BASE_STAGES?}" ]; then base_repository="${RC_PUBLICATION_IMAGE_REPOSITORY}/bases"; fi
     REGISTRY_USER="${RELEASE_REGISTRY_USER:?}" REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" \
       rc_engine container release-images sign --ledger "${DIST_DIR}/release-images-publication.json" --method kms --key env://COSIGN_KEY \
-      --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}" --registry "${RC_REGISTRY}" \
+      --repository "${CI_PROJECT_PATH}" --registry "${RC_REGISTRY}" \
       --expected-image-repository "${RC_PUBLICATION_IMAGE_REPOSITORY}" --expected-base-repository "${base_repository}"
   fi
   rc_engine release sign --method kms --key env://COSIGN_KEY --no-checksums-file \
@@ -1028,7 +1028,7 @@ rc_promote_release() {
   if [ ! -f "${DIST_DIR}/release-images-publication.json" ]; then return; fi
   REGISTRY_USER="${RELEASE_REGISTRY_USER:?}" REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" \
     rc_engine container release-images promote --ledger "${DIST_DIR}/release-images-publication.json" \
-    --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}" --registry "${RC_REGISTRY}" \
+    --repository "${CI_PROJECT_PATH}" --registry "${RC_REGISTRY}" \
     --expected-image-repository "${RC_PUBLICATION_IMAGE_REPOSITORY}" --journal "${CI_PROJECT_DIR}/_release-promote/image-promotions.jsonl"
 }
 
@@ -1110,7 +1110,7 @@ rc_base_stage() {
 rc_base_stage_args() {
   rc_base_args=(--image-plan "${CI_PROJECT_DIR}/_release-base-plan/plan.json" --stage-flavors "${1//+/,}"
     --image-repository "${rc_base_repository:?}"
-    --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}" --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}")
+    --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}" --repository "${CI_PROJECT_PATH}")
 }
 
 # rc_base_projection reads a {ref,input_id} parent projection a signer job
@@ -1134,7 +1134,7 @@ rc_base_login() {
     return 1
   fi
   printf '%s' "${RELEASE_REGISTRY_TOKEN:?}" | rc_engine container login --registry "${rc_base_repository:?}" \
-    --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}" \
+    --repository "${CI_PROJECT_PATH}" \
     --registry-username "${RELEASE_REGISTRY_USER:?}" --registry-password-file - --auth-file "$1"
 }
 
@@ -1198,7 +1198,7 @@ rc_base_parent() {
   rc_engine container base-images authenticate-promoted --auth-file "${auth}" \
     --promoted-json "[{\"flavor\":\"${parent}\",\"ref\":\"${rc_parent_ref}\"}]" \
     --base-inputs-json "[{\"flavor\":\"${parent}\",\"base_input_id\":\"${rc_parent_id}\"}]" \
-    --expected-repository "${rc_base_repository}" --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}" \
+    --expected-repository "${rc_base_repository}" --repository "${CI_PROJECT_PATH}" \
     --expected-source "${RC_SERVER_URL}/${CI_PROJECT_PATH}" --expected-workflow gitlab/release.yml \
     --cosign-public-key-path trusted.pub \
     --cosign-public-key-sha256 "${RC_PUBLIC_KEY_SHA256:?}" >parent-verified.json || return
@@ -1326,7 +1326,7 @@ rc_base_verified() {
   rc_base_login "${auth}" || return
   CI_OUTPUT="${outputs}" rc_engine container base-images validate --auth-file "${auth}" \
     --flavors-file base-flavors --base-inputs-json "$1" \
-    --expected-repository "${rc_base_repository:?}" --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}" \
+    --expected-repository "${rc_base_repository:?}" --repository "${CI_PROJECT_PATH}" \
     --expected-source "${RC_SERVER_URL}/${CI_PROJECT_PATH}" --expected-workflow gitlab/release.yml \
     --cosign-public-key-path trusted.pub \
     --cosign-public-key-sha256 "${RC_PUBLIC_KEY_SHA256:?}" || return
@@ -1378,7 +1378,7 @@ rc_base_promote() {
         COSIGN_KEY="${RELEASE_COSIGN_PRIVATE_KEY:?}" COSIGN_PASSWORD="${RELEASE_COSIGN_PASSPHRASE:?}" \
         rc_engine container base-images sign --ledger "${ledger}" --evidence-root verified-payload \
         --expected-repository "${rc_base_repository}" \
-        --registry "${RC_REGISTRY}" --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}" \
+        --registry "${RC_REGISTRY}" --repository "${CI_PROJECT_PATH}" \
         --workflow gitlab/release.yml --source-sha "${RELEASE_SHA}" --started-on "${started}" \
         --sbom-path-pattern '^premade-sboms/base-sbom-[A-Za-z0-9._-]+[.]cyclonedx[.]json$' \
         --method kms --key env://COSIGN_KEY || return
@@ -1388,7 +1388,7 @@ rc_base_promote() {
     if ! REGISTRY_USER="${RELEASE_REGISTRY_USER:?}" REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" \
       rc_engine container base-images promote --ledger "${ledger}" --base-inputs-json "${inputs}" \
       --expected-repository "${rc_base_repository}" \
-      --registry "${RC_REGISTRY}" --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}" \
+      --registry "${RC_REGISTRY}" --repository "${CI_PROJECT_PATH}" \
       --expected-source "${RC_SERVER_URL}/${CI_PROJECT_PATH}" --expected-workflow gitlab/release.yml \
       --cosign-public-key-path trusted.pub \
       --cosign-public-key-sha256 "${RC_PUBLIC_KEY_SHA256}"; then
@@ -1468,7 +1468,7 @@ rc_cleanup_release() {
   if [ ! -f "${DIST_DIR}/release-images-publication.json" ]; then return; fi
   GITLAB_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" REGISTRY_USER="${RELEASE_REGISTRY_USER:?}" REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" \
     rc_engine container release-images cleanup --ledger "${DIST_DIR}/release-images-publication.json" \
-    --server-url "${RC_SERVER_URL}" --repository "${RC_PUBLICATION_PROJECT}" --registry "${RC_REGISTRY}" \
+    --repository "${RC_PUBLICATION_PROJECT}" --registry "${RC_REGISTRY}" \
     --expected-image-repository "${RC_PUBLICATION_IMAGE_REPOSITORY}" --dry-run=false
 }
 

@@ -47,14 +47,13 @@ func authTokenCmd() *cli.Command {
 				Name:  "token-file",
 				Usage: "path to a file containing the release-bot token (use \"-\" for stdin; defaults to $RELEASE_TOKEN)",
 			},
-			&cli.StringFlag{
-				Name:     "repository", //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
-				Required: true,
-				Usage:    "\"owner/repo\" on GitHub; \"group/project[/sub]\" on GitLab",
-				Sources:  cienv.Repository(),
-			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			repository, err := cienv.RequireRepository(cmd)
+			if err != nil {
+				return err
+			}
+
 			token, err := secret.Resolve(cmd.String("token-file"), "RELEASE_TOKEN")
 			if err != nil {
 				return err
@@ -72,7 +71,7 @@ func authTokenCmd() *cli.Command {
 
 				return appvalidate.Token(ctx, tv, os.Stderr, appvalidate.TokenInput{
 					Token:      token,
-					Repository: cmd.String("repository"),
+					Repository: repository,
 				})
 			})
 		},

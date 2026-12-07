@@ -423,8 +423,6 @@ func releaseImagesCommonFlags() []cli.Flag {
 		&cli.StringFlag{Name: flagLedger, Sources: cli.EnvVars("RELEASE_IMAGES_PATH"), Usage: "release-image ledger path; defaults to <dist-dir>/release-images.json and must remain under <dist-dir>/"},
 		releaseTagFlag(),
 		releaseImagesStageFlag(),
-		&cli.StringFlag{Name: flagServerURL, Sources: cienv.ServerURL(), Usage: "forge server URL used to derive the registry host and provider API base"},
-		&cli.StringFlag{Name: flagRepository, Sources: cienv.Repository(), Usage: "owner/repo used to derive the expected image repository"},
 		forgeRegistryFlag(),
 		regflags.UsernameFor("user the registry token logs in as; empty is the --repository owner on the forge's own registry and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD"),
 		regflags.PasswordFile(),
@@ -467,14 +465,14 @@ func releaseImagesCommonFromCmd(cmd *cli.Command) (releaseImagesCommon, error) {
 		return releaseImagesCommon{}, err
 	}
 
-	serverURL := appcontainer.NormalizedServerURL(cmd.String(flagServerURL))
+	serverURL := appcontainer.NormalizedServerURL(cienv.ServerURLOf(cmd))
 
 	serverHost, err := appcontainer.OptionalRegistryHost(serverURL)
 	if err != nil {
 		return releaseImagesCommon{}, err
 	}
 
-	repository := strings.TrimSpace(cmd.String(flagRepository))
+	repository := strings.TrimSpace(cienv.RepositoryOf(cmd))
 
 	expectedImageRepository, err := releaseImagesExpectedRepository(cmd, serverHost, repository)
 	if err != nil {

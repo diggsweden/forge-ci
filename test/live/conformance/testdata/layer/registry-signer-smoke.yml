@@ -124,8 +124,6 @@ jobs:
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}
           RELEASE_SHA: ${{ needs.prepare.outputs.release-sha }}
-          SERVER_URL: ${{ forgejo.server_url }}
-          REPOSITORY: ${{ forgejo.repository }}
         run: |
           set -euo pipefail
           cat >"${RUNNER_TEMP:?}/smoke-artifacts.yml" <<'YAML'
@@ -136,13 +134,13 @@ jobs:
               platforms: RENDER_PLATFORM
           YAML
           forge-ci container release-images plan --file "$RUNNER_TEMP/smoke-artifacts.yml" \
-            --server-url "$SERVER_URL" --repository "$REPOSITORY" --release-tag "$RELEASE_TAG" \
+            --release-tag "$RELEASE_TAG" \
             --label org.opencontainers.image.licenses=CC0-1.0 --output "$RUNNER_TEMP/smoke-plan.json"
           image=$(jq -er '.images[0]["image-repository"]' "$RUNNER_TEMP/smoke-plan.json")
           platform=RENDER_PLATFORM
           forge-ci container release-images build --image-plan "$RUNNER_TEMP/smoke-plan.json" \
             --image-repository "$image" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
-            --server-url "$SERVER_URL" --repository "$REPOSITORY" --arch "${platform#linux/}" \
+            --arch "${platform#linux/}" \
             --created "$(git show -s --format=%cI "$RELEASE_SHA")" --metadata-dir "$RUNNER_TEMP/smoke-layouts"
 
       - name: Login to registry
@@ -160,8 +158,6 @@ jobs:
           IMAGE_TAG: ${{ needs.prepare.outputs.release-tag }}
           RELEASE_SHA: ${{ needs.prepare.outputs.release-sha }}
           REGISTRY_AUTH_FILE: ${{ steps.registry.outputs.auth-file }}
-          SERVER_URL: ${{ forgejo.server_url }}
-          REPOSITORY: ${{ forgejo.repository }}
         run: |
           set -euo pipefail
           image=$(jq -er '.images[0]["image-repository"]' "$RUNNER_TEMP/smoke-plan.json")
@@ -169,7 +165,7 @@ jobs:
           forge-ci container release-images publish --image-plan "$RUNNER_TEMP/smoke-plan.json" \
             --image-repository "$image" --release-tag "$IMAGE_TAG" --release-sha "$RELEASE_SHA" \
             --layout-source "${platform#linux/}=$RUNNER_TEMP/smoke-layouts" --prepublication-sboms \
-            --auth-file "${REGISTRY_AUTH_FILE:?}" --server-url "${SERVER_URL:?}" --repository "${REPOSITORY:?}" \
+            --auth-file "${REGISTRY_AUTH_FILE:?}" \
             --output-dir "$RUNNER_TEMP/smoke-publication"
           mkdir -p dist
           cp -- "$RUNNER_TEMP/smoke-publication/release-images.json" dist/

@@ -44,12 +44,9 @@ func TestForgejoBehavior_BaseRepositoryWorkflowOverrides(t *testing.T) {
 					return
 				}
 
-				// The inputs the engine derives the default repository from.
-				for derivation, value := range map[string]string{
-					"--server-url": "https://forgejo.invalid", "--repository": "Owner/Project", "--repository-suffix": "-base",
-				} {
-					requireFlagValue(t, args, derivation, value)
-				}
+				// The suffix the engine derives the default repository with; the
+				// forge and repository come from the runner's environment.
+				requireFlagValue(t, args, "--repository-suffix", "-base")
 			})
 		}
 	}

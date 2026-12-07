@@ -150,7 +150,7 @@ git -C snapshot-source rev-parse HEAD
 `
 	cmd := exec.CommandContext(t.Context(), testBash(t), "--noprofile", "--norc", "-c", program, "snapshot", filepath.Join(reporoot.Path(t), ".forgejo/bin/snapshot-images.sh"))
 	cmd.Dir = dir
-	cmd.Env = snapshotTestEnvironment(t, "TEST_LOG="+dir, "SNAPSHOT_BRANCH=feature/chosen", "GITHUB_REF_NAME=wrong-trigger", "CI_COMMIT_REF_NAME=wrong-trigger", "SNAPSHOT_REPOSITORY=org/app", "SNAPSHOT_SERVER=https://forge.example", "SNAPSHOT_IMAGE_REPOSITORY=forge.example/org/app")
+	cmd.Env = snapshotTestEnvironment(t, "TEST_LOG="+dir, "SNAPSHOT_BRANCH=feature/chosen", "GITHUB_REF_NAME=wrong-trigger", "CI_COMMIT_REF_NAME=wrong-trigger", "SNAPSHOT_REPOSITORY=org/app", "SNAPSHOT_IMAGE_REPOSITORY=forge.example/org/app")
 
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -218,7 +218,7 @@ snapshot_build api amd64
 	cmd := exec.CommandContext(t.Context(), testBash(t), "--noprofile", "--norc", "-c", program, "snapshot", filepath.Join(reporoot.Path(t), ".forgejo/bin/snapshot-images.sh"))
 	cmd.Dir = dir
 
-	cmd.Env = snapshotTestEnvironment(t, "SNAPSHOT_SERVER=https://forge.example", "SNAPSHOT_REPOSITORY=org/app", "FORGEJO_TOKEN=private", "CI_JOB_TOKEN=private", "SNAPSHOT_REGISTRY_PASSWORD=private")
+	cmd.Env = snapshotTestEnvironment(t, "SNAPSHOT_REPOSITORY=org/app", "FORGEJO_TOKEN=private", "CI_JOB_TOKEN=private", "SNAPSHOT_REGISTRY_PASSWORD=private")
 
 	output, err := cmd.CombinedOutput()
 	if err != nil || strings.TrimSpace(string(output)) != "native-build" {
@@ -270,7 +270,7 @@ if [ -f auth-path ]; then test ! -e "$(<auth-path)"; fi
 			cmd := exec.CommandContext(t.Context(), testBash(t), "--noprofile", "--norc", "-c", program, "snapshot", filepath.Join(reporoot.Path(t), ".forgejo/bin/snapshot-images.sh"))
 			cmd.Dir = dir
 
-			cmd.Env = append(snapshotTestEnvironment(t, "CI_REGISTRY=", "CI_JOB_TOKEN=", "SNAPSHOT_SERVER=https://forge.example", "SNAPSHOT_REPOSITORY=org/app",
+			cmd.Env = append(snapshotTestEnvironment(t, "CI_REGISTRY=", "CI_JOB_TOKEN=", "SNAPSHOT_REPOSITORY=org/app",
 				"CI_IMAGE_BUILDER=kaniko", "CI_IMAGE_BUILDER_JOB_IMAGE="+image, "FORGE_CI_REPOSITORY_URL=https://forge.example/team/engine.git"), tc.env...)
 
 			output, err := cmd.CombinedOutput()
@@ -557,7 +557,7 @@ snapshot_plan
 `
 	cmd := exec.CommandContext(t.Context(), testBash(t), "--noprofile", "--norc", "-c", program, "snapshot", script)
 	cmd.Dir = dir
-	cmd.Env = snapshotTestEnvironment(t, "TEST_LOG="+dir, "SNAPSHOT_BRANCH=feature/chosen", "SNAPSHOT_REPOSITORY=org/app", "SNAPSHOT_SERVER=https://forge.example", "SNAPSHOT_PUBLISH_FILES=true")
+	cmd.Env = snapshotTestEnvironment(t, "TEST_LOG="+dir, "SNAPSHOT_BRANCH=feature/chosen", "SNAPSHOT_REPOSITORY=org/app", "SNAPSHOT_PUBLISH_FILES=true")
 
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("plan: %v\n%s", err, output)

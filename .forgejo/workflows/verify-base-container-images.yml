@@ -337,7 +337,7 @@ jobs:
           if [ -n "${registry_token}" ]; then
             auth_file="${SIGNER_WORKSPACE:?}/registry-auth.json"
             printf '%s' "${registry_token}" | FORGE_CI_PROVIDER=forgejo run_forge_ci container login \
-              --registry "${EXPECTED_REPOSITORY}" --server-url "${FORGEJO_SERVER}" --repository "${FORGEJO_REPO}" \
+              --registry "${EXPECTED_REPOSITORY}" \
               --registry-username "${REGISTRY_USER:-}" --registry-password-file - --auth-file "${auth_file}"
             auth=(--auth-file "${auth_file}")
           elif [ -n "${REGISTRY_USER:-}" ]; then

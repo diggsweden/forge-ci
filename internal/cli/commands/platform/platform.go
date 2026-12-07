@@ -28,13 +28,11 @@ import (
 const (
 	commandCheckout = "checkout"
 
-	flagServerURL  = "server-url"
-	flagRepository = "repository"
-	flagRef        = "ref"
-	flagFetchBase  = "fetch-base"
-	flagSparse     = "sparse"
-	flagPath       = "path"
-	flagWorkspace  = "workspace"
+	flagRef       = "ref"
+	flagFetchBase = "fetch-base"
+	flagSparse    = "sparse"
+	flagPath      = "path"
+	flagWorkspace = "workspace"
 )
 
 // New returns the `platform` subgroup command tree.
@@ -98,12 +96,10 @@ EXAMPLE:
    forge-ci platform resolve-ref --remote-url https://github.com/org/app --ref v1.2.3`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "remote-url", Sources: cli.EnvVars("REMOTE_URL"), Usage: "remote git URL queried with 'git ls-remote' (default: this repository, derived from --server-url + --repository)"},
-			&cli.StringFlag{Name: flagServerURL, Sources: cienv.ServerURL(), Usage: "forge base URL used to derive --remote-url when it is unset"},
-			&cli.StringFlag{Name: flagRepository, Sources: cienv.Repository(), Usage: `"owner/repo" used to derive --remote-url when it is unset`},
 			&cli.StringFlag{Name: flagRef, Sources: cienv.Ref(), Usage: "ref to resolve (tag, branch, or full refs/X/Y)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			remoteURL, err := resolveRemoteURL(cmd.String("remote-url"), cmd.String(flagServerURL), cmd.String(flagRepository))
+			remoteURL, err := resolveRemoteURL(cmd.String("remote-url"), cienv.ServerURLOf(cmd), cienv.RepositoryOf(cmd))
 			if err != nil {
 				return err
 			}

@@ -67,7 +67,6 @@ func reportUploadSARIFCmd() *cli.Command {
 				Name:  "token-file",
 				Usage: "path to a file containing the code-scanning token (use \"-\" for stdin; defaults to $CODE_SCANNING_TOKEN)",
 			},
-			&cli.StringFlag{Name: "repository", Sources: cienv.Repository(), Usage: "\"owner/repo\" the SARIF findings are attributed to"},
 			&cli.StringFlag{Name: "commit", Sources: cienv.Commit(), Usage: "commit SHA the SARIF findings are attributed to"},
 			&cli.StringFlag{Name: "ref", Sources: cienv.Ref(), Usage: "fully-qualified ref (refs/heads/X or refs/tags/X) for attribution"},
 			&cli.StringFlag{Name: "category", Sources: cli.EnvVars("SARIF_CATEGORY"), Usage: "Code Scanning category label (groups multi-scanner results)"},
@@ -95,7 +94,7 @@ func reportUploadSARIFCmd() *cli.Command {
 				return appsecurity.UploadSARIF(ctx, up, os.Stderr, annot, appsecurity.UploadSARIFInput{
 					SARIFFile:  cmd.String(flagSARIFFile),
 					Token:      token,
-					Repository: cmd.String("repository"),
+					Repository: cienv.RepositoryOf(cmd),
 					SHA:        cmd.String("commit"),
 					Ref:        cmd.String("ref"),
 					Category:   cmd.String("category"),

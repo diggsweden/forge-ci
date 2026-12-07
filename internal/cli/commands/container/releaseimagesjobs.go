@@ -285,7 +285,7 @@ func releaseImageBuildsOf(plan pipeline.ReleaseImagesPlan, arch string) []pipeli
 // releaseImageBuildInput binds one planned native build to its source.
 func releaseImageBuildInput(cmd *cli.Command, build pipeline.ReleaseImageBuild) appcontainer.SignerImageBuildArchInput {
 	source := cmd.String(flagSourceDir)
-	sourceURL := strings.TrimRight(cmd.String(flagServerURL), "/") + "/" + cmd.String(flagRepository)
+	sourceURL := strings.TrimRight(cienv.ServerURLOf(cmd), "/") + "/" + cienv.RepositoryOf(cmd)
 
 	labels := slices.Concat([]string{
 		"org.opencontainers.image.version=" + cmd.String(flagReleaseTag),
@@ -299,8 +299,8 @@ func releaseImageBuildInput(cmd *cli.Command, build pipeline.ReleaseImageBuild) 
 		Arch:              build.Arch,
 		HostArch:          runtime.GOARCH,
 		SourceSHA:         cmp.Or(build.Revision, cmd.String(flagReleaseSHA)),
-		ServerURL:         cmd.String(flagServerURL),
-		Repository:        cmd.String(flagRepository),
+		ServerURL:         cienv.ServerURLOf(cmd),
+		Repository:        cienv.RepositoryOf(cmd),
 		ImageRepository:   build.ImageRepository,
 		TagName:           build.CandidateTag,
 		Name:              build.Name,
@@ -395,8 +395,8 @@ EXAMPLE:
 					AuthFile:            cmd.String(flagAuthFile),
 					ReleaseTag:          cmd.String(flagReleaseTag),
 					ReleaseSHA:          cmd.String(flagReleaseSHA),
-					ServerURL:           cmd.String(flagServerURL),
-					Repository:          cmd.String(flagRepository),
+					ServerURL:           cienv.ServerURLOf(cmd),
+					Repository:          cienv.RepositoryOf(cmd),
 					RetryAttempts:       cmd.Int(commonflags.FlagRetryAttempts),
 					Trivy:               scanner,
 					Syft:                syft.New(),
@@ -468,8 +468,6 @@ func releaseImagesJobFlags() []cli.Flag {
 		&cli.StringFlag{Name: flagImageRepository, Required: true, Usage: "the one repository the plan publishes to; the plan is checked against it"},
 		&cli.StringFlag{Name: flagReleaseTag, Required: true, Usage: "release tag the plan was made for, e.g. v1.2.3"},
 		&cli.StringFlag{Name: flagReleaseSHA, Required: true, Usage: "release commit the images are built from and labelled with, unless the plan names a revision"},
-		&cli.StringFlag{Name: flagServerURL, Sources: cienv.ServerURL(), Usage: "forge server URL the source labels name"},
-		&cli.StringFlag{Name: flagRepository, Sources: cienv.Repository(), Usage: "owner/repo the source labels name"},
 		commonflags.RetryAttempts(appcontainer.DefaultSignerImageAttempts, "registry attempts", cli.ValueSourceChain{}),
 	}
 }

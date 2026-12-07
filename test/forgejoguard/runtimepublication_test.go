@@ -217,7 +217,7 @@ func TestRuntimePublicationPromotion_DelegatesCoordinatesAndStatus(t *testing.T)
 			require.NoError(t, err)
 			require.Equal(t, []string{"container", "runtime-images", "promote", "--auth-file", "auth with spaces.json",
 				"--image-plan", "runtime-plan.json", "--runtime-target", "go",
-				"--source-sha", strings.Repeat("a", 40), "--server-url", "https://forge.example", "--repository", "acme/widget",
+				"--source-sha", strings.Repeat("a", 40),
 				"--image-repository", "registry.example/acme/runtime", "--tag", "staging-123-1", "--name", "runtime-go",
 				"--archs", "amd64\narm64", "--cosign-public-key-path", "cosign.pub", "--cosign-public-key-sha256", strings.Repeat("b", 64)}, strings.Split(strings.TrimSuffix(string(body), "\x00"), "\x00"))
 			require.NotContains(t, string(body), "fixture-forge-token", "API credentials must not enter argv")

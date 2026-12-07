@@ -270,7 +270,6 @@ func forgePackagesPublishKind() summaryKind {
 		usage:   "append the forge-native package-registry publish summary block to the step summary",
 		example: `forge-ci report publish forge-packages --repository org/app --package-type maven`,
 		flags: []cli.Flag{
-			&cli.StringFlag{Name: "repository", Sources: cienv.Repository(), Usage: "\"owner/repo\" the package was published from"}, //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
 			&cli.StringFlag{Name: "package-type", Sources: cli.EnvVars("PACKAGE_TYPE"), Usage: "package type (maven/npm/container/…)"},
 			&cli.StringFlag{Name: "registry-name", Sources: cli.EnvVars("REGISTRY_NAME"), Usage: "registry display name for the summary; defaults to the detected forge's (e.g. \"GitHub Packages\")"},
 		},
@@ -282,7 +281,7 @@ func forgePackagesPublishKind() summaryKind {
 			}
 
 			return appsummary.ForgePackagesPublish(ctx, dependencies.SummarySink, appsummary.ForgePackagesPublishInput{
-				Repository:   cmd.String("repository"),
+				Repository:   cienv.RepositoryOf(cmd),
 				PackageType:  cmd.String("package-type"),
 				RegistryName: registryName,
 			})

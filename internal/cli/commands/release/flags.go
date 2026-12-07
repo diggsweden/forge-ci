@@ -14,7 +14,6 @@ const (
 	flagReleaseArtifactsDir      = "release-artifacts-dir"
 	flagSBOMDir                  = "sbom-dir"
 	flagAttachArtifacts          = "attach-artifacts"
-	flagRepository               = "repository"
 	flagArtifactName             = "artifact-name"
 	flagTag                      = "tag"
 	flagKey                      = "key"

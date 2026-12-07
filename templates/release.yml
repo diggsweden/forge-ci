@@ -326,7 +326,7 @@ spec:
         "${engine}" validate release-author --require-ssh-host-pin
       consumer_format=sha1
       if [ "${#CI_COMMIT_SHA}" -eq 64 ]; then consumer_format=sha256; fi
-      "${engine}" platform checkout --workspace "${work}/consumer" --server-url "${RC_SERVER_URL}" \
+      "${engine}" platform checkout --workspace "${work}/consumer" \
         --repository "${CI_PROJECT_PATH}" --ref "${CI_COMMIT_SHA:?}" --object-format "${consumer_format}"
       plan=(plan gitlab-release-pipeline --runtime-image-java '$[[ inputs.runtime-image-java ]]' --runtime-image-node '$[[ inputs.runtime-image-node ]]'
         --runtime-image-go '$[[ inputs.runtime-image-go ]]' --runtime-image-rust '$[[ inputs.runtime-image-rust ]]'

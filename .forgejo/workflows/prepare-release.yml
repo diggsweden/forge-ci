@@ -529,8 +529,6 @@ jobs:
           RUNS_ON: ${{ inputs['runs-on'] }}
           BUILD_RUNS_ON_LINUX_AMD64: ${{ inputs['build-runs-on-linux-amd64'] }}
           BUILD_RUNS_ON_LINUX_ARM64: ${{ inputs['build-runs-on-linux-arm64'] }}
-          SERVER_URL: ${{ forgejo.server_url }}
-          REPOSITORY: ${{ forgejo.repository }}
           # The runner inputs are read as this forge's.
           FORGE_CI_PROVIDER: forgejo
         run: |
@@ -549,9 +547,7 @@ jobs:
             --release-platforms "${RELEASE_PLATFORMS}" \
             --runner-input "runs-on=${RUNS_ON}" \
             --runner-input "build-runs-on-linux-amd64=${BUILD_RUNS_ON_LINUX_AMD64}" \
-            --runner-input "build-runs-on-linux-arm64=${BUILD_RUNS_ON_LINUX_ARM64}" \
-            --server-url "${SERVER_URL:?}" \
-            --repository "${REPOSITORY:?}" >/dev/null
+            --runner-input "build-runs-on-linux-arm64=${BUILD_RUNS_ON_LINUX_ARM64}" >/dev/null
 
   # The release API token reaches the forge before anything is pushed: a
   # missing, rejected or mis-scoped RELEASE_TOKEN stops the release here

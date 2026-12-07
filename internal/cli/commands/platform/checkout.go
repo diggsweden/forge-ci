@@ -43,8 +43,6 @@ func checkoutCommand(withDeps func(context.Context, *cli.Command, appplatform.Ch
 			"   # Shallow checkout into a subdirectory\n" +
 			"   forge-ci platform checkout --repository org/app --ref main --depth 1 --path app",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagRepository, Sources: cienv.Repository(), Usage: "owner/name to check out"},
-			&cli.StringFlag{Name: flagServerURL, Sources: cienv.ServerURL(), Usage: "forge base URL (e.g. https://forge.example)"},
 			&cli.StringFlag{Name: flagRef, Sources: cienv.CheckoutRef(), Usage: "commit SHA, refs/tags/…, refs/heads/…, or a bare tag/branch name to check out. Set via $CHECKOUT_REF; defaults to the triggering commit."},
 			&cli.StringFlag{Name: flagWorkspace, Sources: cienv.Workspace(), Usage: "target directory (default: current directory)"},
 			clitoken.FileFlag("token for a private checkout"),
@@ -57,7 +55,7 @@ func checkoutCommand(withDeps func(context.Context, *cli.Command, appplatform.Ch
 			&cli.StringFlag{Name: flagPath, Sources: cli.EnvVars("CHECKOUT_PATH"), Usage: "subdirectory to check out into, relative to $GITHUB_WORKSPACE (the JS actions/checkout path:); alternative to --workspace"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			if _, err := deps.ParseRepository(cmd, cmd.String(flagRepository)); err != nil {
+			if _, err := deps.ParseRepository(cmd, cienv.RepositoryOf(cmd)); err != nil {
 				return err
 			}
 
@@ -67,8 +65,8 @@ func checkoutCommand(withDeps func(context.Context, *cli.Command, appplatform.Ch
 			}
 
 			in := appplatform.CheckoutInput{
-				Repository:   cmd.String(flagRepository),
-				ServerURL:    cmd.String(flagServerURL),
+				Repository:   cienv.RepositoryOf(cmd),
+				ServerURL:    cienv.ServerURLOf(cmd),
 				Ref:          cmd.String(flagRef),
 				Workspace:    workspace,
 				ObjectFormat: cmd.String("object-format"),
@@ -171,12 +169,12 @@ func resolveObjectFormat(ctx context.Context, dep *deps.Deps, cmd *cli.Command) 
 		return override, nil
 	}
 
-	repo := cmd.String(flagRepository)
+	repo := cienv.RepositoryOf(cmd)
 	if repo == "" {
 		return "", nil
 	}
 
-	if format := gitlab.CurrentProjectObjectFormat(repo, cmd.String(flagServerURL), os.Getenv); format != "" {
+	if format := gitlab.CurrentProjectObjectFormat(repo, cienv.ServerURLOf(cmd), os.Getenv); format != "" {
 		return format, nil
 	}
 

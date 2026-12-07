@@ -22,6 +22,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/imageledger"
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
 	"github.com/diggsweden/forge-ci/internal/runcontext"
+	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 )
 
@@ -43,7 +44,7 @@ func TestReleaseImagesSign_ExplicitUnsignedNeedsNoCredentialsOrLedger(t *testing
 	t.Chdir(t.TempDir())
 
 	cmd := releaseImagesSignCmd()
-	err := cmd.Run(t.Context(), []string{"sign", "--sign-image=false", "--registry-password-file=absent", "--provenance-envelope=absent"})
+	err := cliroot.Run(t.Context(), cmd, []string{"sign", "--sign-image=false", "--registry-password-file=absent", "--provenance-envelope=absent"})
 	require.NoError(t, err)
 }
 
@@ -288,7 +289,7 @@ func TestReleaseImagesTagDeleter_IsConfiguredFromTheCommandLineOnEveryForge(t *t
 				},
 			}
 
-			require.NoError(t, command.Run(t.Context(), []string{
+			require.NoError(t, cliroot.Run(t.Context(), command, []string{
 				subCmdCleanup, "--tag", "v1.0.0",
 				"--server-url", given.URL, "--repository", "owner/app",
 				"--provider-token-file", tokenFile,
@@ -356,7 +357,7 @@ func TestReleaseImagesTagDeleter_RefusesAMissingTokenAndAForgeWithoutTheRole(t *
 				},
 			}
 
-			err := command.Run(t.Context(), []string{subCmdCleanup})
+			err := cliroot.Run(t.Context(), command, []string{subCmdCleanup})
 			if tc.want == nil {
 				require.NoError(t, err)
 
@@ -433,7 +434,7 @@ func TestReleaseImagesProviderToken_ReadsNeutralSourcesThenTheDetectedForgeOnly(
 				},
 			}
 
-			err := command.Run(t.Context(), append([]string{subCmdCleanup}, args...))
+			err := cliroot.Run(t.Context(), command, append([]string{subCmdCleanup}, args...))
 
 			if tc.want == "" {
 				require.ErrorIs(t, err, errs.ErrPermissionDenied)
@@ -479,7 +480,7 @@ func runReleaseImagesVerb(t *testing.T, env *testenv.Env, verb string, extra ...
 		os.Stderr = stderr
 	})
 
-	runErr := command.Run(t.Context(), append(args, extra...))
+	runErr := cliroot.Run(t.Context(), command, append(args, extra...))
 
 	os.Stderr = stderr
 

@@ -688,7 +688,7 @@ jobs:
           set -euo pipefail
           archs=$(jq -er '.[]' <<<"$ARCHS_JSON")
           forge-ci container runtime-images sign --require-smoke --auth-file "$REGISTRY_AUTH_FILE" \
-            --source-sha "$SOURCE_SHA" --server-url "$FORGEJO_SERVER" --repository "$FORGEJO_REPO" \
+            --source-sha "$SOURCE_SHA" \
             --image-repository "$IMAGE_REPOSITORY" --tag "$CANDIDATE_TAG" \
             --name "runtime-$TARGET" --archs "$archs" --flavor "$TARGET" \
             --method kms --key env://COSIGN_KEY
@@ -762,7 +762,7 @@ jobs:
           archs=$(jq -r '.[]' <<<"$ARCHS_JSON")
           forge-ci container runtime-images promote --auth-file "$REGISTRY_AUTH_FILE" \
             --image-plan runtime-plan.json --runtime-target "$TARGET" \
-            --source-sha "$SOURCE_SHA" --server-url "$FORGEJO_SERVER" --repository "$FORGEJO_REPO" \
+            --source-sha "$SOURCE_SHA" \
             --image-repository "$IMAGE_REPOSITORY" --tag "$CANDIDATE_TAG" \
             --name "runtime-$TARGET" --archs "$archs" \
             --cosign-public-key-path cosign.pub --cosign-public-key-sha256 "$TRUSTED_KEY_SHA256"

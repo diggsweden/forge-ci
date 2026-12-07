@@ -290,7 +290,7 @@ jobs:
           NAMESPACE: ${{ needs.image-coordinates.outputs.image-namespace }}
         run: |
           forge-ci container validate namespace --image-name "$NAMESPACE/forge-ci-runtime" \
-            --expected-image-repository "$NAMESPACE/forge-ci-runtime" --repository "$GITHUB_REPOSITORY" \
+            --expected-image-repository "$NAMESPACE/forge-ci-runtime" \
             --registry ghcr.io --enforce-namespace "$GITHUB_REPOSITORY_OWNER"
       - name: Install publication tools
         run: |
@@ -391,7 +391,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.build-cli.outputs.version }}
-          REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
           FORGE_CI_REPOSITORY: ${{ vars.FORGE_CI_REPOSITORY || github.repository }}
           FORGE_CI_PRERELEASE_BRANCH: ${{ vars.FORGE_CI_PRERELEASE_BRANCH || 'main' }}
@@ -411,4 +410,4 @@ jobs:
           mkdir -p cli-publish
           tar -xzf "$archive" -C cli-publish forge-ci
           ./cli-publish/forge-ci release publish-self-runtime-cli \
-            --repository "$REPO" --source-ref "$GITHUB_REF" --commit "$SHA" --assets-dir "$assets_dir"
+            --source-ref "$GITHUB_REF" --commit "$SHA" --assets-dir "$assets_dir"

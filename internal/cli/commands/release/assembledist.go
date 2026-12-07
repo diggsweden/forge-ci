@@ -42,7 +42,6 @@ EXAMPLE:
 			&cli.StringFlag{Name: "ledger", Sources: planfile.Vars(planScopeAssembleDist, "ledger", "RELEASE_IMAGES_PATH"), Usage: "merged release image ledger path (default: <dist-dir>/release-images.json)"},
 			&cli.BoolFlag{Name: "prune-dirs", Sources: planfile.Vars(planScopeAssembleDist, "prune-dirs", "PRUNE_DIRS"), Usage: "remove top-level directories before digesting"},
 			&cli.StringFlag{Name: "run-id", Sources: planfile.Chain(planScopeAssembleDist, "run-id", cienv.RunID()), Usage: "run the artifact belongs to (default: current run)"},
-			&cli.StringFlag{Name: "repository", Sources: planfile.Chain(planScopeAssembleDist, "repository", cienv.Repository()), Usage: "owner/repo the run belongs to (default: current repo)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
@@ -60,7 +59,7 @@ EXAMPLE:
 					ReleaseImagesPath:        cmd.String("ledger"),
 					PruneDirs:                cmd.Bool("prune-dirs"),
 					RunID:                    cmd.String("run-id"),
-					Repository:               cmd.String("repository"),
+					Repository:               cienv.RepositoryOf(cmd),
 				})
 
 				return err

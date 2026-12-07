@@ -19,6 +19,7 @@ import (
 	appbaseimages "github.com/diggsweden/forge-ci/internal/app/baseimages"
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	appsnapshot "github.com/diggsweden/forge-ci/internal/app/snapshotimage"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cliio"
@@ -245,7 +246,7 @@ func baseStagePublicationInput(cmd *cli.Command, plan pipeline.ReleaseImagesPlan
 	return appbaseimages.PublishRootBaseInput{
 		Plan: plan, ExpectedRepository: cmd.String(flagImageRepository),
 		LayoutSources: sources, OutputDir: cmd.String(flagOutputDir), AuthFile: cmd.String(flagAuthFile),
-		SourceSHA: cmd.String(flagReleaseSHA), ServerURL: cmd.String(flagServerURL), Repository: cmd.String(flagRepository),
+		SourceSHA: cmd.String(flagReleaseSHA), ServerURL: cienv.ServerURLOf(cmd), Repository: cienv.RepositoryOf(cmd),
 		RetryAttempts: cmd.Int(commonflags.FlagRetryAttempts), Trivy: scanner, Syft: syft.New(), Gate: thresholdGate(scanner, deps.Annotator(cmd)),
 	}, nil
 }

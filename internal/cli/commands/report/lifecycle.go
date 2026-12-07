@@ -217,10 +217,8 @@ EXAMPLE:
 			&cli.StringFlag{Name: "build-stage-result", Sources: planfile.Vars(planScopeRelease, "build-stage-result", "BUILD_STAGE_RESULT"), Usage: "outcome of the build-stage call; a failure before its summary reported fails the release; overrides --job-results"},
 			&cli.StringFlag{Name: "publish-stage-result", Sources: planfile.Vars(planScopeRelease, "publish-stage-result", "PUBLISH_STAGE_RESULT"), Usage: "outcome of the publish-stage call; a failure before its summary reported fails the release; overrides --job-results"},
 			&cli.StringFlag{Name: "prepare-stage-result-json", Sources: planfile.Vars(planScopeRelease, "prepare-stage-result-json", "PREPARE_STAGE_RESULT_JSON"), Usage: "inline JSON of the prepare-stage result table; overrides --job-results"},
-			&cli.StringFlag{Name: "build-stage-result-json", Sources: planfile.Vars(planScopeRelease, "build-stage-result-json", "BUILD_STAGE_RESULT_JSON"), Usage: "inline JSON of the build-stage result table; overrides --job-results"},
-			&cli.StringFlag{Name: "publish-stage-result-json", Sources: planfile.Vars(planScopeRelease, "publish-stage-result-json", "PUBLISH_STAGE_RESULT_JSON"), Usage: "inline JSON of the publish-stage result table; overrides --job-results"},
-			&cli.StringFlag{Name: "server-url", Sources: planfile.Chain(planScopeRelease, "server-url", cienv.ServerURL()), Usage: "CI server base URL (used to build release/run links)"},
-			&cli.StringFlag{Name: "repository", Sources: planfile.Chain(planScopeRelease, "repository", cienv.Repository()), Usage: "\"owner/repo\" used in the release link"}, //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
+			&cli.StringFlag{Name: flagBuildStageResultJSON, Sources: planfile.Vars(planScopeRelease, flagBuildStageResultJSON, "BUILD_STAGE_RESULT_JSON"), Usage: "inline JSON of the build-stage result table; overrides --job-results"},
+			&cli.StringFlag{Name: flagPublishStageResultJSON, Sources: planfile.Vars(planScopeRelease, flagPublishStageResultJSON, "PUBLISH_STAGE_RESULT_JSON"), Usage: "inline JSON of the publish-stage result table; overrides --job-results"},
 			&cli.StringSliceFlag{Name: "job", Usage: "job outcome as \"Name=result\" (repeatable); lists these jobs in the status table instead of GitHub's stage targets, for GitLab and Forgejo"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -244,8 +242,8 @@ EXAMPLE:
 					RunURL:         cmd.String("run-url"),
 					Jobs:           jobs,
 					URLs:           dependencies.WebURLBuilder(),
-					ServerURL:      cmd.String("server-url"),
-					Repository:     cmd.String("repository"),
+					ServerURL:      cienv.ServerURLOf(cmd),
+					Repository:     cienv.RepositoryOf(cmd),
 				}
 				if err := in.ApplyJobResults(cmd.String("job-results")); err != nil {
 					return err
@@ -301,7 +299,6 @@ func snapshotReleaseCmd() *cli.Command {
 			&cli.StringFlag{Name: "snapshot-artifacts-json", Sources: cli.EnvVars("SNAPSHOT_ARTIFACTS_JSON"), Usage: "inline JSON listing the snapshot artifacts shown in the summary"},
 			&cli.StringFlag{Name: "snapshot-image-result", Sources: cli.EnvVars("SNAPSHOT_IMAGE_RESULT"), Usage: "snapshot image job result (success, failure, cancelled, skipped)"},
 			&cli.StringFlag{Name: "container-images-json", Sources: cli.EnvVars("CONTAINER_IMAGES_JSON"), Usage: "source-bound snapshot image receipt inventory"},
-			&cli.StringFlag{Name: "server-url", Sources: cienv.ServerURL(), Usage: "CI server base URL (used to build artifact/run links)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(dependencies *deps.Deps) error {
@@ -318,7 +315,7 @@ func snapshotReleaseCmd() *cli.Command {
 					SnapshotImageResult:   cmd.String("snapshot-image-result"),
 					ContainerImagesJSON:   cmd.String("container-images-json"),
 					URLs:                  dependencies.WebURLBuilder(),
-					ServerURL:             cmd.String("server-url"),
+					ServerURL:             cienv.ServerURLOf(cmd),
 				})
 			})
 		},

@@ -15,6 +15,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli"
 	containercmd "github.com/diggsweden/forge-ci/internal/cli/commands/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
+	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
 	"github.com/diggsweden/forge-ci/internal/testutil/ghaenv"
 	"github.com/diggsweden/forge-ci/internal/testutil/glabenv"
 	"github.com/diggsweden/forge-ci/internal/testutil/testfs"
@@ -27,7 +28,7 @@ func TestRefResolveCmd_WritesOutput(t *testing.T) {
 	env.Setenv("REPOSITORY_OWNER", "owner")
 
 	cmd := containercmd.New()
-	if err := cmd.Run(context.Background(), []string{"container", "ref", "resolve"}); err != nil {
+	if err := cliroot.Run(context.Background(), cmd, []string{"container", "ref", "resolve"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -45,7 +46,7 @@ func TestValidateRebuildsCmd_WarnsAndSucceeds(t *testing.T) {
 	fsys.WriteFile("Containerfile", []byte("FROM maven AS build\nRUN ./mvnw clean package\n"))
 	fsys.Chdir()
 
-	if err := containercmd.New().Run(context.Background(), []string{"container", "validate", "rebuilds"}); err != nil {
+	if err := cliroot.Run(context.Background(), containercmd.New(), []string{"container", "validate", "rebuilds"}); err != nil {
 		t.Fatalf("a rebuilding Containerfile failed the command: %v", err)
 	}
 
@@ -62,7 +63,7 @@ func TestValidateImageNamesCmd_WarnsAndSucceeds(t *testing.T) {
 	fsys.WriteFile("Containerfile", []byte("FROM eclipse-temurin:21\n"))
 	fsys.Chdir()
 
-	if err := containercmd.New().Run(context.Background(), []string{"container", "validate", "image-names"}); err != nil {
+	if err := cliroot.Run(context.Background(), containercmd.New(), []string{"container", "validate", "image-names"}); err != nil {
 		t.Fatalf("a short image name failed the command: %v", err)
 	}
 
@@ -92,7 +93,7 @@ func TestCommands_RefuseWhatIsMissingWithItsExitClass(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			ghaenv.Setup(t).Setenv("FORGE_CI_PROVIDER", "local")
 
-			err := containercmd.New().Run(context.Background(), testCase.args)
+			err := cliroot.Run(context.Background(), containercmd.New(), testCase.args)
 			if err == nil {
 				t.Fatal("expected a refusal")
 			}
@@ -121,7 +122,7 @@ func TestReleaseImagesRollbackCmd_RefusesAJournalOutsideTheExpectedRepository(t 
 		`{"version":2,"source_ref":"127.0.0.1:1/other/repo:staging-v1.2.3@`+digest+`",`+
 			`"final_tag":"127.0.0.1:1/other/repo:v1.2.3","candidate_tag":"127.0.0.1:1/other/repo:staging-v1.2.3"}`+"\n"))
 
-	err := containercmd.New().Run(t.Context(), []string{
+	err := cliroot.Run(t.Context(), containercmd.New(), []string{
 		"container", "release-images", "rollback", "--dry-run", "--tag", "v1.2.3",
 		"--journal", journal, "--registry", "127.0.0.1:1", "--expected-image-repository", "127.0.0.1:1/owner/repo",
 	})
@@ -153,7 +154,7 @@ func TestLoginCmd_OnGitLabWithoutAnOutputFile_StillSucceeds(t *testing.T) {
 
 	cmd := containercmd.New()
 
-	err := cmd.Run(context.Background(), []string{
+	err := cliroot.Run(context.Background(), cmd, []string{
 		"container", "login",
 		"--registry", "registry.example.com",
 		"--registry-username", "ci",
@@ -184,7 +185,7 @@ func TestRuntimeRosterPlanAdmitsAgainstTheRunnerInputs(t *testing.T) {
 	roster := testfs.NewReal(t).WriteFile("images.json", []byte(`[{"target":"go","name":"runtime-go","archs":["amd64","arm64"]}]`))
 
 	plan := func(arm64 string) error {
-		return containercmd.New().Run(context.Background(), []string{"container", "release-images", "plan", "--runtime-roster", roster, "--platforms", "linux/amd64,linux/arm64",
+		return cliroot.Run(context.Background(), containercmd.New(), []string{"container", "release-images", "plan", "--runtime-roster", roster, "--platforms", "linux/amd64,linux/arm64",
 			"--runner-input", `build-runs-on-linux-amd64=["self-hosted", "x64"]`, "--runner-input", "build-runs-on-linux-arm64=" + arm64})
 	}
 

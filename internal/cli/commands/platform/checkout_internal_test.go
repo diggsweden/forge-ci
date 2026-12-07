@@ -16,10 +16,12 @@ import (
 	"github.com/urfave/cli/v3"
 
 	appplatform "github.com/diggsweden/forge-ci/internal/app/platform"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
 	"github.com/diggsweden/forge-ci/internal/runcontext"
+	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
 	"github.com/diggsweden/forge-ci/internal/testutil/fakeoutputsink"
 	"github.com/diggsweden/forge-ci/internal/testutil/isolatedenv"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
@@ -79,7 +81,7 @@ func TestCheckoutCommand_TokenFilesPreserveCredentialScope(t *testing.T) {
 				args = append(args, "--token-file", path)
 			}
 
-			require.ErrorIs(t, command.Run(t.Context(), args), errCheckoutCommandStop)
+			require.ErrorIs(t, cliroot.Run(t.Context(), command, args), errCheckoutCommandStop)
 			require.Equal(t, tc.server+"/owner/repo.git", recorder.remote)
 			require.Equal(t, tc.want, recorder.token)
 			require.Empty(t, sink.Keys())
@@ -101,7 +103,7 @@ func TestCheckoutCommand_TokenReadFailureBeforeMetadata(t *testing.T) {
 		return nil, errCheckoutCommandStop
 	}}
 	args := []string{commandCheckout, "--repository", "owner/repo", "--server-url", "https://forge.example", "--ref", "main", "--workspace", workspace, "--token-file", filepath.Join(root, "missing")}
-	require.ErrorIs(t, probe.command(t, t.Context(), workspace).Run(t.Context(), args), errs.ErrMissingInput)
+	require.ErrorIs(t, cliroot.Run(t.Context(), probe.command(t, t.Context(), workspace), args), errs.ErrMissingInput)
 	require.Empty(t, probe.events)
 	require.Empty(t, probe.sink.Keys())
 
@@ -154,7 +156,7 @@ func TestCheckoutCommand_GitLabCurrentProjectNeedsNoMetadataPermission(t *testin
 				args = append(args, "--object-format", tc.override)
 			}
 
-			err := probe.command(t, t.Context(), workspace).Run(t.Context(), args)
+			err := cliroot.Run(t.Context(), probe.command(t, t.Context(), workspace), args)
 			if tc.want != "" {
 				require.ErrorIs(t, err, errCheckoutCommandStop)
 				require.Equal(t, []string{"deps", "init:" + tc.want}, probe.events)
@@ -267,9 +269,9 @@ func TestCheckoutCommand_LocalPreflightBeforeMetadata(t *testing.T) {
 	checkoutCommandEnv(t)
 
 	for _, tc := range []struct{ flag, value string }{
-		{flagRepository, ""}, {flagRepository, "repo"}, {flagRepository, "owner/../repo"}, {flagRepository, "owner/repo.git"}, {flagRepository, "owner//repo"},
-		{flagServerURL, ""}, {flagServerURL, "https://user:secret@forge.example"}, {flagServerURL, "ssh://forge.example"}, {flagServerURL, "https://forge.example:99999"},
-		{flagServerURL, "https://forge.example/path?query"}, {flagServerURL, "https://forge.example/%2e%2e"},
+		{cienv.FlagRepository, ""}, {cienv.FlagRepository, "repo"}, {cienv.FlagRepository, "owner/../repo"}, {cienv.FlagRepository, "owner/repo.git"}, {cienv.FlagRepository, "owner//repo"},
+		{cienv.FlagServerURL, ""}, {cienv.FlagServerURL, "https://user:secret@forge.example"}, {cienv.FlagServerURL, "ssh://forge.example"}, {cienv.FlagServerURL, "https://forge.example:99999"},
+		{cienv.FlagServerURL, "https://forge.example/path?query"}, {cienv.FlagServerURL, "https://forge.example/%2e%2e"},
 		{flagRef, ""}, {flagRef, "--upload-pack=bad"}, {flagRef, "main~1"}, {flagRef, "bad\nref"}, {flagRef, "bad*"},
 		{"depth", "-1"}, {"object-format", "sha512"}, {flagFetchBase, "--bad"}, {flagFetchBase, "bad:base"},
 		{flagSparse, "../escape"}, {flagSparse, "src,src"}, {flagSparse, "src/../other"}, {flagSparse, "src*"}, {flagSparse, "/absolute"},
@@ -282,7 +284,7 @@ func TestCheckoutCommand_LocalPreflightBeforeMetadata(t *testing.T) {
 				return nil, errCheckoutCommandStop
 			}}
 			args := []string{commandCheckout, "--repository", "owner/repo", "--server-url", "https://forge.example", "--ref", "main", "--workspace", workspace, "--" + tc.flag, tc.value}
-			err := probe.command(t, t.Context(), workspace).Run(t.Context(), args)
+			err := cliroot.Run(t.Context(), probe.command(t, t.Context(), workspace), args)
 			require.Error(t, err)
 			require.NotErrorIs(t, err, errCheckoutCommandStop)
 			require.Empty(t, probe.events, "refuse even before dependency/sink construction")
@@ -312,7 +314,7 @@ func TestCheckoutCommand_ForgePathBeforeToken(t *testing.T) {
 			workspace := filepath.Join(t.TempDir(), "new")
 			probe := &checkoutCommandProbe{}
 			args := []string{commandCheckout, "--repository", tc.repository, "--server-url", "https://forge.example", "--ref", "main", "--workspace", workspace, "--token-file", filepath.Join(t.TempDir(), "missing-token")}
-			err := probe.command(t, t.Context(), workspace).Run(t.Context(), args)
+			err := cliroot.Run(t.Context(), probe.command(t, t.Context(), workspace), args)
 			require.Error(t, err)
 			require.Equal(t, tc.reachesToken, strings.Contains(err.Error(), "missing-token"), "%v", err)
 			require.Empty(t, probe.events)
@@ -362,7 +364,7 @@ func TestCheckoutCommand_WorkspaceRefusalBeforeMetadata(t *testing.T) {
 				return nil, errCheckoutCommandStop
 			}}
 			args := []string{commandCheckout, "--repository", "owner/repo", "--server-url", "https://forge.example", "--ref", "main", "--workspace", workspace}
-			err := probe.command(t, t.Context(), workspace).Run(t.Context(), args)
+			err := cliroot.Run(t.Context(), probe.command(t, t.Context(), workspace), args)
 			require.Error(t, err)
 			require.NotErrorIs(t, err, errCheckoutCommandStop)
 			require.Empty(t, probe.events)
@@ -440,7 +442,7 @@ func TestCheckoutCommand_MetadataFormatAndRecheck(t *testing.T) {
 				return &provider.RepoMetadata{ObjectFormat: tc.metadata}, nil
 			}}
 			args := []string{commandCheckout, "--repository", "owner/repo", "--server-url", "https://forge.example", "--ref", tc.ref, "--workspace", workspace, "--object-format", tc.override}
-			err := probe.command(t, ctx, workspace).Run(ctx, args)
+			err := cliroot.Run(ctx, probe.command(t, ctx, workspace), args)
 			require.ErrorIs(t, err, tc.wantErr)
 
 			var expected []string
@@ -496,7 +498,7 @@ func TestCheckoutCommand_WorkspaceAuthority(t *testing.T) {
 				return &provider.RepoMetadata{}, nil
 			}}
 			args := []string{commandCheckout, "--repository", "owner/repo", "--server-url", "https://forge.example", "--ref", "main", "--workspace", tc.workspace, "--path", tc.path}
-			require.ErrorIs(t, probe.command(t, t.Context(), tc.want).Run(t.Context(), args), errCheckoutCommandStop)
+			require.ErrorIs(t, cliroot.Run(t.Context(), probe.command(t, t.Context(), tc.want), args), errCheckoutCommandStop)
 			require.Equal(t, []string{"deps", "metadata:owner/repo", "init:sha1"}, probe.events)
 
 			// A checkout that failed leaves nothing to clean up: the work ran in
@@ -532,7 +534,7 @@ func TestCheckoutCommand_WorkspaceAuthority(t *testing.T) {
 				return nil, errCheckoutCommandStop
 			}}
 			args := []string{commandCheckout, "--repository", "owner/repo", "--server-url", "https://forge.example", "--ref", "main", "--path", path}
-			err := probe.command(t, t.Context(), filepath.Join(base, path)).Run(t.Context(), args)
+			err := cliroot.Run(t.Context(), probe.command(t, t.Context(), filepath.Join(base, path)), args)
 			require.ErrorIs(t, err, errs.ErrValidation)
 			require.Empty(t, probe.events)
 			require.Empty(t, probe.sink.Keys())

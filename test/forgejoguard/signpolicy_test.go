@@ -227,8 +227,6 @@ func TestBaseImageSigning_IsOneEngineCall(t *testing.T) {
 		`printf '%s' "${registry_token}" | COSIGN_KEY="${cosign_key}" COSIGN_PASSWORD="${cosign_password}"`,
 		"run_forge_ci container base-images sign",
 		"--ledger base-images.ledger.json",
-		`--server-url "${FORGEJO_SERVER:?}"`,
-		`--repository "${FORGEJO_REPO:?}"`,
 		`--repository-suffix "${REPOSITORY_SUFFIX}"`,
 		`--expected-repository "${BASE_IMAGE_REPOSITORY}"`,
 		`--workflow "${CALLER_WORKFLOW:?}"`,

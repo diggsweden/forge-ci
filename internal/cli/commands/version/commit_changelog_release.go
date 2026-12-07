@@ -35,7 +35,6 @@ func commitChangelogReleaseCmd() *cli.Command {
 		Flags: []cli.Flag{
 			commonflags.ReleasePolicy(),
 			&cli.StringFlag{Name: flagTag, Required: true, Sources: cli.EnvVars("RELEASE_TAG", "TAG_NAME"), Usage: "final release tag to create under release-policy"},
-			&cli.StringFlag{Name: "repository", Required: true, Sources: cienv.Repository(), Usage: "repository in namespace/project form, including GitLab subgroups"},
 			&cli.StringFlag{Name: flagBranch, Value: "main", Usage: "branch to push the signed changelog commit to"},
 			&cli.StringFlag{Name: flagChangelogFile, Value: defaultChangelogFile, Sources: cli.EnvVars("CHANGELOG_FILE"), Usage: "pre-generated changelog file to commit"},
 			&cli.StringFlag{Name: "commit-message-file", Value: defaultCommitMessageFile, Sources: cli.EnvVars("COMMIT_MESSAGE_FILE"), Usage: "pre-generated commit message file used with git commit -F"},
@@ -45,7 +44,6 @@ func commitChangelogReleaseCmd() *cli.Command {
 			&cli.StringFlag{Name: "author-email", Sources: cli.EnvVars("GIT_USER_EMAIL", "COMMIT_AUTHOR_EMAIL"), Usage: "git user.email for the release bump commit (required; no org default)"},
 			&cli.StringFlag{Name: "private-key-file", Usage: "path to the OpenSSH private signing key (use '-' for stdin; defaults to $SSH_SIGNING_KEY)"},
 			&cli.StringFlag{Name: "git-url", Sources: cli.EnvVars("RELEASE_GIT_URL"), Usage: "SSH origin URL in ssh://git@host[:port]/owner/repository.git form; defaults to the repository on the host of --server-url, port 22"},
-			&cli.StringFlag{Name: "server-url", Sources: cienv.ServerURL(), Usage: "forge server URL supplied by the runner, whose host the default --git-url names"},
 			&cli.StringFlag{Name: "host-key-type", Value: defaultHostKeyType, Sources: cli.EnvVars("RELEASE_GIT_HOST_KEY_TYPE"), Usage: "host key type to pin: ed25519, ecdsa or rsa"},
 			&cli.StringFlag{Name: "host-key-fingerprint", Sources: cli.EnvVars("RELEASE_GIT_HOST_KEY_FINGERPRINT"), Usage: "expected SSH host key fingerprint, SHA256:<base64> alone, required (a trust anchor, never defaulted; take it from the forge operator, not from the host it verifies)"},
 			&cli.BoolFlag{Name: "no-sign", Hidden: true, Usage: "skip final tag signing (intended for tests; production always signs)"},
@@ -135,11 +133,11 @@ func commitChangelogReleaseCmd() *cli.Command {
 // releaseGitURL is --git-url, or else the repository on the host of the
 // forge the job runs on; empty when neither is known.
 func releaseGitURL(cmd *cli.Command) (string, error) {
-	if gitURL := cmd.String("git-url"); gitURL != "" || cmd.String("server-url") == "" {
+	if gitURL := cmd.String("git-url"); gitURL != "" || cienv.ServerURLOf(cmd) == "" {
 		return gitURL, nil
 	}
 
-	return appversion.DefaultChangelogReleaseGitURL(cmd.String("server-url"), cmd.String("repository"))
+	return appversion.DefaultChangelogReleaseGitURL(cienv.ServerURLOf(cmd), cienv.RepositoryOf(cmd))
 }
 
 func changelogReleaseInput(cmd *cli.Command) (appversion.ChangelogReleaseInput, error) {
@@ -147,7 +145,12 @@ func changelogReleaseInput(cmd *cli.Command) (appversion.ChangelogReleaseInput, 
 		return appversion.ChangelogReleaseInput{}, fmt.Errorf("--private-key-file and --token-file cannot both read stdin: %w", errs.ErrUsage)
 	}
 
-	if _, err := deps.ParseRepository(cmd, cmd.String("repository")); err != nil {
+	repository, err := cienv.RequireRepository(cmd)
+	if err != nil {
+		return appversion.ChangelogReleaseInput{}, err
+	}
+
+	if _, err := deps.ParseRepository(cmd, repository); err != nil {
 		return appversion.ChangelogReleaseInput{}, err
 	}
 
@@ -177,7 +180,7 @@ func changelogReleaseInput(cmd *cli.Command) (appversion.ChangelogReleaseInput, 
 	in := appversion.ChangelogReleaseInput{
 		ReleasePolicy:     cmd.String("release-policy"),
 		Tag:               cmd.String(flagTag),
-		Repository:        cmd.String("repository"),
+		Repository:        repository,
 		GitURL:            gitURL,
 		Branch:            cmd.String(flagBranch),
 		ChangelogPath:     cmd.String(flagChangelogFile),

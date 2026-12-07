@@ -22,6 +22,7 @@ import (
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
+	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 )
 
@@ -38,7 +39,7 @@ func TestDigestOnlyRefusesConflictingPublicationModesBeforeReadingInputs(t *test
 			output := filepath.Join(t.TempDir(), "images")
 			args := make([]string, 0, 12+len(flags))
 			args = append(args, "publish", "--image-plan", "absent-plan.json", "--image-repository", "registry.example/org/app", "--release-tag", "v1.2.3", "--release-sha", strings.Repeat("a", 40), "--output-dir", output, "--digest-only")
-			err := releaseImagesPublishCmd().Run(t.Context(), append(args, flags...))
+			err := cliroot.Run(t.Context(), releaseImagesPublishCmd(), append(args, flags...))
 			require.ErrorIs(t, err, errs.ErrUsage)
 			require.ErrorContains(t, err, "digest-only conflicts")
 			require.NoDirExists(t, output)
@@ -70,7 +71,7 @@ func writeReleaseJobsArtifacts(t *testing.T) {
 func TestReleaseImagesPlanOutput_RoundTripsThroughTheJobVerbs(t *testing.T) {
 	writeReleaseJobsArtifacts(t)
 
-	require.NoError(t, releaseImagesPlanCmd().Run(t.Context(), releaseJobsPlanArgs("--output", "plan.json")))
+	require.NoError(t, cliroot.Run(t.Context(), releaseImagesPlanCmd(), releaseJobsPlanArgs("--output", "plan.json")))
 
 	var plan pipeline.ReleaseImagesPlan
 
@@ -85,13 +86,13 @@ func TestReleaseImagesPlanOutput_RoundTripsThroughTheJobVerbs(t *testing.T) {
 			return err
 		},
 	}
-	require.NoError(t, reader.Run(t.Context(), []string{"read", "--image-plan", "plan.json", "--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3", "--release-sha", "abc"}))
+	require.NoError(t, cliroot.Run(t.Context(), reader, []string{"read", "--image-plan", "plan.json", "--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3", "--release-sha", "abc"}))
 	require.Len(t, plan.Builds, 2)
 	require.Len(t, plan.Images, 1)
 	require.Equal(t, "staging-v1.2.3", plan.Images[0].CandidateTag)
 
 	// Another destination is refused: the plan is not trusted for it.
-	err := reader.Run(t.Context(), []string{"read", "--image-plan", "plan.json", "--image-repository", "registry.example/other/app", "--release-tag", "v1.2.3", "--release-sha", "abc"})
+	err := cliroot.Run(t.Context(), reader, []string{"read", "--image-plan", "plan.json", "--image-repository", "registry.example/other/app", "--release-tag", "v1.2.3", "--release-sha", "abc"})
 	require.ErrorIs(t, err, errs.ErrInvalidConfig)
 }
 
@@ -103,7 +104,7 @@ func TestReleaseImagesPlan_WritesTheFileAndOutputsInOneRun(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "true")
 	t.Setenv("FORGEJO_OUTPUT", "outputs")
 
-	require.NoError(t, releaseImagesPlanCmd().Run(t.Context(), []string{
+	require.NoError(t, cliroot.Run(t.Context(), releaseImagesPlanCmd(), []string{
 		"plan", "--file", ".forge-ci/artifacts.yml", "--server-url", "https://forge.example", "--repository", "group/app",
 		"--registry-username", "bot", "--release-tag", "v1.2.3", "--output", "plan.json",
 	}))
@@ -131,13 +132,13 @@ func TestReleaseImagesPlanOutput_RefusesAnArchitectureWithoutABuildRunner(t *tes
 
 	amd64Only := []string{"--output", "plan.json", "--runner-input", `build-runner-tags-linux-amd64=["amd64"]`, "--runner-input", "build-runner-tags-linux-arm64=[]"}
 
-	err := releaseImagesPlanCmd().Run(t.Context(), releaseJobsPlanArgs(amd64Only...))
+	err := cliroot.Run(t.Context(), releaseImagesPlanCmd(), releaseJobsPlanArgs(amd64Only...))
 	require.ErrorIs(t, err, errs.ErrUsage)
 	require.ErrorContains(t, err, "build-runner-tags-linux-arm64")
 	require.NoFileExists(t, "plan.json")
 
 	t.Setenv("RELEASE_PLATFORMS", "linux/amd64")
-	require.NoError(t, releaseImagesPlanCmd().Run(t.Context(), releaseJobsPlanArgs(amd64Only...)))
+	require.NoError(t, cliroot.Run(t.Context(), releaseImagesPlanCmd(), releaseJobsPlanArgs(amd64Only...)))
 }
 
 func TestReleaseImagesResolvedNativePlans_PreserveIdentityAndBasePolicy(t *testing.T) {
@@ -151,7 +152,7 @@ func TestReleaseImagesResolvedNativePlans_PreserveIdentityAndBasePolicy(t *testi
 	for _, base := range []bool{true, false} {
 		var plan pipeline.ReleaseImagesPlan
 		// Start with the same artifacts planner used by ordinary native jobs.
-		require.NoError(t, releaseImagesPlanCmd().Run(t.Context(), releaseJobsPlanArgs("--output", "ordinary.json")))
+		require.NoError(t, cliroot.Run(t.Context(), releaseImagesPlanCmd(), releaseJobsPlanArgs("--output", "ordinary.json")))
 
 		body, err := os.ReadFile("ordinary.json")
 		require.NoError(t, err)
@@ -192,7 +193,7 @@ func TestReleaseImagesResolvedNativePlans_PreserveIdentityAndBasePolicy(t *testi
 				t.Setenv("FORGEJO_OUTPUT", "outputs")
 
 				for _, extra := range [][]string{nil, {"--output", "refused-base.json"}} {
-					err := releaseImagesPlanCmd().Run(t.Context(), append([]string{
+					err := cliroot.Run(t.Context(), releaseImagesPlanCmd(), append([]string{
 						"plan", "--image-plan-json", string(body), "--image-repository", "registry.example/group/app",
 						"--repository", "group/app", "--registry-username", "bot", "--release-tag", "v1.2.3",
 					}, extra...))
@@ -222,7 +223,7 @@ func TestReleaseImagesResolvedNativePlans_PreserveIdentityAndBasePolicy(t *testi
 		require.NoError(t, os.WriteFile(executable, []byte("#!/bin/sh\nexit 98\n"), 0o700))
 		require.ErrorIs(t, appcontainer.CheckSignerImageBuilderIdentity(tool, input.BuilderMaterialID), errs.ErrValidation)
 
-		err = releaseImagesBuildCmd().Run(t.Context(), []string{
+		err = cliroot.Run(t.Context(), releaseImagesBuildCmd(), []string{
 			"build", "--image-plan", "resolved.json", "--arch", runtime.GOARCH,
 			"--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3",
 			"--release-sha", strings.Repeat("b", 40), "--server-url", "https://gitlab.example",
@@ -263,7 +264,7 @@ func releaseImageBuildInputFor(t *testing.T, build pipeline.ReleaseImageBuild) a
 			return nil
 		},
 	}
-	require.NoError(t, cmd.Run(t.Context(), []string{
+	require.NoError(t, cliroot.Run(t.Context(), cmd, []string{
 		"build", "--image-plan", "p", "--image-repository", "r", "--release-tag", "v1.2.3", "--release-sha", "abc",
 		"--server-url", "https://gitlab.example/", "--repository", "group/app", "--created", "2026-01-02T03:04:05Z",
 		"--source-dir", "consumer", "--metadata-dir", "staged",
@@ -394,7 +395,7 @@ func TestStageReleaseImageBuild_RemovesSecretsAfterBuilderFailure(t *testing.T) 
 			Name: "app", Arch: runtime.GOARCH, Context: ".", ContainerFile: "Containerfile", BuildSecrets: []string{"PRIVATE_TOKEN"},
 		}, "", `{"PRIVATE_TOKEN":"secret-canary"}`)
 	}
-	err := cmd.Run(t.Context(), []string{"build", "--image-plan", "unused.json", "--image-repository", "registry.example/org/app", "--release-tag", "v1.2.3", "--arch", runtime.GOARCH, "--created", "2026-01-02T03:04:05Z", "--release-sha", strings.Repeat("b", 40), "--server-url", "https://forge.invalid", "--repository", "org/app", "--metadata-dir", "staged"})
+	err := cliroot.Run(t.Context(), cmd, []string{"build", "--image-plan", "unused.json", "--image-repository", "registry.example/org/app", "--release-tag", "v1.2.3", "--arch", runtime.GOARCH, "--created", "2026-01-02T03:04:05Z", "--release-sha", strings.Repeat("b", 40), "--server-url", "https://forge.invalid", "--repository", "org/app", "--metadata-dir", "staged"})
 	require.ErrorIs(t, err, builder.fault)
 	require.Equal(t, []string{"secret-canary"}, builder.seen)
 
@@ -440,7 +441,7 @@ func TestReleaseImagesBuild_RefusesUnsatisfiedBuildSecretsBeforeBuilding(t *test
 	writeReleaseJobsArtifacts(t)
 	require.NoError(t, os.WriteFile(".forge-ci/artifacts.yml", []byte(releaseJobsArtifacts+
 		"    tag-suffix: -plain\n  - name: secret\n    container-file: Containerfile\n    context: .\n    build-secrets: [PRIVATE_TOKEN]\n"), 0o600))
-	require.NoError(t, releaseImagesPlanCmd().Run(t.Context(), releaseJobsPlanArgs("--output", "plan.json")))
+	require.NoError(t, cliroot.Run(t.Context(), releaseImagesPlanCmd(), releaseJobsPlanArgs("--output", "plan.json")))
 	require.NoError(t, os.WriteFile("wrong.json", []byte(`{"OTHER":"fake-secret-value"}`), 0o600))
 
 	executable := filepath.Join(t.TempDir(), "executor")
@@ -454,7 +455,7 @@ func TestReleaseImagesBuild_RefusesUnsatisfiedBuildSecretsBeforeBuilding(t *test
 		"no envelope":    {want: errs.ErrMissingInput},
 		"missing secret": {extra: []string{"--build-secrets-file", "wrong.json"}, want: errs.ErrInvalidConfig},
 	} {
-		err := releaseImagesBuildCmd().Run(t.Context(), append([]string{
+		err := cliroot.Run(t.Context(), releaseImagesBuildCmd(), append([]string{
 			"build", "--image-plan", "plan.json", "--arch", runtime.GOARCH,
 			"--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3",
 			"--release-sha", strings.Repeat("b", 40), "--server-url", "https://gitlab.example",
@@ -470,14 +471,14 @@ func TestReleaseImagesBuild_RefusesUnsatisfiedBuildSecretsBeforeBuilding(t *test
 // declares a secret: kaniko's RUN steps share the job's filesystem.
 func TestReleaseImagesBuild_RefusesKanikoForAJobHoldingSecrets(t *testing.T) {
 	writeReleaseJobsArtifacts(t)
-	require.NoError(t, releaseImagesPlanCmd().Run(t.Context(), releaseJobsPlanArgs("--output", "plan.json")))
+	require.NoError(t, cliroot.Run(t.Context(), releaseImagesPlanCmd(), releaseJobsPlanArgs("--output", "plan.json")))
 	require.NoError(t, os.WriteFile("envelope.json", []byte(`{"OTHER":"fake-secret-value"}`), 0o600))
 
 	executable := filepath.Join(t.TempDir(), "executor")
 	require.NoError(t, os.WriteFile(executable, []byte("#!/bin/sh\nexit 99\n"), 0o700))
 
 	for name, extra := range map[string][]string{"with the envelope": {"--build-secrets-file", "envelope.json"}, "without": nil} {
-		err := releaseImagesBuildCmd().Run(t.Context(), append([]string{
+		err := cliroot.Run(t.Context(), releaseImagesBuildCmd(), append([]string{
 			"build", "--image-plan", "plan.json", "--arch", runtime.GOARCH,
 			"--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3",
 			"--release-sha", strings.Repeat("b", 40), "--server-url", "https://gitlab.example",
@@ -493,7 +494,7 @@ func TestReleaseImagesBuild_RefusesKanikoForAJobHoldingSecrets(t *testing.T) {
 func TestReleaseImagesBuild_MasksTheDeclaredSecretsBeforeBuilding(t *testing.T) {
 	writeReleaseJobsArtifacts(t)
 	require.NoError(t, os.WriteFile(".forge-ci/artifacts.yml", []byte(releaseJobsArtifacts+"    build-secrets: [PRIVATE_TOKEN]\n"), 0o600))
-	require.NoError(t, releaseImagesPlanCmd().Run(t.Context(), releaseJobsPlanArgs("--output", "plan.json")))
+	require.NoError(t, cliroot.Run(t.Context(), releaseImagesPlanCmd(), releaseJobsPlanArgs("--output", "plan.json")))
 	require.NoError(t, os.WriteFile("envelope.json", []byte(`{"PRIVATE_TOKEN":"fake-secret-value","OTHER":"undeclared-value"}`), 0o600))
 	t.Setenv("GITHUB_ACTIONS", "true")
 	t.Setenv("PATH", t.TempDir()) // no buildah: the build fails after the masks.
@@ -503,7 +504,7 @@ func TestReleaseImagesBuild_MasksTheDeclaredSecretsBeforeBuilding(t *testing.T) 
 	build := releaseImagesBuildCmd()
 	build.Writer = &log
 
-	err := build.Run(t.Context(), []string{
+	err := cliroot.Run(t.Context(), build, []string{
 		"build", "--image-plan", "plan.json", "--arch", runtime.GOARCH,
 		"--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3",
 		"--release-sha", strings.Repeat("b", 40), "--server-url", "https://gitlab.example",

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
 	"github.com/diggsweden/forge-ci/internal/testutil/ghaenv"
 )
 
@@ -55,7 +56,7 @@ func kindCases() map[string]kindCase {
 func runReport(t *testing.T, argv ...string) error {
 	t.Helper()
 
-	return New().Run(context.Background(), append([]string{"report"}, argv...))
+	return cliroot.Run(context.Background(), New(), append([]string{"report"}, argv...))
 }
 
 // TestKindRegistry_EveryKindRenders runs each registry kind through the

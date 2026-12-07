@@ -4,10 +4,11 @@
 package container
 
 import (
-	"github.com/diggsweden/forge-ci/internal/cli/cienv"
-	"github.com/diggsweden/forge-ci/internal/cli/regflags"
-	"github.com/urfave/cli/v3"
 	"strings"
+
+	"github.com/urfave/cli/v3"
+
+	"github.com/diggsweden/forge-ci/internal/cli/regflags"
 )
 
 // Shared native builds and snapshot builds use a destination-bound publisher.
@@ -29,8 +30,6 @@ func signerImageSourceFlags() []cli.Flag {
 	return []cli.Flag{
 		regflags.AuthFile(regflags.AuthFileOpts{Env: "FORGE_CI_IMAGE_AUTH_FILE", Usage: "registry authentication for trusted fetch/publication operations"}),
 		&cli.StringFlag{Name: flagSourceSHA, Sources: cli.EnvVars("SOURCE_SHA"), Usage: "expected full source commit"},
-		&cli.StringFlag{Name: flagServerURL, Sources: cienv.ServerURL(), Usage: "source forge URL"},
-		&cli.StringFlag{Name: flagRepository, Sources: cienv.Repository(), Usage: "source owner/repository"},
 	}
 }
 func splitSignerLines(raw string) []string {

@@ -364,8 +364,7 @@ jobs:
           # Bases are content-addressed: the plan names their tags, so the
           # release tag the image verbs require names no part of them.
           stage_args=(--stage-flavors "${STAGE_FLAVORS:?}" --image-plan "${GITHUB_WORKSPACE}/base-plan.json" --image-repository "${IMAGE_REPOSITORY:?}"
-            --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}"
-            --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}")
+            --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}")
           # An architecture builds on its own input's runner or not at all:
           # the engine refuses a plan that builds one whose input has no value.
           admitted=(--output "${RUNNER_TEMP:?}/admitted-base-plan.json"
@@ -483,7 +482,6 @@ jobs:
           source "${HELPERS_DIR:?}/.engine/bin/lib-parent-pull.sh"
           forge_ci_pull_parent "$token" run_forge_ci container release-images fetch-inputs \
             --build-json "${BUILD_JSON:?}" --parent-base-json "${PARENT_BASE_JSON:?}" --release-sha "${RELEASE_SHA:?}" \
-            --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" \
             --inputs-dir "registry-inputs/${IMAGE_NAME:?}-arch-${IMAGE_ARCH:?}"
 
       - name: Checkout release commit
@@ -498,8 +496,6 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           run_forge_ci platform checkout \
-            --repository "${FORGEJO_REPO:?}" \
-            --server-url "${FORGEJO_SERVER:?}" \
             --ref "${CHECKOUT_REF:?}" \
             --depth 1 \
             --path source
@@ -527,8 +523,7 @@ jobs:
           # Bases are content-addressed: the plan names their tags, so the
           # release tag the image verbs require names no part of them.
           stage_args=(--stage-flavors "${STAGE_FLAVORS:?}" --image-plan "${GITHUB_WORKSPACE}/base-plan.json" --image-repository "${IMAGE_REPOSITORY:?}"
-            --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}"
-            --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}")
+            --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}")
           # The created time is the commit's, so it names the source, not
           # the build.
           created=$(TZ=UTC0 git -C source show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)
@@ -634,8 +629,6 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           run_forge_ci platform checkout \
-            --repository "${FORGEJO_REPO:?}" \
-            --server-url "${FORGEJO_SERVER:?}" \
             --ref "${CHECKOUT_REF:?}" \
             --depth 1 \
             --sparse .forge-ci \
@@ -715,12 +708,11 @@ jobs:
           # Bases are content-addressed: the plan names their tags, so the
           # release tag the image verbs require names no part of them.
           stage_args=(--stage-flavors "${STAGE_FLAVORS:?}" --image-plan "${GITHUB_WORKSPACE}/base-plan.json" --image-repository "${IMAGE_REPOSITORY:?}"
-            --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}"
-            --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}")
+            --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}")
           auth_file=$(mktemp "${RUNNER_TEMP:?}/registry-auth.XXXXXX")
           trap 'rm -f -- "${auth_file}"' EXIT
           printf '%s' "${registry_token}" | run_forge_ci container login \
-            --registry "${IMAGE_REPOSITORY}" --server-url "${FORGEJO_SERVER}" --repository "${FORGEJO_REPO}" \
+            --registry "${IMAGE_REPOSITORY}" \
             --registry-username "${REGISTRY_USER:-}" --registry-password-file - --auth-file "${auth_file}"
           unset registry_token
           payload="${GITHUB_WORKSPACE}/payload"
@@ -924,8 +916,6 @@ jobs:
           printf '%s' "${registry_token}" | COSIGN_KEY="${cosign_key}" COSIGN_PASSWORD="${cosign_password}" \
             run_forge_ci container base-images sign \
             --ledger base-images.ledger.json \
-            --server-url "${FORGEJO_SERVER:?}" \
-            --repository "${FORGEJO_REPO:?}" \
             --repository-suffix "${REPOSITORY_SUFFIX:-}" \
             --expected-repository "${BASE_IMAGE_REPOSITORY}" \
             --workflow "${CALLER_WORKFLOW:?}" \
@@ -1278,7 +1268,7 @@ jobs:
           unset REGISTRY_TOKEN
           auth_file="${SIGNER_WORKSPACE:?}/registry-auth.json"
           printf '%s' "${registry_token}" | FORGE_CI_PROVIDER=forgejo run_forge_ci container login \
-            --registry "${EXPECTED_REPOSITORY}" --server-url "${FORGEJO_SERVER}" --repository "${FORGEJO_REPO}" \
+            --registry "${EXPECTED_REPOSITORY}" \
             --registry-username "${REGISTRY_USER:-}" --registry-password-file - --auth-file "${auth_file}"
           unset REGISTRY_USER
           # Authentication of every exact promoted base, never discovery: a
@@ -1293,7 +1283,7 @@ jobs:
           ledger_file="${SIGNER_WORKSPACE:?}/base-images.ledger.json"
           printf '%s' "${LEDGER_JSON}" >"${ledger_file}"
           FORGEJO_TOKEN="${registry_token}" FORGE_CI_PROVIDER=forgejo run_forge_ci container base-images cleanup \
-            --server-url "${FORGEJO_SERVER}" --repository "${FORGEJO_REPO}" --repository-suffix "${REPOSITORY_SUFFIX:-}" \
+            --repository-suffix "${REPOSITORY_SUFFIX:-}" \
             --expected-repository "${EXPECTED_REPOSITORY}" --ledger "${ledger_file}" \
             --base-inputs-json "${BASE_INPUTS_JSON}" --auth-file "${auth_file}" --dry-run=false
           unset registry_token

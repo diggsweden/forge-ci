@@ -98,8 +98,8 @@ func TestGitLabJobs_TakeThePolicyFromTheirLiteralInputs(t *testing.T) {
 			name: "snapshot start", path: "templates/snapshot-image-jobs.yml", script: snapshotStart,
 			given: map[string]any{"image-builder": "kaniko", "builder-job-image": kaniko}, stop: "object_format=sha1",
 			env: snapshotEnv, derived: map[string]string{
-				"FORGE_CI_REPOSITORY_URL": "https://gitlab.invalid/team/engine.git", "SNAPSHOT_SERVER": "https://gitlab.invalid",
-				"CI_API_V4_URL": "https://gitlab.invalid/api/v4",
+				"FORGE_CI_REPOSITORY_URL": "https://gitlab.invalid/team/engine.git",
+				"CI_API_V4_URL":           "https://gitlab.invalid/api/v4",
 			},
 		},
 		{
@@ -320,7 +320,6 @@ var derivedPolicyNames = map[string]string{
 	"RC_RELEASE_BRANCH":          "rc_release_context, from release-branch or the default branch",
 	"RC_FORGE_CI_REPOSITORY":     "the lint components' held variable",
 	"SNAPSHOT_HELPERS":           "the snapshot start's checkout of the engine",
-	"SNAPSHOT_SERVER":            "the snapshot start, from server-url",
 	"RC_REGISTRY_IMAGE":          "the release start, from registry and consumer-project, as GitLab derives CI_REGISTRY_IMAGE",
 	"SNAPSHOT_REPOSITORY":        "the snapshot start, from CI_PROJECT_PATH",
 	"SNAPSHOT_REGISTRY_USER":     "a credential of the snapshot/registry environment",

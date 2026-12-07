@@ -17,12 +17,9 @@ func releaseProviderCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "release-provider",
 		Usage: "refuse release workflows on provider instances their pinned actions do not support",
-		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "server-url", Sources: cienv.ServerURL(), Usage: "forge server URL supplied by the runner"},
-		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
-				return appvalidate.ReleaseProvider(d.Platform, cmd.String("server-url"))
+				return appvalidate.ReleaseProvider(d.Platform, cienv.ServerURLOf(cmd))
 			})
 		},
 	}

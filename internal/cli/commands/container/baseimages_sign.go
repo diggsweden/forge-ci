@@ -145,7 +145,7 @@ EXAMPLE:
 func baseImagesSignSource(common baseImagesCommon) (string, error) {
 	source := baseImagesSource(common.ServerURL, common.Repository)
 	if source == "" {
-		return "", fmt.Errorf("base images: --%s and --%s are required: they name the source repository the provenance records: %w", flagServerURL, flagRepository, errs.ErrUsage)
+		return "", fmt.Errorf("base images: --%s and --%s are required: they name the source repository the provenance records: %w", cienv.FlagServerURL, cienv.FlagRepository, errs.ErrUsage)
 	}
 
 	return source, nil

@@ -121,7 +121,7 @@ jobs:
             --kaniko-executor /kaniko-bootstrap/executor \
             --kaniko-bootstrap-runtime-dir /kaniko-bootstrap \
             --release-sha "$FORGE_CI_COMMIT_SHA" --release-tag "kaniko-job-$FORGE_CI_COMMIT_SHA" \
-            --image-repository "$KANIKO_JOB_IMAGE" --server-url "$FORGEJO_SERVER" --repository OWNER/forge-ci \
+            --image-repository "$KANIKO_JOB_IMAGE" --repository OWNER/forge-ci \
             --arch "$ARCH" --created "$CREATED" --source-dir source --metadata-dir staged
           "$engine" artifact upload --name "kaniko-job-layout-$ARCH" --dir staged --include-hidden --if-no-files error --retention-days 1
   merge:

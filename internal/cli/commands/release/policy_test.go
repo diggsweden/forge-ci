@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	releasecmd "github.com/diggsweden/forge-ci/internal/cli/commands/release"
+	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 	"github.com/diggsweden/forge-ci/internal/testutil/testfs"
 )
@@ -38,7 +39,7 @@ func TestPublishCmd_StrategiesPreserveReleasePolicy(t *testing.T) {
 					t.Cleanup(func() { os.Stderr = previous; _ = log.Close() })
 
 					args := []string{"release", "publish", "--dry-run", "--release-policy", "stable-prerelease", "--strategy", strategy, "--tag", tag, "--repository", "fixture/repo", fmt.Sprintf("--draft=%t", draft), "--assembly", "release-assembly.json", "--asset", "dist/app.tgz"}
-					if runErr := releasecmd.New().Run(t.Context(), args); runErr != nil {
+					if runErr := cliroot.Run(t.Context(), releasecmd.New(), args); runErr != nil {
 						t.Fatal(runErr)
 					}
 

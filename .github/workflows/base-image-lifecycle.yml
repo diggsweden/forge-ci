@@ -142,7 +142,6 @@ jobs:
           plan_args=(--image-plan base-plan.json \
             --stage-flavors "${STAGE_FLAVORS:?}" --image-repository "${IMAGE_REPOSITORY:?}" \
             --release-sha "${RELEASE_SHA:?}" --release-tag v0.0.0 \
-            --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY" \
             --runner-input "runs-on=$RUNS_ON" \
             --runner-input "build-runs-on-linux-amd64=$BUILD_RUNS_ON_LINUX_AMD64" \
             --runner-input "build-runs-on-linux-arm64=$BUILD_RUNS_ON_LINUX_ARM64" \
@@ -231,7 +230,6 @@ jobs:
           build_args=(--image-plan base-plan.json \
             --stage-flavors "${STAGE_FLAVORS:?}" --image-repository "${IMAGE_REPOSITORY:?}" \
             --release-sha "${RELEASE_SHA:?}" --release-tag v0.0.0 \
-            --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY" \
             --image "$IMAGE_NAME" --arch "$IMAGE_ARCH" --created "$created" \
             --source-dir source --metadata-dir staged "${parent[@]}")
           if [[ "$stage" == child-base ]]; then
@@ -358,7 +356,6 @@ jobs:
           publish_args=(--image-plan "$GITHUB_WORKSPACE/base-plan.json" \
             --stage-flavors "${STAGE_FLAVORS:?}" --image-repository "${IMAGE_REPOSITORY:?}" \
             --release-sha "${RELEASE_SHA:?}" --release-tag v0.0.0 \
-            --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY" \
             --layout-source "amd64=$GITHUB_WORKSPACE/layouts-amd64" --layout-source "arm64=$GITHUB_WORKSPACE/layouts-arm64" \
             --output-dir "$GITHUB_WORKSPACE/payload" \
             --enforce vulnerabilities="$ADMIN_VULNERABILITIES" --auth-file "$auth_file" "${parent[@]}")
@@ -417,7 +414,6 @@ jobs:
           token="${REGISTRY_TOKEN:?}"
           unset REGISTRY_TOKEN
           printf '%s' "$token" | forge-ci container base-images sign --ledger base-images.ledger.json \
-            --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY" \
             --expected-repository "$IMAGE_REPOSITORY" --workflow "$CALLER_WORKFLOW" --source-sha "$RELEASE_SHA" \
             --started-on "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --registry-username "$REGISTRY_USER" --registry-password-file - \
@@ -458,7 +454,6 @@ jobs:
           token="${REGISTRY_TOKEN:?}"
           unset REGISTRY_TOKEN
           printf '%s' "$token" | forge-ci container base-images promote --ledger base-images.ledger.json \
-            --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY" \
             --expected-repository "$EXPECTED_REPOSITORY" --expected-workflow "$EXPECTED_WORKFLOW" \
             --cosign-public-key-path cosign.pub --cosign-public-key-sha256 "$TRUSTED_KEY_SHA256" \
             --base-inputs-json "$BASE_INPUTS_JSON" --registry-username "$REGISTRY_USER" --registry-password-file -
@@ -504,7 +499,6 @@ jobs:
           unset token
           parents=$(forge-ci container base-images authenticate-promoted --auth-file "$auth_file" \
             --promoted-json "${PROMOTED_JSON:?}" --base-inputs-json "$BASE_INPUTS_JSON" \
-            --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY" \
             --expected-repository "$EXPECTED_REPOSITORY" --expected-workflow "$EXPECTED_WORKFLOW" \
             --cosign-public-key-path cosign.pub --cosign-public-key-sha256 "$TRUSTED_KEY_SHA256")
           printf 'ledger-json=%s\n' "${LEDGER_JSON:?}" >>"$GITHUB_OUTPUT"

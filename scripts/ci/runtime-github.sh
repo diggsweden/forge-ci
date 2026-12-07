@@ -33,7 +33,7 @@ row=$(jq -ce --arg target "${RUNTIME_TARGET:?}" '.publications[] | select(.targe
 repo=$(jq -er .repository <<<"$row")
 tag=$(jq -er .tag <<<"$row")
 common=(--image-plan .git/runtime-plan.json --runtime-target "$RUNTIME_TARGET" --image-repository "$repo"
-  --release-tag "$tag" --release-sha "$GITHUB_SHA" --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY")
+  --release-tag "$tag" --release-sha "$GITHUB_SHA")
 
 case "${1:?}" in
 build)
@@ -78,7 +78,6 @@ sign)
     --image-repository "$repo" --image-ledger-tag "$tag" --include-image-evidence \
     --started-on-commit "$GITHUB_SHA" --output dist/slsa-provenance.intoto.json
   forge-ci container release-images sign --dist-dir dist --tag "$tag" \
-    --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY" \
     --expected-image-repository "$repo" --registry "${repo%%/*}" --recursive --method sigstore
   ;;
 promote)

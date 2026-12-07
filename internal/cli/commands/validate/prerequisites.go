@@ -35,7 +35,6 @@ func prerequisitesCmd() *cli.Command {
 			&cli.StringFlag{Name: "ref", Sources: cienv.Ref(), Usage: "fully-qualified ref (refs/tags/X) for prefix verification"},
 			&cli.StringFlag{Name: "branch", Sources: cli.EnvVars("BRANCH"), Usage: "branch the tag commit must be reachable from"},
 			commonflags.ReleasePolicy(),
-			&cli.StringFlag{Name: "repository", Sources: cienv.Repository(), Usage: "\"owner/repo\" on GitHub; \"group/project[/sub]\" on GitLab"}, //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
 			&cli.BoolFlag{Name: "require-allowlisted-signer", Sources: cli.EnvVars("REQUIRE_ALLOWLISTED_SIGNER"), Usage: "require the tag signer to be allowlisted in .forge-ci/allowed_signers (SSH) or .forge-ci/allowed_gpg_keys.asc (GPG)"},
 			&cli.BoolFlag{Name: "sign-artifacts", Sources: cli.EnvVars("SIGN_ARTIFACTS"), Usage: "release-artifact signing is enabled"},
 			&cli.BoolFlag{Name: "requires-gpg-signing", Sources: cli.EnvVars("REQUIRES_GPG_SIGNING"), Usage: "artifact signing and/or git-object signing uses GPG (enables public-key check)"},
@@ -64,7 +63,7 @@ func prerequisitesCmd() *cli.Command {
 					Ref:                       cmd.String("ref"),
 					Branch:                    cmd.String("branch"),
 					ReleasePolicy:             cmd.String("release-policy"),
-					Repository:                cmd.String("repository"),
+					Repository:                cienv.RepositoryOf(cmd),
 					RequireAllowlistedSigner:  cmd.Bool("require-allowlisted-signer"),
 					SignArtifacts:             cmd.Bool("sign-artifacts"),
 					RequiresGPGSigning:        cmd.Bool("requires-gpg-signing"),

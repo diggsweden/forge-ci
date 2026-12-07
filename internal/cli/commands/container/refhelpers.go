@@ -35,13 +35,17 @@ func refResolveCmd() *cli.Command {
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagRegistry, Required: true, Sources: cli.EnvVars("CONTAINER_REGISTRY"), Usage: "registry hostname (e.g. ghcr.io)"},
 			&cli.StringFlag{Name: flagImageName, Sources: cli.EnvVars("IMAGE_NAME"), Usage: "explicit image name override (defaults to <owner>/<repo>)"},
-			&cli.StringFlag{Name: flagRepository, Required: true, Sources: cienv.Repository(), Usage: "\"owner/repo\" used to build the default image name"},
 			&cli.StringFlag{Name: "repository-owner", Required: true, Sources: cienv.RepositoryOwner(), Usage: "namespace for bare Docker Hub image overrides; resolved OCI repositories are fully qualified and lowercased"},
 			&cli.StringFlag{Name: flagName, Sources: cli.EnvVars("CONTAINER_NAME"),
 				Usage: "optional sub-name for multi-container projects"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			if _, err := deps.ParseRepository(cmd, cmd.String(flagRepository)); err != nil {
+			repository, err := cienv.RequireRepository(cmd)
+			if err != nil {
+				return err
+			}
+
+			if _, err := deps.ParseRepository(cmd, repository); err != nil {
 				return err
 			}
 
@@ -49,7 +53,7 @@ func refResolveCmd() *cli.Command {
 				return appcontainer.ResolveName(ctx, d.OutputSink, appcontainer.ResolveNameInput{
 					Registry:        cmd.String(flagRegistry),
 					ImageName:       cmd.String(flagImageName),
-					Repository:      cmd.String(flagRepository),
+					Repository:      repository,
 					RepositoryOwner: cmd.String("repository-owner"),
 					Name:            cmd.String(flagName),
 				})

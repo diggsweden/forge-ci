@@ -72,14 +72,13 @@ func explicitValue(cmd *cli.Command, flag string) string {
 func sbomBundleFlags() []cli.Flag {
 	return []cli.Flag{
 		&cli.StringFlag{Name: flagProjectName, Sources: cli.EnvVars("PROJECT_NAME"), Usage: "project in the SBOM bundle name <project>-<version>-sboms.tar.gz (default: the name of --repository)"},
-		&cli.StringFlag{Name: flagRepository, Sources: cienv.Repository(), Usage: "\"owner/repo\" slug whose name is the default --project-name"},
 		&cli.StringFlag{Name: flagVersion, Sources: cli.EnvVars("RELEASE_TAG"), Usage: "release version or tag in the SBOM bundle name; a v prefix is dropped; required when the release has an SBOM"},
 	}
 }
 
 func sbomBundleNaming(cmd *cli.Command) apprelease.SBOMBundleNaming {
 	project := cmd.String(flagProjectName)
-	if repository := cmd.String(flagRepository); project == "" && repository != "" {
+	if repository := cienv.RepositoryOf(cmd); project == "" && repository != "" {
 		project = domainrelease.ProjectNameFromRepo("", repository)
 	}
 
@@ -181,7 +180,6 @@ func filesManifestCmd() *cli.Command {
 		// Named by the trusted step that completes the bundle, not read from
 		// the job's environment as a producer's hand-off reads them.
 		&cli.StringFlag{Name: flagProjectName, Usage: "with --release-images-ledger: project in the name of an SBOM bundle the hand-off does not have yet (default: the name of --repository)"},
-		&cli.StringFlag{Name: flagRepository, Usage: "with --release-images-ledger: \"owner/repo\" slug whose name is the default --project-name"},
 		&cli.StringFlag{Name: flagVersion, Usage: "with --release-images-ledger: release version or tag in the name of an SBOM bundle the hand-off does not have yet, and in the names of the files --image-sbom names; a v prefix is dropped"},
 	)
 

@@ -400,7 +400,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_TRANSFER_PLAN_JSON: ${{ needs.plan.outputs.artifact-transfers }}
-        run: forge-ci release download-artifacts --run-id "$GITHUB_RUN_ID" --repository "$GITHUB_REPOSITORY"
+        run: forge-ci release download-artifacts --run-id "$GITHUB_RUN_ID"
       - name: Prepare existing build artifacts without rebuilding
         if: ${{ inputs['use-build-artifacts'] }}
         working-directory: source
@@ -508,8 +508,7 @@ jobs:
             forge-ci container snapshot-images build \
               --image-plan "${RUNNER_TEMP}/snapshot-inputs/snapshot-plan.json" \
               --dependencies-file snapshot-dependencies.json \
-              --name "$IMAGE_NAME" --arch "$IMAGE_ARCH" --metadata-dir snapshot-layouts \
-              --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY"
+              --name "$IMAGE_NAME" --arch "$IMAGE_ARCH" --metadata-dir snapshot-layouts
       - name: Stage native snapshot layout with Kaniko
         if: ${{ needs.plan.outputs.builder == 'kaniko' }}
         uses: ./.forge-ci-kaniko-action
@@ -583,7 +582,6 @@ jobs:
             --image-plan "${RUNNER_TEMP}/snapshot-inputs/snapshot-plan.json" \
             --name "$IMAGE_NAME" --metadata-dir "${RUNNER_TEMP}/snapshot-layouts" \
             --registry-username "$REGISTRY_USER" --registry-password-file - \
-            --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY" \
             --output "snapshot-receipts/${IMAGE_NAME}.json" --evidence-dir "snapshot-evidence/${IMAGE_NAME}"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

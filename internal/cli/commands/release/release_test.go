@@ -14,6 +14,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli"
 	releasecmd "github.com/diggsweden/forge-ci/internal/cli/commands/release"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
+	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
 	"github.com/diggsweden/forge-ci/internal/testutil/ghaenv"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 	"github.com/diggsweden/forge-ci/internal/testutil/testfs"
@@ -39,7 +40,7 @@ func TestGPGImportCmd_RefusesTheKeyWithItsExitClass(t *testing.T) {
 			t.Setenv("PATH", t.TempDir())
 			t.Setenv("GPG_PRIVATE_KEY", tc.key)
 
-			err := releasecmd.New().Run(t.Context(), []string{"release", "gpg", "import"})
+			err := cliroot.Run(t.Context(), releasecmd.New(), []string{"release", "gpg", "import"})
 			if err == nil || !strings.Contains(err.Error(), tc.cause) {
 				t.Fatalf("err = %v, want it to name %q", err, tc.cause)
 			}
@@ -62,7 +63,7 @@ func TestResolveMetadataCmd_WritesOutputsFromEnv(t *testing.T) {
 	env.Setenv("ARTIFACT_NAME", "artifact-name")
 
 	cmd := releasecmd.New()
-	if err := cmd.Run(context.Background(), []string{"release", "resolve", "metadata"}); err != nil {
+	if err := cliroot.Run(context.Background(), cmd, []string{"release", "resolve", "metadata"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -88,7 +89,7 @@ func TestNotesCmd_UsesDefaultsAndWritesFallbackContentFromEnv(t *testing.T) {
 	env.Setenv("RELEASE_COMMIT", "abc1234")
 
 	cmd := releasecmd.New()
-	if err := cmd.Run(context.Background(), []string{"release", "notes"}); err != nil {
+	if err := cliroot.Run(context.Background(), cmd, []string{"release", "notes"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -121,14 +122,14 @@ func TestPublishCmd_DryRunReconcileNeedsNoForge(t *testing.T) {
 		"release", "publish", "--tag", "v1.2.3", "--repository", "owner/repo",
 		"--asset", "dist/asset.tgz")
 
-	err := releasecmd.New().Run(context.Background(), append(args, "--dry-run"))
+	err := cliroot.Run(context.Background(), releasecmd.New(), append(args, "--dry-run"))
 	if err != nil {
 		t.Fatalf("dry-run publish should not need a forge: %v", err)
 	}
 
 	// Flag off: byte-identical behavior — the forge publisher is required
 	// and the local platform cannot provide it.
-	err = releasecmd.New().Run(context.Background(), args)
+	err = cliroot.Run(context.Background(), releasecmd.New(), args)
 	if !errors.Is(err, errs.ErrUnsupported) {
 		t.Fatalf("err = %v, want ErrUnsupported without --dry-run on local", err)
 	}
@@ -148,12 +149,12 @@ func TestPublishCmd_DryRunRecreateNeedsNoForge(t *testing.T) {
 		"release", "publish", "--strategy", "recreate", "--tag", "v1.2.3",
 		"--repository", "owner/repo", "--assembly", "release-assembly.json")
 
-	err := releasecmd.New().Run(context.Background(), append(args, "--dry-run"))
+	err := cliroot.Run(context.Background(), releasecmd.New(), append(args, "--dry-run"))
 	if err != nil {
 		t.Fatalf("dry-run recreate publish should not need a forge: %v", err)
 	}
 
-	err = releasecmd.New().Run(context.Background(), args)
+	err = cliroot.Run(context.Background(), releasecmd.New(), args)
 	if !errors.Is(err, errs.ErrUnsupported) {
 		t.Fatalf("err = %v, want ErrUnsupported without --dry-run on local", err)
 	}
@@ -168,7 +169,7 @@ func TestPublishCmd_DryRunStillFailsOnMissingAsset(t *testing.T) {
 
 	testenv.New(t)
 
-	err := releasecmd.New().Run(context.Background(), []string{
+	err := cliroot.Run(context.Background(), releasecmd.New(), []string{
 		"release", "publish", "--dry-run", "--tag", "v1.2.3",
 		"--repository", "owner/repo", "--asset", "dist/missing.tgz",
 	})
