@@ -702,9 +702,10 @@ jobs:
           cd "${CONSUMER_WORKSPACE:?}"
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
-          run_forge_ci release gpg sign-packages \
-            --fingerprint "${GPG_SIGNING_FINGERPRINT:?}" \
-            --dir "${DIST_DIR:?}"
+          GPG_PRIVATE_KEY="${GPG_SIGNING_KEY:?}" GPG_PASSPHRASE="${GPG_SIGNING_PASSWORD:?}" \
+            run_forge_ci release gpg sign-packages \
+              --fingerprint "${GPG_SIGNING_FINGERPRINT:?}" \
+              --dir "${DIST_DIR:?}"
 
       # The statement is written before the release files are signed, and
       # this step holds no key: the one step below that signs the checksums

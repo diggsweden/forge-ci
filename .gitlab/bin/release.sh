@@ -990,7 +990,7 @@ rc_sign_release() {
       --output "${DIST_DIR}/release-images-publication.json"
   fi
   if [ "${RC_SIGN_DISTRO_PACKAGES}" = true ]; then
-    GPG_SIGNING_KEY="${RELEASE_GPG_PRIVATE_KEY:?}" GPG_SIGNING_PASSWORD="${RELEASE_GPG_PASSPHRASE:?}" \
+    GPG_PRIVATE_KEY="${RELEASE_GPG_PRIVATE_KEY:?}" GPG_PASSPHRASE="${RELEASE_GPG_PASSPHRASE:?}" \
       rc_engine release gpg sign-packages --fingerprint "${RELEASE_GPG_FINGERPRINT:?}" --dir "${DIST_DIR}"
   fi
   # The statement is written unsigned, before any key of the release files

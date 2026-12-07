@@ -96,30 +96,29 @@ func gpgSignPackagesCmd() *cli.Command {
 		Description: `Imports the supplied GPG private key into an ephemeral GNUPGHOME,
 verifies the imported key fingerprint, signs distro packages under --dir, and
 then removes the temporary keyring. The private key is read from
-$GPG_PRIVATE_KEY or $GPG_SIGNING_KEY and passed to gpg via stdin; the
-passphrase is read from $GPG_PASSPHRASE or $GPG_SIGNING_PASSWORD and passed
-via gpg --passphrase-fd 0.`,
+$GPG_PRIVATE_KEY and passed to gpg via stdin; the passphrase is read from
+$GPG_PASSPHRASE and passed via gpg --passphrase-fd 0.`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "fingerprint", Sources: cli.EnvVars("GPG_FINGERPRINT", "GPG_SIGNING_FINGERPRINT"), Usage: "expected imported key fingerprint (required)"},
+			&cli.StringFlag{Name: "fingerprint", Sources: cli.EnvVars("GPG_FINGERPRINT"), Usage: "expected imported key fingerprint (required)"},
 			&cli.StringFlag{Name: "dir", Value: defaultDistDir, Usage: "directory containing .deb/.rpm/.apk packages"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			privateKey, err := resolveSecretAny("GPG_PRIVATE_KEY", "GPG_SIGNING_KEY")
+			privateKey, err := secret.Resolve("", "GPG_PRIVATE_KEY")
 			if err != nil {
 				return err
 			}
 
 			if privateKey == "" {
-				return errs.CredentialRequired(errs.Credential{What: credentialGPGPrivateKey, Env: "GPG_PRIVATE_KEY or GPG_SIGNING_KEY"})
+				return errs.CredentialRequired(errs.Credential{What: credentialGPGPrivateKey, Env: "GPG_PRIVATE_KEY"})
 			}
 
-			passphrase, err := resolveSecretAny("GPG_PASSPHRASE", "GPG_SIGNING_PASSWORD")
+			passphrase, err := secret.Resolve("", "GPG_PASSPHRASE")
 			if err != nil {
 				return err
 			}
 
 			if passphrase == "" {
-				return errs.CredentialRequired(errs.Credential{What: "GPG passphrase", Env: "GPG_PASSPHRASE or GPG_SIGNING_PASSWORD"})
+				return errs.CredentialRequired(errs.Credential{What: "GPG passphrase", Env: "GPG_PASSPHRASE"})
 			}
 
 			fingerprint := cmd.String("fingerprint")
@@ -153,18 +152,6 @@ func gpgCleanupCmd() *cli.Command {
 			return nil
 		},
 	}
-}
-
-// resolveSecretAny reads the first of envVars that holds a value.
-func resolveSecretAny(envVars ...string) (string, error) {
-	for _, envVar := range envVars {
-		value, err := secret.Resolve("", envVar)
-		if err != nil || value != "" {
-			return value, err
-		}
-	}
-
-	return "", nil
 }
 
 // agentStopTimeout bounds the one request that stops the temporary agent.

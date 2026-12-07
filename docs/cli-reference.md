@@ -3530,14 +3530,13 @@ GPG detach-sign .deb/.rpm/.apk packages with binary .sig sidecars
 Imports the supplied GPG private key into an ephemeral GNUPGHOME,
 verifies the imported key fingerprint, signs distro packages under --dir, and
 then removes the temporary keyring. The private key is read from
-$GPG_PRIVATE_KEY or $GPG_SIGNING_KEY and passed to gpg via stdin; the
-passphrase is read from $GPG_PASSPHRASE or $GPG_SIGNING_PASSWORD and passed
-via gpg --passphrase-fd 0.
+$GPG_PRIVATE_KEY and passed to gpg via stdin; the passphrase is read from
+$GPG_PASSPHRASE and passed via gpg --passphrase-fd 0.
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--fingerprint` | expected imported key fingerprint (required) | string | `""` | `$GPG_FINGERPRINT`, `$GPG_SIGNING_FINGERPRINT` |
+| `--fingerprint` | expected imported key fingerprint (required) | string | `""` | `$GPG_FINGERPRINT` |
 | `--dir` | directory containing .deb/.rpm/.apk packages | string | `"dist"` | n/a |
 
 ### `forge-ci release notes`
