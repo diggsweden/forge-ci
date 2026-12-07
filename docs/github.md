@@ -292,7 +292,7 @@ says how to create each one.
 |---|---|
 | `GITHUB_TOKEN` | Automatic. Checkout, run artifacts, GitHub Packages and GHCR; scoped by `permissions:`. |
 | `RELEASE_TOKEN` | Fine-grained PAT with `contents: write`: pushing the prepared commit and final tag, creating the release. Classic PATs are refused. |
-| `RELEASE_GPG_PRIVATE_KEY`, `RELEASE_GPG_PASSPHRASE`, `RELEASE_GPG_PUBLIC_KEY` | GPG artifact and Git-object signing (the defaults), GPG-based publishers, and tag verification. |
+| `RELEASE_GPG_PRIVATE_KEY`, `RELEASE_GPG_PASSPHRASE`, `RELEASE_GPG_PUBLIC_KEY` | GPG artifact and Git-object signing (the defaults), GPG-based publishers, and tag verification. GitHub anchors GPG trust on `RELEASE_GPG_PUBLIC_KEY`, which the final tag's signature must verify against; Forgejo and GitLab pin `RELEASE_GPG_FINGERPRINT` instead. |
 | `RELEASE_SSH_SIGNING_KEY` | Git-object signing with `git-signing.method: ssh`. |
 | `RELEASE_COSIGN_PRIVATE_KEY`, `RELEASE_COSIGN_PASSPHRASE` | Cosign key signing with `sign.key: env://COSIGN_KEY`; see [Signing](#signing). |
 | `CODE_SCANNING_TOKEN` | Optional SARIF upload; see [Code scanning](#code-scanning-sarif). |
