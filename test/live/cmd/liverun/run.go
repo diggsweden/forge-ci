@@ -473,39 +473,28 @@ func stateHome() string {
 
 // makePrivateDir makes dir and its parents and leaves dir private.
 func makePrivateDir(dir string) error {
-	if err := os.MkdirAll(dir, 0o700); err != nil { //nolint:gosec // G703: the live tier's own state or evidence directory.
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 
 	return os.Chmod(dir, 0o700) //nolint:gosec // G302,G703: a directory needs its search bit; the live tier's own directory.
 }
 
-// newRunDir prunes the log root and makes the run's directory.
+// newRunDir makes the run's directory, as livetest.LiveRunDir names it, and
+// prunes the old ones beside it.
 func (l *launcher) newRunDir(run *liveRun) error {
-	root := os.Getenv("FORGE_CI_LIVE_EVIDENCE_ROOT")
-	if root == "" {
-		root = filepath.Join(stateHome(), "forge-ci/live-runs")
-	}
-
-	if !strings.HasPrefix(root, "/") {
-		_, _ = fmt.Fprintf(l.stderr, "FORGE_CI_LIVE_EVIDENCE_ROOT must be absolute, got %s\n", shellQuote(root))
+	dir, err := livetest.LiveRunDir(os.Getenv, time.Now())
+	if err != nil {
+		_, _ = fmt.Fprintf(l.stderr, "live: %v\n", err)
 
 		return failure{2}
 	}
 
-	if err := makePrivateDir(root); err != nil {
+	if err := pruneRunDirs(filepath.Dir(dir), time.Now()); err != nil {
 		return err
 	}
 
-	if err := pruneRunDirs(root, time.Now()); err != nil {
-		return err
-	}
-
-	run.runDir = filepath.Join(root, time.Now().UTC().Format("20060102T150405Z")+"-"+strconv.Itoa(os.Getpid()))
-	if err := makePrivateDir(run.runDir); err != nil {
-		return err
-	}
-
+	run.runDir = dir
 	run.logPath = filepath.Join(run.runDir, "live-run.log")
 
 	// Full redacted job logs must survive scratch-repository cleanup too.
@@ -537,7 +526,7 @@ func pruneRunDirs(root string, now time.Time) error {
 		}
 
 		if now.Sub(info.ModTime())/(24*time.Hour) > retentionDays {
-			if err := os.RemoveAll(filepath.Join(root, entry.Name())); err != nil { //nolint:gosec // G703: a run directory read from the log root itself.
+			if err := os.RemoveAll(filepath.Join(root, entry.Name())); err != nil {
 				return err
 			}
 		}
