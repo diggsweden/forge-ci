@@ -37,9 +37,9 @@ func preparedReleaseTagCommands() []string {
 		"forge-ci release attachments upload",
 		"forge-ci release publish",
 		"forge-ci release sign-publish-context",
-		"forge-ci release validate-tag",
 		"forge-ci validate published",
 		"forge-ci validate release-request",
+		"forge-ci validate release-tag",
 	}
 }
 
@@ -100,7 +100,7 @@ func TestPreparedReleaseCommands_RefuseAMissingTagDespiteRefName(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"release", "validate-tag", "--release-sha", strings.Repeat("a", 40)}, "release-sha and tag are required"},
+		{[]string{"validate", "release-tag", "--release-sha", strings.Repeat("a", 40)}, "release-sha and tag are required"},
 		{[]string{"validate", "published", "--repository", "owner/app"}, `Required flag "tag" not set`},
 		{[]string{"release", "publish", "--repository", "owner/app"}, `Required flag "tag" not set`},
 		{[]string{"release", "sign-publish-context", "--release-sha", strings.Repeat("a", 40), "--env-file", envFile}, `Required flag "tag" not set`},

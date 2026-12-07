@@ -35,20 +35,19 @@ func New() *cli.Command {
 		Usage: "release-flow helpers (GPG lifecycle, signing, checksums, notes, create, attachments, …)",
 		Commands: slices.Concat(
 			cmdmeta.WithCategory("Assemble & publish",
-				resolveGroup(), assembleCmd(), validateAssemblyCmd(), prepareDistCmd(), assembleDistCmd(), gatherExportsCmd(), downloadArtifactsCmd(), checksumsCmd(),
+				resolveGroup(), assembleCmd(), prepareDistCmd(), assembleDistCmd(), gatherExportsCmd(), downloadArtifactsCmd(), checksumsCmd(),
 				notesCmd(), sbomBundleCmd(), filesGroup(), attachmentsGroup(), signPublishContextCmd(), publishCmd(), publishSelfRuntimeCLICmd(),
 				assetRetentionCmd()),
 			cmdmeta.WithCategory("Sign", gpgGroup(), sshGroup(), signCmd(), provenanceCmd()),
-			cmdmeta.WithCategory("Verify (trust boundary)",
-				distDigestCmd(), verifyTagCmd()),
+			cmdmeta.WithCategory("Verify (trust boundary)", distDigestCmd()),
 		),
 	}
 }
 
 // ValidateCommands returns the release's trust-boundary checks, which
 // `forge-ci validate` registers beside its other checks: validate assembly,
-// dist, published and release-request. Their implementation stays here,
+// dist, published, release-request and release-tag. Their implementation stays here,
 // beside the release verbs whose artifacts they check.
 func ValidateCommands() []*cli.Command {
-	return []*cli.Command{validateAssemblyCmd(), verifyDistCmd(), validatePublishedCmd(), verifyRequestCmd()}
+	return []*cli.Command{validateAssemblyCmd(), verifyDistCmd(), validatePublishedCmd(), verifyRequestCmd(), verifyTagCmd()}
 }

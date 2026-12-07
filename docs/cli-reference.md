@@ -2290,7 +2290,7 @@ Plans the release's version bump and builds from the declaration, as
                           nothing else.
                           A planned family needs its --runtime-image-<family>.
    --prepare-plan-output  the prepare-stage plan JSON, for 'version bump-plan'
-                          and 'release validate-tag --prepare-plan-file'.
+                          and 'validate release-tag --prepare-plan-file'.
    --artifacts-output     with --family, the names of the artifacts that
                           family's build job builds, one a line.
    --job-names-output     the names of the generated jobs, one a line, for
@@ -2487,7 +2487,7 @@ Plans the release's version bump from the declaration, as
    --families-output      the same families' names, one a line, for the job
                           that joins their patches.
    --prepare-plan-output  the prepare-stage plan JSON, for 'version bump-plan'
-                          and 'release validate-tag --prepare-plan-file'.
+                          and 'validate release-tag --prepare-plan-file'.
 
    Without --file and without .forge-ci/artifacts.yml the release has no
    planned bump; a file named by --file must exist. With --matrix-output, a
@@ -3185,14 +3185,6 @@ EXAMPLE:
 | `--prune-dirs` | remove top-level directories before digesting | bool | `false` | `$PRUNE_DIRS` |
 | `--run-id` | run the artifact belongs to (default: current run) | string | `""` | `$CI_RUN_ID`, `$FORGEJO_RUN_ID`, `$GITHUB_RUN_ID` |
 
-### `forge-ci release assembly`
-
-validate unsigned assembly inputs, checksum membership and asset bytes before loading signing keys
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--assembly` | unsigned release assembly manifest path | string | `".forge-ci/release-assembly.json"` | `$RELEASE_ASSEMBLY` |
-
 ### `forge-ci release asset-retention`
 
 delete the large files of releases older than the newest N, keeping their checksums and signatures
@@ -3858,27 +3850,6 @@ EXAMPLE:
 | `--author-email` | write user.email | string | `""` | `$COMMIT_AUTHOR_EMAIL` |
 | `--git-commit-sign` | additionally write commit.gpgsign=true | bool | `false` | `$GIT_COMMIT_GPGSIGN` |
 | `--git-config-global` | use --global on the git config writes (env $FORGE_CI_GIT_CONFIG_GLOBAL — NOT git's reserved $GIT_CONFIG_GLOBAL, which is a path) | bool | `false` | `$FORGE_CI_GIT_CONFIG_GLOBAL` |
-
-### `forge-ci release validate-tag`
-
-re-validate the release tag against the remote: checkout==release-sha, annotated tag object matches, tag points to it, and not superseded
-
-```
-EXAMPLE:
-   forge-ci release validate-tag --tag v1.2.3 --release-sha abc... --repo-url https://github.com/org/app
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
-| `--release-sha` | commit the release is built from | string | `""` | `$RELEASE_SHA` |
-| `--tag` | release tag (e.g. v1.2.3) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
-| `--repo-url` | remote repository URL for ls-remote (defaults to origin) | string | `""` | `$REPO_URL` |
-| `--expected-parent` | require the single child of this authorised source SHA and freshly bind the exact remote release-request/<tag> object and peeled commit; signed-request authorization remains separate | string | `""` | `$RELEASE_REQUEST_SHA` |
-| `--changelog-only` | require exactly a CHANGELOG.md change from --expected-parent, and bind release-request/<tag> to that tested commit | bool | `false` | n/a |
-| `--request-is-release` | explicit no-bump route: require release-sha to equal expected-parent, retaining remote request binding; incompatible with prepared-change profiles | bool | `false` | `$RELEASE_REQUEST_IS_RELEASE` |
-| `--prepare-plan-file` | with --changelog-only, also admit the version bump of this prepare-stage plan JSON file: each planned project's changelog copy and version files, native ones checked as a version substitution to the tag's version | string | `""` | n/a |
-| `--token-file` | token for reading a private repository, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 
 ## `forge-ci report`
 
@@ -5187,6 +5158,27 @@ EXAMPLE:
 | `--expected-commit` | commit the request tag and the checkout must both be at, bound by the caller from the trusted event context | string | `""` | n/a |
 | `--token-file` | token for private repository fetches, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 | `--skip-signature` | adopt-time escape hatch: run every check except the SSH signature; a production release must not set it | bool | `false` | n/a |
+
+### `forge-ci validate release-tag`
+
+re-validate the release tag against the remote: checkout==release-sha, annotated tag object matches, tag points to it, and not superseded
+
+```
+EXAMPLE:
+   forge-ci validate release-tag --tag v1.2.3 --release-sha abc... --repo-url https://github.com/org/app
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
+| `--release-sha` | commit the release is built from | string | `""` | `$RELEASE_SHA` |
+| `--tag` | release tag (e.g. v1.2.3) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
+| `--repo-url` | remote repository URL for ls-remote (defaults to origin) | string | `""` | `$REPO_URL` |
+| `--expected-parent` | require the single child of this authorised source SHA and freshly bind the exact remote release-request/<tag> object and peeled commit; signed-request authorization remains separate | string | `""` | `$RELEASE_REQUEST_SHA` |
+| `--changelog-only` | require exactly a CHANGELOG.md change from --expected-parent, and bind release-request/<tag> to that tested commit | bool | `false` | n/a |
+| `--request-is-release` | explicit no-bump route: require release-sha to equal expected-parent, retaining remote request binding; incompatible with prepared-change profiles | bool | `false` | `$RELEASE_REQUEST_IS_RELEASE` |
+| `--prepare-plan-file` | with --changelog-only, also admit the version bump of this prepare-stage plan JSON file: each planned project's changelog copy and version files, native ones checked as a version substitution to the tag's version | string | `""` | n/a |
+| `--token-file` | token for reading a private repository, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 
 ### `forge-ci validate restricted-profile`
 

@@ -27,7 +27,7 @@ func gitCredentialCommands(t *testing.T) []gitCredentialCommand {
 		{[]string{"platform", "checkout"}, []string{"--repository", "owner/repo", "--server-url", "https://forge.invalid", "--ref", "main", "--object-format", "sha1", "--workspace", filepath.Join(root, "checkout")}},
 		{[]string{"version", "render-changelog"}, []string{"--tag", "v1.2.3", "--repository-url", "https://forge.invalid/owner/repo", "--changelog-config", filepath.Join(root, "changelog.yml"), "--commit-body-config", filepath.Join(root, "commit.yml")}},
 		{[]string{"validate", "release-request"}, []string{"--release-request", "release-request/v1.2.3", "--tag", "v1.2.3"}},
-		{[]string{"release", "validate-tag"}, []string{"--tag", "v1.2.3", "--release-sha", strings.Repeat("a", 40)}},
+		{[]string{"validate", "release-tag"}, []string{"--tag", "v1.2.3", "--release-sha", strings.Repeat("a", 40)}},
 		{[]string{"version", "commit-push"}, []string{"--branch", "main", "--author-name", "Test", "--author-email", "test@example.invalid", "--message", "chore: fixture", "--file-pattern", "CHANGELOG.md"}},
 		{[]string{"version", "tag-release"}, []string{"--tag", "v1.2.3"}},
 		{[]string{"version", "commit-changelog-release"}, []string{"--tag", "v1.2.3", "--repository", "owner/repo", "--git-url", "ssh://git@forge.invalid/owner/repo.git", "--author-name", "Test", "--author-email", "test@example.invalid"}},

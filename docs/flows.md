@@ -107,7 +107,7 @@ see the [CLI reference](cli-reference.md).
 #### Moving release tags only move forward
 
 A release request for a version below the latest stable tag is refused: the
-tag is superseded (`release validate-tag`). Two releases can still overlap.
+tag is superseded (`validate release-tag`). Two releases can still overlap.
 When `v1.2.4`'s promotion runs, or is rerun, after `v1.3.0` was promoted, it
 moves `:v1.2` and leaves `:v1` and `:latest` on `v1.3.0`. The release still
 publishes `:v1.2.4`.

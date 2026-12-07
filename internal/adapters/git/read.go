@@ -1162,7 +1162,7 @@ func (r *Repo) TagMessage(ctx context.Context, tag string) (string, error) {
 // both spellings, so this adapter does too, and it normalises here rather than
 // asking every call site to remember: the failure mode is silent. The lookup
 // misses, resolution falls through to a peeling resolver, and an annotated tag
-// is reported as its commit — which is how `release validate-tag` came to
+// is reported as its commit — which is how `validate release-tag` came to
 // refuse every annotated release tag as "not an annotated tag object".
 //
 // A revision expression ("v1.2.3^{commit}") keeps its suffix, so it is not

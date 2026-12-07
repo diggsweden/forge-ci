@@ -195,7 +195,7 @@ var actingCommand = regexp.MustCompile(
 func TestReleaseTag_IsVerifiedInEveryActingJob(t *testing.T) {
 	t.Parallel()
 
-	const verify = "run_forge_ci release validate-tag"
+	const verify = "run_forge_ci validate release-tag"
 
 	parsed := loadWorkflow(t, signPublishWorkflow)
 	for _, name := range tagVerifyingJobs() {
@@ -228,7 +228,7 @@ func TestReleaseTag_IsVerifiedInEveryActingJob(t *testing.T) {
 		case acted < 0:
 			t.Errorf("job %s has no acting step, so the order check proves nothing", name)
 		case verified < 0:
-			t.Errorf("job %s does not run `release validate-tag`", name)
+			t.Errorf("job %s does not run `validate release-tag`", name)
 		case verified > acted:
 			t.Errorf("job %s acts on the release in step %d, before it verifies the tag in step %d", name, acted+1, verified+1)
 		}

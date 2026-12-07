@@ -61,7 +61,7 @@ func gitlabReleasePipelineCmd() *cli.Command {
                           nothing else.
                           A planned family needs its --runtime-image-<family>.
    --prepare-plan-output  the prepare-stage plan JSON, for 'version bump-plan'
-                          and 'release validate-tag --prepare-plan-file'.
+                          and 'validate release-tag --prepare-plan-file'.
    --artifacts-output     with --family, the names of the artifacts that
                           family's build job builds, one a line.
    --job-names-output     the names of the generated jobs, one a line, for

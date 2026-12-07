@@ -101,14 +101,14 @@ jobs:
           git fetch --no-tags origin "refs/tags/${REQUEST}:refs/tags/${REQUEST}" "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
           test "$(git rev-parse "refs/tags/${REQUEST}^{commit}")" = "$EXPECTED"
           git -c gpg.ssh.allowedSignersFile=.forge-ci/allowed_signers verify-tag "$REQUEST"
-          # The prepare plan of the declaration prepare read: validate-tag
+          # The prepare plan of the declaration prepare read: validate release-tag
           # admits exactly its bump beside the changelog.
           config=ARTIFACTS_CONFIG
           file=()
           if [ -n "$config" ]; then file=(--file "$config"); fi
           plan=$(mktemp "${RUNNER_TEMP:?}/prepare-plan.XXXXXX")
           forge-ci plan release-versions "${file[@]}" --prepare-plan-output "$plan"
-          forge-ci release validate-tag --tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" --expected-parent "$EXPECTED" --changelog-only --prepare-plan-file "$plan"
+          forge-ci validate release-tag --tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" --expected-parent "$EXPECTED" --changelog-only --prepare-plan-file "$plan"
       - if: IS_GO
         uses: https://forge.example/examplescope/forge-ci/.forgejo/actions/setup-buildah@ENGINE_SHA
         with:

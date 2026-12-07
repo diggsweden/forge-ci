@@ -46,7 +46,7 @@ type IsolationViolation struct {
 //     and dist-digest from a job that declares that output, each as the bare
 //     ${{ needs.<job>.outputs.<name> }} expression, and release-request-sha
 //     as the bare event commit, ${{ forgejo.sha }} or ${{ github.sha }};
-//  4. a step that runs forge-ci platform checkout or release validate-tag
+//  4. a step that runs forge-ci platform checkout or validate release-tag
 //     with another token than the job's own;
 //  5. any actions/checkout step that does not set persist-credentials: false
 //     (a persisted token in a job that runs the project's code widens the

@@ -85,7 +85,7 @@ jobs:
           REQUEST_SHA: ${{ forgejo.sha }}
         run: |
           set -euo pipefail
-          forge-ci release validate-tag --release-sha "${RELEASE_SHA}" \
+          forge-ci validate release-tag --release-sha "${RELEASE_SHA}" \
             --tag "${RELEASE_TAG}" --expected-parent "${REQUEST_SHA}" \
             --changelog-only
 

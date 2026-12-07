@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	releasecmd "github.com/diggsweden/forge-ci/internal/cli/commands/release"
 	validatecmd "github.com/diggsweden/forge-ci/internal/cli/commands/validate"
 	"github.com/diggsweden/forge-ci/internal/testutil/isolatedenv"
 	"github.com/stretchr/testify/require"
@@ -18,7 +17,7 @@ import (
 
 // Real command wiring and native Git, but only unsigned fixture tags and a
 // local file remote. Signature authorization is a separate workflow command.
-func TestRelease_ValidateTagLateRequestCLI(t *testing.T) {
+func TestValidate_ReleaseTagLateRequestCLI(t *testing.T) {
 	isolatedenv.Isolate(t)
 
 	git, err := exec.LookPath("git")
@@ -72,23 +71,23 @@ func TestRelease_ValidateTagLateRequestCLI(t *testing.T) {
 			t.Setenv("RELEASE_SHA", releaseSHA)
 			t.Setenv("RELEASE_REQUEST_IS_RELEASE", map[bool]string{false: "false", true: "true"}[scenario.noBump])
 
-			args := []string{"release", "validate-tag", "--tag", "v1.2.3", "--expected-parent", requestSHA}
+			args := []string{"validate", "release-tag", "--tag", "v1.2.3", "--expected-parent", requestSHA}
 			if !scenario.noBump {
 				args = append(args, "--changelog-only")
 			}
 
 			for range 2 { // Exact-P publication retry does not rewrite a tag.
-				require.NoError(t, releasecmd.New().Run(t.Context(), args))
+				require.NoError(t, validatecmd.New().Run(t.Context(), args))
 			}
 
 			run("--git-dir", remote, "update-ref", "-d", "refs/tags/release-request/v1.2.3")
-			require.Error(t, releasecmd.New().Run(t.Context(), args))
+			require.Error(t, validatecmd.New().Run(t.Context(), args))
 
 			// A missing Q remains optional for unrelated legacy CLI calls. With
 			// the remote request deleted, this also proves no request lookup.
 			t.Setenv("RELEASE_REQUEST_SHA", "")
 			t.Setenv("RELEASE_REQUEST_IS_RELEASE", "false")
-			require.NoError(t, releasecmd.New().Run(t.Context(), []string{"release", "validate-tag", "--tag", "v1.2.3"}))
+			require.NoError(t, validatecmd.New().Run(t.Context(), []string{"validate", "release-tag", "--tag", "v1.2.3"}))
 
 			// Replace the remote annotation at the same Q. A stale local object
 			// is refused; after fetching that object, source equality can pass
@@ -97,9 +96,9 @@ func TestRelease_ValidateTagLateRequestCLI(t *testing.T) {
 			run("push", "-q", "origin", "refs/tags/replacement:refs/tags/release-request/v1.2.3")
 			t.Setenv("RELEASE_REQUEST_SHA", requestSHA)
 			t.Setenv("RELEASE_REQUEST_IS_RELEASE", map[bool]string{false: "false", true: "true"}[scenario.noBump])
-			require.Error(t, releasecmd.New().Run(t.Context(), args))
+			require.Error(t, validatecmd.New().Run(t.Context(), args))
 			run("fetch", "-q", "--force", "origin", "refs/tags/release-request/v1.2.3:refs/tags/release-request/v1.2.3")
-			require.NoError(t, releasecmd.New().Run(t.Context(), args))
+			require.NoError(t, validatecmd.New().Run(t.Context(), args))
 			err = validatecmd.New().Run(t.Context(), []string{"validate", "tag", "signature", "--tag", "release-request/v1.2.3", "--require-valid-signature", "--require-allowlisted-signer"})
 			require.ErrorContains(t, err, "not signed")
 		})

@@ -587,7 +587,7 @@ func cargoWorkflowFinding(text, image string) string {
 
 	for index, step := range build.Steps {
 		switch {
-		case strings.Contains(step.Run, "forge-ci release validate-tag"):
+		case strings.Contains(step.Run, "forge-ci validate release-tag"):
 			if strings.Contains(step.Run, "--changelog-only") || !strings.HasSuffix(strings.TrimSpace(step.Run), `--expected-parent "${REQUEST_SHA}"`) {
 				return "the build's check of the prepared commit is " + step.Run
 			}

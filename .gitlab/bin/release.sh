@@ -136,7 +136,7 @@ rc_release_checkout() {
   # plan's version bump: each planned project's changelog copy and version
   # files, native ones a verified version substitution. Nothing else is built.
   rc_release_plan --prepare-plan-output "${RC_WORK:?}/prepare-plan.json"
-  rc_engine release validate-tag --release-sha "${RELEASE_SHA}" --tag "${RELEASE_TAG}" \
+  rc_engine validate release-tag --release-sha "${RELEASE_SHA}" --tag "${RELEASE_TAG}" \
     --expected-parent "${RELEASE_REQUEST_SHA}" --changelog-only --prepare-plan-file "${RC_WORK}/prepare-plan.json" \
     --repo-url "${RC_SERVER_URL}/${CI_PROJECT_PATH}.git"
 }

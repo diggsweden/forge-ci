@@ -15,7 +15,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
 )
 
-// `release validate-tag` reads the remote tag with the forge's ambient token,
+// `validate release-tag` reads the remote tag with the forge's ambient token,
 // GITHUB_TOKEN on GitHub. The orchestrator once gave it RELEASE_TOKEN, which
 // the command never reads: a public repository passed anonymously, and a
 // private one failed with "could not read Username". Every GitHub step that
@@ -51,22 +51,22 @@ func TestValidateTagSteps_PassTheJobToken(t *testing.T) {
 
 		for jobName, job := range workflow.Jobs {
 			for _, step := range job.Steps {
-				if !strings.Contains(step.Run, "forge-ci release validate-tag") {
+				if !strings.Contains(step.Run, "forge-ci validate release-tag") {
 					continue
 				}
 
 				checked++
 
 				if step.Env["GITHUB_TOKEN"] != "${{ github.token }}" {
-					t.Errorf("%s job %q step %q runs validate-tag without the job's GITHUB_TOKEN", entry.Name(), jobName, step.Name)
+					t.Errorf("%s job %q step %q runs validate release-tag without the job's GITHUB_TOKEN", entry.Name(), jobName, step.Name)
 				}
 
 				if _, set := step.Env["RELEASE_TOKEN"]; set {
-					t.Errorf("%s job %q step %q hands validate-tag a RELEASE_TOKEN it does not read", entry.Name(), jobName, step.Name)
+					t.Errorf("%s job %q step %q hands validate release-tag a RELEASE_TOKEN it does not read", entry.Name(), jobName, step.Name)
 				}
 			}
 		}
 	}
 
-	require.Positive(t, checked, "no GitHub step runs validate-tag; the guard has drifted")
+	require.Positive(t, checked, "no GitHub step runs validate release-tag; the guard has drifted")
 }

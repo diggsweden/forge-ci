@@ -1092,7 +1092,7 @@ git cat-file tag v1.2.3 | gpg --status-fd 1 --verify 2>/dev/null | grep VALIDSIG
 ### Binding the release to its request
 
 The release commit P is prepared from the request commit Q that the signed
-`release-request/vX.Y.Z` tag names. `forge-ci release validate-tag
+`release-request/vX.Y.Z` tag names. `forge-ci validate release-tag
 --expected-parent Q` checks that the two belong together:
 
 1. P differs from Q and has exactly one parent, Q.

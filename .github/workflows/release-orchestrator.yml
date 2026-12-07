@@ -663,7 +663,7 @@ jobs:
         run: forge-ci platform checkout
       - name: Validate remote final tag object and commit
         # The remote tag is read with the job's own read-only token, as the
-        # runner's token is on GitLab and Forgejo: validate-tag takes the
+        # runner's token is on GitLab and Forgejo: validate release-tag takes the
         # ambient forge credential, so without it a private repository's
         # ls-remote asks for a username and fails. No write token is needed.
         env:
@@ -673,7 +673,7 @@ jobs:
           RELEASE_REQUEST_IS_RELEASE: ${{ !fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
           TAG_NAME: ${{ needs.parse-config.outputs.release-tag }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: forge-ci release validate-tag
+        run: forge-ci validate release-tag
       - name: Validate final tag signature
         env:
           TAG_NAME: ${{ needs.parse-config.outputs.release-tag }}

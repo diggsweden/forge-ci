@@ -471,7 +471,7 @@ jobs:
           forge-ci validate tag signature --tag "$TAG_NAME" --require-valid-signature --require-allowlisted-signer=false --allowed-gpg-keys-file /dev/null
           # Last read before key setup/publication: remote request object AND
           # peeled Q, exact final P and supersession. Not an atomic remote lease.
-          forge-ci release validate-tag --expected-parent "$RELEASE_REQUEST_SHA"
+          forge-ci validate release-tag --expected-parent "$RELEASE_REQUEST_SHA"
       - name: Import GPG key
         # No git signing configuration: this job signs files, not commits,
         # and never configures Git signing in the metadata checkouts.

@@ -26,10 +26,10 @@ import (
 // refusing to publish a stale or hijacked release.
 func verifyTagCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "validate-tag",
+		Name:  "release-tag",
 		Usage: "re-validate the release tag against the remote: checkout==release-sha, annotated tag object matches, tag points to it, and not superseded",
 		Description: `EXAMPLE:
-   forge-ci release validate-tag --tag v1.2.3 --release-sha abc... --repo-url https://github.com/org/app`,
+   forge-ci validate release-tag --tag v1.2.3 --release-sha abc... --repo-url https://github.com/org/app`,
 		Flags: []cli.Flag{
 			commonflags.ReleasePolicy(),
 			&cli.StringFlag{Name: flagReleaseSHA, Sources: cli.EnvVars("RELEASE_SHA"), Usage: "commit the release is built from"},

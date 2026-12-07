@@ -625,7 +625,7 @@ func TestVerifyReleaseTag_ChangelogOnlyAdmitsEveryPlannedProject(t *testing.T) {
 	}
 }
 
-// validate-tag redoes an Android and an Xcode project's text bump on the
+// validate release-tag redoes an Android and an Xcode project's text bump on the
 // parent's bytes: the release must hold exactly those bytes at the parent's
 // mode. It knows only the default versions.xcconfig, so a bump written to
 // any other xcconfig is refused.

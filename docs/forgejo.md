@@ -1827,7 +1827,7 @@ back the late failure, or, when the changelog comes out unchanged, tag an old
 commit.
 
 A consumer that tested the request before preparation can enforce its
-changelog-only policy with `release validate-tag --expected-parent <request
+changelog-only policy with `validate release-tag --expected-parent <request
 commit> --changelog-only`, alongside `--release-sha` and `--tag`. It requires
 one child commit changing exactly `CHANGELOG.md`, a regular file at its
 parent's mode, and the local

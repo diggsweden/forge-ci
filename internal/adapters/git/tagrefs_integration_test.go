@@ -9,7 +9,7 @@
 // tag is its own object, and only an explicit peel suffix asks for the commit
 // underneath it. go-git's ResolveRevision always peels, so the fast path once
 // disagreed with the command it replaces — reporting an annotated tag as its
-// commit, which made `release validate-tag` refuse every annotated release tag
+// commit, which made `validate release-tag` refuse every annotated release tag
 // as "not an annotated tag object" and made `version tag-release` compare a
 // local commit against a remote tag object, so its documented exact-rerun
 // tolerance could never be reached.

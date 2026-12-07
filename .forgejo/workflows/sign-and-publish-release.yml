@@ -509,7 +509,7 @@ jobs:
           set -euo pipefail
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
-          # Tags too: validate-tag reads the release tag's local object.
+          # Tags too: validate release-tag reads the release tag's local object.
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci platform checkout --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" --ref "${CHECKOUT_REF}" --fetch-tags
@@ -558,7 +558,7 @@ jobs:
           if [ -n "${ARTIFACTS_CONFIG:-}" ]; then file=(--file "${ARTIFACTS_CONFIG}"); fi
           plan=$(mktemp "${RUNNER_TEMP:?}/prepare-plan.XXXXXX")
           run_forge_ci plan release-versions "${file[@]}" --prepare-plan-output "${plan}"
-          run_forge_ci release validate-tag \
+          run_forge_ci validate release-tag \
             --release-sha "${RELEASE_SHA:?}" \
             --tag "${RELEASE_TAG:?}" \
             --expected-parent "${RELEASE_REQUEST_SHA:?}" \
@@ -987,7 +987,7 @@ jobs:
           set -euo pipefail
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
-          # Tags too: validate-tag reads the release tag's local object.
+          # Tags too: validate release-tag reads the release tag's local object.
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci platform checkout --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" --ref "${CHECKOUT_REF}" --fetch-tags
@@ -1036,7 +1036,7 @@ jobs:
           if [ -n "${ARTIFACTS_CONFIG:-}" ]; then file=(--file "${ARTIFACTS_CONFIG}"); fi
           plan=$(mktemp "${RUNNER_TEMP:?}/prepare-plan.XXXXXX")
           run_forge_ci plan release-versions "${file[@]}" --prepare-plan-output "${plan}"
-          run_forge_ci release validate-tag \
+          run_forge_ci validate release-tag \
             --release-sha "${RELEASE_SHA:?}" \
             --tag "${RELEASE_TAG:?}" \
             --expected-parent "${RELEASE_REQUEST_SHA:?}" \
@@ -1358,7 +1358,7 @@ jobs:
           set -euo pipefail
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
-          # Tags too: validate-tag reads the release tag's local object.
+          # Tags too: validate release-tag reads the release tag's local object.
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci platform checkout --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" --ref "${CHECKOUT_REF}" --fetch-tags
@@ -1421,7 +1421,7 @@ jobs:
           if [ -n "${ARTIFACTS_CONFIG:-}" ]; then file=(--file "${ARTIFACTS_CONFIG}"); fi
           plan=$(mktemp "${RUNNER_TEMP:?}/prepare-plan.XXXXXX")
           run_forge_ci plan release-versions "${file[@]}" --prepare-plan-output "${plan}"
-          run_forge_ci release validate-tag \
+          run_forge_ci validate release-tag \
             --release-sha "${RELEASE_SHA:?}" \
             --tag "${RELEASE_TAG:?}" \
             --expected-parent "${RELEASE_REQUEST_SHA:?}" \
@@ -1620,7 +1620,7 @@ jobs:
           set -euo pipefail
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
-          # Tags too: validate-tag reads the release tag's local object.
+          # Tags too: validate release-tag reads the release tag's local object.
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci platform checkout --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" --ref "${CHECKOUT_REF}" --fetch-tags
@@ -1683,7 +1683,7 @@ jobs:
           if [ -n "${ARTIFACTS_CONFIG:-}" ]; then file=(--file "${ARTIFACTS_CONFIG}"); fi
           plan=$(mktemp "${RUNNER_TEMP:?}/prepare-plan.XXXXXX")
           run_forge_ci plan release-versions "${file[@]}" --prepare-plan-output "${plan}"
-          run_forge_ci release validate-tag \
+          run_forge_ci validate release-tag \
             --release-sha "${RELEASE_SHA:?}" \
             --tag "${RELEASE_TAG:?}" \
             --expected-parent "${RELEASE_REQUEST_SHA:?}" \

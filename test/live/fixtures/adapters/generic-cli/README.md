@@ -68,7 +68,7 @@ preparation, with full informational lint and no exclusions. Prepare cannot
 start if those tests fail.
 
 The separate prepared-source job retains fresh request signature verification,
-both exact annotated tag fetches, and `validate-tag` parent/change-scope checks.
+both exact annotated tag fetches, and `validate release-tag` parent/change-scope checks.
 It runs the shared producer on the exact prepared SHA. Cargo metadata must
 match the requested version; workspace bin tests and nanolinter-ci tests still
 run post-bump and block, as do native compilation and every downstream release

@@ -128,7 +128,7 @@ func TestNativePrivateBoundaries_RequireOriginalRequest(t *testing.T) {
 	var upstream bool
 
 	for _, step := range orchestrator["validate-release-tag"].Steps {
-		if strings.Contains(step.Run, "forge-ci release validate-tag") {
+		if strings.Contains(step.Run, "forge-ci validate release-tag") {
 			upstream = true
 
 			require.Equal(t, "${{ github.sha }}", step.Env["RELEASE_REQUEST_SHA"])
@@ -162,7 +162,7 @@ func TestNativePrivateBoundaries_RequireOriginalRequest(t *testing.T) {
 				require.Equal(t, "${{ github.token }}", step.Env["GITHUB_TOKEN"])
 			}
 
-			if strings.Contains(step.Run, "forge-ci release validate-tag") {
+			if strings.Contains(step.Run, "forge-ci validate release-tag") {
 				boundary = index
 
 				require.Equal(t, "${{ inputs['authorized-source-sha'] }}", step.Env["RELEASE_REQUEST_SHA"])
@@ -174,8 +174,8 @@ func TestNativePrivateBoundaries_RequireOriginalRequest(t *testing.T) {
 				require.Contains(t, step.Env["ALLOWED_GPG_KEYS_FILE"], "/release-request-metadata/.forge-ci/")
 				require.Equal(t, "${{ runner.temp }}/release-source-metadata", step.WorkingDirectory)
 				require.Contains(t, step.Run, `forge-ci validate tag signature --tag "release-request/$TAG_NAME"`)
-				require.Contains(t, step.Run, `forge-ci release validate-tag --expected-parent "$RELEASE_REQUEST_SHA"`)
-				require.True(t, strings.HasSuffix(strings.TrimSpace(step.Run), `forge-ci release validate-tag --expected-parent "$RELEASE_REQUEST_SHA"`))
+				require.Contains(t, step.Run, `forge-ci validate release-tag --expected-parent "$RELEASE_REQUEST_SHA"`)
+				require.True(t, strings.HasSuffix(strings.TrimSpace(step.Run), `forge-ci validate release-tag --expected-parent "$RELEASE_REQUEST_SHA"`))
 
 				for key := range step.Env {
 					require.NotContains(t, key, "PRIVATE")
@@ -210,7 +210,7 @@ func TestLateBoundaryRefusals_HaveNoPrivateEffects(t *testing.T) {
 		var script string
 
 		for _, step := range jobs[job].Steps {
-			if strings.Contains(step.Run, "forge-ci release validate-tag") {
+			if strings.Contains(step.Run, "forge-ci validate release-tag") {
 				script = step.Run
 			}
 		}
@@ -229,7 +229,7 @@ case "$*" in
     test "$REMOTE_STATE" != unsigned-same-Q ;;
   'validate tag signature --tag v1.2.3 --require-valid-signature --require-allowlisted-signer=false --allowed-gpg-keys-file /dev/null')
     : ;;
-  'release validate-tag --expected-parent original-Q')
+  'validate release-tag --expected-parent original-Q')
     case "$REMOTE_STATE" in
       valid-child|exact-P-retry|no-bump) : ;;
       *) exit 1 ;;
