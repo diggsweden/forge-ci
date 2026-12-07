@@ -437,7 +437,7 @@ func takeLocks(dir, scope, endpoint, account string, stderr io.Writer) ([]*os.Fi
 	if !lockName.MatchString(endpoint + "-" + account) {
 		_ = lock.Close()
 
-		_, _ = fmt.Fprintf(stderr, "live: the %s lab account %s cannot name a lock\n", endpoint, shellQuote(account))
+		_, _ = fmt.Fprintf(stderr, "live: the %s lab account %q cannot name a lock\n", endpoint, account)
 
 		return nil, failure{2}
 	}
@@ -676,8 +676,8 @@ func (l *launcher) exportBinaries() error {
 func header(run *liveRun, getenv func(string) string) string {
 	var out strings.Builder
 
-	fmt.Fprintf(&out, "started_at=%s\nsource_commit=%s\nprofile=%s\nprovider=%s\nendpoints=%s\nscenario=%s\n",
-		run.startedAt, run.sourceCommit, run.profile, run.providerScope, getenv("LAB_ENDPOINTS"), shellQuote(run.scenario))
+	fmt.Fprintf(&out, "started_at=%s\nsource_commit=%s\nprofile=%s\nprovider=%s\nendpoints=%s\nscenario=%q\n",
+		run.startedAt, run.sourceCommit, run.profile, run.providerScope, getenv("LAB_ENDPOINTS"), run.scenario)
 
 	if run.preflight {
 		out.WriteString("preflight=1\n")
@@ -688,7 +688,7 @@ func header(run *liveRun, getenv func(string) string) string {
 	// logged. verdict.json records the same inputs (livetest.LiveRunInputs).
 	for _, input := range livetest.LiveRunInputs {
 		if value := getenv(input); value != "" {
-			fmt.Fprintf(&out, "%s=%s\n", strings.ToLower(input), shellQuote(value))
+			fmt.Fprintf(&out, "%s=%q\n", strings.ToLower(input), value)
 		}
 	}
 

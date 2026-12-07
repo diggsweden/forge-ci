@@ -13,37 +13,6 @@ import (
 	"time"
 )
 
-// The log's header quotes as it always has, with bash's printf %q.
-func TestShellQuote_IsBashPrintfQ(t *testing.T) {
-	t.Parallel()
-
-	bash, err := exec.LookPath("bash")
-	if err != nil {
-		t.Skip("requires bash")
-	}
-
-	values := []string{"", "plain", "/absolute/consumer", "^TestTrial$/^one$", "a b", "it's", `"x"`, `a\b`, "~home", "a=~b", "a:~b", "a~b",
-		"#first", "a#b", "a,b", "x=y", "TestA|TestB", "(x)", "{x}", "[x]", "*?", "!", "&;<>`", "tab\tx", "nl\nx", "\x01", "\x1b[0m", "é", "a\x7fb",
-		"\xff", "é\n"}
-	for c := byte(' '); c < 0x7f; c++ {
-		values = append(values, string(c), "a"+string(c)+"b")
-	}
-
-	for _, value := range values {
-		command := exec.CommandContext(t.Context(), bash, "-c", `printf %q "$1"`, "quote", value)
-		command.Env = []string{"LC_ALL=C.UTF-8"}
-
-		want, err := command.Output()
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if got := shellQuote(value); got != string(want) {
-			t.Errorf("shellQuote(%q) = %s, bash says %s", value, got, want)
-		}
-	}
-}
-
 // One endpoint's run takes live.lock shared and its account's lock: another
 // endpoint overlaps, a second Forgejo among them, and so does the same
 // endpoint as another lab account; the same account and a run of both
@@ -66,7 +35,7 @@ func TestTakeLocks_ProviderLanesOverlapAndConflictingScopesRefuse(t *testing.T) 
 		{"gitlab", "gitlab", "forgeci", ""}, {"forgejo", "arbinel", "forgeci", ""}, {"forgejo", "forgejo", "forgeci2", ""},
 		{"forgejo", "forgejo", "forgeci", "another forgejo live run as forgeci holds " + filepath.Join(dir, "live-forgejo-forgeci.lock")},
 		{"all", "", "", "another live run holds " + filepath.Join(dir, "live.lock")},
-		{"forgejo", "forgejo", "Forge CI", `the forgejo lab account Forge\ CI cannot name a lock`},
+		{"forgejo", "forgejo", "Forge CI", `the forgejo lab account "Forge CI" cannot name a lock`},
 	} {
 		var stderr strings.Builder
 
@@ -140,7 +109,8 @@ func TestPruneRunDirs_PrunesOnlyOldRunDirectories(t *testing.T) {
 	}
 }
 
-// The header names the run and the inputs set, and quotes their values.
+// The header names the run and the inputs set, and quotes their values as
+// Go does, each on its one line.
 func TestHeader_RecordsTheRunAndTheInputsSet(t *testing.T) {
 	t.Parallel()
 
@@ -154,8 +124,8 @@ func TestHeader_RecordsTheRunAndTheInputsSet(t *testing.T) {
 	}
 
 	want := "started_at=2026-12-06T00:00:00Z\nsource_commit=unavailable\nprofile=focused\nprovider=forgejo\nendpoints=forgejo\n" +
-		"scenario=\\^TestTrial\\$\npreflight=1\nforge_ci_live_consumer=/absolute/consumer\n" +
-		"forge_ci_live_consumer_settings=$'version=0.2.0\\nCI_JOB_IMAGE=x'\nforge_ci_live_set=full\nforge_ci_live_after=medium\n" +
+		`scenario="^TestTrial$"` + "\npreflight=1\n" + `forge_ci_live_consumer="/absolute/consumer"` + "\n" +
+		`forge_ci_live_consumer_settings="version=0.2.0\nCI_JOB_IMAGE=x"` + "\n" + `forge_ci_live_set="full"` + "\n" + `forge_ci_live_after="medium"` + "\n" +
 		"live preflight: report\nFORGE_CI_LIVE_LEFT_OUT row: why\n"
 	if got := header(run, func(name string) string { return env[name] }); got != want {
 		t.Errorf("header:\n%s\nwant:\n%s", got, want)

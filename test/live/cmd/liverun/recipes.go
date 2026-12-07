@@ -138,11 +138,11 @@ func planDemo(forge, name string, words []string, getenv func(string) string) (d
 	case forgeGitHub:
 		plan.scenario = "^TestGitHubLayer_ConsumerTrial$"
 	default:
-		return plan, refuse("forge must be forgejo, gitlab or github, got %s", shellQuote(forge))
+		return plan, refuse("forge must be forgejo, gitlab or github, got %q", forge)
 	}
 
 	if !demoName.MatchString(name) {
-		return plan, refuse("demo name must be lowercase letters, digits and hyphens, got %s", shellQuote(name))
+		return plan, refuse("demo name must be lowercase letters, digits and hyphens, got %q", name)
 	}
 
 	event, settings, err := plan.readWords(words)
@@ -233,7 +233,7 @@ func demoVariable(forge, key, word string) (string, error) {
 
 		if archive, ok := strings.CutPrefix(key, "job-archive-"); ok {
 			if !jobArchiveName.MatchString(archive) {
-				return "", refuse("want job-archive-<name>=, name lowercase letters and digits, got %s", shellQuote(word))
+				return "", refuse("want job-archive-<name>=, name lowercase letters and digits, got %q", word)
 			}
 
 			return "FORGE_CI_LIVE_JOB_IMAGE_ARCHIVE_" + strings.ToUpper(archive), nil
@@ -326,7 +326,7 @@ func (l *launcher) demo(forge, name string, words []string) int {
 	checkout := plan.checkout
 	if checkout == "" {
 		if info, err := os.Stat(filepath.Join(l.repo, "test/live/fixtures/consumers", name, "consumer")); err != nil || !info.IsDir() { //nolint:gosec // G703: a name planDemo matched, under the launcher's repository.
-			_, _ = fmt.Fprintf(l.stderr, "no demo %s in test/live/fixtures/consumers; name another consumer with checkout=/absolute/path\n", shellQuote(name))
+			_, _ = fmt.Fprintf(l.stderr, "no demo %q in test/live/fixtures/consumers; name another consumer with checkout=/absolute/path\n", name)
 
 			return 2
 		}
@@ -408,7 +408,7 @@ func planConsumer(forge, repo, event string, words []string, getenv func(string)
 	case forgeGitHub:
 		return plan, plan.gitHub(event)
 	default:
-		return plan, refuse("forge must be forgejo, gitlab or github, got %s", shellQuote(forge))
+		return plan, refuse("forge must be forgejo, gitlab or github, got %q", forge)
 	}
 
 	return plan, nil
@@ -480,7 +480,7 @@ func (plan *consumerPlan) gitLab(event string, settings []string) error {
 			plan.check = gitLabLifecycleScenario
 		}
 	default:
-		return refuse("a GitLab trial event is pull-request, release, lifecycle or snapshot, got %s", shellQuote(event))
+		return refuse("a GitLab trial event is pull-request, release, lifecycle or snapshot, got %q", event)
 	}
 
 	return nil

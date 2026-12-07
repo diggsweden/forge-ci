@@ -380,8 +380,8 @@ func TestLauncher_HappyPathRunsTheSuiteAndKeepsARedactedLog(t *testing.T) {
 		wantTest string
 		scenario string
 	}{
-		"full":    {[]string{"full"}, "suite -test.paniconexit0 -test.count=1 -test.timeout=3h -test.v", "scenario=''"},
-		"focused": {[]string{"focused", "TestConformance/Publish"}, "suite -test.paniconexit0 -test.count=1 -test.timeout=3h -test.v -test.run TestConformance/Publish", "scenario=TestConformance/Publish"},
+		"full":    {[]string{"full"}, "suite -test.paniconexit0 -test.count=1 -test.timeout=3h -test.v", `scenario=""`},
+		"focused": {[]string{"focused", "TestConformance/Publish"}, "suite -test.paniconexit0 -test.count=1 -test.timeout=3h -test.v -test.run TestConformance/Publish", `scenario="TestConformance/Publish"`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -398,7 +398,7 @@ func TestLauncher_HappyPathRunsTheSuiteAndKeepsARedactedLog(t *testing.T) {
 
 			// A consumer recipe's inputs are in the log, so the run can be repeated from it.
 			logPath := requireRedactedLog(t, run, stdout, "profile="+tc.args[0], tc.scenario, fakePreflightReport+"\n",
-				"forge_ci_live_consumer=/absolute/consumer\n", "forge_ci_live_consumer_event=release\n", "forge_ci_live_consumer_visibility=private\n")
+				`forge_ci_live_consumer="/absolute/consumer"` + "\n", `forge_ci_live_consumer_event="release"` + "\n", `forge_ci_live_consumer_visibility="private"` + "\n")
 			if !strings.HasPrefix(stdout, fakePreflightReport+"\n") ||
 				!strings.Contains(stdout, "\nlive: building runner binaries for linux/arm64, the lab runners architecture\n") {
 				t.Fatalf("stdout does not start with the preflight report and name the runner architecture:\n%s", stdout)
@@ -736,7 +736,7 @@ func TestLauncher_RerunsARowThatFailedOnAnUnavailableDependencyOnce(t *testing.T
 			}
 
 			sum := sha256.Sum256([]byte(preparedEnv))
-			if want := "forge_ci_live_prepared_env_sha256=" + hex.EncodeToString(sum[:]) + "\n"; !strings.Contains(log, want) {
+			if want := `forge_ci_live_prepared_env_sha256="` + hex.EncodeToString(sum[:]) + "\"\n"; !strings.Contains(log, want) {
 				t.Errorf("the log's header does not record %q:\n%s", want, log)
 			}
 

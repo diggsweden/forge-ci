@@ -154,9 +154,9 @@ func TestPlanDemo_RefusesWhatCannotBeADemo(t *testing.T) {
 		words       []string
 		refusal     string
 	}{
-		{"bitbucket", "myapp", nil, "forge must be forgejo, gitlab or github, got bitbucket"},
-		{"forgejo", "My App", nil, `demo name must be lowercase letters, digits and hyphens, got My\ App`},
-		{"gitlab", "myapp", []string{"job-archive-Node=/abs/node.tar"}, "want job-archive-<name>=, name lowercase letters and digits, got job-archive-Node=/abs/node.tar"},
+		{"bitbucket", "myapp", nil, "forge must be forgejo, gitlab or github, got \"bitbucket\""},
+		{"forgejo", "My App", nil, `demo name must be lowercase letters, digits and hyphens, got "My App"`},
+		{"gitlab", "myapp", []string{"job-archive-Node=/abs/node.tar"}, "want job-archive-<name>=, name lowercase letters and digits, got \"job-archive-Node=/abs/node.tar\""},
 	} {
 		if _, err := planDemo(tc.forge, tc.name, tc.words, shell()); err == nil || err.Error() != tc.refusal {
 			t.Errorf("%s %s %v: %v, want %q", tc.forge, tc.name, tc.words, err, tc.refusal)
@@ -225,9 +225,9 @@ func TestPlanConsumer_PicksTheScenario(t *testing.T) {
 		{"gitlab", "pull-request", []string{"job-archive=/j", "version=0.2.0"}, "a GitLab merge request takes job-archive=<path> and lint-archive=<path> alone"},
 		{"gitlab", "snapshot", []string{"job-archive=/j", "build-archive=/b"}, "a GitLab snapshot takes job-archive=<path> and no other archive"},
 		{"gitlab", "release", []string{"job-archive=/j", "signer-archive=/s"}, "a GitLab release needs build-archive=<path>"},
-		{"gitlab", "deploy", nil, "a GitLab trial event is pull-request, release, lifecycle or snapshot, got deploy"},
+		{"gitlab", "deploy", nil, "a GitLab trial event is pull-request, release, lifecycle or snapshot, got \"deploy\""},
 		{"github", "release", nil, "a GitHub trial needs org=<numeric organization ID>"},
-		{"gitea", "release", nil, "forge must be forgejo, gitlab or github, got gitea"},
+		{"gitea", "release", nil, "forge must be forgejo, gitlab or github, got \"gitea\""},
 	} {
 		if _, err := planConsumer(tc.forge, "/abs/myapp", tc.event, tc.words, stale); err == nil || err.Error() != tc.refusal {
 			t.Errorf("%s %s %v: %v, want %q", tc.forge, tc.event, tc.words, err, tc.refusal)
