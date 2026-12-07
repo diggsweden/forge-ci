@@ -364,7 +364,7 @@ jobs:
           printf '%s' "${IMAGE_PLAN_JSON:?}" >base-plan.json
           # Bases are content-addressed: the plan names their tags, so the
           # release tag the image verbs require names no part of them.
-          stage_args=(--stage-flavors "${STAGE_FLAVORS:?}" --plan "${GITHUB_WORKSPACE}/base-plan.json" --image-repository "${IMAGE_REPOSITORY:?}"
+          stage_args=(--stage-flavors "${STAGE_FLAVORS:?}" --image-plan "${GITHUB_WORKSPACE}/base-plan.json" --image-repository "${IMAGE_REPOSITORY:?}"
             --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}"
             --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}")
           # An architecture builds on its own input's runner or not at all:
@@ -527,7 +527,7 @@ jobs:
           printf '%s' "${IMAGE_PLAN_JSON:?}" >base-plan.json
           # Bases are content-addressed: the plan names their tags, so the
           # release tag the image verbs require names no part of them.
-          stage_args=(--stage-flavors "${STAGE_FLAVORS:?}" --plan "${GITHUB_WORKSPACE}/base-plan.json" --image-repository "${IMAGE_REPOSITORY:?}"
+          stage_args=(--stage-flavors "${STAGE_FLAVORS:?}" --image-plan "${GITHUB_WORKSPACE}/base-plan.json" --image-repository "${IMAGE_REPOSITORY:?}"
             --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}"
             --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}")
           # The created time is the commit's, so it names the source, not
@@ -715,7 +715,7 @@ jobs:
           printf '%s' "${IMAGE_PLAN_JSON:?}" >base-plan.json
           # Bases are content-addressed: the plan names their tags, so the
           # release tag the image verbs require names no part of them.
-          stage_args=(--stage-flavors "${STAGE_FLAVORS:?}" --plan "${GITHUB_WORKSPACE}/base-plan.json" --image-repository "${IMAGE_REPOSITORY:?}"
+          stage_args=(--stage-flavors "${STAGE_FLAVORS:?}" --image-plan "${GITHUB_WORKSPACE}/base-plan.json" --image-repository "${IMAGE_REPOSITORY:?}"
             --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}"
             --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}")
           auth_file=$(mktemp "${RUNNER_TEMP:?}/registry-auth.XXXXXX")

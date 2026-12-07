@@ -22,7 +22,7 @@ func TestRuntimePromotion_RequiresTheReviewedKeyBeforeProviderEffects(t *testing
 
 	for _, digest := range []string{"", "not-a-digest", strings.Repeat("0", 64)} {
 		command := runtimeImagesPromoteCmd()
-		err := command.Run(t.Context(), []string{"promote", "--plan", "plan.json", "--runtime-target", "go", "--cosign-public-key-path", "cosign.pub", "--cosign-public-key-sha256", digest})
+		err := command.Run(t.Context(), []string{"promote", "--image-plan", "plan.json", "--runtime-target", "go", "--cosign-public-key-path", "cosign.pub", "--cosign-public-key-sha256", digest})
 		require.ErrorIs(t, err, errs.ErrValidation)
 		require.NoFileExists(t, "published-ref.txt")
 	}
@@ -31,7 +31,7 @@ func TestRuntimePromotion_RequiresTheReviewedKeyBeforeProviderEffects(t *testing
 	expected := fmt.Sprintf("%x", sha256.Sum256(key))
 
 	require.NoError(t, os.WriteFile("cosign.pub", []byte("other key"), 0o600))
-	err := runtimeImagesPromoteCmd().Run(t.Context(), []string{"promote", "--plan", "plan.json", "--runtime-target", "go", "--cosign-public-key-path", "cosign.pub", "--cosign-public-key-sha256", expected})
+	err := runtimeImagesPromoteCmd().Run(t.Context(), []string{"promote", "--image-plan", "plan.json", "--runtime-target", "go", "--cosign-public-key-path", "cosign.pub", "--cosign-public-key-sha256", expected})
 	require.ErrorIs(t, err, errs.ErrValidation)
 	require.NoFileExists(t, "published-ref.txt")
 }

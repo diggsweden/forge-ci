@@ -22,7 +22,7 @@ same plan and independently supplied source and destination expectations:
 
 ```bash
 forge-ci container release-images build \
-  --plan plan.json --arch amd64 --release-sha "$SOURCE_SHA" \
+  --image-plan plan.json --arch amd64 --release-sha "$SOURCE_SHA" \
   --release-tag v1.2.3 --image-repository registry.example/example-org/widget \
   --server-url https://forge.example --repository example-org/widget \
   --created "$SOURCE_CREATED" --metadata-dir layouts-amd64 --binaries-dir binaries
@@ -34,7 +34,7 @@ collisions. Layouts are not release-file signing inputs.
 
 ```bash
 forge-ci container release-images publish \
-  --plan plan.json --release-sha "$SOURCE_SHA" --release-tag v1.2.3 \
+  --image-plan plan.json --release-sha "$SOURCE_SHA" --release-tag v1.2.3 \
   --image-repository registry.example/example-org/widget \
   --server-url https://forge.example --repository example-org/widget \
   --layout-source amd64=layouts-amd64 --layout-source arm64=layouts-arm64 \

@@ -440,7 +440,7 @@ jobs:
           unset registry_token
           run_forge_ci artifact download --name "${IMAGE_ARTIFACT_NAMESPACE:?}-plan" --dir plan
           run_forge_ci container release-images fetch-inputs \
-            --plan plan/plan.json --arch "${IMAGE_ARCH:?}" \
+            --image-plan plan/plan.json --arch "${IMAGE_ARCH:?}" \
             --image-repository "${IMAGE_REPOSITORY:?}" --release-tag "${RELEASE_TAG:?}" --release-sha "${RELEASE_SHA:?}" \
             --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" \
             --inputs-dir registry-inputs --auth-file "${auth_file}"
@@ -609,7 +609,7 @@ jobs:
           secret_flags=()
           if [ -n "${build_secrets}" ]; then secret_flags=(--build-secrets-file -); fi
           printf '%s' "${build_secrets}" | run_forge_ci container release-images build \
-            --plan plan/plan.json \
+            --image-plan plan/plan.json \
             --arch "${IMAGE_ARCH:?}" \
             --image "${IMAGE_NAME:?}" \
             --image-repository "${IMAGE_REPOSITORY:?}" \
@@ -812,7 +812,7 @@ jobs:
           cd "${workspace}/source"
           run_forge_ci container release-images publish \
             --enforce-vulnerabilities="${RELEASE_IMAGES_ADMIN_VULNERABILITIES:?}" \
-            --plan "${workspace}/plan/plan.json" \
+            --image-plan "${workspace}/plan/plan.json" \
             --image-repository "${IMAGE_REPOSITORY:?}" \
             --release-tag "${RELEASE_TAG:?}" \
             --release-sha "${RELEASE_SHA:?}" \

@@ -23,7 +23,7 @@ created=$(git show -s --format=%cI HEAD)
 common=(--image-repository "$IMAGE_REF" --release-tag "v$FIXTURE_VERSION")
 "$engine" container release-images plan --file .forge-ci/development-images.yml \
   "${common[@]}" --registry-username "$REGISTRY_USER" --output .git/development-plan.json
-common+=(--plan .git/development-plan.json --release-sha "$SOURCE_SHA")
+common+=(--image-plan .git/development-plan.json --release-sha "$SOURCE_SHA")
 # Shared native execution extracts the declared files from these exact layouts
 # and applies platform suffixes before any publication credential is created.
 "$engine" container release-images build "${common[@]}" --arch amd64 \

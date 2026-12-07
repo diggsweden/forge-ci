@@ -426,7 +426,7 @@ source "$1/.gitlab/bin/snapshot-images.sh"
 snapshot_gitlab_checkout() { :; }
 _forge_ci_arch() { HELPERS_ENGINE_ARCH=amd64; }
 snapshot_engine() {
-  test "$*" = "container snapshot-images build-files --plan ../snapshot-plan.json --name cli --output-dir snapshot-files"
+  test "$*" = "container snapshot-images build-files --image-plan ../snapshot-plan.json --name cli --output-dir snapshot-files"
   test -z "${CI_JOB_TOKEN:-}${CI_REGISTRY_PASSWORD:-}${SNAPSHOT_REGISTRY_PASSWORD:-}${RELEASE_COSIGN_PRIVATE_KEY:-}"
   mkdir -p snapshot-files/cli && printf built > snapshot-files/cli/cli
 }

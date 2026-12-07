@@ -32,7 +32,7 @@ plan
 row=$(jq -ce --arg target "${RUNTIME_TARGET:?}" '.publications[] | select(.target == $target)' .git/runtime-plan.json)
 repo=$(jq -er .repository <<<"$row")
 tag=$(jq -er .tag <<<"$row")
-common=(--plan .git/runtime-plan.json --runtime-target "$RUNTIME_TARGET" --image-repository "$repo"
+common=(--image-plan .git/runtime-plan.json --runtime-target "$RUNTIME_TARGET" --image-repository "$repo"
   --release-tag "$tag" --release-sha "$GITHUB_SHA" --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY")
 
 case "${1:?}" in

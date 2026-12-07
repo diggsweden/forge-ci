@@ -80,7 +80,7 @@ declared value is masked in the log first. kaniko is refused for a job that
 holds build secrets.
 
 EXAMPLE:
-   forge-ci container release-images build --plan plan.json --arch amd64 --image-repository registry.example.com/group/app --release-tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --created 2026-01-02T03:04:05Z --source-dir consumer --metadata-dir staged`,
+   forge-ci container release-images build --image-plan plan.json --arch amd64 --image-repository registry.example.com/group/app --release-tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --created 2026-01-02T03:04:05Z --source-dir consumer --metadata-dir staged`,
 		Flags: append(append(releaseImagesJobFlags(),
 			&cli.StringFlag{Name: "cache-repo", Usage: "optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers"},
 			&cli.StringFlag{Name: flagArch, Required: true, Usage: "architecture to build, the host's own: amd64 or arm64"},
@@ -346,7 +346,7 @@ or ledger, retaining <name>-image.json records for unsigned development jobs.
 It uses the same complete-set scan/admission barrier and digest readback.
 
 EXAMPLE:
-   forge-ci container release-images publish --plan plan.json --image-repository registry.example.com/group/app --release-tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --layout-source amd64=layouts-amd64 --layout-source arm64=layouts-arm64 --output-dir images --auth-file auth.json`,
+   forge-ci container release-images publish --image-plan plan.json --image-repository registry.example.com/group/app --release-tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --layout-source amd64=layouts-amd64 --layout-source arm64=layouts-arm64 --output-dir images --auth-file auth.json`,
 		Flags: append(releaseImagesJobFlags(),
 			ledgerAuthFileFlag("registry auth file that may push to --image-repository"),
 			&cli.StringSliceFlag{Name: flagLayoutSource, Usage: "native job artifact root as amd64=PATH or arm64=PATH, one per built architecture (repeatable); admitted and read in place, not copied"},

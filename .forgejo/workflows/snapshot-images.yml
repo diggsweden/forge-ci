@@ -402,7 +402,7 @@ jobs:
         run: |
           set -euo pipefail
           source "${SNAPSHOT_HELPERS}/.engine/bin/lib-forge-ci.sh"
-          artifact_name=$(run_forge_ci container snapshot-images read-plan --plan snapshot-plan.json --name "${FILE_NAME}" --field files-artifact-name)
+          artifact_name=$(run_forge_ci container snapshot-images read-plan --image-plan snapshot-plan.json --name "${FILE_NAME}" --field files-artifact-name)
           # The plan's name carries the snapshot version: <artifact>-<version>-snapshot-<branch>-<commit>.
           [[ "${artifact_name}" == "${FILE_NAME}"-*-snapshot-* ]]
           printf 'name=%s\n' "${artifact_name}" >> "${FORGEJO_OUTPUT:?}"
@@ -475,7 +475,7 @@ jobs:
           source "${SNAPSHOT_HELPERS}/.forgejo/bin/snapshot-images.sh"
           run_forge_ci artifact download --name "${SNAPSHOT_NAMESPACE}-plan" --dir .
           snapshot_checkout "${SOURCE_SHA}"
-          names=$(run_forge_ci container snapshot-images read-plan --plan snapshot-plan.json --field artifact-names)
+          names=$(run_forge_ci container snapshot-images read-plan --image-plan snapshot-plan.json --field artifact-names)
           while IFS= read -r name; do
             [ -n "${name}" ] || continue
             run_forge_ci artifact download --name "${SNAPSHOT_NAMESPACE}-producer-${name}" \
@@ -614,7 +614,7 @@ jobs:
           source "${SNAPSHOT_HELPERS}/.forgejo/bin/snapshot-images.sh"
           run_forge_ci artifact download --name "${SNAPSHOT_NAMESPACE}-plan" --dir .
           snapshot_checkout "${SOURCE_SHA}"
-          archs=$(run_forge_ci container snapshot-images read-plan --plan snapshot-plan.json --name "${IMAGE_NAME}" --field archs)
+          archs=$(run_forge_ci container snapshot-images read-plan --image-plan snapshot-plan.json --name "${IMAGE_NAME}" --field archs)
           while IFS= read -r arch; do
             run_forge_ci artifact download --name "${SNAPSHOT_NAMESPACE}-layout-${IMAGE_NAME}-${arch}" \
               --dir "snapshot-layouts/${IMAGE_NAME}-arch-${arch}" --blob-store "${SNAPSHOT_NAMESPACE}-blob"
@@ -688,7 +688,7 @@ jobs:
           source "${SNAPSHOT_HELPERS}/.forgejo/bin/snapshot-images.sh"
           run_forge_ci artifact download --name "${SNAPSHOT_NAMESPACE}-plan" --dir .
           mkdir -p snapshot-receipts
-          names=$(run_forge_ci container snapshot-images read-plan --plan snapshot-plan.json --field image-names)
+          names=$(run_forge_ci container snapshot-images read-plan --image-plan snapshot-plan.json --field image-names)
           while IFS= read -r name; do
             [ -n "${name}" ] || continue
             run_forge_ci artifact download --name "${SNAPSHOT_NAMESPACE}-receipt-${name}" --dir snapshot-receipts

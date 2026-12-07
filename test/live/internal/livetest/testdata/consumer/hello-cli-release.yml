@@ -117,7 +117,7 @@ jobs:
             --image-repository "${IMAGE_REPOSITORY}" --release-tag "${RELEASE_TAG}" \
             --output "${RUNNER_TEMP}/image-plan.json"
           forge-ci container release-images build \
-            --plan "${RUNNER_TEMP}/image-plan.json" --arch amd64 \
+            --image-plan "${RUNNER_TEMP}/image-plan.json" --arch amd64 \
             --image-repository "${IMAGE_REPOSITORY}" --release-tag "${RELEASE_TAG}" \
             --release-sha "${RELEASE_SHA}" --created "$(git show -s --format=%cI "${RELEASE_SHA}")" \
             --metadata-dir "${RUNNER_TEMP}/image-layouts"
@@ -139,7 +139,7 @@ jobs:
         run: |
           set -euo pipefail
           forge-ci container release-images publish \
-            --plan "${RUNNER_TEMP}/image-plan.json" \
+            --image-plan "${RUNNER_TEMP}/image-plan.json" \
             --image-repository "${IMAGE_REPOSITORY}" --release-tag "${RELEASE_TAG}" \
             --release-sha "${RELEASE_SHA}" --layout-source "amd64=${RUNNER_TEMP}/image-layouts" \
             --prepublication-sboms --output-dir "${RUNNER_TEMP}/image-publication" \

@@ -140,7 +140,7 @@ jobs:
             --label org.opencontainers.image.licenses=CC0-1.0 --output "$RUNNER_TEMP/smoke-plan.json"
           image=$(jq -er '.images[0]["image-repository"]' "$RUNNER_TEMP/smoke-plan.json")
           platform=RENDER_PLATFORM
-          forge-ci container release-images build --plan "$RUNNER_TEMP/smoke-plan.json" \
+          forge-ci container release-images build --image-plan "$RUNNER_TEMP/smoke-plan.json" \
             --image-repository "$image" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             --server-url "$SERVER_URL" --repository "$REPOSITORY" --arch "${platform#linux/}" \
             --created "$(git show -s --format=%cI "$RELEASE_SHA")" --metadata-dir "$RUNNER_TEMP/smoke-layouts"
@@ -166,7 +166,7 @@ jobs:
           set -euo pipefail
           image=$(jq -er '.images[0]["image-repository"]' "$RUNNER_TEMP/smoke-plan.json")
           platform=RENDER_PLATFORM
-          forge-ci container release-images publish --plan "$RUNNER_TEMP/smoke-plan.json" \
+          forge-ci container release-images publish --image-plan "$RUNNER_TEMP/smoke-plan.json" \
             --image-repository "$image" --release-tag "$IMAGE_TAG" --release-sha "$RELEASE_SHA" \
             --layout-source "${platform#linux/}=$RUNNER_TEMP/smoke-layouts" --prepublication-sboms \
             --auth-file "${REGISTRY_AUTH_FILE:?}" --server-url "${SERVER_URL:?}" --repository "${REPOSITORY:?}" \

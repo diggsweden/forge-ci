@@ -70,7 +70,7 @@ build)
     engine=$control_dir/forge-ci
   fi
   "$engine" container release-images build \
-    --plan .git/runtime-plan.json --runtime-target "$target" --arch "$arch" \
+    --image-plan .git/runtime-plan.json --runtime-target "$target" --arch "$arch" \
     --release-sha "$SOURCE_SHA" --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" \
     --image-repository "$repo" --release-tag "${tag#staging-}" \
     --created "$created" --metadata-dir .git/runtime-layouts
@@ -89,7 +89,7 @@ assemble)
   done <<<"$archs"
   status=0
   forge-ci container release-images publish \
-    --plan .git/runtime-plan.json --runtime-target "$target" \
+    --image-plan .git/runtime-plan.json --runtime-target "$target" \
     --image-repository "$repo" --release-tag "${tag#staging-}" --release-sha "$SOURCE_SHA" \
     --server-url "${FORGEJO_SERVER:?}" --repository "${FORGEJO_REPO:?}" \
     "${sources[@]}" --output-dir evidence --auth-file "${REGISTRY_AUTH_FILE:?}" \

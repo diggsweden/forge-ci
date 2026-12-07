@@ -37,7 +37,7 @@ func TestDigestOnlyRefusesConflictingPublicationModesBeforeReadingInputs(t *test
 		t.Run(strings.Join(flags, " "), func(t *testing.T) {
 			output := filepath.Join(t.TempDir(), "images")
 			args := make([]string, 0, 12+len(flags))
-			args = append(args, "publish", "--plan", "absent-plan.json", "--image-repository", "registry.example/org/app", "--release-tag", "v1.2.3", "--release-sha", strings.Repeat("a", 40), "--output-dir", output, "--digest-only")
+			args = append(args, "publish", "--image-plan", "absent-plan.json", "--image-repository", "registry.example/org/app", "--release-tag", "v1.2.3", "--release-sha", strings.Repeat("a", 40), "--output-dir", output, "--digest-only")
 			err := releaseImagesPublishCmd().Run(t.Context(), append(args, flags...))
 			require.ErrorIs(t, err, errs.ErrUsage)
 			require.ErrorContains(t, err, "digest-only conflicts")
@@ -85,13 +85,13 @@ func TestReleaseImagesPlanOutput_RoundTripsThroughTheJobVerbs(t *testing.T) {
 			return err
 		},
 	}
-	require.NoError(t, reader.Run(t.Context(), []string{"read", "--plan", "plan.json", "--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3", "--release-sha", "abc"}))
+	require.NoError(t, reader.Run(t.Context(), []string{"read", "--image-plan", "plan.json", "--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3", "--release-sha", "abc"}))
 	require.Len(t, plan.Builds, 2)
 	require.Len(t, plan.Images, 1)
 	require.Equal(t, "staging-v1.2.3", plan.Images[0].CandidateTag)
 
 	// Another destination is refused: the plan is not trusted for it.
-	err := reader.Run(t.Context(), []string{"read", "--plan", "plan.json", "--image-repository", "registry.example/other/app", "--release-tag", "v1.2.3", "--release-sha", "abc"})
+	err := reader.Run(t.Context(), []string{"read", "--image-plan", "plan.json", "--image-repository", "registry.example/other/app", "--release-tag", "v1.2.3", "--release-sha", "abc"})
 	require.ErrorIs(t, err, errs.ErrInvalidConfig)
 }
 
@@ -223,7 +223,7 @@ func TestReleaseImagesResolvedNativePlans_PreserveIdentityAndBasePolicy(t *testi
 		require.ErrorIs(t, appcontainer.CheckSignerImageBuilderIdentity(tool, input.BuilderMaterialID), errs.ErrValidation)
 
 		err = releaseImagesBuildCmd().Run(t.Context(), []string{
-			"build", "--plan", "resolved.json", "--arch", runtime.GOARCH,
+			"build", "--image-plan", "resolved.json", "--arch", runtime.GOARCH,
 			"--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3",
 			"--release-sha", strings.Repeat("b", 40), "--server-url", "https://gitlab.example",
 			"--repository", "group/app", "--created", "2026-01-02T03:04:05Z",
@@ -264,7 +264,7 @@ func releaseImageBuildInputFor(t *testing.T, build pipeline.ReleaseImageBuild) a
 		},
 	}
 	require.NoError(t, cmd.Run(t.Context(), []string{
-		"build", "--plan", "p", "--image-repository", "r", "--release-tag", "v1.2.3", "--release-sha", "abc",
+		"build", "--image-plan", "p", "--image-repository", "r", "--release-tag", "v1.2.3", "--release-sha", "abc",
 		"--server-url", "https://gitlab.example/", "--repository", "group/app", "--created", "2026-01-02T03:04:05Z",
 		"--source-dir", "consumer", "--metadata-dir", "staged",
 	}))
@@ -394,7 +394,7 @@ func TestStageReleaseImageBuild_RemovesSecretsAfterBuilderFailure(t *testing.T) 
 			Name: "app", Arch: runtime.GOARCH, Context: ".", ContainerFile: "Containerfile", BuildSecrets: []string{"PRIVATE_TOKEN"},
 		}, "", `{"PRIVATE_TOKEN":"secret-canary"}`)
 	}
-	err := cmd.Run(t.Context(), []string{"build", "--plan", "unused.json", "--image-repository", "registry.example/org/app", "--release-tag", "v1.2.3", "--arch", runtime.GOARCH, "--created", "2026-01-02T03:04:05Z", "--release-sha", strings.Repeat("b", 40), "--server-url", "https://forge.invalid", "--repository", "org/app", "--metadata-dir", "staged"})
+	err := cmd.Run(t.Context(), []string{"build", "--image-plan", "unused.json", "--image-repository", "registry.example/org/app", "--release-tag", "v1.2.3", "--arch", runtime.GOARCH, "--created", "2026-01-02T03:04:05Z", "--release-sha", strings.Repeat("b", 40), "--server-url", "https://forge.invalid", "--repository", "org/app", "--metadata-dir", "staged"})
 	require.ErrorIs(t, err, builder.fault)
 	require.Equal(t, []string{"secret-canary"}, builder.seen)
 
@@ -455,7 +455,7 @@ func TestReleaseImagesBuild_RefusesUnsatisfiedBuildSecretsBeforeBuilding(t *test
 		"missing secret": {extra: []string{"--build-secrets-file", "wrong.json"}, want: errs.ErrInvalidConfig},
 	} {
 		err := releaseImagesBuildCmd().Run(t.Context(), append([]string{
-			"build", "--plan", "plan.json", "--arch", runtime.GOARCH,
+			"build", "--image-plan", "plan.json", "--arch", runtime.GOARCH,
 			"--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3",
 			"--release-sha", strings.Repeat("b", 40), "--server-url", "https://gitlab.example",
 			"--repository", "group/app", "--created", "2026-01-02T03:04:05Z", "--metadata-dir", "never-staged",
@@ -478,7 +478,7 @@ func TestReleaseImagesBuild_RefusesKanikoForAJobHoldingSecrets(t *testing.T) {
 
 	for name, extra := range map[string][]string{"with the envelope": {"--build-secrets-file", "envelope.json"}, "without": nil} {
 		err := releaseImagesBuildCmd().Run(t.Context(), append([]string{
-			"build", "--plan", "plan.json", "--arch", runtime.GOARCH,
+			"build", "--image-plan", "plan.json", "--arch", runtime.GOARCH,
 			"--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3",
 			"--release-sha", strings.Repeat("b", 40), "--server-url", "https://gitlab.example",
 			"--repository", "group/app", "--created", "2026-01-02T03:04:05Z", "--metadata-dir", "never-staged",
@@ -504,7 +504,7 @@ func TestReleaseImagesBuild_MasksTheDeclaredSecretsBeforeBuilding(t *testing.T) 
 	build.Writer = &log
 
 	err := build.Run(t.Context(), []string{
-		"build", "--plan", "plan.json", "--arch", runtime.GOARCH,
+		"build", "--image-plan", "plan.json", "--arch", runtime.GOARCH,
 		"--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3",
 		"--release-sha", strings.Repeat("b", 40), "--server-url", "https://gitlab.example",
 		"--repository", "group/app", "--created", "2026-01-02T03:04:05Z", "--metadata-dir", "staged",

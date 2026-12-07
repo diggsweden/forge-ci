@@ -202,7 +202,7 @@ jobs:
           # The layouts stay outside the build context, under the workspace,
           # which the engine takes them relative to.
           cd ..
-          "$engine" container release-images build --plan native-plan.json --arch "$ARCH" \
+          "$engine" container release-images build --image-plan native-plan.json --arch "$ARCH" \
             --image-repository "$image" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             --created "$created" --source-dir source --metadata-dir native-layouts --binaries-dir "export/linux-$ARCH"
           "$engine" artifact upload --name "release-layouts-$ARCH" --dir native-layouts --include-hidden --if-no-files error --retention-days 1

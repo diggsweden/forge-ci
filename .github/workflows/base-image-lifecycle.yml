@@ -145,7 +145,7 @@ jobs:
             stage=child-base
             parent=(--parent-base-json "$PARENT_BASE_JSON")
           fi
-          plan_args=(--plan base-plan.json \
+          plan_args=(--image-plan base-plan.json \
             --stage-flavors "${STAGE_FLAVORS:?}" --image-repository "${IMAGE_REPOSITORY:?}" \
             --release-sha "${RELEASE_SHA:?}" --release-tag v0.0.0 \
             --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY" \
@@ -256,7 +256,7 @@ jobs:
             parent=(--parent-base-json "$PARENT_BASE_JSON" --inputs-dir registry-inputs)
           fi
           created=$(TZ=UTC0 git -C source show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)
-          build_args=(--plan base-plan.json \
+          build_args=(--image-plan base-plan.json \
             --stage-flavors "${STAGE_FLAVORS:?}" --image-repository "${IMAGE_REPOSITORY:?}" \
             --release-sha "${RELEASE_SHA:?}" --release-tag v0.0.0 \
             --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY" \
@@ -283,7 +283,7 @@ jobs:
             --require-label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$ENGINE_REPOSITORY" \
             --require-label 'org.opencontainers.image.title=forge-ci kaniko job image'
           printf '%s' "${IMAGE_PLAN_JSON:?}" >base-plan.json
-          forge-ci container prepare-kaniko-action --base --job-image "$JOB_IMAGE" --plan base-plan.json \
+          forge-ci container prepare-kaniko-action --base --job-image "$JOB_IMAGE" --image-plan base-plan.json \
             --stage-flavors "$STAGE_FLAVORS" --image-repository "$IMAGE_REPOSITORY" \
             --parent-base-json "$PARENT_BASE_JSON"
           printf 'created=%s\n' "$(TZ=UTC0 git -C source show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)" >>"$GITHUB_OUTPUT"
@@ -383,7 +383,7 @@ jobs:
             parent=(--parent-base-json "$PARENT_BASE_JSON")
           fi
           cd source
-          publish_args=(--plan "$GITHUB_WORKSPACE/base-plan.json" \
+          publish_args=(--image-plan "$GITHUB_WORKSPACE/base-plan.json" \
             --stage-flavors "${STAGE_FLAVORS:?}" --image-repository "${IMAGE_REPOSITORY:?}" \
             --release-sha "${RELEASE_SHA:?}" --release-tag v0.0.0 \
             --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY" \

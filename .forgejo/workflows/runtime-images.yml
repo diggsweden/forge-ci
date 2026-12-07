@@ -762,7 +762,7 @@ jobs:
           printf '%s\n' "$public_key" >cosign.pub
           archs=$(jq -r '.[]' <<<"$ARCHS_JSON")
           forge-ci container runtime-images promote --auth-file "$REGISTRY_AUTH_FILE" \
-            --plan runtime-plan.json --runtime-target "$TARGET" \
+            --image-plan runtime-plan.json --runtime-target "$TARGET" \
             --source-sha "$SOURCE_SHA" --server-url "$FORGEJO_SERVER" --repository "$FORGEJO_REPO" \
             --image-repository "$IMAGE_REPOSITORY" --tag "$CANDIDATE_TAG" \
             --name "runtime-$TARGET" --archs "$archs" \

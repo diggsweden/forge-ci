@@ -346,7 +346,7 @@ func TestReleasePrepare_AppliesOnlyAVerifiedVersionBump(t *testing.T) {
 
 		for _, want := range []string{
 			"engine plan gitlab-release-pipeline --base-stages  --prepare-plan-output " + dir + "/prepare-plan.json",
-			"engine version bump-plan --plan-json  --version 1.2.3 --release-policy stable" +
+			"engine version bump-plan --prepare-stage-plan-json  --version 1.2.3 --release-policy stable" +
 				" --patch " + dir + "/_release-bump-java/version-bump.patch --patch-sha256 " + digestOf(patches["java"]) +
 				" --patch " + dir + "/_release-bump-node/version-bump.patch --patch-sha256 " + digestOf(patches["node"]) +
 				" --paths-file " + dir + "/bump-paths",

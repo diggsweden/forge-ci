@@ -244,7 +244,7 @@ jobs:
             forge-ci container login --registry "${IMAGE_REPOSITORY%%/*}" --registry-username "$REGISTRY_USER" --auth-file "$auth"
           fi
           for arch in amd64 arm64; do
-            forge-ci container release-images fetch-inputs --plan plan/plan.json --arch "$arch" \
+            forge-ci container release-images fetch-inputs --image-plan plan/plan.json --arch "$arch" \
               --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
               --inputs-dir registry-inputs --auth-file "$auth"
           done
@@ -297,7 +297,7 @@ jobs:
           RELEASE_TAG: ${{ inputs['release-tag'] }}
           RELEASE_SHA: ${{ inputs['release-sha'] }}
         run: |
-          forge-ci container release-images describe --plan plan/plan.json --image "$IMAGE" \
+          forge-ci container release-images describe --image-plan plan/plan.json --image "$IMAGE" \
             --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" --ledger "dist/$IMAGE-release-images.json"
       - name: Authenticate public evidence reads
         if: ${{ steps.image.outputs.public-sbom == 'true' }}
@@ -400,7 +400,7 @@ jobs:
           RELEASE_TAG: ${{ inputs['release-tag'] }}
           RELEASE_SHA: ${{ inputs['release-sha'] }}
         run: |
-          forge-ci container prepare-kaniko-action --release-images --plan plan/plan.json \
+          forge-ci container prepare-kaniko-action --release-images --image-plan plan/plan.json \
             --job-image "$CI_IMAGE_BUILDER_JOB_IMAGE" --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA"
       - name: Build shared release layout with Kaniko
         if: ${{ env.CI_IMAGE_BUILDER == 'kaniko' }}
@@ -437,7 +437,7 @@ jobs:
           if [ -n "$build_secrets" ]; then secret_flags=(--build-secrets-file -); fi
           created=$(TZ=UTC0 git -C source show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)
           printf '%s' "$build_secrets" | forge-ci container release-images build \
-            --plan plan/plan.json --image "$IMAGE_NAME" --arch "$IMAGE_ARCH" \
+            --image-plan plan/plan.json --image "$IMAGE_NAME" --arch "$IMAGE_ARCH" \
             --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             --created "$created" --source-dir source --metadata-dir staged --binaries-dir binaries \
             --inputs-dir registry-inputs "${secret_flags[@]}"
@@ -519,7 +519,7 @@ jobs:
           for arch in amd64 arm64; do
             if [ -d "layouts-$arch" ]; then sources+=(--layout-source "$arch=layouts-$arch"); fi
           done
-          forge-ci container release-images publish --plan plan/plan.json \
+          forge-ci container release-images publish --image-plan plan/plan.json \
             --enforce-vulnerabilities="$ADMIN_VULNERABILITIES" \
             --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             --auth-file "$auth" "${sources[@]}" --output-dir dist --prepublication-sboms --split-ledgers
@@ -597,7 +597,7 @@ jobs:
           for arch in amd64 arm64; do
             if [ -d "layouts-$arch" ]; then sources+=(--layout-source "$arch=layouts-$arch"); fi
           done
-          forge-ci container release-images publish --dry-run --plan plan/plan.json \
+          forge-ci container release-images publish --dry-run --image-plan plan/plan.json \
             --enforce-vulnerabilities="$ADMIN_VULNERABILITIES" \
             --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             "${sources[@]}" --output-dir dist --prepublication-sboms

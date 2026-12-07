@@ -25,7 +25,7 @@ unset REGISTRY_PASSWORD REGISTRY_TOKEN GH_TOKEN GITHUB_TOKEN ACTIONS_RUNTIME_TOK
 case "$1" in
 release)
   exec forge-ci container release-images build --image-builder kaniko \
-    --plan /kaniko/tools/plan.json --image "${IMAGE_NAME:?}" --arch "${IMAGE_ARCH:?}" \
+    --image-plan /kaniko/tools/plan.json --image "${IMAGE_NAME:?}" --arch "${IMAGE_ARCH:?}" \
     --image-repository "${IMAGE_REPOSITORY:?}" --release-tag "${RELEASE_TAG:?}" \
     --release-sha "${RELEASE_SHA:?}" --created "${IMAGE_CREATED:?}" \
     --source-dir source --inputs-dir registry-inputs \
@@ -34,12 +34,12 @@ release)
 snapshot)
   unset FORGE_CI_PLAN
   exec forge-ci container snapshot-images build --image-builder kaniko \
-    --plan /kaniko/tools/plan.json --dependencies-file snapshot-dependencies.json \
+    --image-plan /kaniko/tools/plan.json --dependencies-file snapshot-dependencies.json \
     --name "$IMAGE_NAME" --arch "$IMAGE_ARCH" --metadata-dir "$output" \
     --server-url "$GITHUB_SERVER_URL" --repository "$GITHUB_REPOSITORY"
   ;;
 base)
-  base_args=(--plan /kaniko/tools/plan.json --stage-flavors "${STAGE_FLAVORS:?}"
+  base_args=(--image-plan /kaniko/tools/plan.json --stage-flavors "${STAGE_FLAVORS:?}"
     --image-repository "${IMAGE_REPOSITORY:?}" --release-tag v0.0.0
     --release-sha "${RELEASE_SHA:?}" --server-url "$GITHUB_SERVER_URL"
     --repository "$GITHUB_REPOSITORY" --image "${IMAGE_NAME:?}" --arch "${IMAGE_ARCH:?}"

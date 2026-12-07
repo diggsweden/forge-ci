@@ -47,9 +47,9 @@ snapshot_plan() {
     # branch. Do not resolve it a second time after its artifacts are built.
     test -f "${prepared}" && test ! -L "${prepared}"
     local branch
-    branch=$(snapshot_engine container snapshot-images read-plan --plan "${prepared}" --field source-branch) || return
+    branch=$(snapshot_engine container snapshot-images read-plan --image-plan "${prepared}" --field source-branch) || return
     test "${branch}" = "${SNAPSHOT_BRANCH}"
-    ref=$(snapshot_engine container snapshot-images read-plan --plan "${prepared}" --field source-sha) || return
+    ref=$(snapshot_engine container snapshot-images read-plan --image-plan "${prepared}" --field source-sha) || return
     [[ "${ref}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
   fi
   snapshot_checkout "${ref}"
@@ -77,7 +77,7 @@ snapshot_plan() {
 # stores an artifact's name in.
 snapshot_require_publisher() {
   local images
-  images=$(snapshot_engine container snapshot-images read-plan --plan snapshot-plan.json --field image-names) || return
+  images=$(snapshot_engine container snapshot-images read-plan --image-plan snapshot-plan.json --field image-names) || return
   if [ -n "${images}" ] && [ -z "${SNAPSHOT_REGISTRY_USER-}" ]; then
     echo 'ERROR: the snapshot plans an image and registry-user is empty; name the registry account, or set publish-containers to false' >&2
     return 1
@@ -101,7 +101,7 @@ snapshot_apply_context() {
   plan=$(realpath -e -- "$2") || return
   (
     cd snapshot-source || exit
-    snapshot_engine container snapshot-images restore-context --plan "${plan}" --input "${context}"
+    snapshot_engine container snapshot-images restore-context --image-plan "${plan}" --input "${context}"
   )
 }
 
@@ -114,7 +114,7 @@ snapshot_apply_context() {
 # their generator through the build tool.
 snapshot_build_sbom_tool() {
   local name=$1 project_type=$2 enabled
-  enabled=$(snapshot_engine container snapshot-images read-plan --plan snapshot-plan.json --name "${name}" --field build-sbom) || return
+  enabled=$(snapshot_engine container snapshot-images read-plan --image-plan snapshot-plan.json --name "${name}" --field build-sbom) || return
   [ "${enabled}" = true ] || return 0
   case "${project_type}" in
   go)
@@ -138,7 +138,7 @@ snapshot_build_artifact() {
     unset FORGEJO_TOKEN GITHUB_TOKEN CI_JOB_TOKEN CI_REGISTRY_PASSWORD REGISTRY_TOKEN REGISTRY_PASSWORD SNAPSHOT_REGISTRY_PASSWORD
     unset RELEASE_TOKEN RELEASE_GPG_PRIVATE_KEY RELEASE_GPG_PASSPHRASE RELEASE_SSH_SIGNING_KEY
     unset RELEASE_COSIGN_PRIVATE_KEY RELEASE_COSIGN_PASSPHRASE COSIGN_KEY COSIGN_PASSWORD FORGE_CI_BUILD_SECRETS_JSON CI_DEPLOY_PASSWORD CI_DEPENDENCY_PROXY_PASSWORD
-    snapshot_engine container snapshot-images build-artifact --plan ../snapshot-plan.json \
+    snapshot_engine container snapshot-images build-artifact --image-plan ../snapshot-plan.json \
       --name "${name}" --output-dir _snapshot-artifacts
   )
 }
@@ -154,7 +154,7 @@ snapshot_build_files() {
     unset FORGEJO_TOKEN GITHUB_TOKEN CI_JOB_TOKEN CI_REGISTRY_PASSWORD REGISTRY_TOKEN REGISTRY_PASSWORD SNAPSHOT_REGISTRY_PASSWORD
     unset RELEASE_TOKEN RELEASE_GPG_PRIVATE_KEY RELEASE_GPG_PASSPHRASE RELEASE_SSH_SIGNING_KEY
     unset RELEASE_COSIGN_PRIVATE_KEY RELEASE_COSIGN_PASSPHRASE COSIGN_KEY COSIGN_PASSWORD FORGE_CI_BUILD_SECRETS_JSON CI_DEPLOY_PASSWORD CI_DEPENDENCY_PROXY_PASSWORD
-    snapshot_engine container snapshot-images build-files --plan ../snapshot-plan.json \
+    snapshot_engine container snapshot-images build-files --image-plan ../snapshot-plan.json \
       --name "${name}" --output-dir snapshot-files
   )
 }
@@ -164,7 +164,7 @@ snapshot_gather_context() {
   (
     cd snapshot-source || exit
     mkdir -p "${input}"
-    snapshot_engine container snapshot-images gather-context --plan ../snapshot-plan.json \
+    snapshot_engine container snapshot-images gather-context --image-plan ../snapshot-plan.json \
       --input-dir "${input}" --output snapshot-context
   )
 }
@@ -201,7 +201,7 @@ snapshot_build() {
     unset FORGEJO_TOKEN GITHUB_TOKEN CI_JOB_TOKEN CI_REGISTRY_PASSWORD REGISTRY_TOKEN REGISTRY_PASSWORD SNAPSHOT_REGISTRY_PASSWORD
     unset RELEASE_TOKEN RELEASE_GPG_PRIVATE_KEY RELEASE_GPG_PASSPHRASE RELEASE_SSH_SIGNING_KEY
     unset RELEASE_COSIGN_PRIVATE_KEY RELEASE_COSIGN_PASSPHRASE COSIGN_KEY COSIGN_PASSWORD FORGE_CI_BUILD_SECRETS_JSON CI_DEPLOY_PASSWORD CI_DEPENDENCY_PROXY_PASSWORD
-    snapshot_engine container snapshot-images build --plan ../snapshot-plan.json \
+    snapshot_engine container snapshot-images build --image-plan ../snapshot-plan.json \
       --name "${name}" --arch "${arch}" --metadata-dir snapshot-layouts \
       --image-builder "${builder}" --server-url "${SNAPSHOT_SERVER}" --repository "${SNAPSHOT_REPOSITORY}"
   )
@@ -209,7 +209,7 @@ snapshot_build() {
 
 snapshot_evidence_tools() {
   local name=$1 sbom
-  sbom=$(snapshot_engine container snapshot-images read-plan --plan snapshot-plan.json --name "${name}" --field sbom) || return
+  sbom=$(snapshot_engine container snapshot-images read-plan --image-plan snapshot-plan.json --name "${name}" --field sbom) || return
   # Every published image is scanned; the administrator policy in the engine
   # decides whether findings block.
   # shellcheck source=scripts/bootstrap/install-trivy.sh
@@ -230,7 +230,7 @@ snapshot_publish() {
   mkdir -p snapshot-receipts
   # Password is stdin, not argv or a plan member. The engine isolates auth.
   printf '%s' "${password}" | snapshot_engine container snapshot-images publish \
-    --plan snapshot-plan.json --name "${name}" --metadata-dir "${layouts}" \
+    --image-plan snapshot-plan.json --name "${name}" --metadata-dir "${layouts}" \
     --registry-username "${SNAPSHOT_REGISTRY_USER:?}" --registry-password-file - \
     --server-url "${SNAPSHOT_SERVER}" --repository "${SNAPSHOT_REPOSITORY}" \
     --output "snapshot-receipts/${name}.json" --evidence-dir "snapshot-evidence/${name}"
@@ -238,6 +238,6 @@ snapshot_publish() {
 
 snapshot_collect() {
   mkdir -p snapshot-receipts
-  snapshot_engine container snapshot-images collect --plan snapshot-plan.json \
+  snapshot_engine container snapshot-images collect --image-plan snapshot-plan.json \
     --receipts-dir snapshot-receipts --output container-images.json
 }

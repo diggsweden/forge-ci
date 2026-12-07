@@ -820,8 +820,8 @@ func TestImagesBuildFetchesPlannedParentsWithThePullCredentialAlone(t *testing.T
 	t.Parallel()
 
 	const (
-		fetch = "engine: container release-images fetch-inputs --plan "
-		build = "engine: container release-images build --plan "
+		fetch = "engine: container release-images fetch-inputs --image-plan "
+		build = "engine: container release-images build --image-plan "
 		plan  = "_release-images-plan/plan.json --image-repository registry.invalid/owner/app --release-tag v1.2.3 --release-sha "
 	)
 

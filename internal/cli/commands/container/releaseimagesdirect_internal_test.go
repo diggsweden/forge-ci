@@ -84,7 +84,7 @@ func TestDirectPublicationCLIToNativeJobAdmission(t *testing.T) {
 
 				return nil
 			}}
-			args := []string{"read", "--plan", planPath, "--image-repository", "registry.example/org/app", "--release-tag", values["publication-scope"], "--release-sha", sha}
+			args := []string{"read", "--image-plan", planPath, "--image-repository", "registry.example/org/app", "--release-tag", values["publication-scope"], "--release-sha", sha}
 			require.NoError(t, reader.Run(t.Context(), args))
 			args[len(args)-1] = strings.Repeat("b", 40)
 			require.ErrorContains(t, reader.Run(t.Context(), args), "source SHA differs")
@@ -152,7 +152,7 @@ func TestDescribeBindsPublicEvidenceToOnePlannedImage(t *testing.T) {
 			ledger := filepath.Join(root, "ledger.json")
 			require.NoError(t, os.WriteFile(ledger, body, 0o600))
 
-			err = releaseImagesDescribeCmd().Run(t.Context(), []string{"describe", "--plan", planPath, "--dist-dir", root, "--ledger", ledger, "--image", "app", "--image-repository", "ghcr.io/org/app", "--release-tag", "v1.2.3"})
+			err = releaseImagesDescribeCmd().Run(t.Context(), []string{"describe", "--image-plan", planPath, "--dist-dir", root, "--ledger", ledger, "--image", "app", "--image-repository", "ghcr.io/org/app", "--release-tag", "v1.2.3"})
 			if mode != "valid" {
 				require.Error(t, err)
 				require.NoFileExists(t, output)

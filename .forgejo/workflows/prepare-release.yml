@@ -775,7 +775,7 @@ jobs:
           run_forge_ci plan release-versions "${file[@]}" --prepare-plan-output "${work}/prepare-plan.json"
           handoff=$(mktemp -d "${RUNNER_TEMP:?}/release-version-bump.XXXXXX")
           printf 'handoff=%s\n' "${handoff}" >>"${FORGEJO_OUTPUT}"
-          run_forge_ci version bump-plan --plan-json "$(cat -- "${work}/prepare-plan.json")" \
+          run_forge_ci version bump-plan --prepare-stage-plan-json "$(cat -- "${work}/prepare-plan.json")" \
             --version "${RELEASE_TAG#v}" --release-policy "${RELEASE_POLICY:-stable}" --project-type "${PROJECT_TYPE:?}" \
             --maven-cli-opts '--batch-mode --no-transfer-progress --errors --fail-at-end -Dstyle.color=always' \
             --patch-output "${handoff}/version-bump.patch"
@@ -1000,7 +1000,7 @@ jobs:
             patches+=(--patch "${handoff}/version-bump.patch" --patch-sha256 "${digest}")
           done <"${work}/families"
           # The engine checks each patch against its job's digest and joins them.
-          run_forge_ci version bump-plan --plan-json "$(cat -- "${work}/prepare-plan.json")" \
+          run_forge_ci version bump-plan --prepare-stage-plan-json "$(cat -- "${work}/prepare-plan.json")" \
             --version "${RELEASE_TAG#v}" --release-policy "${RELEASE_POLICY:-stable}" \
             "${patches[@]}" --paths-file "${paths_file}"
           if [ -s "${paths_file}" ]; then

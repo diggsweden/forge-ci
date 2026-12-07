@@ -20,7 +20,7 @@ import (
 
 func gitlabSnapshotPipelineCmd() *cli.Command {
 	named := []struct{ name, usage string }{
-		{"plan", "frozen snapshot plan file snapshot-images plan --output wrote"},
+		{"image-plan", "frozen snapshot plan file snapshot-images plan --output wrote"},
 		{flagOutput, "destination path for the child pipeline (default: stdout)"},
 		{"project", "GitLab project path of forge-ci whose templates the child pipeline includes"},
 		{"engine-sha", "full forge-ci commit SHA the included templates and engine are pinned to"},
@@ -67,7 +67,7 @@ func gitlabSnapshotPipelineCmd() *cli.Command {
 				return err
 			}
 
-			body, err := cliio.ReadRegularFile(cmd.String("plan"))
+			body, err := cliio.ReadRegularFile(cmd.String("image-plan"))
 			if err != nil {
 				return err
 			}

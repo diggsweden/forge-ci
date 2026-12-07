@@ -64,7 +64,7 @@ func bumpPlanCmd() *cli.Command {
 		Name:                      "bump-plan",
 		Usage:                     "apply every artifact mutation in a prepare-stage plan to one working tree",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "plan-json", Required: true, Sources: cli.EnvVars("PREPARE_STAGE_PLAN_JSON"), Usage: "typed release prepare-stage plan JSON"},
+			&cli.StringFlag{Name: "prepare-stage-plan-json", Required: true, Sources: cli.EnvVars("PREPARE_STAGE_PLAN_JSON"), Usage: "typed release prepare-stage plan JSON"},
 			&cli.StringSliceFlag{Name: "patch", Usage: "native version changes produced by a separate key-free job; repeatable, one per job, each followed by its --patch-sha256; never run native tools in this mode"},
 			&cli.StringSliceFlag{Name: "patch-sha256", Usage: "expected sha256 the key-free job reported for its --patch, in the same order"},
 			&cli.StringFlag{Name: "patch-output", Usage: "file the patch of the native tools' changes is written to, for a later run's --patch; its sha256 is the patch-digest output"},
@@ -79,7 +79,7 @@ func bumpPlanCmd() *cli.Command {
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(dependencies *deps.Deps) error {
 				in := appversion.BumpPlanInput{
-					PlanJSON:      cmd.String("plan-json"),
+					PlanJSON:      cmd.String("prepare-stage-plan-json"),
 					Version:       cmd.String(flagVersion),
 					ChangelogFile: cmd.String(flagChangelogFile),
 					XcconfigFile:  cmd.String("xcode-version-file"),

@@ -66,7 +66,7 @@ func TestRootBaseVerbsIndependentlyRefuseUnsupported_Plans(t *testing.T) {
 			}
 
 			for _, verb := range []string{"plan", "build", "publish"} {
-				args := []string{"root-base", verb, "--plan", "planted.json", "--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3", "--release-sha", strings.Repeat("b", 40)}
+				args := []string{"root-base", verb, "--image-plan", "planted.json", "--image-repository", "registry.example/group/app", "--release-tag", "v1.2.3", "--release-sha", strings.Repeat("b", 40)}
 				switch verb {
 				case "plan":
 					args = append(args, "--output", "never-plan.json", "--runner-input", `build-runs-on-linux-amd64=["builder"]`, "--runner-input", `build-runs-on-linux-arm64=["builder-arm"]`)

@@ -105,7 +105,7 @@ snapshot_engine() {
   test "$PWD" = "$TEST_ROOT/snapshot-source"
   test "$#" = 7
   test "$1 $2 $3" = "container snapshot-images restore-context"
-  test "$4" = --plan && test "$5" = "$TEST_ROOT/plan.json"
+  test "$4" = --image-plan && test "$5" = "$TEST_ROOT/plan.json"
   test "$6" = --input && test "$7" = "$TEST_ROOT/context"
   printf 'restore-in-checkout\n'
   if [ "$REFUSE" = true ]; then return 78; fi
@@ -302,7 +302,7 @@ snapshot_build_artifact web
 	cmd.Env = snapshotTestEnvironment(t, "TEST_ROOT="+dir, "FORGEJO_TOKEN=private", "CI_JOB_TOKEN=private", "CI_REGISTRY_PASSWORD=private", "SNAPSHOT_REGISTRY_PASSWORD=private", "COSIGN_KEY=private", "RELEASE_COSIGN_PRIVATE_KEY=private")
 
 	output, err := cmd.CombinedOutput()
-	if err != nil || !strings.Contains(string(output), "--plan\n../snapshot-plan.json\n--name\nweb\n--output-dir\n_snapshot-artifacts\n") {
+	if err != nil || !strings.Contains(string(output), "--image-plan\n../snapshot-plan.json\n--name\nweb\n--output-dir\n_snapshot-artifacts\n") {
 		t.Fatalf("producer dispatch or credential boundary: %v\n%s", err, output)
 	}
 }
@@ -331,7 +331,7 @@ snapshot_build_files cli
 	cmd.Env = snapshotTestEnvironment(t, "TEST_ROOT="+dir, "FORGEJO_TOKEN=private", "CI_JOB_TOKEN=private", "SNAPSHOT_REGISTRY_PASSWORD=private", "RELEASE_TOKEN=private", "RELEASE_GPG_PRIVATE_KEY=private", "RELEASE_COSIGN_PRIVATE_KEY=private")
 
 	output, err := cmd.CombinedOutput()
-	if err != nil || !strings.Contains(string(output), "--plan\n../snapshot-plan.json\n--name\ncli\n--output-dir\nsnapshot-files\n") {
+	if err != nil || !strings.Contains(string(output), "--image-plan\n../snapshot-plan.json\n--name\ncli\n--output-dir\nsnapshot-files\n") {
 		t.Fatalf("files dispatch or credential boundary: %v\n%s", err, output)
 	}
 
@@ -360,7 +360,7 @@ snapshot_build_files cli
 	for index, step := range files.Steps {
 		// The run artifact is named before the consumer's build runs, which
 		// could change the plan file in the workspace.
-		if strings.Contains(step.Run, `artifact_name=$(run_forge_ci container snapshot-images read-plan --plan snapshot-plan.json --name "${FILE_NAME}" --field files-artifact-name)`) &&
+		if strings.Contains(step.Run, `artifact_name=$(run_forge_ci container snapshot-images read-plan --image-plan snapshot-plan.json --name "${FILE_NAME}" --field files-artifact-name)`) &&
 			strings.Contains(step.Run, `[[ "${artifact_name}" == "${FILE_NAME}"-*-snapshot-* ]]`) && step.ID == "files-artifact" {
 			named = index
 		}
@@ -424,7 +424,7 @@ func TestSnapshotNative_BuildsInstallTheBuildSBOMGeneratorTheyNeed(t *testing.T)
 	program := `set -euo pipefail
 source "$1"
 snapshot_engine() {
-  test "$*" = "container snapshot-images read-plan --plan snapshot-plan.json --name app --field build-sbom"
+  test "$*" = "container snapshot-images read-plan --image-plan snapshot-plan.json --name app --field build-sbom"
   printf '%s\n' "$BUILD_SBOM"
 }
 snapshot_build_sbom_tool app "$PROJECT_TYPE"
@@ -582,7 +582,7 @@ snapshot_plan
 			program := `set -euo pipefail
 source "$1"
 snapshot_engine() {
-  test "$*" = "container snapshot-images read-plan --plan snapshot-plan.json --field image-names"
+  test "$*" = "container snapshot-images read-plan --image-plan snapshot-plan.json --field image-names"
   printf '%s' "$TEST_IMAGES"
 }
 snapshot_require_publisher

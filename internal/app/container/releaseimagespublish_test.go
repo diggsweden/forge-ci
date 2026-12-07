@@ -96,7 +96,7 @@ exit 99
 				require.NoError(t, os.WriteFile(filepath.Join(root, "trivy"), []byte(scanner), 0o700))
 				t.Setenv("PATH", root+":"+os.Getenv("PATH"))
 
-				args := []string{"forge-ci", "--provider", "local", "container", "release-images", "publish", "--plan", planPath, "--image-repository", repository, "--release-tag", fixture.in.ReleaseTag, "--release-sha", fixture.in.ReleaseSHA, "--layout-source", "amd64=" + fixture.in.LayoutSources["amd64"], "--output-dir", fixture.in.OutputDir, "--enforce-vulnerabilities=true"}
+				args := []string{"forge-ci", "--provider", "local", "container", "release-images", "publish", "--image-plan", planPath, "--image-repository", repository, "--release-tag", fixture.in.ReleaseTag, "--release-sha", fixture.in.ReleaseSHA, "--layout-source", "amd64=" + fixture.in.LayoutSources["amd64"], "--output-dir", fixture.in.OutputDir, "--enforce-vulnerabilities=true"}
 
 				args = append(args, "--server-url", fixture.in.ServerURL, "--repository", fixture.in.Repository)
 				if dryRun {

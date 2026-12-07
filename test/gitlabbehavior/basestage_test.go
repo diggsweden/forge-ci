@@ -267,18 +267,18 @@ func TestBaseChild_IsPlannedAndBuiltOnlyOnItsVerifiedParent(t *testing.T) {
 			call: "rc_base_plan 'tools+debug' 'base'", given: map[string]string{"_release-base-promote/base.json": baseProjection},
 			calls: []string{
 				"planner: tools,debug " + baseRepository + " " + baseRepository + "@sha256:" + strings.Repeat("c", 64) + " " + strings.Repeat("d", 64) + " token=unset platforms=linux/amd64,linux/arm64",
-				"container base-images child-base plan --parent-base-json " + baseProjection + " --plan ",
+				"container base-images child-base plan --parent-base-json " + baseProjection + " --image-plan ",
 				" --stage-flavors tools,debug ", baseRunners,
 			},
 		},
-		"plan of the root":                    {call: "rc_base_plan 'base' ''", calls: []string{"planner: base " + baseRepository + " token=unset platforms=linux/amd64,linux/arm64", "container base-images root-base plan --plan ", " --stage-flavors base ", baseRunners}},
+		"plan of the root":                    {call: "rc_base_plan 'base' ''", calls: []string{"planner: base " + baseRepository + " token=unset platforms=linux/amd64,linux/arm64", "container base-images root-base plan --image-plan ", " --stage-flavors base ", baseRunners}},
 		"build before the parent is verified": {call: "rc_base_build 'tools+debug' 'base' amd64", refused: "must be a regular file"},
 		"build pulls on the verified projection alone": {
 			call:  "rc_base_build 'tools+debug' 'base' arm64",
 			given: map[string]string{"_release-base-parent/parent-base.json": baseProjection},
 			calls: []string{
-				"container base-images child-base fetch-inputs --plan ", " --parent-base-json " + baseProjection + " --arch arm64 --inputs-dir registry-inputs",
-				"container base-images child-base build --parent-base-json " + baseProjection + " --inputs-dir registry-inputs --plan ", " --stage-flavors tools,debug ",
+				"container base-images child-base fetch-inputs --image-plan ", " --parent-base-json " + baseProjection + " --arch arm64 --inputs-dir registry-inputs",
+				"container base-images child-base build --parent-base-json " + baseProjection + " --inputs-dir registry-inputs --image-plan ", " --stage-flavors tools,debug ",
 				" --arch arm64 --created ",
 			},
 		},

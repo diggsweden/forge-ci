@@ -201,7 +201,7 @@ func TestReleaseImages_StagedPathsAreRelativeAndMeet(t *testing.T) {
 		t.Errorf("build is not its row's, labelled with the release commit's time: %q", build)
 	}
 
-	for _, name := range []string{"--plan", "--metadata-dir", "--inputs-dir"} {
+	for _, name := range []string{"--image-plan", "--metadata-dir", "--inputs-dir"} {
 		if value := flag(build, name); !filepath.IsLocal(value) || strings.HasPrefix(value, "source/") {
 			t.Errorf("build %s %q: want a relative directory outside the checkout", name, value)
 		}

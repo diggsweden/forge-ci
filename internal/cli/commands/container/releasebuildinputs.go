@@ -61,15 +61,15 @@ func releaseImagesFetchBuildInputsCmd() *cli.Command {
 	return &cli.Command{
 		Name: "fetch-inputs", Usage: "fetch the pinned parents of planned builds without running consumer code",
 		Description: `Takes one build as --build-json, fetched into --inputs-dir itself, or
---plan with --arch: every build of that architecture with registry inputs,
+--image-plan with --arch: every build of that architecture with registry inputs,
 each into <inputs-dir>/<name>-arch-<arch>, the directory release-images build
 --inputs-dir reads. A fetch directory must not exist yet; its missing parents
 are created. A plan with no registry inputs on --arch fetches nothing.`,
 		Flags: append(append(releaseBuildInputFlags(), registryPullFlags()...), parentBaseProjectionFlag(false),
 			&cli.StringFlag{Name: flagPlan, Usage: "plan file release-images plan --output wrote, instead of --build-json; requires --arch, --image-repository and --release-tag"},
-			&cli.StringFlag{Name: flagArch, Usage: "with --plan, the architecture whose builds are fetched"},
-			&cli.StringFlag{Name: flagImageRepository, Usage: "with --plan, the one repository the plan publishes to; the plan is checked against it"},
-			&cli.StringFlag{Name: flagReleaseTag, Usage: "with --plan, the release tag the plan was made for"}),
+			&cli.StringFlag{Name: flagArch, Usage: "with --image-plan, the architecture whose builds are fetched"},
+			&cli.StringFlag{Name: flagImageRepository, Usage: "with --image-plan, the one repository the plan publishes to; the plan is checked against it"},
+			&cli.StringFlag{Name: flagReleaseTag, Usage: "with --image-plan, the release tag the plan was made for"}),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			builds, directory, err := releaseFetchBuilds(cmd)
 			if err != nil || len(builds) == 0 {
@@ -115,7 +115,7 @@ func releaseFetchBuilds(cmd *cli.Command) ([]pipeline.ReleaseImageBuild, func(pi
 	}
 
 	if cmd.IsSet("build-json") || cmd.String(flagArch) == "" || cmd.String(flagImageRepository) == "" || cmd.String(flagReleaseTag) == "" {
-		return nil, nil, fmt.Errorf("--plan takes --arch, --image-repository and --release-tag, and no --build-json: %w", errs.ErrUsage)
+		return nil, nil, fmt.Errorf("--image-plan takes --arch, --image-repository and --release-tag, and no --build-json: %w", errs.ErrUsage)
 	}
 
 	if !filepath.IsLocal(root) {

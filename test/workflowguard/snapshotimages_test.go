@@ -179,7 +179,7 @@ func TestSnapshotImageWorkflow_RunsTheAdmittedEngineAndFrozenSource(t *testing.T
 			if strings.Contains(run, "snapshot-images build-artifact ") {
 				require.True(t, sourceCheckout)
 				require.Contains(t, run, "env -u GH_TOKEN -u GITHUB_TOKEN")
-				require.Contains(t, run, `--plan "${RUNNER_TEMP}/snapshot-inputs/snapshot-plan.json"`)
+				require.Contains(t, run, `--image-plan "${RUNNER_TEMP}/snapshot-inputs/snapshot-plan.json"`)
 			}
 
 			if strings.Contains(run, "snapshot-images publish") {

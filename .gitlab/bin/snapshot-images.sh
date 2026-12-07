@@ -5,7 +5,7 @@
 # Native GitLab transport only. The Go owners plan and admit the child graph.
 snapshot_gitlab_checkout() {
   local sha
-  sha=$(snapshot_engine container snapshot-images read-plan --plan snapshot-plan.json --field source-sha) || return
+  sha=$(snapshot_engine container snapshot-images read-plan --image-plan snapshot-plan.json --field source-sha) || return
   snapshot_checkout "${sha}"
 }
 
@@ -75,7 +75,7 @@ snapshot_gitlab_publish() {
 # snapshot_engine passes them to every engine call; a root flag given again
 # after the subcommand is a duplicate the engine refuses.
 snapshot_gitlab_generate() {
-  snapshot_engine plan gitlab-snapshot-pipeline --plan "$1" --output "$2" \
+  snapshot_engine plan gitlab-snapshot-pipeline --image-plan "$1" --output "$2" \
     --project "${SNAPSHOT_LAYER_PROJECT:?}" --engine-sha "${SNAPSHOT_ENGINE_SHA:?}" \
     --server-url "${RC_SERVER_URL:?}" --registry "${RC_REGISTRY?}" --pipeline-id "${CI_PIPELINE_ID:?}" \
     --context-job "${SNAPSHOT_CONTEXT_JOB:-}" --job-image "${SNAPSHOT_JOB_IMAGE:?}" --build-image "${SNAPSHOT_BUILD_IMAGE:?}" \

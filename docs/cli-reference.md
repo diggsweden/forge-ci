@@ -744,7 +744,7 @@ Requires --inputs-dir from the existing release-images fetch-inputs boundary. No
 |------|-------------|------|---------|----------|
 | `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
 | `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
@@ -781,7 +781,7 @@ build's directory yet. A stage with no build of --arch fetches nothing.
 |------|-------------|------|---------|----------|
 | `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
 | `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
@@ -813,7 +813,7 @@ planned unchecked: without any --runner-input the plan is refused.
 |------|-------------|------|---------|----------|
 | `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
 | `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
@@ -833,7 +833,7 @@ scan/gate every child layout of the stage and publish unsigned canonical evidenc
 |------|-------------|------|---------|----------|
 | `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
 | `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
@@ -1017,7 +1017,7 @@ Builds a plan admitted by root-base plan using the existing native builder. Pare
 |------|-------------|------|---------|----------|
 | `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
 | `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
@@ -1053,7 +1053,7 @@ planned unchecked: without any --runner-input the plan is refused.
 |------|-------------|------|---------|----------|
 | `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
 | `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
@@ -1076,7 +1076,7 @@ Output is a new workspace containing dist/base-images.json and premade-sboms/. T
 |------|-------------|------|---------|----------|
 | `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
 | `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
@@ -1416,7 +1416,7 @@ prepare the GitHub workflows' isolated native Kaniko Docker action; no build or 
 |------|-------------|------|---------|----------|
 | `--job-image` | approved digest-pinned Kaniko job image (required) | string | `""` | n/a |
 | `--workspace` | GitHub workspace containing source/ (required) | string | `""` | `$CI_WORKSPACE`, `$FORGEJO_WORKSPACE`, `$GITHUB_WORKSPACE` |
-| `--plan` | frozen shared release-image, base or snapshot plan (required) | string | `""` | n/a |
+| `--image-plan` | frozen shared release-image, base or snapshot plan (required) | string | `""` | n/a |
 | `--snapshot` | prepare an admitted snapshot plan | bool | `false` | n/a |
 | `--base` | prepare an admitted root or child base plan | bool | `false` | n/a |
 | `--release-images` | prepare an admitted shared release-image plan with secret-free parent inputs | bool | `false` | n/a |
@@ -1488,14 +1488,14 @@ declared value is masked in the log first. kaniko is refused for a job that
 holds build secrets.
 
 EXAMPLE:
-   forge-ci container release-images build --plan plan.json --arch amd64 --image-repository registry.example.com/group/app --release-tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --created 2026-01-02T03:04:05Z --source-dir consumer --metadata-dir staged
+   forge-ci container release-images build --image-plan plan.json --arch amd64 --image-repository registry.example.com/group/app --release-tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --created 2026-01-02T03:04:05Z --source-dir consumer --metadata-dir staged
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
 | `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
@@ -1541,7 +1541,7 @@ emit public evidence inputs from one plan-bound image ledger
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan and ledger are checked against it (required) | string | `""` | n/a |
 | `--release-sha` | independently retained source commit; required for source-publication plans | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
@@ -1568,7 +1568,7 @@ fetch the pinned parents of planned builds without running consumer code
 
 ```
 Takes one build as --build-json, fetched into --inputs-dir itself, or
---plan with --arch: every build of that architecture with registry inputs,
+--image-plan with --arch: every build of that architecture with registry inputs,
 each into <inputs-dir>/<name>-arch-<arch>, the directory release-images build
 --inputs-dir reads. A fetch directory must not exist yet; its missing parents
 are created. A plan with no registry inputs on --arch fetches nothing.
@@ -1587,10 +1587,10 @@ are created. A plan with no registry inputs on --arch fetches nothing.
 | `--parent-registry-user` | username for the pull-only credential | string | `""` | n/a |
 | `--parent-registry-password-file` | pull-only credential file; - reads stdin | string | `""` | n/a |
 | `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}; not producer authentication | string | `""` | n/a |
-| `--plan` | plan file release-images plan --output wrote, instead of --build-json; requires --arch, --image-repository and --release-tag | string | `""` | n/a |
-| `--arch` | with --plan, the architecture whose builds are fetched | string | `""` | n/a |
-| `--image-repository` | with --plan, the one repository the plan publishes to; the plan is checked against it | string | `""` | n/a |
-| `--release-tag` | with --plan, the release tag the plan was made for | string | `""` | n/a |
+| `--image-plan` | plan file release-images plan --output wrote, instead of --build-json; requires --arch, --image-repository and --release-tag | string | `""` | n/a |
+| `--arch` | with --image-plan, the architecture whose builds are fetched | string | `""` | n/a |
+| `--image-repository` | with --image-plan, the one repository the plan publishes to; the plan is checked against it | string | `""` | n/a |
+| `--release-tag` | with --image-plan, the release tag the plan was made for | string | `""` | n/a |
 
 #### `forge-ci container release-images import`
 
@@ -1751,14 +1751,14 @@ or ledger, retaining <name>-image.json records for unsigned development jobs.
 It uses the same complete-set scan/admission barrier and digest readback.
 
 EXAMPLE:
-   forge-ci container release-images publish --plan plan.json --image-repository registry.example.com/group/app --release-tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --layout-source amd64=layouts-amd64 --layout-source arm64=layouts-arm64 --output-dir images --auth-file auth.json
+   forge-ci container release-images publish --image-plan plan.json --image-repository registry.example.com/group/app --release-tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --layout-source amd64=layouts-amd64 --layout-source arm64=layouts-arm64 --output-dir images --auth-file auth.json
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
 | `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, release-tag (run tag) and release-sha expectations | string | `""` | n/a |
-| `--plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
@@ -1891,7 +1891,7 @@ Run from the downloaded evidence directory. Requires a provider with authenticat
 | `--cosign-public-key-sha256` | expected sha256 digest of the trusted Cosign public key | string | `""` | `$COSIGN_PUBLIC_KEY_SHA256` |
 | `--archs` | newline-separated expected native architectures | string | `"amd64\narm64"` | `$IMAGE_ARCHS` |
 | `--publication-branch` | protected publication branch selected by the reviewed caller | string | `"main"` | `$RUNTIME_PUBLICATION_BRANCH` |
-| `--plan` | shared runtime plan with independent source, candidate and repository expectations (required) | string | `""` | n/a |
+| `--image-plan` | shared runtime plan with independent source, candidate and repository expectations (required) | string | `""` | n/a |
 | `--runtime-target` | target in the shared plan; Forgejo branch-only full-SHA policy (required) | string | `""` | n/a |
 
 #### `forge-ci container runtime-images sign`
@@ -2010,7 +2010,7 @@ stage one planned architecture natively, after dependency validation; no uploads
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
 | `--metadata-dir` | architecture-artifact root (<name>-arch-<arch>/layout and metadata) (required) | string | `""` | n/a |
 | `--name` | planned image name (required) | string | `""` | n/a |
 | `--auth-file` | registry authentication for trusted fetch/publication operations | string | `""` | `$FORGE_CI_IMAGE_AUTH_FILE` |
@@ -2029,7 +2029,7 @@ build one frozen artifact with the existing ecosystem CLI, or prepare its alread
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
 | `--name` | planned artifact name (required) | string | `""` | n/a |
 | `--output-dir` | producer root the artifact's output directory is written under | string | `"_snapshot-artifacts"` | n/a |
 | `--from-artifact` | exact downloaded artifact directory; skips the ecosystem build | string | `""` | n/a |
@@ -2040,7 +2040,7 @@ build one planned file output with the existing ecosystem CLI and write its unsi
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
 | `--name` | planned file output name (required) | string | `""` | n/a |
 | `--output-dir` | directory the bundle is written to | string | `"snapshot-files"` | n/a |
 
@@ -2050,7 +2050,7 @@ require exactly every planned image receipt and emit immutable digest references
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
 | `--receipts-dir` | directory holding only the snapshot-images publish receipts (*.json) (required) | string | `""` | n/a |
 | `--output` | JSON file to write the ordered receipts to (required) | string | `""` | n/a |
 
@@ -2060,7 +2060,7 @@ verify the complete producer set, install bound inputs and emit the frozen conte
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
 | `--input-dir` | producer root build-artifact or prepare-inputs wrote | string | `"_snapshot-artifacts"` | n/a |
 | `--output` | frozen context bundle to write; must not overlap --input-dir (required) | string | `""` | n/a |
 
@@ -2085,7 +2085,7 @@ prepare exact already-built artifact downloads into bound producer outputs; no s
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
 | `--artifact-dir` | directory holding the downloaded CI artifacts of the planned artifacts | string | `"_snapshot-downloads"` | n/a |
 | `--output-dir` | new producer root to write the bound producer outputs under | string | `"_snapshot-artifacts"` | n/a |
 
@@ -2095,7 +2095,7 @@ verify and scan the complete planned platform set before upload; write one bound
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
 | `--metadata-dir` | architecture-artifact root (<name>-arch-<arch>/layout and metadata) (required) | string | `""` | n/a |
 | `--name` | planned image name (required) | string | `""` | n/a |
 | `--auth-file` | registry authentication for trusted fetch/publication operations | string | `""` | `$FORGE_CI_IMAGE_AUTH_FILE` |
@@ -2113,7 +2113,7 @@ read typed snapshot transport fields, one value per line
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
 | `--field` | field to read: source-sha, source-branch, artifact-names, image-names, archs, scan, sbom, build-sbom or files-artifact-name (required) | string | `""` | n/a |
 | `--name` | with archs, scan or sbom the planned image, with build-sbom the producer or file output, with files-artifact-name the file output | string | `""` | n/a |
 
@@ -2123,7 +2123,7 @@ verify a frozen producer bundle and restore only its planned dependency files an
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
 | `--input` | frozen context bundle snapshot-images gather-context --output wrote (required) | string | `""` | n/a |
 
 ### `forge-ci container suffix-extracted-binaries`
@@ -2519,7 +2519,7 @@ render a native GitLab snapshot child pipeline from its frozen image plan
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | frozen snapshot plan file snapshot-images plan --output wrote | string | `""` | n/a |
+| `--image-plan` | frozen snapshot plan file snapshot-images plan --output wrote | string | `""` | n/a |
 | `--output` | destination path for the child pipeline (default: stdout) | string | `""` | n/a |
 | `--project` | GitLab project path of forge-ci whose templates the child pipeline includes | string | `""` | n/a |
 | `--engine-sha` | full forge-ci commit SHA the included templates and engine are pinned to | string | `""` | n/a |
@@ -5588,7 +5588,7 @@ apply every artifact mutation in a prepare-stage plan to one working tree
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan-json` | typed release prepare-stage plan JSON (required) | string | `""` | `$PREPARE_STAGE_PLAN_JSON` |
+| `--prepare-stage-plan-json` | typed release prepare-stage plan JSON (required) | string | `""` | `$PREPARE_STAGE_PLAN_JSON` |
 | `--patch` | native version changes produced by a separate key-free job; repeatable, one per job, each followed by its --patch-sha256; never run native tools in this mode | string | `""` | n/a |
 | `--patch-sha256` | expected sha256 the key-free job reported for its --patch, in the same order | string | `""` | n/a |
 | `--patch-output` | file the patch of the native tools' changes is written to, for a later run's --patch; its sha256 is the patch-digest output | string | `""` | n/a |

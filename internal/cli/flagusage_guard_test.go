@@ -162,3 +162,28 @@ func TestKeyValueSliceFlags_PreserveCommas(t *testing.T) {
 
 	walk(internalcli.New(internalcli.BuildInfo{}), "forge-ci")
 }
+
+// "plan" alone names no document: forge-ci reads a config plan, image plans,
+// a prepare plan and the $FORGE_CI_PLAN flag plan. A flag says which one
+// (--image-plan, --config-plan-json, --plan-file, ...).
+func TestFlagNames_NoBarePlan(t *testing.T) {
+	t.Parallel()
+
+	var walk func(cmd *cli.Command, path string)
+
+	walk = func(cmd *cli.Command, path string) {
+		for _, flag := range cmd.Flags {
+			for _, name := range flag.Names() {
+				if name == "plan" {
+					t.Errorf("%s --plan: name the plan the flag reads (e.g. --image-plan)", path)
+				}
+			}
+		}
+
+		for _, sub := range cmd.Commands {
+			walk(sub, path+" "+sub.Name)
+		}
+	}
+
+	walk(internalcli.New(internalcli.BuildInfo{}), "forge-ci")
+}

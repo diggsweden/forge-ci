@@ -75,7 +75,7 @@ func TestChildBaseVerbs_RefuseUnadmittedParentBeforeTools(t *testing.T) {
 					continue
 				}
 
-				args := []string{"child-base", verb, "--plan", "plan.json", "--image-repository", "registry.example/org/base", "--release-tag", "v1.2.3", "--release-sha", strings.Repeat("d", 40)}
+				args := []string{"child-base", verb, "--image-plan", "plan.json", "--image-repository", "registry.example/org/base", "--release-tag", "v1.2.3", "--release-sha", strings.Repeat("d", 40)}
 				if len(projection) != 0 {
 					args = append(args, "--parent-base-json", string(projection))
 				}

@@ -83,7 +83,7 @@ func TestCommands_RefuseWhatIsMissingWithItsExitClass(t *testing.T) {
 		want string
 		exit errs.ExitCodeType
 	}{
-		{name: "native_build_requires_plan", args: []string{"container", "release-images", "build"}, want: `Required flags "plan, image-repository, release-tag, release-sha, arch, created, metadata-dir" not set`, exit: errs.ExitCodeUsage},
+		{name: "native_build_requires_plan", args: []string{"container", "release-images", "build"}, want: `Required flags "image-plan, image-repository, release-tag, release-sha, arch, created, metadata-dir" not set`, exit: errs.ExitCodeUsage},
 		{name: "suffix_extracted_binaries_missing_arch", args: []string{"container", "suffix-extracted-binaries", "--binaries-dir", "./extracted"}, want: `Required flag "arch" not set`, exit: errs.ExitCodeUsage},
 		{name: "release_images_rollback_requires_journal", args: []string{"container", "release-images", "rollback", "--registry", "registry.example.com", "--expected-image-repository", "registry.example.com/owner/repo"}, want: "--journal or --state-dir is required", exit: errs.ExitCodeUsage},
 		{name: "login_without_a_password", args: []string{"container", "login", "--registry", "registry.example.com", "--registry-username", "ci"}, want: "the registry password is required", exit: errs.ExitCodeNoPerm},

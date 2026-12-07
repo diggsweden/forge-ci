@@ -237,7 +237,7 @@ rc_bump_version() {
   # The engine writes the patch of this family's native version files alone
   # (the release commit's job writes the changelog copies itself) and reports
   # its digest among the bump's own outputs, apart from the job's.
-  CI_OUTPUT="${RC_WORK}/bump-plan.env" rc_engine version bump-plan --plan-json "$(cat -- "${RC_WORK}/prepare-plan.json")" \
+  CI_OUTPUT="${RC_WORK}/bump-plan.env" rc_engine version bump-plan --prepare-stage-plan-json "$(cat -- "${RC_WORK}/prepare-plan.json")" \
     --version "${RELEASE_VERSION:?}" --release-policy "${RELEASE_POLICY:?}" --project-type "${kind}" \
     --maven-cli-opts '--batch-mode --no-transfer-progress --errors --fail-at-end' \
     --patch-output "${handoff}/version-bump.patch"
@@ -271,7 +271,7 @@ rc_prepare_release() {
   rc_release_plan --prepare-plan-output "${RC_WORK}/prepare-plan.json"
   # The engine names the paths it wrote besides the root changelog, and the
   # release commit carries those alone.
-  rc_engine version bump-plan --plan-json "$(cat -- "${RC_WORK}/prepare-plan.json")" --version "${RELEASE_VERSION:?}" \
+  rc_engine version bump-plan --prepare-stage-plan-json "$(cat -- "${RC_WORK}/prepare-plan.json")" --version "${RELEASE_VERSION:?}" \
     --release-policy "${RELEASE_POLICY:?}" "${patches[@]}" --paths-file "${RC_WORK}/bump-paths"
   if [ -s "${RC_WORK}/bump-paths" ]; then
     include=(--include-paths-file "${RC_WORK}/bump-paths")
@@ -705,7 +705,7 @@ rc_images_build() {
     rc_engine validate dist --dist-dir "${context}" --manifest-root . \
       --digest-file "${context}.digest" --overlay-dir . || return
   fi
-  local -a plan=(--plan "${CI_PROJECT_DIR}/_release-images-plan/plan.json" --image-repository "${RC_REGISTRY_IMAGE:?}"
+  local -a plan=(--image-plan "${CI_PROJECT_DIR}/_release-images-plan/plan.json" --image-repository "${RC_REGISTRY_IMAGE:?}"
     --release-tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}")
   (
     cd -- "${RC_WORK}" || exit
@@ -802,7 +802,7 @@ rc_images_publish() {
   printf '%s' "${CI_JOB_TOKEN:?}" | rc_engine container login --registry "${RC_REGISTRY:?}" \
     --registry-username gitlab-ci-token --registry-password-file - --auth-file "${auth_file}"
   rc_engine container release-images publish --enforce-vulnerabilities="${RC_ADMIN_VULNERABILITIES:?}" \
-    --plan "${CI_PROJECT_DIR}/_release-images-plan/plan.json" \
+    --image-plan "${CI_PROJECT_DIR}/_release-images-plan/plan.json" \
     --image-repository "${RC_REGISTRY_IMAGE:?}" --release-tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" \
     --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}" \
     --layout-source "amd64=${CI_PROJECT_DIR}/_release-images-amd64" \
@@ -1125,7 +1125,7 @@ rc_base_stage() {
 # the plan names their tags, so the release tag the image verbs require
 # names no part of them.
 rc_base_stage_args() {
-  rc_base_args=(--plan "${CI_PROJECT_DIR}/_release-base-plan/plan.json" --stage-flavors "${1//+/,}"
+  rc_base_args=(--image-plan "${CI_PROJECT_DIR}/_release-base-plan/plan.json" --stage-flavors "${1//+/,}"
     --image-repository "${rc_base_repository:?}"
     --release-tag v0.0.0 --release-sha "${RELEASE_SHA:?}" --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}")
 }

@@ -42,7 +42,7 @@ const (
 	flagMetadataDir             = "metadata-dir"
 	flagName                    = "name"
 	flagOutput                  = "output"
-	flagPlan                    = "plan"
+	flagPlan                    = "image-plan"
 	flagPlatforms               = "platforms"
 	flagReleasePlatforms        = "release-platforms"
 	flagPlatform                = "platform"

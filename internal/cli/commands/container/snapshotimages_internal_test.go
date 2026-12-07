@@ -121,9 +121,9 @@ func TestSnapshotPlanCLI_EmitsRunnerOutputsAndPinsManualBranch(t *testing.T) {
 				require.NoError(t, os.WriteFile(filepath.Join(raw, "server-linux-"+arch), []byte("producer artifact "+arch), 0o700))
 			}
 
-			require.NoError(t, New().Run(t.Context(), []string{"container", "snapshot-images", "build-artifact", "--plan", "snapshot-plan.json", "--name", "server", "--from-artifact", "_snapshot-downloads/server", "--output-dir", "single-producer"}))
-			require.NoError(t, New().Run(t.Context(), []string{"container", "snapshot-images", "prepare-inputs", "--plan", "snapshot-plan.json"}))
-			require.NoError(t, New().Run(t.Context(), []string{"container", "snapshot-images", "gather-context", "--plan", "snapshot-plan.json", "--output", "automatic-bundle"}))
+			require.NoError(t, New().Run(t.Context(), []string{"container", "snapshot-images", "build-artifact", "--image-plan", "snapshot-plan.json", "--name", "server", "--from-artifact", "_snapshot-downloads/server", "--output-dir", "single-producer"}))
+			require.NoError(t, New().Run(t.Context(), []string{"container", "snapshot-images", "prepare-inputs", "--image-plan", "snapshot-plan.json"}))
+			require.NoError(t, New().Run(t.Context(), []string{"container", "snapshot-images", "gather-context", "--image-plan", "snapshot-plan.json", "--output", "automatic-bundle"}))
 			require.FileExists(t, "automatic-bundle/files/snapshot-dependencies.json")
 
 			gathered, readErr := os.ReadFile("automatic-bundle/files/snapshot-dependencies.json")
@@ -138,9 +138,9 @@ func TestSnapshotPlanCLI_EmitsRunnerOutputsAndPinsManualBranch(t *testing.T) {
 			require.Len(t, inventory.Dependencies[0].Files[0].SHA256, 64)
 			bundle := snapshotCLIBundle(t, sha.String(), inventory)
 			require.NoError(t, os.WriteFile("dist/linux-amd64/server-linux-amd64", []byte("substituted"), 0o700))
-			err = New().Run(t.Context(), []string{"container", "snapshot-images", "build", "--plan", "snapshot-plan.json", "--name", "app", "--arch", runtime.GOARCH, "--metadata-dir", "metadata", "--dependencies-file", "context.json"})
+			err = New().Run(t.Context(), []string{"container", "snapshot-images", "build", "--image-plan", "snapshot-plan.json", "--name", "app", "--arch", runtime.GOARCH, "--metadata-dir", "metadata", "--dependencies-file", "context.json"})
 			require.ErrorContains(t, err, "inventory")
-			require.NoError(t, New().Run(t.Context(), []string{"container", "snapshot-images", "restore-context", "--plan", "snapshot-plan.json", "--input", bundle}))
+			require.NoError(t, New().Run(t.Context(), []string{"container", "snapshot-images", "restore-context", "--image-plan", "snapshot-plan.json", "--input", bundle}))
 
 			restored, err := os.ReadFile("dist/linux-amd64/server-linux-amd64")
 			require.NoError(t, err)
@@ -150,7 +150,7 @@ func TestSnapshotPlanCLI_EmitsRunnerOutputsAndPinsManualBranch(t *testing.T) {
 			require.NoError(t, os.WriteFile(outside, []byte("outside unchanged"), 0o600))
 			require.NoError(t, os.Remove("dist/linux-amd64/server-linux-amd64"))
 			require.NoError(t, os.Symlink(outside, "dist/linux-amd64/server-linux-amd64"))
-			err = New().Run(t.Context(), []string{"container", "snapshot-images", "restore-context", "--plan", "snapshot-plan.json", "--input", bundle})
+			err = New().Run(t.Context(), []string{"container", "snapshot-images", "restore-context", "--image-plan", "snapshot-plan.json", "--input", bundle})
 			require.Error(t, err)
 			canary, err := os.ReadFile(outside)
 			require.NoError(t, err)

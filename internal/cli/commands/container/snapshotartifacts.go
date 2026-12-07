@@ -15,7 +15,7 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-// snapshotPlanUsage describes the --plan every snapshot-images verb but plan reads.
+// snapshotPlanUsage describes the --image-plan every snapshot-images verb but plan reads.
 const snapshotPlanUsage = "snapshot plan file snapshot-images plan --output wrote"
 
 type snapshotSelfBuild struct{}

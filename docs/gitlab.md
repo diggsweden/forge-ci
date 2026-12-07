@@ -741,7 +741,7 @@ yet; the plan itself is admitted by `Images: plan`.
 
 A build's `registry-inputs` name the digest-pinned parents it builds on.
 Each `Images: build` job fetches them before it builds, with
-`container release-images fetch-inputs --plan`, and the build reads only
+`container release-images fetch-inputs --image-plan`, and the build reads only
 what was fetched. Public parents are fetched anonymously. A private parent
 must live in the bases repository of the publication project,
 `<publication image repository>/bases`, where `base-stages` publishes: the
