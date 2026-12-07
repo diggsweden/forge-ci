@@ -1233,7 +1233,7 @@ demo forge name *settings:
         fi
         checkout=$(mktemp -d "${TMPDIR:-/tmp}/forge-ci-demo.XXXXXXXX")
         trap 'rm -rf -- "$checkout"' EXIT
-        bash scripts/ci/demo-checkout.sh "$name" "$checkout"
+        go run ./test/live/internal/livetest/preflight demo-checkout "$name" "$checkout"
     fi
     if [[ "$event" == pull-request ]]; then
         if [[ "$forge" == gitlab ]]; then

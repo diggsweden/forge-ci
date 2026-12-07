@@ -101,8 +101,9 @@ func TestPrepareLive_RefusesAJobImageNotInLocalStorage(t *testing.T) {
 	}
 }
 
-// preparedRepo is a repository with stand-ins for the scripts a prepare runs
-// and two demos; engine-binary.sh records its environment's build limits.
+// preparedRepo is a repository with a stand-in for the script a prepare runs
+// and two demos, each a file naming it; engine-binary.sh records its
+// environment's build limits.
 func preparedRepo(t *testing.T, engineStatus string) string {
 	t.Helper()
 
@@ -113,14 +114,18 @@ func preparedRepo(t *testing.T, engineStatus string) string {
 
 	scripts := map[string]string{
 		"scripts/ci/engine-binary.sh": `printf '%s\0' "$@" "$FORGE_CI_IMAGE_BUILD_BUDGET" "$FORGE_CI_IMAGE_BUILD_CPUS" "$GOMAXPROCS" "$GOMEMLIMIT" "$GOFLAGS" >"$0.receipt"; exit ` + engineStatus,
-		"scripts/ci/demo-checkout.sh": `mkdir -p -- "$2" && printf '%s\n' "$1" >"$2/demo"`,
 	}
 	for path, body := range scripts {
 		mockbinary.WriteExecutable(t, filepath.Join(repo, path), []byte("#!/usr/bin/env bash\n"+body+"\n"))
 	}
 
 	for _, demo := range []string{"alpha", "beta"} {
-		if err := os.MkdirAll(filepath.Join(repo, "test/live/fixtures/consumers", demo, "consumer"), 0o700); err != nil {
+		consumer := filepath.Join(repo, demoConsumers, demo, "consumer")
+		if err := os.MkdirAll(consumer, 0o700); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(filepath.Join(consumer, "demo"), []byte(demo+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -128,13 +133,14 @@ func preparedRepo(t *testing.T, engineStatus string) string {
 	return repo
 }
 
-// preparedTools stubs git, podman and just: every recipe prints its archive,
-// a Forge Lab publish the reference under its account.
+// preparedTools stubs git, podman and just: git commits a demo checkout,
+// every recipe prints its archive, a Forge Lab publish the reference under
+// its account.
 func preparedTools(t *testing.T) *mockbinary.Mock {
 	t.Helper()
 
 	mock := mockbinary.New(t)
-	mock.Add("git", `case "$*" in *status*) ;; *rev-parse*) echo `+liveImageCommit+` ;; *) exit 88 ;; esac`)
+	mock.Add("git", `case "$*" in *status*) ;; *rev-parse*) echo `+liveImageCommit+` ;; *" init "* | *" add --all" | *" commit "*) ;; *) exit 88 ;; esac`)
 	mock.Add("forge-labctl", `case "$*" in
 "host verify --full-release compose") ;;
 "host verify --full-release k3s")

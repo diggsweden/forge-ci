@@ -358,14 +358,14 @@ func (p PrepareLive) resetDir() error {
 
 // checkOutDemos exports each consumer fixture's demo into demos.
 func (p PrepareLive) checkOutDemos(ctx context.Context, env []string, stderr io.Writer) error {
-	consumers, err := filepath.Glob(filepath.Join(p.Repo, "test/live/fixtures/consumers/*/consumer"))
+	consumers, err := filepath.Glob(filepath.Join(p.Repo, demoConsumers, "*", "consumer"))
 	if err != nil {
 		return err
 	}
 
 	for _, consumer := range consumers {
 		name := filepath.Base(filepath.Dir(consumer))
-		if err := runTool(ctx, env, nil, stderr, stderr, "bash", filepath.Join(p.Repo, "scripts/ci/demo-checkout.sh"), name, filepath.Join(p.Dir, "demos", name)); err != nil {
+		if err := DemoCheckout(ctx, env, stderr, p.Repo, name, filepath.Join(p.Dir, "demos", name)); err != nil {
 			return err
 		}
 	}

@@ -51,6 +51,8 @@ func main() {
 		os.Exit(runGitHubCells(rest))
 	case mode == "rerun-rows" && len(rest) == 1:
 		exitOnError("rerun-rows", printRerunRows(rest[0]))
+	case mode == "demo-checkout" && len(rest) == 2:
+		exitOnError(mode, demoCheckout(rest[0], rest[1]))
 	// This options mode also resolves an empty list from inherited settings.
 	case len(rest) > 0 || mode == imageBuildSettingsOptionsMode:
 		exitOnError(mode, withArguments(mode, rest))
@@ -82,6 +84,17 @@ func verifyPrepared(args []string) error {
 	defer stop()
 
 	return prepare.VerifyReuse(ctx)
+}
+
+// demoCheckout makes the built-in demo name, of the repository in the
+// working directory, a one-commit repository at destination.
+func demoCheckout(name, destination string) error {
+	repo, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+
+	return livetest.DemoCheckout(context.Background(), nil, os.Stderr, repo, name, destination)
 }
 
 // exitOnError ends the process with status 2 on err, saying it after prefix.
@@ -603,6 +616,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "       preflight focused-skip <go-test-run-pattern> (the pattern of the scenarios a delta run of the full set leaves out; empty for none)")
 	fmt.Fprintln(os.Stderr, "       preflight affected-rows <forgejo|gitlab|github> <small|medium|full> (changed paths on standard input; the rows of the run set they can affect)")
 	fmt.Fprintln(os.Stderr, "       preflight github-cells <small|medium|full> [setting...] (reads FORGE_CI_LIVE_AFTER; the hosted GitHub cells of the run set, as <visibility><tab><demo><tab><event><tab><settings>)")
+	fmt.Fprintln(os.Stderr, "       preflight demo-checkout <demo name> <destination> (the built-in demo as a repository of one commit; the destination empty or absent)")
 	fmt.Fprintln(os.Stderr, "       preflight rerun-rows <retained-log> (the rows that failed on an unreached host alone, as <package><tab><pattern><tab><cause>)")
 	fmt.Fprintln(os.Stderr, "       preflight gitlab-consumer-scenario | gitlab-lifecycle-settings (validates FORGE_CI_LIVE_CONSUMER_SETTINGS)")
 	fmt.Fprintln(os.Stderr, "       preflight prepared-runtime-targets <repository> <forgejo|gitlab|lane>... [flavor=<flavor>...]")

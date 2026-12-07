@@ -4,7 +4,6 @@
 package ci
 
 import (
-	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -18,8 +17,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/testutil/testfs"
 )
 
-// These tests drive the justfile's image archive recipes and
-// demo-checkout.sh offline. A fake go records the preflight's argv and
+// These tests drive the justfile's image archive recipes offline. A fake go records the preflight's argv and
 // refuses; a fake just records each call's argv. The prepare itself,
 // `preflight prepare`, is tested in test/live/internal/livetest.
 
@@ -70,39 +68,6 @@ func newPrepareLane(t *testing.T) prepareLane {
 	}
 
 	return lane
-}
-
-func runScript(t *testing.T, dir string, env []string, script string, args ...string) (string, int) {
-	t.Helper()
-
-	path, err := filepath.Abs(script)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	ctx, cancel := context.WithTimeout(t.Context(), liveCommandBound)
-	defer cancel()
-
-	command := exec.CommandContext(ctx, testBash(t), append([]string{path}, args...)...)
-	command.Env, command.Dir = env, dir
-
-	var errOut strings.Builder
-
-	command.Stderr = &errOut
-	err = command.Run()
-
-	var exit *exec.ExitError
-
-	switch {
-	case err == nil:
-		return errOut.String(), 0
-	case errors.As(err, &exit):
-		return errOut.String(), exit.ExitCode()
-	default:
-		t.Fatalf("run %s: %v", script, err)
-	}
-
-	return "", 0
 }
 
 func readLines(t *testing.T, path string) []string {
@@ -232,42 +197,5 @@ func TestCI_ImagePreparationInheritedRequiredOnly(t *testing.T) {
 				t.Fatalf("publisher calls: %q", calls)
 			}
 		})
-	}
-}
-
-func TestDemoCheckout_IsOneCommitOfTheDemo(t *testing.T) {
-	t.Parallel()
-
-	env := []string{
-		"PATH=" + testenv.GNUPath(t, "bash", "ls", "cp", "mkdir", "dirname") + string(os.PathListSeparator) + testenv.ToolPath(t, "git"),
-		"HOME=" + t.TempDir(),
-		"LC_ALL=C",
-	}
-	checkout := filepath.Join(t.TempDir(), "hello-go-cli")
-
-	if stderr, status := runScript(t, "", env, "demo-checkout.sh", "hello-go-cli", checkout); status != 0 {
-		t.Fatalf("status %d\n%s", status, stderr)
-	}
-
-	git := func(args ...string) string {
-		out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", checkout}, args...)...).Output()
-		if err != nil {
-			t.Fatalf("git %v: %v", args, err)
-		}
-
-		return strings.TrimSpace(string(out))
-	}
-	if count, dirty := git("rev-list", "--count", "HEAD"), git("status", "--porcelain", "--untracked-files=all"); count != "1" || dirty != "" {
-		t.Fatalf("commits %s, status %q; want one commit and a clean tree", count, dirty)
-	}
-
-	if _, err := os.Stat(filepath.Join(checkout, "go.mod")); err != nil {
-		t.Fatalf("the demo's files are not checked out: %v", err)
-	}
-
-	for _, args := range [][]string{{"hello-go-cli", checkout}, {"../demos", t.TempDir()}, {"hello-nothing", t.TempDir()}} {
-		if stderr, status := runScript(t, "", env, "demo-checkout.sh", args...); status != 2 {
-			t.Errorf("%q: status %d, want a refusal (2)\n%s", args, status, stderr)
-		}
 	}
 }
