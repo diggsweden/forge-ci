@@ -87,6 +87,7 @@ jobs:
   check:
     needs: images
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
+    container: ${{ vars.CI_IMAGE_BUILDER_JOB_IMAGE }}
     timeout-minutes: 5
     steps:
       - uses: https://FORGE_HOST/OWNER/forge-ci/.forgejo/actions/setup-forge-ci@PIN_FORGE_CI_SHA

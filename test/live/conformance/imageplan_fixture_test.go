@@ -207,11 +207,18 @@ func imagePlanSHA256(body []byte) string {
 func TestResolvedImagePlanPolicy(t *testing.T) {
 	var fixture struct {
 		Jobs map[string]struct {
-			Steps []probeStep `yaml:"steps"`
+			Container string      `yaml:"container"`
+			Steps     []probeStep `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
 	if err := yaml.Unmarshal([]byte(resolvedImagePlanFixture), &fixture); err != nil {
 		t.Fatal(err)
+	}
+
+	for _, job := range []string{"policy", "check"} {
+		if got := fixture.Jobs[job].Container; got != "${{ vars.CI_IMAGE_BUILDER_JOB_IMAGE }}" {
+			t.Errorf("job %s must use the admitted image that provides jq, got %q", job, got)
+		}
 	}
 
 	var script string
