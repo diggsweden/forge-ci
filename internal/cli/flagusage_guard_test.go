@@ -76,16 +76,13 @@ func TestCommandAndFlagUsage_IsNotEmpty(t *testing.T) {
 	walk(internalcli.New(internalcli.BuildInfo{}), "forge-ci")
 }
 
-// Secrets never reach argv (internal/cli/secret): a flag that carries
-// signing material or a credential takes a file ("-" for stdin) and falls
-// back to an environment variable through secret.Resolve. A plain string flag
-// whose name says it holds encoded or secret content would put the secret in
-// the process listing. Non-secret encoded bodies (xcconfig, export options)
-// stay allowed: their usage names no credential.
+// Secrets never reach argv (internal/cli/secret): signing material, a
+// credential or an encoded body is read from its environment variable
+// through secret.Resolve. A plain string flag whose name says it holds
+// encoded or secret content would put it in the process listing.
 func TestSecretFlags_TakeAFileNotAValue(t *testing.T) {
 	t.Parallel()
 
-	credential := regexp.MustCompile(`(?i)\b(certificate|private key|provisioning profile|password|passphrase|token|keystore)\b`)
 	secretName := regexp.MustCompile(`(^|-)(password|passphrase|token|secret|private-key)$`)
 
 	var walk func(cmd *cli.Command, path string)
@@ -97,15 +94,9 @@ func TestSecretFlags_TakeAFileNotAValue(t *testing.T) {
 			}
 
 			name := flag.Names()[0]
-			usage := ""
-
-			if u, ok := flag.(interface{ GetUsage() string }); ok {
-				usage = u.GetUsage()
-			}
-
-			if secretName.MatchString(name) || (strings.HasSuffix(name, "-base64") && credential.MatchString(usage)) {
-				t.Errorf("%s --%s: carries a secret as an argv value; take --%s-file and resolve it through the secret package",
-					path, name, strings.TrimSuffix(name, "-base64"))
+			if secretName.MatchString(name) || strings.HasSuffix(name, "-base64") {
+				t.Errorf("%s --%s: carries a secret as an argv value; read it from its environment variable through the secret package",
+					path, name)
 			}
 		}
 

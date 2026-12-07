@@ -22,7 +22,7 @@ type XcodeExportIPAInput struct {
 
 func decodeXcodeExportOptions(in XcodeExportIPAInput) ([]byte, error) {
 	if in.ExportOptionsBase64 == "" {
-		return nil, fmt.Errorf("export options not found: set EXPORT_OPTIONS_BASE64 (--export-options-base64): %w", errs.ErrMissingInput)
+		return nil, fmt.Errorf("export options not found: set EXPORT_OPTIONS_BASE64: %w", errs.ErrMissingInput)
 	}
 
 	body, err := decodeMobileSecret(in.ExportOptionsBase64)

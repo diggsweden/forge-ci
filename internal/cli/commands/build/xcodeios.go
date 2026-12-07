@@ -40,6 +40,12 @@ func xcodeIOSRunCmd(sec appbuild.XcodeSecurityOps, builder appbuild.XcodeBuildOp
    not, it restores the keychain search list, deletes the keychain it made and
    removes the staged certificate, profile and xcconfig.
 
+   The encoded bodies come from the environment, never argv: the optional
+   .xcconfig in XCCONFIG_BASE64, the export-options.plist a signed export
+   needs in EXPORT_OPTIONS_BASE64, and with signing the certificate, its
+   passphrase and the profile in IOS_SIGNING_CERTIFICATE_BASE64,
+   IOS_SIGNING_CERTIFICATE_PASSPHRASE and PROVISIONING_PROFILE_BASE64.
+
 EXAMPLE:
    forge-ci build xcode-ios run --scheme MyApp --configuration Release --enable-code-signing`,
 		Flags: []cli.Flag{
@@ -54,15 +60,21 @@ EXAMPLE:
 			&cli.StringFlag{Name: "destination", Sources: cli.EnvVars("DESTINATION"), Usage: "xcodebuild destination"},
 			&cli.StringFlag{Name: "build-number", Sources: cli.EnvVars("BUILD_NUMBER"), Usage: "CURRENT_PROJECT_VERSION to set"},
 			&cli.BoolFlag{Name: "enable-code-signing", Value: true, Sources: cli.EnvVars("ENABLE_CODE_SIGNING"), Usage: "set up signing and export a signed IPA"},
-			&cli.StringFlag{Name: "xcconfig-base64", Sources: cli.EnvVars("XCCONFIG_BASE64"), Usage: "base64-encoded .xcconfig body (optional)"},
-			&cli.StringFlag{Name: "export-options-base64", Sources: cli.EnvVars("EXPORT_OPTIONS_BASE64"), Usage: "base64-encoded export-options.plist (required for signed export)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			xcconfigBase64, err := secret.Resolve("", "XCCONFIG_BASE64")
+			if err != nil {
+				return err
+			}
+
+			exportOptionsBase64, err := secret.Resolve("", "EXPORT_OPTIONS_BASE64")
+			if err != nil {
+				return err
+			}
+
 			var certBase64, certPassphrase, profileBase64 string
 
 			if cmd.Bool("enable-code-signing") {
-				var err error
-
 				if certBase64, err = secret.Resolve("", "IOS_SIGNING_CERTIFICATE_BASE64"); err != nil {
 					return err
 				}
@@ -92,8 +104,8 @@ EXAMPLE:
 					CertBase64:          certBase64,
 					CertPassphrase:      certPassphrase,
 					PPBase64:            profileBase64,
-					XCConfigBase64:      cmd.String("xcconfig-base64"),
-					ExportOptionsBase64: cmd.String("export-options-base64"),
+					XCConfigBase64:      xcconfigBase64,
+					ExportOptionsBase64: exportOptionsBase64,
 				})
 			})
 		},

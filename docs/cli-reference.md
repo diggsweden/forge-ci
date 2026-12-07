@@ -538,6 +538,12 @@ Runs the forge-ci iOS build sequence in one step: compose the artifact
    not, it restores the keychain search list, deletes the keychain it made and
    removes the staged certificate, profile and xcconfig.
 
+   The encoded bodies come from the environment, never argv: the optional
+   .xcconfig in XCCONFIG_BASE64, the export-options.plist a signed export
+   needs in EXPORT_OPTIONS_BASE64, and with signing the certificate, its
+   passphrase and the profile in IOS_SIGNING_CERTIFICATE_BASE64,
+   IOS_SIGNING_CERTIFICATE_PASSPHRASE and PROVISIONING_PROFILE_BASE64.
+
 EXAMPLE:
    forge-ci build xcode-ios run --scheme MyApp --configuration Release --enable-code-signing
 ```
@@ -555,8 +561,6 @@ EXAMPLE:
 | `--destination` | xcodebuild destination | string | `""` | `$DESTINATION` |
 | `--build-number` | CURRENT_PROJECT_VERSION to set | string | `""` | `$BUILD_NUMBER` |
 | `--enable-code-signing` | set up signing and export a signed IPA | bool | `true` | `$ENABLE_CODE_SIGNING` |
-| `--xcconfig-base64` | base64-encoded .xcconfig body (optional) | string | `""` | `$XCCONFIG_BASE64` |
-| `--export-options-base64` | base64-encoded export-options.plist (required for signed export) | string | `""` | `$EXPORT_OPTIONS_BASE64` |
 
 ## `forge-ci config`
 

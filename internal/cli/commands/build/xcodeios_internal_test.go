@@ -135,6 +135,7 @@ func TestXcodeIOSRun_SigningInputsReachTheSecurityCLI(t *testing.T) {
 	t.Setenv("IOS_SIGNING_CERTIFICATE_BASE64", "Y2VydA==")
 	t.Setenv("PROVISIONING_PROFILE_BASE64", "cHJvZmlsZQ==")
 	t.Setenv("IOS_SIGNING_CERTIFICATE_PASSPHRASE", "synthetic cert password")
+	t.Setenv("EXPORT_OPTIONS_BASE64", "PHBsaXN0Lz4=")
 
 	builder := &xcodeCommandBuild{}
 	sec := &xcodeCommandSecurity{failWith: errSigningRefused}
@@ -143,7 +144,6 @@ func TestXcodeIOSRun_SigningInputsReachTheSecurityCLI(t *testing.T) {
 		"run", "--enable-code-signing=true",
 		"--artifact-name", "mobile", "--project", "App.xcodeproj",
 		"--scheme", "App", "--configuration", "Release", "--destination", "generic/platform=iOS",
-		"--export-options-base64", "PHBsaXN0Lz4=",
 	})
 	require.Error(t, err, "the security CLI refused; the command must not report success")
 
