@@ -98,9 +98,7 @@ func generateDualSBOMFiles(ctx context.Context, deps layerDeps, scanTarget, spdx
 		}
 
 		_, _ = fmt.Fprintf(deps.w, "   %s %s (scanned)\n", clicolor.Check(deps.w), f)
-		if deps.ws.generatedOutputs != nil {
-			deps.ws.generatedOutputs[deps.ws.outputPath(f)] = true
-		}
+		deps.ws.recordOutput(f)
 	}
 
 	return nil
@@ -279,9 +277,7 @@ func emitBuildBOMSource(deps layerDeps, root, src string, subj subject, spec bui
 
 	_, _ = fmt.Fprintf(deps.w, "   %s %s (harvested from %s, %s)\n", clicolor.Check(deps.w), out, srcPath, describeSubject(declared))
 
-	if deps.ws.generatedOutputs != nil {
-		deps.ws.generatedOutputs[deps.ws.outputPath(out)] = true
-	}
+	deps.ws.recordOutput(out)
 
 	return nil
 }
@@ -381,7 +377,7 @@ func copyFile(ws workspace, src, dst string) error {
 // between two literals and swapping layerType with ext still compiles.
 type artifactScan struct {
 	layerType   string
-	ext         string
+	extensions  []string
 	missingWarn string
 }
 
@@ -395,7 +391,7 @@ func generateArtifactLayer(
 	_, _ = fmt.Fprintln(deps.w, "📦 Assembling Artifact layer (syft scan)...")
 	_, _ = fmt.Fprintf(deps.w, "   Project type: %s\n", projectType)
 
-	jarScan := artifactScan{layerType: "analyzed-jar", ext: "jar", missingWarn: "No JAR files found"}
+	jarScan := artifactScan{layerType: "analyzed-jar", extensions: []string{".jar"}, missingWarn: "No JAR files found"}
 
 	switch projectType {
 	case projecttype.Maven:
@@ -412,7 +408,7 @@ func generateArtifactLayer(
 		}
 
 		return scanArtifacts(ctx, deps, artifacts, subj, artifactScan{
-			layerType: "analyzed-tararchive", ext: "tgz", missingWarn: "No NPM tarball found",
+			layerType: "analyzed-tararchive", extensions: []string{".tgz"}, missingWarn: "No NPM tarball found",
 		})
 	case projecttype.Gradle:
 		artifacts, err := findGradleJARs(deps.ws, subj.name)
@@ -421,7 +417,7 @@ func generateArtifactLayer(
 		}
 
 		return scanArtifacts(ctx, deps, artifacts, subj, artifactScan{
-			layerType: jarScan.layerType, ext: jarScan.ext, missingWarn: "No Gradle JAR found in release-artifacts/ or build/libs/",
+			layerType: jarScan.layerType, extensions: jarScan.extensions, missingWarn: "No Gradle JAR found in release-artifacts/ or build/libs/",
 		})
 	case projecttype.Go:
 		artifacts, err := findGoExecutables(deps.ws, subj.name)
@@ -454,7 +450,14 @@ func generateArtifactLayer(
 			_, _ = fmt.Fprintln(deps.w, "   Note: Build SBOM from Cargo.toml is usually sufficient")
 		}
 	case projecttype.Python:
-		return scanPythonWheels(ctx, deps, subj)
+		artifacts, err := findPythonWheels(deps.ws)
+		if err != nil {
+			return err
+		}
+
+		return scanArtifacts(ctx, deps, artifacts, subj, artifactScan{
+			layerType: "analyzed-wheel", extensions: []string{".whl", ".tar.gz"}, missingWarn: "no Python wheel or source distribution found",
+		})
 	default:
 		return fmt.Errorf("analyzed-artifact SBOM is not supported for project type %s: %w", projectType, errs.ErrUnsupported)
 	}
@@ -482,46 +485,33 @@ func scanArtifacts(
 			scan.missingWarn, errs.ErrMissingInput)
 	}
 
-	for _, a := range artifacts {
-		_, _ = fmt.Fprintf(deps.w, "   Scanning: %s\n", a)
+	targets := make(map[string]string, len(artifacts))
 
+	names := make([]string, 0, len(artifacts))
+	for _, a := range artifacts {
 		base := filepath.Base(filepath.FromSlash(a))
-		if scan.ext != "" {
-			base = strings.TrimSuffix(base, "."+scan.ext)
+		for _, ext := range scan.extensions {
+			if trimmed, ok := strings.CutSuffix(base, ext); ok {
+				base = trimmed
+
+				break
+			}
 		}
 
 		custom := domainsbom.AnalyzedBasename(base, scan.layerType, subj.sha)
-		if err := generateDualSBOMs(ctx, deps, deps.ws.scanTarget(a), subj, scan.layerType, custom); err != nil {
-			return err
+		if previous, exists := targets[custom]; exists {
+			return fmt.Errorf("%s and %s would write the same SBOM %s: %w", previous, a, custom, errs.ErrValidation)
 		}
+
+		targets[custom] = a
+		names = append(names, custom)
 	}
 
-	return nil
-}
+	for _, custom := range names {
+		a := targets[custom]
 
-// scanPythonWheels handles the .whl / .tar.gz dual-extension trim
-// that's specific to Python artifacts.
-func scanPythonWheels(ctx context.Context, deps layerDeps, subj subject) error {
-	artifacts, err := findPythonWheels(deps.ws)
-	if err != nil {
-		return err
-	}
-
-	if len(artifacts) == 0 {
-		_, _ = fmt.Fprintln(deps.w, "   ⚠️  No Python wheel/sdist found")
-		_, _ = fmt.Fprintln(deps.w, "   Note: Source layer SBOM is usually sufficient")
-
-		return fmt.Errorf("no Python wheel or source distribution found: %w", errs.ErrMissingInput)
-	}
-
-	for _, a := range artifacts {
 		_, _ = fmt.Fprintf(deps.w, "   Scanning: %s\n", a)
-		base := filepath.Base(filepath.FromSlash(a))
-		base = strings.TrimSuffix(base, ".whl")
-		base = strings.TrimSuffix(base, ".tar.gz")
-
-		custom := domainsbom.AnalyzedBasename(base, "analyzed-wheel", subj.sha)
-		if err := generateDualSBOMs(ctx, deps, deps.ws.scanTarget(a), subj, "analyzed-wheel", custom); err != nil {
+		if err := generateDualSBOMs(ctx, deps, deps.ws.scanTarget(a), subj, scan.layerType, custom); err != nil {
 			return err
 		}
 	}

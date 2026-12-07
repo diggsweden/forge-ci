@@ -141,6 +141,7 @@ func generate(
 	defer func() { _ = ws.close() }()
 
 	ws.generatedOutputs = outputs
+	ws.layerOutputs = make(map[string]bool)
 
 	layers := in.Layers
 	if layers == "" {
@@ -461,10 +462,7 @@ func generateSummary(out io.Writer, ws workspace) error {
 	_, _ = fmt.Fprintln(out, "SBOM Assembly Complete")
 	_, _ = fmt.Fprintln(out, "================================================")
 
-	matches, err := listSBOMs(ws, ".")
-	if err != nil {
-		return err
-	}
+	matches := slices.Sorted(maps.Keys(ws.layerOutputs))
 
 	if len(matches) == 0 {
 		// Name the fix — `assemble` runs AFTER the build, so an empty result
@@ -493,35 +491,6 @@ func generateSummary(out io.Writer, ws workspace) error {
 	_, _ = fmt.Fprintln(out)
 
 	return nil
-}
-
-// listSBOMs returns the SBOM files at the top of dir matching
-// `*-sbom.*.json` (the bash `find -maxdepth 1` shape).
-func listSBOMs(ws workspace, dir string) ([]string, error) {
-	entries, err := ws.outputEntries(dir)
-	if err != nil {
-		return nil, fmt.Errorf("list generated SBOMs in %s: %w", dir, err)
-	}
-
-	var out []string
-
-	for _, e := range entries {
-		name := e.Name()
-		if strings.HasSuffix(name, ".json") && strings.Contains(name, "-sbom.") {
-			info, infoErr := e.Info()
-			if infoErr != nil {
-				return nil, fmt.Errorf("inspect generated SBOM %s: %w", name, infoErr)
-			}
-
-			if !info.Mode().IsRegular() {
-				return nil, fmt.Errorf("generated SBOM is not a regular file: %s: %w", name, errs.ErrValidation)
-			}
-
-			out = append(out, name)
-		}
-	}
-
-	return out, nil
 }
 
 // walkAllFiles returns every regular file under root as a slash-form

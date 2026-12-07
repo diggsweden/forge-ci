@@ -24,6 +24,7 @@ type workspace struct {
 	host             *os.Root
 	freshOutputs     bool
 	generatedOutputs map[string]bool
+	layerOutputs     map[string]bool // filenames from this artifact only
 }
 
 func newWorkspace(in GenerateInput) (workspace, error) {
@@ -188,8 +189,9 @@ func (w workspace) outputInfo(name string) (fs.FileInfo, error) {
 	return w.host.Lstat(cleanFSPath(name))
 }
 
-func (w workspace) outputEntries(name string) ([]fs.DirEntry, error) {
-	return fs.ReadDir(w.host.FS(), cleanFSPath(name))
+func (w workspace) recordOutput(name string) {
+	w.generatedOutputs[w.outputPath(name)] = true
+	w.layerOutputs[name] = true
 }
 
 func (w workspace) outputPath(name string) string {

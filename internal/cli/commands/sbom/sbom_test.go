@@ -21,6 +21,31 @@ import (
 	"github.com/diggsweden/forge-ci/internal/testutil/testfs"
 )
 
+func TestAssembleCmd_SignsContainerFirstOutput(t *testing.T) {
+	checkout := testfs.NewReal(t)
+	checkout.Chdir()
+	checkout.WriteFile("artifacts.yml", []byte("artifacts:\n  - name: app\n    project-type: go\n    config:\n      build-mode: container-first\n"))
+	checkout.WriteFile("old-build-sbom.cyclonedx.json", []byte("{}"))
+
+	out := t.TempDir()
+	bins := mockbinary.New(t)
+	bins.OnPath()
+	bins.Add("cyclonedx-gomod", `while (( $# )); do if [[ $1 == -output ]]; then echo '{"bomFormat":"CycloneDX"}' > "$2"; exit; fi; shift; done; exit 1`)
+	bins.Add("cosign", ":")
+
+	err := cliroot.Run(t.Context(), sbomcmd.New(), []string{"sbom", "assemble", "--artifacts-config", "artifacts.yml", "--project-type", "go", "--tag", "v1.0.0", "--output-dir", out, "--sign", "--method", "kms", "--key", "env://COSIGN_KEY"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	calls := bins.Invocations("cosign")
+
+	want := filepath.Join(out, "app-1.0.0-build-sbom.cyclonedx.json")
+	if len(calls) != 1 || !slices.Contains(calls[0].Args, want) {
+		t.Fatalf("cosign calls = %v; want one signing %s", calls, want)
+	}
+}
+
 func TestAssembleCmd_InvalidProjectTypeFailsFast(t *testing.T) {
 	fsys := testfs.NewReal(t)
 	fsys.Chdir()

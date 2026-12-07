@@ -405,6 +405,40 @@ func TestGenerate_PythonArtifactLayer_TrimsWheelAndSdistNames(t *testing.T) {
 	}
 }
 
+func TestGenerate_RejectsAmbiguousJARsBeforeScanning(t *testing.T) {
+	fsys := testfs.NewReal(t)
+	fsys.WriteFile("release-artifacts/a/app.jar", []byte("first"))
+	fsys.WriteFile("release-artifacts/b/app.jar", []byte("second"))
+
+	scanner := &fakeSyft{}
+
+	_, err := appsbom.Generate(t.Context(), scanner, nil, &fakeGit{}, nil, io.Discard, io.Discard, appsbom.GenerateInput{
+		ProjectType: "maven", Name: "app", Version: "1", WorkingDir: fsys.Root, Layers: "analyzed-artifact",
+	})
+	if !errors.Is(err, errs.ErrValidation) || len(scanner.calls) != 0 {
+		t.Fatalf("err = %v, scans = %v; want collision before any scan", err, scanner.calls)
+	}
+}
+
+func TestGenerate_SummaryOnlyListsCurrentOutputs(t *testing.T) {
+	fsys := testfs.NewReal(t)
+	fsys.WriteFile("bom.json", []byte(`{"bomFormat":"CycloneDX"}`))
+	fsys.WriteFile("old-sbom.spdx.json", []byte("{}"))
+
+	if err := os.Symlink("missing", fsys.Path("old-link-sbom.spdx.json")); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+
+	files, err := appsbom.Generate(t.Context(), nil, nil, &fakeGit{}, nil, &out, io.Discard, appsbom.GenerateInput{
+		ProjectType: "npm", Name: "app", Version: "1", WorkingDir: fsys.Root, Layers: "build",
+	})
+	if err != nil || len(files) != 1 || !strings.Contains(out.String(), filepath.Base(files[0])) || strings.Contains(out.String(), "old-sbom") {
+		t.Fatalf("err = %v, files = %v, summary:\n%s", err, files, &out)
+	}
+}
+
 func TestGenerate_NPM_BuildLayer_MissingBOMWarns(t *testing.T) {
 	fsys := testfs.NewReal(t)
 	fsys.WriteFile("package.json", []byte(`{"name":"demo","version":"1.2.3"}`))
@@ -654,7 +688,7 @@ func TestGenerate_PropagatesWorkspaceWalkErrors(t *testing.T) {
 	}
 }
 
-func TestGenerate_RejectsSymlinkedSBOMCollectionInput(t *testing.T) {
+func TestGenerate_RejectsSymlinkAtBuildSBOMDestination(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
@@ -671,7 +705,7 @@ func TestGenerate_RejectsSymlinkedSBOMCollectionInput(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.Symlink(outside, filepath.Join(dir, "forged-sbom.layer.json")); err != nil {
+	if err := os.Symlink(outside, filepath.Join(dir, "demo-1.0.0-build-sbom.cyclonedx.json")); err != nil {
 		t.Skipf("symlinks unsupported: %v", err)
 	}
 
