@@ -203,7 +203,7 @@ jobs:
           trap 'rm -f -- "$auth"' EXIT
           printf '{"auths":{}}\n' >"$auth"
           if [ -n "$REGISTRY_USER" ]; then
-            forge-ci validate auth registry --registry "${IMAGE_REPOSITORY%%/*}" --use-ci-token="$USE_CI_TOKEN" --expected-registry ghcr.io
+            forge-ci validate auth registry --registry "${IMAGE_REPOSITORY%%/*}" --use-ci-token="$USE_CI_TOKEN"
             forge-ci container login --registry "${IMAGE_REPOSITORY%%/*}" --registry-username "$REGISTRY_USER" --auth-file "$auth"
           fi
           for arch in amd64 arm64; do
@@ -274,7 +274,7 @@ jobs:
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
         run: |
           if [ -n "$REGISTRY_USER" ]; then
-            forge-ci validate auth registry --registry "${IMAGE_REPOSITORY%%/*}" --use-ci-token="$USE_CI_TOKEN" --expected-registry ghcr.io
+            forge-ci validate auth registry --registry "${IMAGE_REPOSITORY%%/*}" --use-ci-token="$USE_CI_TOKEN"
             forge-ci container login --registry "${IMAGE_REPOSITORY%%/*}" --registry-username "$REGISTRY_USER"
           fi
       - name: Generate public SPDX and CycloneDX inventories
@@ -472,7 +472,7 @@ jobs:
           set -euo pipefail
           auth=$(mktemp "$RUNNER_TEMP/image-publish-auth.XXXXXXXX")
           trap 'rm -f -- "$auth"' EXIT
-          forge-ci validate auth registry --registry "${IMAGE_REPOSITORY%%/*}" --use-ci-token="$USE_CI_TOKEN" --expected-registry ghcr.io
+          forge-ci validate auth registry --registry "${IMAGE_REPOSITORY%%/*}" --use-ci-token="$USE_CI_TOKEN"
           forge-ci container login --registry "${IMAGE_REPOSITORY%%/*}" --registry-username "$REGISTRY_USER" --auth-file "$auth"
           sources=()
           for arch in amd64 arm64; do

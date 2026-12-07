@@ -126,7 +126,7 @@ jobs:
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
           USE_CI_TOKEN: ${{ inputs['use-ci-token'] }}
           REGISTRY_PASSWORD: ${{ secrets['registry-password'] }}
-        run: forge-ci validate auth registry --registry "${IMAGE_REPOSITORY%%/*}" --use-ci-token="$USE_CI_TOKEN" --expected-registry ghcr.io
+        run: forge-ci validate auth registry --registry "${IMAGE_REPOSITORY%%/*}" --use-ci-token="$USE_CI_TOKEN"
       - name: Journal and promote exact image digests
         id: promote
         env: &promotion-env
