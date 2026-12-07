@@ -179,19 +179,19 @@ func TestLoginCmd_OnGitLabWithoutAnOutputFile_StillSucceeds(t *testing.T) {
 	}
 }
 
-// Login writes credentials for --registry or the default, never for the
-// host of a server URL: on a GitHub runner without --registry it logs in to
-// ghcr.io, not to the runner's github.com, and so it does with --server-url
-// or an empty --registry. A forge's own registry is named with --registry.
+// Login writes credentials for --registry only. Without one it is refused
+// and writes nothing: not for a default such as ghcr.io, and not for the host
+// of a server URL, so a blanked $CONTAINER_REGISTRY cannot send a forge
+// password to another registry.
 func TestLoginCmd_TakesTheRegistryOnlyFromRegistry(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		args []string
-		host string
+		host string // empty: refused
 	}{
-		{name: "runner env only", args: []string{"container", "login"}, host: "ghcr.io"},
-		{name: "empty registry", args: []string{"container", "login", "--registry", ""}, host: "ghcr.io"},
-		{name: "server url", args: []string{"container", "login", "--server-url", "https://forge.example:8443"}, host: "ghcr.io"},
+		{name: "runner env only", args: []string{"container", "login"}},
+		{name: "empty registry", args: []string{"container", "login", "--registry", ""}},
+		{name: "server url", args: []string{"container", "login", "--server-url", "https://forge.example:8443"}},
 		{name: "explicit registry", args: []string{"container", "login", "--registry", "forge.example:8443"}, host: "forge.example:8443"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -205,7 +205,20 @@ func TestLoginCmd_TakesTheRegistryOnlyFromRegistry(t *testing.T) {
 			authFile := filepath.Join(t.TempDir(), "auth.json")
 			args := append(slices.Clone(tc.args), "--registry-username", "ci", "--auth-file", authFile)
 
-			if err := cliroot.Run(context.Background(), containercmd.New(), args); err != nil {
+			err := cliroot.Run(context.Background(), containercmd.New(), args)
+			if tc.host == "" {
+				if !errors.Is(err, errs.ErrUsage) || !strings.Contains(err.Error(), "--registry") {
+					t.Fatalf("login = %v, want a usage error naming --registry", err)
+				}
+
+				if _, statErr := os.Stat(authFile); !errors.Is(statErr, os.ErrNotExist) {
+					t.Fatalf("a refused login wrote %s: %v", authFile, statErr)
+				}
+
+				return
+			}
+
+			if err != nil {
 				t.Fatalf("login: %v", err)
 			}
 
