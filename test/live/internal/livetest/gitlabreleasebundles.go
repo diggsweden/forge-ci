@@ -356,7 +356,7 @@ func sbomBundleNaming(name string) ([]string, bool) {
 		return nil, false
 	}
 
-	return []string{"--project-name", stem[:dash], "--version", "v" + stem[dash+1:]}, true
+	return []string{"--project-name", stem[:dash], "--tag", "v" + stem[dash+1:]}, true
 }
 
 func verifyProducerDeclaration(producer string, original apprelease.FileManifest, run releaseEvidenceCommand) error {
