@@ -17,9 +17,9 @@ func validateTestSelectionsCmd() *cli.Command {
 		Name:  "validate-test-selections",
 		Usage: "validate complete administrator-owned Go/Cargo mappings against the release build-stage plan before fanout",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "build-stage-plan-json", Required: true},
-			&cli.StringFlag{Name: "go-test-selections-json"},
-			&cli.StringFlag{Name: "cargo-test-selections-json"},
+			&cli.StringFlag{Name: "build-stage-plan-json", Required: true, Usage: "release build-stage plan JSON whose artifacts the selections must cover"},
+			&cli.StringFlag{Name: "go-test-selections-json", Usage: "administrator-owned JSON object mapping every Go artifact name to its test selection; empty keeps the default"},
+			&cli.StringFlag{Name: "cargo-test-selections-json", Usage: "administrator-owned JSON object mapping every Cargo artifact name to its test selection; empty keeps the default"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {

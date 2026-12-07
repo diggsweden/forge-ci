@@ -22,13 +22,13 @@ func releaseImagesDescribeCmd() *cli.Command {
 	return &cli.Command{
 		Name: "describe", Usage: "emit public evidence inputs from one plan-bound image ledger",
 		Flags: append([]cli.Flag{
-			&cli.StringFlag{Name: flagPlan, Required: true},
-			&cli.StringFlag{Name: flagImageRepository, Required: true},
+			&cli.StringFlag{Name: flagPlan, Required: true, Usage: "plan file release-images plan --output wrote"},
+			&cli.StringFlag{Name: flagImageRepository, Required: true, Usage: "the one repository the plan publishes to; the plan and ledger are checked against it"},
 			&cli.StringFlag{Name: flagReleaseSHA, Usage: "independently retained source commit; required for source-publication plans"},
-			&cli.StringFlag{Name: flagReleaseTag, Required: true}},
-			&cli.StringFlag{Name: "dist-dir", Value: "dist"},
-			&cli.StringFlag{Name: flagLedger, Required: true},
-			&cli.StringFlag{Name: "image", Required: true}),
+			&cli.StringFlag{Name: flagReleaseTag, Required: true, Usage: "release tag the plan was made for, e.g. v1.2.3"}},
+			&cli.StringFlag{Name: "dist-dir", Value: "dist", Usage: "release dist directory; --ledger must remain under it"},
+			&cli.StringFlag{Name: flagLedger, Required: true, Usage: "release-image ledger holding exactly the one image"},
+			&cli.StringFlag{Name: "image", Required: true, Usage: "planned image name whose ledger entry is described"}),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			plan, err := readReleaseImagesPlanFile(cmd)
 			if err != nil {

@@ -40,6 +40,40 @@ func TestFlagUsage_HasNoBacktick(t *testing.T) {
 	walk(internalcli.New(internalcli.BuildInfo{}), "forge-ci")
 }
 
+// Every visible command and flag carries its own description: an empty one
+// leaves --help bare and makes the reference fall back to a placeholder that
+// says nothing ("Sets plan.").
+func TestCommandAndFlagUsage_IsNotEmpty(t *testing.T) {
+	t.Parallel()
+
+	var walk func(cmd *cli.Command, path string)
+
+	walk = func(cmd *cli.Command, path string) {
+		if strings.TrimSpace(cmd.Usage) == "" {
+			t.Errorf("%s: command has no Usage", path)
+		}
+
+		for _, flag := range cmd.Flags {
+			if visible, ok := flag.(cli.VisibleFlag); ok && !visible.IsVisible() {
+				continue
+			}
+
+			usage, ok := flag.(interface{ GetUsage() string })
+			if ok && strings.TrimSpace(usage.GetUsage()) == "" {
+				t.Errorf("%s --%s: flag has no Usage", path, flag.Names()[0])
+			}
+		}
+
+		for _, sub := range cmd.Commands {
+			if !sub.Hidden {
+				walk(sub, path+" "+sub.Name)
+			}
+		}
+	}
+
+	walk(internalcli.New(internalcli.BuildInfo{}), "forge-ci")
+}
+
 // A key=value is one value even when its data contains commas. Exercise each
 // declared pair flag through the real parser while replacing only the action:
 // no registry, build tool or provider is involved in this contract.

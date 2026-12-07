@@ -186,27 +186,6 @@ func TestRender_EscapesMarkdownInUsageParagraphs(t *testing.T) {
 	}
 }
 
-func TestRender_FillsMissingFlagDescription(t *testing.T) {
-	t.Parallel()
-
-	cmd := &urfavecli.Command{
-		Name: "demo",
-		Commands: []*urfavecli.Command{
-			{
-				Name: "sub",
-				Flags: []urfavecli.Flag{
-					&urfavecli.StringFlag{Name: "missing-usage"},
-				},
-			},
-		},
-	}
-
-	body := internalcli.Render(cmd)
-	if !strings.Contains(body, "| `--missing-usage` | Sets missing usage. | string | `\"\"` | n/a |") {
-		t.Errorf("missing fallback flag usage row:\n%s", body)
-	}
-}
-
 func TestRender_EndsWithSingleNewline(t *testing.T) {
 	t.Parallel()
 

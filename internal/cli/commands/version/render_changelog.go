@@ -40,7 +40,7 @@ func renderChangelogCmd() *cli.Command {
 			&cli.StringFlag{Name: "commit-message-file", Value: defaultCommitMessageFile, Sources: cli.EnvVars("COMMIT_MESSAGE_FILE"), Usage: "output commit message path"},
 			&cli.StringFlag{Name: "remote", Value: "origin", Sources: cli.EnvVars("RELEASE_REMOTE"), Usage: "git remote to query"},
 			&cli.StringFlag{Name: flagBranch, Value: "main", Usage: "branch containing the release bump (no environment source, like the push)"},
-			clitoken.FileFlag("Read token for private repository fetches."),
+			clitoken.FileFlag("token for private repository fetches"),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			token, err := clitoken.Resolve(cmd)

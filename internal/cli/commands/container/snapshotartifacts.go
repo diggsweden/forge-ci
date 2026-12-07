@@ -15,6 +15,9 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
+// snapshotPlanUsage describes the --plan every snapshot-images verb but plan reads.
+const snapshotPlanUsage = "snapshot plan file snapshot-images plan --output wrote"
+
 type snapshotSelfBuild struct{}
 
 func (snapshotSelfBuild) Run(ctx context.Context, in appsnapshot.ArtifactBuildRequest) error {
@@ -40,7 +43,7 @@ func selfBuildArgs(ctx context.Context, in appsnapshot.ArtifactBuildRequest) []s
 }
 
 func snapshotBuildArtifactCmd() *cli.Command {
-	return &cli.Command{Name: "build-artifact", Usage: "build one frozen artifact with the existing ecosystem CLI, or prepare its already-built CI upload", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true}, &cli.StringFlag{Name: flagName, Required: true}, &cli.StringFlag{Name: flagOutputDir, Value: snapshotimage.DefaultProducerDir}, &cli.StringFlag{Name: "from-artifact", Usage: "exact downloaded artifact directory; skips the ecosystem build"}}, Action: func(ctx context.Context, cmd *cli.Command) error {
+	return &cli.Command{Name: "build-artifact", Usage: "build one frozen artifact with the existing ecosystem CLI, or prepare its already-built CI upload", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: flagName, Required: true, Usage: "planned artifact name"}, &cli.StringFlag{Name: flagOutputDir, Value: snapshotimage.DefaultProducerDir, Usage: "producer root the artifact's output directory is written under"}, &cli.StringFlag{Name: "from-artifact", Usage: "exact downloaded artifact directory; skips the ecosystem build"}}, Action: func(ctx context.Context, cmd *cli.Command) error {
 		p, err := appsnapshot.ReadPlan(cmd.String(flagPlan))
 		if err != nil {
 			return err
@@ -51,7 +54,7 @@ func snapshotBuildArtifactCmd() *cli.Command {
 }
 
 func snapshotBuildFilesCmd() *cli.Command {
-	return &cli.Command{Name: "build-files", Usage: "build one planned file output with the existing ecosystem CLI and write its unsigned bundle, the built files and their receipt; no uploads", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true}, &cli.StringFlag{Name: flagName, Required: true}, &cli.StringFlag{Name: flagOutputDir, Value: snapshotimage.DefaultFilesDir}}, Action: func(ctx context.Context, cmd *cli.Command) error {
+	return &cli.Command{Name: "build-files", Usage: "build one planned file output with the existing ecosystem CLI and write its unsigned bundle, the built files and their receipt; no uploads", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: flagName, Required: true, Usage: "planned file output name"}, &cli.StringFlag{Name: flagOutputDir, Value: snapshotimage.DefaultFilesDir, Usage: "directory the bundle is written to"}}, Action: func(ctx context.Context, cmd *cli.Command) error {
 		p, err := appsnapshot.ReadPlan(cmd.String(flagPlan))
 		if err != nil {
 			return err
@@ -62,7 +65,7 @@ func snapshotBuildFilesCmd() *cli.Command {
 }
 
 func snapshotPrepareInputsCmd() *cli.Command {
-	return &cli.Command{Name: "prepare-inputs", Usage: "prepare exact already-built artifact downloads into bound producer outputs; no source rebuild", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true}, &cli.StringFlag{Name: "artifact-dir", Value: snapshotimage.DefaultDownloadDir}, &cli.StringFlag{Name: flagOutputDir, Value: snapshotimage.DefaultProducerDir}}, Action: func(ctx context.Context, cmd *cli.Command) error {
+	return &cli.Command{Name: "prepare-inputs", Usage: "prepare exact already-built artifact downloads into bound producer outputs; no source rebuild", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: "artifact-dir", Value: snapshotimage.DefaultDownloadDir, Usage: "directory holding the downloaded CI artifacts of the planned artifacts"}, &cli.StringFlag{Name: flagOutputDir, Value: snapshotimage.DefaultProducerDir, Usage: "new producer root to write the bound producer outputs under"}}, Action: func(ctx context.Context, cmd *cli.Command) error {
 		p, err := appsnapshot.ReadPlan(cmd.String(flagPlan))
 		if err != nil {
 			return err
@@ -73,7 +76,7 @@ func snapshotPrepareInputsCmd() *cli.Command {
 }
 
 func snapshotGatherContextCmd() *cli.Command {
-	return &cli.Command{Name: "gather-context", Usage: "verify the complete producer set, install bound inputs and emit the frozen context bundle", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true}, &cli.StringFlag{Name: "input-dir", Value: snapshotimage.DefaultProducerDir}, &cli.StringFlag{Name: flagOutput, Required: true}}, Action: func(ctx context.Context, cmd *cli.Command) error {
+	return &cli.Command{Name: "gather-context", Usage: "verify the complete producer set, install bound inputs and emit the frozen context bundle", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: "input-dir", Value: snapshotimage.DefaultProducerDir, Usage: "producer root build-artifact or prepare-inputs wrote"}, &cli.StringFlag{Name: flagOutput, Required: true, Usage: "frozen context bundle to write; must not overlap --input-dir"}}, Action: func(ctx context.Context, cmd *cli.Command) error {
 		p, err := appsnapshot.ReadPlan(cmd.String(flagPlan))
 		if err != nil {
 			return err

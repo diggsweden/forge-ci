@@ -39,7 +39,7 @@ func verifyTagCmd() *cli.Command {
 			&cli.BoolFlag{Name: "changelog-only", Usage: "require exactly a CHANGELOG.md change from --expected-parent, and bind release-request/<tag> to that tested commit"},
 			&cli.BoolFlag{Name: "request-is-release", Sources: cli.EnvVars("RELEASE_REQUEST_IS_RELEASE"), Usage: "explicit no-bump route: require release-sha to equal expected-parent, retaining remote request binding; incompatible with prepared-change profiles"},
 			&cli.StringFlag{Name: "prepare-plan-file", Usage: "with --changelog-only, also admit the version bump of this prepare-stage plan JSON file: each planned project's changelog copy and version files, native ones checked as a version substitution to the tag's version"},
-			clitoken.FileFlag("Read token for a private repository."),
+			clitoken.FileFlag("token for reading a private repository"),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			token, err := clitoken.Resolve(cmd)

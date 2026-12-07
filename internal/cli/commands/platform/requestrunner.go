@@ -71,7 +71,7 @@ func requestRunnerCommand(build func(lenderSelection, runcontext.Credential) (le
 			&cli.StringFlag{Name: flagLenderAPIURL, Sources: cli.EnvVars("CI_RUNNER_LENDER_API_URL"), Usage: "github: the API root of an enterprise server (default: api.github.com; never the runner's $GITHUB_API_URL)"},
 			&cli.StringFlag{Name: flagArch, Required: true, Usage: "architecture of the container job: amd64 or arm64"},
 			&cli.IntFlag{Name: flagTTLMinutes, Value: defaultTTLMinutes, Usage: "how long the lent runner waits for its job before the machine is released"},
-			clitoken.FileFlag("The lender's token."),
+			clitoken.FileFlag("the lender's token"),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			selection := lenderSelection{

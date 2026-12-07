@@ -50,7 +50,7 @@ func commitChangelogReleaseCmd() *cli.Command {
 			&cli.StringFlag{Name: "host-key-fingerprint", Sources: cli.EnvVars("RELEASE_GIT_HOST_KEY_FINGERPRINT"), Usage: "expected SSH host key fingerprint, SHA256:<base64> alone, required (a trust anchor, never defaulted; take it from the forge operator, not from the host it verifies)"},
 			&cli.BoolFlag{Name: "no-sign", Usage: "skip final tag signing (intended for tests; production always signs)"},
 			&cli.BoolFlag{Name: "signed", Value: true, Sources: cli.EnvVars("TAG_RELEASE_SIGNED"), Usage: "create a signed final tag; set TAG_RELEASE_SIGNED=false for unsigned annotated test tags"},
-			clitoken.FileFlag("Optional HTTP token; environment selection prefers $RELEASE_TOKEN. SSH remotes use the signing key."),
+			clitoken.FileFlag("optional HTTP token (environment selection prefers $RELEASE_TOKEN; SSH remotes use the signing key)"),
 			dryrun.Flag("git mutations (changelog commit, push, release tag, checkout)"),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {

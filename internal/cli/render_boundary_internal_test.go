@@ -12,7 +12,7 @@ import (
 func TestRenderBoundary_RootAndTypedFlagMetadata(t *testing.T) {
 	t.Parallel()
 
-	root := &urfave.Command{Name: "fixture", Flags: []urfave.Flag{&urfave.StringFlag{Name: "mode", Aliases: []string{"m"}, Required: true, Value: "auto", Sources: urfave.EnvVars("MODE")}, &urfave.BoolFlag{Name: "enabled", Value: true}, &urfave.IntFlag{Name: "count", Value: 42}, &urfave.StringFlag{Name: "hidden-secret", Hidden: true}}, Commands: []*urfave.Command{{Name: "child", Flags: []urfave.Flag{&urfave.BoolFlag{Name: "off", Value: false}}}}}
+	root := &urfave.Command{Name: "fixture", Flags: []urfave.Flag{&urfave.StringFlag{Name: "mode", Aliases: []string{"m"}, Required: true, Value: "auto", Sources: urfave.EnvVars("MODE"), Usage: "run mode"}, &urfave.BoolFlag{Name: "enabled", Value: true, Usage: "turn it on"}, &urfave.IntFlag{Name: "count", Value: 42, Usage: "how many"}, &urfave.StringFlag{Name: "hidden-secret", Hidden: true}}, Commands: []*urfave.Command{{Name: "child", Flags: []urfave.Flag{&urfave.BoolFlag{Name: "off", Value: false, Usage: "turn it off"}}}}}
 
 	text := Render(root)
 	for _, fragment := range []string{"## Global options", "`--mode`, `-m`", "(required)", "`$MODE`", "string", "auto", "bool", "42", "`--off`"} {
@@ -21,7 +21,7 @@ func TestRenderBoundary_RootAndTypedFlagMetadata(t *testing.T) {
 
 	require.NotContains(t, text, "hidden-secret")
 
-	for _, row := range []string{"| `--mode`, `-m` | Sets mode. (required) | string | `\"auto\"` | `$MODE` |", "| `--enabled` | Sets enabled. | bool | `true` | n/a |", "| `--count` | Sets count. | int | `42` | n/a |", "| `--off` | Sets off. | bool | `false` | n/a |"} {
+	for _, row := range []string{"| `--mode`, `-m` | run mode (required) | string | `\"auto\"` | `$MODE` |", "| `--enabled` | turn it on | bool | `true` | n/a |", "| `--count` | how many | int | `42` | n/a |", "| `--off` | turn it off | bool | `false` | n/a |"} {
 		require.Contains(t, text, row)
 	}
 

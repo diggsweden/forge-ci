@@ -131,7 +131,7 @@ func commitPushCmd() *cli.Command {
 			&cli.StringFlag{Name: "message", Required: true, Sources: cli.EnvVars("COMMIT_MESSAGE"), Usage: "commit message subject (signoff is appended automatically)"},
 			&cli.StringFlag{Name: "file-pattern", Required: true, Sources: cli.EnvVars("FILE_PATTERN"), Usage: "whitespace-separated git pathspecs to stage"},
 			&cli.StringFlag{Name: "expected-sha", Sources: cli.EnvVars("AUTHORIZED_SOURCE_SHA"), Usage: "authorized remote branch HEAD; refuse the commit if origin/branch has moved"},
-			clitoken.FileFlag("Token for the push; environment selection prefers $RELEASE_TOKEN."),
+			clitoken.FileFlag("token for the push (environment selection prefers $RELEASE_TOKEN)"),
 			dryrun.Flag("git mutations (author config, commit, push)"),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -322,7 +322,7 @@ func tagReleaseCmd() *cli.Command {
 				Sources: cli.EnvVars("TAG_RELEASE_SIGNED"),
 				Usage:   "create a signed tag; set TAG_RELEASE_SIGNED=false for unsigned annotated test tags",
 			},
-			clitoken.FileFlag("Token for the tag push; environment selection prefers $RELEASE_TOKEN."),
+			clitoken.FileFlag("token for the tag push (environment selection prefers $RELEASE_TOKEN)"),
 			dryrun.Flag("git mutations (tag create, tag push)"),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {

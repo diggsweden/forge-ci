@@ -19,12 +19,29 @@ import (
 )
 
 func gitlabSnapshotPipelineCmd() *cli.Command {
-	names := []string{"plan", flagOutput, "project", "engine-sha", "server-url", "registry", "pipeline-id", "context-job", "job-image", "build-image", "image-builder", "builder-job-image", flagRuntimeImageGo, flagRuntimeImageJava, flagRuntimeImageNode, flagRuntimeImageRust}
+	named := []struct{ name, usage string }{
+		{"plan", "frozen snapshot plan file snapshot-images plan --output wrote"},
+		{flagOutput, "destination path for the child pipeline (default: stdout)"},
+		{"project", "GitLab project path of forge-ci whose templates the child pipeline includes"},
+		{"engine-sha", "full forge-ci commit SHA the included templates and engine are pinned to"},
+		{"server-url", "this GitLab instance's URL as $CI_SERVER_URL reads, https://host[:port]"},
+		{"registry", "this instance's container registry as $CI_REGISTRY reads, host[:port], or empty"},
+		{"pipeline-id", "numeric ID of the parent pipeline whose plan and context jobs the child needs"},
+		{"context-job", "parent job that exports the prepared snapshot context; empty or \"Check: snapshot plan\" builds the artifacts in the child pipeline"},
+		{"job-image", "digest-pinned image of the child pipeline's jobs, and of artifact builds without a runtime image"},
+		{"build-image", "digest-pinned image with the native build tools; for kaniko it must be --builder-job-image"},
+		{"image-builder", "image builder: buildah or kaniko (default: buildah)"},
+		{"builder-job-image", "digest-pinned Kaniko job image; required with --image-builder kaniko"},
+		{flagRuntimeImageGo, "digest-pinned Go toolchain image of the artifact builds; empty uses --job-image"},
+		{flagRuntimeImageJava, "digest-pinned Maven/Gradle JVM toolchain image of the artifact builds; empty uses --job-image"},
+		{flagRuntimeImageNode, "digest-pinned npm toolchain image of the artifact builds; empty uses --job-image"},
+		{flagRuntimeImageRust, "digest-pinned Cargo toolchain image of the artifact builds; empty uses --job-image"},
+	}
 	tagNames := []string{"runner-tags", "amd64-tags", flagARM64Tags}
 
-	flags := make([]cli.Flag, 0, len(names)+len(tagNames))
-	for _, name := range names {
-		flags = append(flags, &cli.StringFlag{Name: name})
+	flags := make([]cli.Flag, 0, len(named)+len(tagNames))
+	for _, flag := range named {
+		flags = append(flags, &cli.StringFlag{Name: flag.name, Usage: flag.usage})
 	}
 
 	for _, name := range tagNames {

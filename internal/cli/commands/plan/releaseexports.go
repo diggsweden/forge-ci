@@ -18,7 +18,7 @@ import (
 
 func releaseExportsCmd() *cli.Command {
 	return &cli.Command{Name: "release-exports", Usage: "admit native export jobs or print whether an architecture is selected",
-		Flags: []cli.Flag{&cli.StringFlag{Name: "enabled", Value: "false"}, &cli.StringFlag{Name: "job-image"}, &cli.StringFlag{Name: "release-platforms"}, &cli.StringFlag{Name: flagARM64Tags, Value: "[]"}, &cli.StringFlag{Name: "commands-file", Value: "-", Usage: "JSON export commands, data only"}, &cli.StringFlag{Name: "image-plan", Usage: "optional release image plan file"}, &cli.StringFlag{Name: "selected-arch", Usage: "print true/false for this native architecture instead of admitting export jobs"}},
+		Flags: []cli.Flag{&cli.StringFlag{Name: "enabled", Value: "false", Usage: "export-files setting, true or false; false refuses any export command"}, &cli.StringFlag{Name: "job-image", Usage: "builder job image the export jobs run in, pinned by digest; required when enabled"}, &cli.StringFlag{Name: "release-platforms", Usage: "comma-separated native platforms the exports run on; empty is linux/amd64"}, &cli.StringFlag{Name: flagARM64Tags, Value: "[]", Usage: "JSON string array of native arm64 runner tags; required when linux/arm64 is selected"}, &cli.StringFlag{Name: "commands-file", Value: "-", Usage: "JSON export commands, data only"}, &cli.StringFlag{Name: "image-plan", Usage: "optional release image plan file"}, &cli.StringFlag{Name: "selected-arch", Usage: "print true/false for this native architecture instead of admitting export jobs"}},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if arch := cmd.String("selected-arch"); arch != "" {
 				if arch != "amd64" && arch != "arm64" {

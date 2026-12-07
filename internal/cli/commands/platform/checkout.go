@@ -47,7 +47,7 @@ func checkoutCommand(withDeps func(context.Context, *cli.Command, appplatform.Ch
 			&cli.StringFlag{Name: flagServerURL, Sources: cienv.ServerURL(), Usage: "forge base URL (e.g. https://forge.example)"},
 			&cli.StringFlag{Name: flagRef, Sources: cienv.CheckoutRef(), Usage: "commit SHA, refs/tags/…, refs/heads/…, or a bare tag/branch name to check out. Set via $CHECKOUT_REF; defaults to the triggering commit."},
 			&cli.StringFlag{Name: flagWorkspace, Sources: cienv.Workspace(), Usage: "target directory (default: current directory)"},
-			clitoken.FileFlag("Token for a private checkout."),
+			clitoken.FileFlag("token for a private checkout"),
 			&cli.StringFlag{Name: "object-format", Sources: cli.EnvVars("CHECKOUT_OBJECT_FORMAT"), Usage: "override the repository object format (sha1|sha256); skips automatic discovery"},
 			&cli.StringFlag{Name: flagFetchBase, Sources: cli.EnvVars("CHECKOUT_FETCH_BASE"), Usage: "extra branch to also fetch (diff/commit-range checks)"},
 			&cli.BoolFlag{Name: "fetch-tags", Sources: cli.EnvVars("CHECKOUT_FETCH_TAGS"), Usage: "also fetch all tags (the JS actions/checkout fetch-tags:true; needed for git-cliff/changelog)"},

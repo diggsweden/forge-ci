@@ -55,12 +55,12 @@ func releaseImagesDirectPlanCmd() *cli.Command {
 	return &cli.Command{
 		Name: "direct-plan", Usage: "plan native image builds and source-bound publication",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "policy-json", Required: true},
-			&cli.StringFlag{Name: flagImageRepository, Required: true},
-			&cli.StringFlag{Name: flagReleaseTag, Required: true},
-			&cli.StringFlag{Name: "ref-type", Value: flagTag},
-			&cli.StringFlag{Name: flagReleaseSHA, Required: true},
-			&cli.StringFlag{Name: flagReleasePlatforms, Sources: cli.EnvVars("RELEASE_PLATFORMS")},
+			&cli.StringFlag{Name: "policy-json", Required: true, Usage: "one JSON object of the publish-container build and evidence inputs (name, container-file, platforms, sign-method, ...); unknown keys are refused"},
+			&cli.StringFlag{Name: flagImageRepository, Required: true, Usage: "full destination OCI repository the image publishes to"},
+			&cli.StringFlag{Name: flagReleaseTag, Required: true, Usage: "trigger ref name: a release tag such as v1.2.3, or the branch or tag a source-bound publication is scoped to"},
+			&cli.StringFlag{Name: "ref-type", Value: flagTag, Usage: "trigger ref type, tag or branch; only a release tag plans a release"},
+			&cli.StringFlag{Name: flagReleaseSHA, Required: true, Usage: "full source commit SHA the images are built from"},
+			&cli.StringFlag{Name: flagReleasePlatforms, Sources: cli.EnvVars("RELEASE_PLATFORMS"), Usage: "comma-separated subset of the container's platforms this run builds; empty plans every declared platform"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if !git.ValidCommitSHA(cmd.String(flagReleaseSHA)) || (cmd.String("ref-type") != flagTag && cmd.String("ref-type") != "branch") {

@@ -789,7 +789,7 @@ build's directory yet. A stage with no build of --arch fetches nothing.
 | `--server-url` | forge server URL the source labels name | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--repository` | owner/repo the source labels name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
-| `--auth-file` | Sets auth file. | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
+| `--auth-file` | registry auth file for parent pulls; not with the parent-registry-* credential; omitted pulls anonymously | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--parent-registry-repository` | exact repository authorized for the pull-only credential | string | `""` | n/a |
 | `--parent-registry-auth-origin` | optional trusted HTTPS origin for a separate registry token service | string | `""` | n/a |
 | `--parent-registry-user` | username for the pull-only credential | string | `""` | n/a |
@@ -1538,13 +1538,13 @@ emit public evidence inputs from one plan-bound image ledger
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | Sets plan. (required) | string | `""` | n/a |
-| `--image-repository` | Sets image repository. (required) | string | `""` | n/a |
+| `--plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
+| `--image-repository` | the one repository the plan publishes to; the plan and ledger are checked against it (required) | string | `""` | n/a |
 | `--release-sha` | independently retained source commit; required for source-publication plans | string | `""` | n/a |
-| `--release-tag` | Sets release tag. (required) | string | `""` | n/a |
-| `--dist-dir` | Sets dist dir. | string | `"dist"` | n/a |
-| `--ledger` | Sets ledger. (required) | string | `""` | n/a |
-| `--image` | Sets image. (required) | string | `""` | n/a |
+| `--release-tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
+| `--dist-dir` | release dist directory; --ledger must remain under it | string | `"dist"` | n/a |
+| `--ledger` | release-image ledger holding exactly the one image (required) | string | `""` | n/a |
+| `--image` | planned image name whose ledger entry is described (required) | string | `""` | n/a |
 
 #### `forge-ci container release-images direct-plan`
 
@@ -1552,12 +1552,12 @@ plan native image builds and source-bound publication
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--policy-json` | Sets policy json. (required) | string | `""` | n/a |
-| `--image-repository` | Sets image repository. (required) | string | `""` | n/a |
-| `--release-tag` | Sets release tag. (required) | string | `""` | n/a |
-| `--ref-type` | Sets ref type. | string | `"tag"` | n/a |
-| `--release-sha` | Sets release sha. (required) | string | `""` | n/a |
-| `--release-platforms` | Sets release platforms. | string | `""` | `$RELEASE_PLATFORMS` |
+| `--policy-json` | one JSON object of the publish-container build and evidence inputs (name, container-file, platforms, sign-method, ...); unknown keys are refused (required) | string | `""` | n/a |
+| `--image-repository` | full destination OCI repository the image publishes to (required) | string | `""` | n/a |
+| `--release-tag` | trigger ref name: a release tag such as v1.2.3, or the branch or tag a source-bound publication is scoped to (required) | string | `""` | n/a |
+| `--ref-type` | trigger ref type, tag or branch; only a release tag plans a release | string | `"tag"` | n/a |
+| `--release-sha` | full source commit SHA the images are built from (required) | string | `""` | n/a |
+| `--release-platforms` | comma-separated subset of the container's platforms this run builds; empty plans every declared platform | string | `""` | `$RELEASE_PLATFORMS` |
 
 #### `forge-ci container release-images fetch-inputs`
 
@@ -1578,7 +1578,7 @@ are created. A plan with no registry inputs on --arch fetches nothing.
 | `--server-url` | source forge URL (required) | string | `""` | n/a |
 | `--repository` | source owner/repository (required) | string | `""` | n/a |
 | `--inputs-dir` | relative run-scoped directory holding only fetched build inputs (required) | string | `""` | n/a |
-| `--auth-file` | Sets auth file. | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
+| `--auth-file` | registry auth file for parent pulls; not with the parent-registry-* credential; omitted pulls anonymously | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--parent-registry-repository` | exact repository authorized for the pull-only credential | string | `""` | n/a |
 | `--parent-registry-auth-origin` | optional trusted HTTPS origin for a separate registry token service | string | `""` | n/a |
 | `--parent-registry-user` | username for the pull-only credential | string | `""` | n/a |
@@ -1931,7 +1931,7 @@ verify downloaded or baked CLI bytes against the source checksum without executi
 | `--workspace` | source checkout containing .engine/bin checksum recordings | string | `"."` | n/a |
 | `--file` | downloaded CLI file (exclusive with image-ref) | string | `""` | n/a |
 | `--image-ref` | digest-pinned retained runtime image (exclusive with file) | string | `""` | n/a |
-| `--auth-file` | Sets auth file. | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
+| `--auth-file` | registry auth file for reading --image-ref | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 
 #### `forge-ci container runtime-images verify-smoke`
 
@@ -2007,9 +2007,9 @@ stage one planned architecture natively, after dependency validation; no uploads
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | Sets plan. (required) | string | `""` | n/a |
+| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
 | `--metadata-dir` | architecture-artifact root (<name>-arch-<arch>/layout and metadata) (required) | string | `""` | n/a |
-| `--name` | Sets name. (required) | string | `""` | n/a |
+| `--name` | planned image name (required) | string | `""` | n/a |
 | `--auth-file` | registry authentication for trusted fetch/publication operations | string | `""` | `$FORGE_CI_IMAGE_AUTH_FILE` |
 | `--source-sha` | expected full source commit | string | `""` | `$SOURCE_SHA` |
 | `--server-url` | source forge URL | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
@@ -2017,8 +2017,8 @@ stage one planned architecture natively, after dependency validation; no uploads
 | `--image-builder` | image builder type: buildah (default; rootless, needs user namespaces) or kaniko (for a pool that denies them; runs as root in the job image CI_IMAGE_BUILDER_JOB_IMAGE names, builds to a layout, exports a stage's files in local mode, no load mode, no build secrets). Set CI_IMAGE_BUILDER on the repository to select it. | string | `"buildah"` | `$CI_IMAGE_BUILDER` |
 | `--kaniko-executor` | path of the kaniko executor (default /kaniko/executor) | string | `""` | `$KANIKO_EXECUTOR` |
 | `--kaniko-bootstrap-runtime-dir` | explicit absolute kaniko-bootstrap tool directory, disjoint from context/layout; requires its executor and verified forge-ci; not read from ambient KANIKO_DIR | string | `""` | n/a |
-| `--arch` | Sets arch. (required) | string | `""` | n/a |
-| `--dependencies-file` | Sets dependencies file. | string | `"snapshot-dependencies.json"` | n/a |
+| `--arch` | planned architecture to build, the host's own: amd64 or arm64 (required) | string | `""` | n/a |
+| `--dependencies-file` | dependency inventory snapshot-images restore-context installed into the checkout | string | `"snapshot-dependencies.json"` | n/a |
 
 #### `forge-ci container snapshot-images build-artifact`
 
@@ -2026,9 +2026,9 @@ build one frozen artifact with the existing ecosystem CLI, or prepare its alread
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | Sets plan. (required) | string | `""` | n/a |
-| `--name` | Sets name. (required) | string | `""` | n/a |
-| `--output-dir` | Sets output dir. | string | `"_snapshot-artifacts"` | n/a |
+| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--name` | planned artifact name (required) | string | `""` | n/a |
+| `--output-dir` | producer root the artifact's output directory is written under | string | `"_snapshot-artifacts"` | n/a |
 | `--from-artifact` | exact downloaded artifact directory; skips the ecosystem build | string | `""` | n/a |
 
 #### `forge-ci container snapshot-images build-files`
@@ -2037,9 +2037,9 @@ build one planned file output with the existing ecosystem CLI and write its unsi
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | Sets plan. (required) | string | `""` | n/a |
-| `--name` | Sets name. (required) | string | `""` | n/a |
-| `--output-dir` | Sets output dir. | string | `"snapshot-files"` | n/a |
+| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--name` | planned file output name (required) | string | `""` | n/a |
+| `--output-dir` | directory the bundle is written to | string | `"snapshot-files"` | n/a |
 
 #### `forge-ci container snapshot-images collect`
 
@@ -2047,9 +2047,9 @@ require exactly every planned image receipt and emit immutable digest references
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | Sets plan. (required) | string | `""` | n/a |
-| `--receipts-dir` | Sets receipts dir. (required) | string | `""` | n/a |
-| `--output` | Sets output. (required) | string | `""` | n/a |
+| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--receipts-dir` | directory holding only the snapshot-images publish receipts (*.json) (required) | string | `""` | n/a |
+| `--output` | JSON file to write the ordered receipts to (required) | string | `""` | n/a |
 
 #### `forge-ci container snapshot-images gather-context`
 
@@ -2057,9 +2057,9 @@ verify the complete producer set, install bound inputs and emit the frozen conte
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | Sets plan. (required) | string | `""` | n/a |
-| `--input-dir` | Sets input dir. | string | `"_snapshot-artifacts"` | n/a |
-| `--output` | Sets output. (required) | string | `""` | n/a |
+| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--input-dir` | producer root build-artifact or prepare-inputs wrote | string | `"_snapshot-artifacts"` | n/a |
+| `--output` | frozen context bundle to write; must not overlap --input-dir (required) | string | `""` | n/a |
 
 #### `forge-ci container snapshot-images plan`
 
@@ -2067,11 +2067,11 @@ pin source and plan declared native snapshot images; no implicit root image
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--file` | Sets file. | string | `".forge-ci/artifacts.yml"` | n/a |
+| `--file` | path to the artifacts.yml that declares the snapshot images | string | `".forge-ci/artifacts.yml"` | n/a |
 | `--branch` | logical source branch (also for detached/manual checkouts) (required) | string | `""` | n/a |
-| `--source-sha` | Sets source sha. (required) | string | `""` | n/a |
+| `--source-sha` | full source commit the plan pins; the checkout must be at it (required) | string | `""` | n/a |
 | `--image-repository` | full base OCI repository, required when the plan publishes an image; configured image-name overrides its repository using the existing name rules | string | `""` | n/a |
-| `--output` | Sets output. (required) | string | `""` | n/a |
+| `--output` | snapshot plan file to write; must not be --file (required) | string | `""` | n/a |
 | `--publish` | enable declared images (false plans no image) | bool | `true` | n/a |
 | `--publish-files` | keep the built files of every declared artifact its ecosystem builds outside an image as unsigned file outputs | bool | `false` | n/a |
 | `--runner-input` | runner input of the calling layer as it passed it, name=value, such as build-runs-on-linux-arm64=["arm64"] (repeatable, at least one on a forge); a planned platform whose input has no value is refused | string | `""` | n/a |
@@ -2082,9 +2082,9 @@ prepare exact already-built artifact downloads into bound producer outputs; no s
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | Sets plan. (required) | string | `""` | n/a |
-| `--artifact-dir` | Sets artifact dir. | string | `"_snapshot-downloads"` | n/a |
-| `--output-dir` | Sets output dir. | string | `"_snapshot-artifacts"` | n/a |
+| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--artifact-dir` | directory holding the downloaded CI artifacts of the planned artifacts | string | `"_snapshot-downloads"` | n/a |
+| `--output-dir` | new producer root to write the bound producer outputs under | string | `"_snapshot-artifacts"` | n/a |
 
 #### `forge-ci container snapshot-images publish`
 
@@ -2092,16 +2092,16 @@ verify and scan the complete planned platform set before upload; write one bound
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | Sets plan. (required) | string | `""` | n/a |
+| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
 | `--metadata-dir` | architecture-artifact root (<name>-arch-<arch>/layout and metadata) (required) | string | `""` | n/a |
-| `--name` | Sets name. (required) | string | `""` | n/a |
+| `--name` | planned image name (required) | string | `""` | n/a |
 | `--auth-file` | registry authentication for trusted fetch/publication operations | string | `""` | `$FORGE_CI_IMAGE_AUTH_FILE` |
 | `--source-sha` | expected full source commit | string | `""` | `$SOURCE_SHA` |
 | `--server-url` | source forge URL | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--repository` | source owner/repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--registry-username` | registry username; the password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
-| `--output` | Sets output. (required) | string | `""` | n/a |
+| `--output` | publication receipt file to write (required) | string | `""` | n/a |
 | `--evidence-dir` | retained scan and CycloneDX reports | string | `"snapshot-evidence"` | n/a |
 
 #### `forge-ci container snapshot-images read-plan`
@@ -2110,9 +2110,9 @@ read typed snapshot transport fields, one value per line
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | Sets plan. (required) | string | `""` | n/a |
-| `--field` | Sets field. (required) | string | `""` | n/a |
-| `--name` | Sets name. | string | `""` | n/a |
+| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--field` | field to read: source-sha, source-branch, artifact-names, image-names, archs, scan, sbom, build-sbom or files-artifact-name (required) | string | `""` | n/a |
+| `--name` | with archs, scan or sbom the planned image, with build-sbom the producer or file output, with files-artifact-name the file output | string | `""` | n/a |
 
 #### `forge-ci container snapshot-images restore-context`
 
@@ -2120,8 +2120,8 @@ verify a frozen producer bundle and restore only its planned dependency files an
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | Sets plan. (required) | string | `""` | n/a |
-| `--input` | Sets input. (required) | string | `""` | n/a |
+| `--plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--input` | frozen context bundle snapshot-images gather-context --output wrote (required) | string | `""` | n/a |
 
 ### `forge-ci container suffix-extracted-binaries`
 
@@ -2516,22 +2516,22 @@ render a native GitLab snapshot child pipeline from its frozen image plan
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--plan` | Sets plan. | string | `""` | n/a |
-| `--output` | Sets output. | string | `""` | n/a |
-| `--project` | Sets project. | string | `""` | n/a |
-| `--engine-sha` | Sets engine sha. | string | `""` | n/a |
-| `--server-url` | Sets server url. | string | `""` | n/a |
-| `--registry` | Sets registry. | string | `""` | n/a |
-| `--pipeline-id` | Sets pipeline id. | string | `""` | n/a |
-| `--context-job` | Sets context job. | string | `""` | n/a |
-| `--job-image` | Sets job image. | string | `""` | n/a |
-| `--build-image` | Sets build image. | string | `""` | n/a |
-| `--image-builder` | Sets image builder. | string | `""` | n/a |
-| `--builder-job-image` | Sets builder job image. | string | `""` | n/a |
-| `--runtime-image-go` | Sets runtime image go. | string | `""` | n/a |
-| `--runtime-image-java` | Sets runtime image java. | string | `""` | n/a |
-| `--runtime-image-node` | Sets runtime image node. | string | `""` | n/a |
-| `--runtime-image-rust` | Sets runtime image rust. | string | `""` | n/a |
+| `--plan` | frozen snapshot plan file snapshot-images plan --output wrote | string | `""` | n/a |
+| `--output` | destination path for the child pipeline (default: stdout) | string | `""` | n/a |
+| `--project` | GitLab project path of forge-ci whose templates the child pipeline includes | string | `""` | n/a |
+| `--engine-sha` | full forge-ci commit SHA the included templates and engine are pinned to | string | `""` | n/a |
+| `--server-url` | this GitLab instance's URL as $CI_SERVER_URL reads, https://host[:port] | string | `""` | n/a |
+| `--registry` | this instance's container registry as $CI_REGISTRY reads, host[:port], or empty | string | `""` | n/a |
+| `--pipeline-id` | numeric ID of the parent pipeline whose plan and context jobs the child needs | string | `""` | n/a |
+| `--context-job` | parent job that exports the prepared snapshot context; empty or "Check: snapshot plan" builds the artifacts in the child pipeline | string | `""` | n/a |
+| `--job-image` | digest-pinned image of the child pipeline's jobs, and of artifact builds without a runtime image | string | `""` | n/a |
+| `--build-image` | digest-pinned image with the native build tools; for kaniko it must be --builder-job-image | string | `""` | n/a |
+| `--image-builder` | image builder: buildah or kaniko (default: buildah) | string | `""` | n/a |
+| `--builder-job-image` | digest-pinned Kaniko job image; required with --image-builder kaniko | string | `""` | n/a |
+| `--runtime-image-go` | digest-pinned Go toolchain image of the artifact builds; empty uses --job-image | string | `""` | n/a |
+| `--runtime-image-java` | digest-pinned Maven/Gradle JVM toolchain image of the artifact builds; empty uses --job-image | string | `""` | n/a |
+| `--runtime-image-node` | digest-pinned npm toolchain image of the artifact builds; empty uses --job-image | string | `""` | n/a |
+| `--runtime-image-rust` | digest-pinned Cargo toolchain image of the artifact builds; empty uses --job-image | string | `""` | n/a |
 | `--runner-tags` | JSON string array of runner tags | string | `"[]"` | n/a |
 | `--amd64-tags` | JSON string array of runner tags | string | `"[]"` | n/a |
 | `--arm64-tags` | JSON string array of runner tags | string | `"[]"` | n/a |
@@ -2603,10 +2603,10 @@ admit native export jobs or print whether an architecture is selected
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--enabled` | Sets enabled. | string | `"false"` | n/a |
-| `--job-image` | Sets job image. | string | `""` | n/a |
-| `--release-platforms` | Sets release platforms. | string | `""` | n/a |
-| `--arm64-tags` | Sets arm64 tags. | string | `"[]"` | n/a |
+| `--enabled` | export-files setting, true or false; false refuses any export command | string | `"false"` | n/a |
+| `--job-image` | builder job image the export jobs run in, pinned by digest; required when enabled | string | `""` | n/a |
+| `--release-platforms` | comma-separated native platforms the exports run on; empty is linux/amd64 | string | `""` | n/a |
+| `--arm64-tags` | JSON string array of native arm64 runner tags; required when linux/arm64 is selected | string | `"[]"` | n/a |
 | `--commands-file` | JSON export commands, data only | string | `"-"` | n/a |
 | `--image-plan` | optional release image plan file | string | `""` | n/a |
 | `--selected-arch` | print true/false for this native architecture instead of admitting export jobs | string | `""` | n/a |
@@ -2723,9 +2723,9 @@ validate complete administrator-owned Go/Cargo mappings against the release buil
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--build-stage-plan-json` | Sets build stage plan json. (required) | string | `""` | n/a |
-| `--go-test-selections-json` | Sets go test selections json. | string | `""` | n/a |
-| `--cargo-test-selections-json` | Sets cargo test selections json. | string | `""` | n/a |
+| `--build-stage-plan-json` | release build-stage plan JSON whose artifacts the selections must cover (required) | string | `""` | n/a |
+| `--go-test-selections-json` | administrator-owned JSON object mapping every Go artifact name to its test selection; empty keeps the default | string | `""` | n/a |
+| `--cargo-test-selections-json` | administrator-owned JSON object mapping every Cargo artifact name to its test selection; empty keeps the default | string | `""` | n/a |
 
 ### `forge-ci plan write`
 
@@ -2780,7 +2780,7 @@ EXAMPLES:
 | `--server-url` | forge base URL (e.g. https://forge.example) | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--ref` | commit SHA, refs/tags/…, refs/heads/…, or a bare tag/branch name to check out. Set via $CHECKOUT_REF; defaults to the triggering commit. | string | `""` | `$CHECKOUT_REF`, `$CI_COMMIT`, `$CI_COMMIT_SHA`, `$FORGEJO_SHA`, `$GITHUB_SHA` |
 | `--workspace` | target directory (default: current directory) | string | `""` | `$CI_WORKSPACE`, `$FORGEJO_WORKSPACE`, `$GITHUB_WORKSPACE` |
-| `--token-file` | Token for a private checkout. Read from a file ("-" for stdin); trailing CR/LF is trimmed. Explicit input overrides environment credentials; empty content supplies no token. Omit for environment selection, with runner-issued tokens scoped to their server. | string | `""` | n/a |
+| `--token-file` | token for a private checkout, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 | `--object-format` | override the repository object format (sha1\|sha256); skips automatic discovery | string | `""` | `$CHECKOUT_OBJECT_FORMAT` |
 | `--fetch-base` | extra branch to also fetch (diff/commit-range checks) | string | `""` | `$CHECKOUT_FETCH_BASE` |
 | `--fetch-tags` | also fetch all tags (the JS actions/checkout fetch-tags:true; needed for git-cliff/changelog) | bool | `false` | `$CHECKOUT_FETCH_TAGS` |
@@ -2865,7 +2865,7 @@ EXAMPLES:
 | `--lender-api-url` | github: the API root of an enterprise server (default: api.github.com; never the runner's $GITHUB_API_URL) | string | `""` | `$CI_RUNNER_LENDER_API_URL` |
 | `--arch` | architecture of the container job: amd64 or arm64 (required) | string | `""` | n/a |
 | `--ttl-minutes` | how long the lent runner waits for its job before the machine is released | int | `20` | n/a |
-| `--token-file` | The lender's token. Read from a file ("-" for stdin); trailing CR/LF is trimmed. Explicit input overrides environment credentials; empty content supplies no token. Omit for environment selection, with runner-issued tokens scoped to their server. | string | `""` | n/a |
+| `--token-file` | the lender's token, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 
 ### `forge-ci platform resolve-ref`
 
@@ -3507,8 +3507,8 @@ compare exact reproducible release subjects with caller-owned expected inventory
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--reference` | Sets reference. (required) | string | `""` | n/a |
-| `--dist-dir` | Sets dist dir. (required) | string | `""` | n/a |
+| `--reference` | directory holding the reference build's release files (required) | string | `""` | n/a |
+| `--dist-dir` | directory holding the release files compared with --reference (required) | string | `""` | n/a |
 | `--expected` | one glob per required subject (required) | string | `""` | n/a |
 | `--inventory-pattern` | glob selecting candidate subjects, including unexpected extras (required) | string | `""` | n/a |
 
@@ -3675,10 +3675,10 @@ validate and join pre-manifest export trees without overwriting any top-level pa
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--source` | Sets source. (required) | string | `""` | n/a |
-| `--path` | Sets path. (required) | string | `""` | n/a |
-| `--allow-missing` | Sets allow missing. | bool | `false` | n/a |
-| `--enabled` | Sets enabled. | string | `"true"` | n/a |
+| `--source` | export tree to join (repeatable); no two trees may share a top-level path (required) | string | `""` | n/a |
+| `--path` | destination directory, created if absent; a top-level path that already exists there is refused (required) | string | `""` | n/a |
+| `--allow-missing` | skip a --source that does not exist instead of failing | bool | `false` | n/a |
+| `--enabled` | true or false; false gathers nothing and exits 0 | string | `"true"` | n/a |
 
 ### `forge-ci release gpg`
 
@@ -4178,7 +4178,7 @@ EXAMPLE:
 | `--allowed-signers-file` | OpenSSH allowed_signers file for release-request SSH signatures (required unless --skip-signature) | string | `""` | `$RELEASE_REQUEST_ALLOWED_SIGNERS` |
 | `--remote` | git remote queried for request/final tags | string | `"origin"` | n/a |
 | `--expected-commit` | commit the request tag and the checkout must both be at, bound by the caller from the trusted event context | string | `""` | `$RELEASE_REQUEST_SHA` |
-| `--token-file` | Read token for private repository fetches. Read from a file ("-" for stdin); trailing CR/LF is trimmed. Explicit input overrides environment credentials; empty content supplies no token. Omit for environment selection, with runner-issued tokens scoped to their server. | string | `""` | n/a |
+| `--token-file` | token for private repository fetches, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 | `--skip-signature` | adopt-time escape hatch: run every check except the SSH signature; a production release must not set it | bool | `false` | n/a |
 
 ### `forge-ci release validate-tag`
@@ -4200,7 +4200,7 @@ EXAMPLE:
 | `--changelog-only` | require exactly a CHANGELOG.md change from --expected-parent, and bind release-request/<tag> to that tested commit | bool | `false` | n/a |
 | `--request-is-release` | explicit no-bump route: require release-sha to equal expected-parent, retaining remote request binding; incompatible with prepared-change profiles | bool | `false` | `$RELEASE_REQUEST_IS_RELEASE` |
 | `--prepare-plan-file` | with --changelog-only, also admit the version bump of this prepare-stage plan JSON file: each planned project's changelog copy and version files, native ones checked as a version substitution to the tag's version | string | `""` | n/a |
-| `--token-file` | Read token for a private repository. Read from a file ("-" for stdin); trailing CR/LF is trimmed. Explicit input overrides environment credentials; empty content supplies no token. Omit for environment selection, with runner-issued tokens scoped to their server. | string | `""` | n/a |
+| `--token-file` | token for reading a private repository, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 
 ## `forge-ci report`
 
@@ -5669,7 +5669,7 @@ EXAMPLE:
 | `--host-key-fingerprint` | expected SSH host key fingerprint, SHA256:<base64> alone, required (a trust anchor, never defaulted; take it from the forge operator, not from the host it verifies) | string | `""` | `$RELEASE_GIT_HOST_KEY_FINGERPRINT` |
 | `--no-sign` | skip final tag signing (intended for tests; production always signs) | bool | `false` | n/a |
 | `--signed` | create a signed final tag; set TAG_RELEASE_SIGNED=false for unsigned annotated test tags | bool | `true` | `$TAG_RELEASE_SIGNED` |
-| `--token-file` | Optional HTTP token; environment selection prefers $RELEASE_TOKEN. SSH remotes use the signing key. Read from a file ("-" for stdin); trailing CR/LF is trimmed. Explicit input overrides environment credentials; empty content supplies no token. Omit for environment selection, with runner-issued tokens scoped to their server. | string | `""` | n/a |
+| `--token-file` | optional HTTP token (environment selection prefers $RELEASE_TOKEN; SSH remotes use the signing key), read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 | `--dry-run` | preview git mutations (changelog commit, push, release tag, checkout) without performing them | bool | `false` | n/a |
 
 ### `forge-ci version commit-push`
@@ -5690,7 +5690,7 @@ EXAMPLE:
 | `--message` | commit message subject (signoff is appended automatically) (required) | string | `""` | `$COMMIT_MESSAGE` |
 | `--file-pattern` | whitespace-separated git pathspecs to stage (required) | string | `""` | `$FILE_PATTERN` |
 | `--expected-sha` | authorized remote branch HEAD; refuse the commit if origin/branch has moved | string | `""` | `$AUTHORIZED_SOURCE_SHA` |
-| `--token-file` | Token for the push; environment selection prefers $RELEASE_TOKEN. Read from a file ("-" for stdin); trailing CR/LF is trimmed. Explicit input overrides environment credentials; empty content supplies no token. Omit for environment selection, with runner-issued tokens scoped to their server. | string | `""` | n/a |
+| `--token-file` | token for the push (environment selection prefers $RELEASE_TOKEN), read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 | `--dry-run` | preview git mutations (author config, commit, push) without performing them | bool | `false` | n/a |
 
 ### `forge-ci version derive-release`
@@ -5780,7 +5780,7 @@ EXAMPLE:
 | `--commit-message-file` | output commit message path | string | `"commit-msg.txt"` | `$COMMIT_MESSAGE_FILE` |
 | `--remote` | git remote to query | string | `"origin"` | `$RELEASE_REMOTE` |
 | `--branch` | branch containing the release bump (no environment source, like the push) | string | `"main"` | n/a |
-| `--token-file` | Read token for private repository fetches. Read from a file ("-" for stdin); trailing CR/LF is trimmed. Explicit input overrides environment credentials; empty content supplies no token. Omit for environment selection, with runner-issued tokens scoped to their server. | string | `""` | n/a |
+| `--token-file` | token for private repository fetches, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 
 ### `forge-ci version tag-release`
 
@@ -5797,5 +5797,5 @@ EXAMPLE:
 | `--tag` | final release tag to create (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME` |
 | `--no-sign` | skip GPG signing (intended for tests; production always signs) | bool | `false` | n/a |
 | `--signed` | create a signed tag; set TAG_RELEASE_SIGNED=false for unsigned annotated test tags | bool | `true` | `$TAG_RELEASE_SIGNED` |
-| `--token-file` | Token for the tag push; environment selection prefers $RELEASE_TOKEN. Read from a file ("-" for stdin); trailing CR/LF is trimmed. Explicit input overrides environment credentials; empty content supplies no token. Omit for environment selection, with runner-issued tokens scoped to their server. | string | `""` | n/a |
+| `--token-file` | token for the tag push (environment selection prefers $RELEASE_TOKEN), read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 | `--dry-run` | preview git mutations (tag create, tag push) without performing them | bool | `false` | n/a |

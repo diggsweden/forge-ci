@@ -21,7 +21,7 @@ import (
 func tokenCmd(t *testing.T, args ...string) *cli.Command {
 	t.Helper()
 
-	cmd := &cli.Command{Flags: []cli.Flag{clitoken.FileFlag("Git token.")}}
+	cmd := &cli.Command{Flags: []cli.Flag{clitoken.FileFlag("git token")}}
 	if err := cmd.Run(t.Context(), append([]string{"x"}, args...)); err != nil {
 		t.Fatal(err)
 	}

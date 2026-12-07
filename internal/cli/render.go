@@ -202,10 +202,6 @@ func flagFields(f cli.Flag) (string, string, string) { //nolint:varnamelen // id
 	if d, ok := f.(cli.DocGenerationFlag); ok {
 		usage = d.GetUsage()
 	}
-
-	if usage == "" && name != "" {
-		usage = "Sets " + strings.ReplaceAll(name, "-", " ") + "."
-	}
 	// Advertise required-ness so the reference matches `--help`; both keep
 	// the marker in lockstep off the flag's own Required property.
 	if rf, ok := f.(cli.RequiredFlag); ok && rf.IsRequired() {

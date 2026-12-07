@@ -58,7 +58,7 @@ var (
 // interpreter. Failures are command failures, never empty successful outputs.
 func snapshotImagesReadPlanCmd() *cli.Command {
 	return &cli.Command{Name: "read-plan", Usage: "read typed snapshot transport fields, one value per line", Flags: []cli.Flag{
-		&cli.StringFlag{Name: flagPlan, Required: true}, &cli.StringFlag{Name: "field", Required: true}, &cli.StringFlag{Name: flagName},
+		&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: "field", Required: true, Usage: "field to read: source-sha, source-branch, artifact-names, image-names, archs, scan, sbom, build-sbom or files-artifact-name"}, &cli.StringFlag{Name: flagName, Usage: "with archs, scan or sbom the planned image, with build-sbom the producer or file output, with files-artifact-name the file output"},
 	}, Action: func(_ context.Context, cmd *cli.Command) error {
 		plan, err := appsnapshot.ReadPlan(cmd.String(flagPlan))
 		if err != nil {
@@ -145,7 +145,7 @@ func snapshotImageFieldValues(image snapshotimage.Image, field string) []string 
 }
 
 func snapshotImagesRestoreContextCmd() *cli.Command {
-	return &cli.Command{Name: "restore-context", Usage: "verify a frozen producer bundle and restore only its planned dependency files and inventory into the current checkout", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true}, &cli.StringFlag{Name: "input", Required: true}}, Action: func(ctx context.Context, cmd *cli.Command) error {
+	return &cli.Command{Name: "restore-context", Usage: "verify a frozen producer bundle and restore only its planned dependency files and inventory into the current checkout", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: "input", Required: true, Usage: "frozen context bundle snapshot-images gather-context --output wrote"}}, Action: func(ctx context.Context, cmd *cli.Command) error {
 		p, err := appsnapshot.ReadPlan(cmd.String(flagPlan))
 		if err != nil {
 			return err
@@ -157,11 +157,11 @@ func snapshotImagesRestoreContextCmd() *cli.Command {
 
 func snapshotImagesPlanCmd() *cli.Command {
 	return &cli.Command{Name: subCmdPlan, Usage: "pin source and plan declared native snapshot images; no implicit root image", Flags: []cli.Flag{
-		&cli.StringFlag{Name: flagFile, Value: appsnapshot.DefaultConfigFile},
+		&cli.StringFlag{Name: flagFile, Value: appsnapshot.DefaultConfigFile, Usage: "path to the artifacts.yml that declares the snapshot images"},
 		&cli.StringFlag{Name: "branch", Required: true, Usage: "logical source branch (also for detached/manual checkouts)"},
-		&cli.StringFlag{Name: "source-sha", Required: true},
+		&cli.StringFlag{Name: "source-sha", Required: true, Usage: "full source commit the plan pins; the checkout must be at it"},
 		&cli.StringFlag{Name: flagImageRepository, Usage: "full base OCI repository, required when the plan publishes an image; configured image-name overrides its repository using the existing name rules"},
-		&cli.StringFlag{Name: flagOutput, Required: true},
+		&cli.StringFlag{Name: flagOutput, Required: true, Usage: "snapshot plan file to write; must not be --file"},
 		&cli.BoolFlag{Name: flagPublish, Value: true, Usage: "enable declared images (false plans no image)"},
 		&cli.BoolFlag{Name: "publish-files", Usage: "keep the built files of every declared artifact its ecosystem builds outside an image as unsigned file outputs"},
 		commonflags.RequiredRunnerInput(),
@@ -198,16 +198,16 @@ func snapshotImagesPlanCmd() *cli.Command {
 }
 
 func snapshotPlanFlags(named bool) []cli.Flag {
-	flags := []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true}, &cli.StringFlag{Name: flagMetadataDir, Required: true, Usage: "architecture-artifact root (<name>-arch-<arch>/layout and metadata)"}}
+	flags := []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: flagMetadataDir, Required: true, Usage: "architecture-artifact root (<name>-arch-<arch>/layout and metadata)"}}
 	if named {
-		flags = append(flags, &cli.StringFlag{Name: flagName, Required: true})
+		flags = append(flags, &cli.StringFlag{Name: flagName, Required: true, Usage: "planned image name"})
 	}
 
 	return flags
 }
 
 func snapshotImagesBuildCmd() *cli.Command {
-	return &cli.Command{Name: "build", Usage: "stage one planned architecture natively, after dependency validation; no uploads", Flags: append(append(append(snapshotPlanFlags(true), signerImageSourceFlags()...), imageBuilderFlags()...), &cli.StringFlag{Name: "arch", Required: true}, &cli.StringFlag{Name: "dependencies-file", Value: snapshotimage.DefaultDependenciesFile}), Action: func(ctx context.Context, cmd *cli.Command) error {
+	return &cli.Command{Name: "build", Usage: "stage one planned architecture natively, after dependency validation; no uploads", Flags: append(append(append(snapshotPlanFlags(true), signerImageSourceFlags()...), imageBuilderFlags()...), &cli.StringFlag{Name: "arch", Required: true, Usage: "planned architecture to build, the host's own: amd64 or arm64"}, &cli.StringFlag{Name: "dependencies-file", Value: snapshotimage.DefaultDependenciesFile, Usage: "dependency inventory snapshot-images restore-context installed into the checkout"}), Action: func(ctx context.Context, cmd *cli.Command) error {
 		p, err := appsnapshot.ReadPlan(cmd.String(flagPlan))
 		if err != nil {
 			return err
@@ -223,7 +223,7 @@ func snapshotImagesBuildCmd() *cli.Command {
 }
 
 func snapshotImagesPublishCmd() *cli.Command {
-	return &cli.Command{Name: subCmdPublish, Usage: "verify and scan the complete planned platform set before upload; write one bound receipt", Flags: append(append(snapshotPlanFlags(true), signerImageSourceFlags()...), regflags.Username(), regflags.PasswordFile(), &cli.StringFlag{Name: flagOutput, Required: true}, &cli.StringFlag{Name: "evidence-dir", Value: "snapshot-evidence", Usage: "retained scan and CycloneDX reports"}), Action: func(ctx context.Context, cmd *cli.Command) error {
+	return &cli.Command{Name: subCmdPublish, Usage: "verify and scan the complete planned platform set before upload; write one bound receipt", Flags: append(append(snapshotPlanFlags(true), signerImageSourceFlags()...), regflags.Username(), regflags.PasswordFile(), &cli.StringFlag{Name: flagOutput, Required: true, Usage: "publication receipt file to write"}, &cli.StringFlag{Name: "evidence-dir", Value: "snapshot-evidence", Usage: "retained scan and CycloneDX reports"}), Action: func(ctx context.Context, cmd *cli.Command) error {
 		if err := snapshotOutputDistinct(cmd.String(flagOutput), cmd.String(flagPlan), cmd.String(flagAuthFile), cmd.String(regflags.FlagPasswordFile)); err != nil {
 			return err
 		}
@@ -291,7 +291,7 @@ func snapshotImageAuth(cmd *cli.Command, im snapshotimage.Image, run func(string
 }
 
 func snapshotImagesCollectCmd() *cli.Command {
-	return &cli.Command{Name: "collect", Usage: "require exactly every planned image receipt and emit immutable digest references", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true}, &cli.StringFlag{Name: "receipts-dir", Required: true}, &cli.StringFlag{Name: flagOutput, Required: true}}, Action: func(ctx context.Context, cmd *cli.Command) error {
+	return &cli.Command{Name: "collect", Usage: "require exactly every planned image receipt and emit immutable digest references", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: "receipts-dir", Required: true, Usage: "directory holding only the snapshot-images publish receipts (*.json)"}, &cli.StringFlag{Name: flagOutput, Required: true, Usage: "JSON file to write the ordered receipts to"}}, Action: func(ctx context.Context, cmd *cli.Command) error {
 		if err := snapshotOutputDistinct(cmd.String(flagOutput), cmd.String(flagPlan)); err != nil {
 			return err
 		}

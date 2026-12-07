@@ -157,7 +157,7 @@ func validateBuildParentProjection(cmd *cli.Command, build pipeline.ReleaseImage
 
 func registryPullFlags() []cli.Flag {
 	return []cli.Flag{
-		regflags.AuthFile(regflags.AuthFileOpts{}),
+		regflags.AuthFile(regflags.AuthFileOpts{Usage: "registry auth file for parent pulls; not with the parent-registry-* credential; omitted pulls anonymously"}),
 		&cli.StringFlag{Name: "parent-registry-repository", Usage: "exact repository authorized for the pull-only credential"},
 		&cli.StringFlag{Name: "parent-registry-auth-origin", Usage: "optional trusted HTTPS origin for a separate registry token service"},
 		&cli.StringFlag{Name: "parent-registry-user", Usage: "username for the pull-only credential"},

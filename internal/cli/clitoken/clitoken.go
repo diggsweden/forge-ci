@@ -25,12 +25,13 @@ const tokenFileFlag = "token-file"
 
 // FileFlag declares explicit token input without putting the secret in argv.
 // No env Sources: ambient credentials must retain their issuing-server scope.
+// purpose is a lowercase fragment without a closing period, like every usage.
 func FileFlag(purpose string) *cli.StringFlag {
 	return &cli.StringFlag{
 		Name: tokenFileFlag,
-		Usage: purpose + " Read from a file (\"-\" for stdin); trailing CR/LF is trimmed. " +
-			"Explicit input overrides environment credentials; empty content supplies no token. " +
-			"Omit for environment selection, with runner-issued tokens scoped to their server.",
+		Usage: purpose + `, read from a file ("-" for stdin) with trailing CR/LF trimmed; ` +
+			"explicit input overrides environment credentials, and empty content supplies no token; " +
+			"omit for environment selection, with runner-issued tokens scoped to their server",
 	}
 }
 
