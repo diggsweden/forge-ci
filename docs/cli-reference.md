@@ -1258,8 +1258,11 @@ It groups all protected pins by repository before inventory work, preserving
 their union in one pass per package. It cannot be mixed with image-repository or
 keep-digest selectors. All declarations are validated before credentials.
 
-The token is $GITHUB_TOKEN with packages: write for packages linked to the
-repository, or a classic token with read:packages and delete:packages.
+The token is --token-file, else $GH_TOKEN, else on a GitHub runner its
+$GITHUB_TOKEN with packages: write for packages linked to the repository. A
+classic token with read:packages and delete:packages reaches any package of
+the owner. On another forge's runner $GITHUB_TOKEN is that forge's own token
+and is not read: set $GH_TOKEN.
 
 --dry-run is the default: run it, read the list, then pass --dry-run=false.
 
@@ -1277,7 +1280,7 @@ EXAMPLE:
 | `--recent-count` | how many of the newest sha-<hex> tagged versions to keep (0 keeps none by recency) | int | `10` | `$PACKAGE_RETENTION_RECENT_COUNT` |
 | `--max-delete` | refuse a package that would lose more versions than this (0 disables the bound) | int | `100` | `$PACKAGE_RETENTION_MAX_DELETE` |
 | `--dry-run` | report what would be deleted without deleting it (default: true; pass --dry-run=false to delete) | bool | `true` | `$PACKAGE_RETENTION_DRY_RUN` |
-| `--token-file` | file holding the GitHub token (default: $GH_TOKEN, then $GITHUB_TOKEN) | string | `""` | n/a |
+| `--token-file` | file holding the GitHub token (default: $GH_TOKEN, then a GitHub runner's $GITHUB_TOKEN) | string | `""` | n/a |
 | `--registry-username` | the user the token logs in to ghcr.io as, to read manifests | string | `""` | `$REGISTRY_USER` |
 
 ### `forge-ci container prepare-kaniko-action`
@@ -2424,7 +2427,7 @@ refused. A --provider local run, as above, has no runners and passes none.
 | `--repository-visibility` | public, private, internal or unknown; unknown requires explicit public-transparency consent | string | `""` | `$REPOSITORY_VISIBILITY` |
 | `--config-plan-json` | typed config-plan JSON (output of 'config parse-artifacts') | string | `""` | `$CONFIG_PLAN_JSON` |
 | `--branch` | git branch the release is being built from | string | `""` | `$BRANCH` |
-| `--tag` | release tag (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | release tag (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG` |
 | `--file-pattern` | git pathspecs the version-bump commit stages | string | `""` | `$FILE_PATTERN` |
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--release-publisher` | platform that publishes the release (github-cli, gitlab-cli, …) | string | `""` | `$RELEASE_PUBLISHER` |
