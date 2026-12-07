@@ -86,7 +86,7 @@ on:
         value: ${{ jobs.collect.outputs.container-images-json }}
 env:
   FORGE_CI_PROVIDER: forgejo
-  SNAPSHOT_ENGINE_SHA: ${{ inputs['forge-ci-sha'] }}
+  SNAPSHOT_FORGE_CI_SHA: ${{ inputs['forge-ci-sha'] }}
   SNAPSHOT_NAMESPACE: ${{ inputs['artifact-name'] }}
 jobs:
   coordinates:
@@ -192,17 +192,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "${SNAPSHOT_ENGINE_SHA}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+          [[ "${SNAPSHOT_FORGE_CI_SHA}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
           [[ "${SNAPSHOT_NAMESPACE}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]
           helpers="${GITHUB_WORKSPACE:?}/snapshot-engine"
-          object_format=sha1; if [[ ${#SNAPSHOT_ENGINE_SHA} == 64 ]]; then object_format=sha256; fi
+          object_format=sha1; if [[ ${#SNAPSHOT_FORGE_CI_SHA} == 64 ]]; then object_format=sha256; fi
           git init --quiet --object-format="${object_format}" "${helpers}"
           git -C "${helpers}" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_ENGINE_SHA}"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_FORGE_CI_SHA}"; then
             GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "${helpers}" checkout --quiet --detach "${SNAPSHOT_ENGINE_SHA}"
-          test "$(git -C "${helpers}" rev-parse HEAD)" = "${SNAPSHOT_ENGINE_SHA}"
+          git -C "${helpers}" checkout --quiet --detach "${SNAPSHOT_FORGE_CI_SHA}"
+          test "$(git -C "${helpers}" rev-parse HEAD)" = "${SNAPSHOT_FORGE_CI_SHA}"
           source "${helpers}/.engine/bin/lib-forge-ci.sh"
           fetch_forge_ci
           {
@@ -278,16 +278,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "${SNAPSHOT_ENGINE_SHA}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+          [[ "${SNAPSHOT_FORGE_CI_SHA}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
           helpers="${GITHUB_WORKSPACE:?}/snapshot-engine"
-          object_format=sha1; if [[ ${#SNAPSHOT_ENGINE_SHA} == 64 ]]; then object_format=sha256; fi
+          object_format=sha1; if [[ ${#SNAPSHOT_FORGE_CI_SHA} == 64 ]]; then object_format=sha256; fi
           git init --quiet --object-format="${object_format}" "${helpers}"
           git -C "${helpers}" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_ENGINE_SHA}"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_FORGE_CI_SHA}"; then
             GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "${helpers}" checkout --quiet --detach "${SNAPSHOT_ENGINE_SHA}"
-          test "$(git -C "${helpers}" rev-parse HEAD)" = "${SNAPSHOT_ENGINE_SHA}"
+          git -C "${helpers}" checkout --quiet --detach "${SNAPSHOT_FORGE_CI_SHA}"
+          test "$(git -C "${helpers}" rev-parse HEAD)" = "${SNAPSHOT_FORGE_CI_SHA}"
           source "${helpers}/.engine/bin/lib-forge-ci.sh"
           fetch_forge_ci
           printf 'SNAPSHOT_HELPERS=%s\n' "${helpers}" >> "${FORGEJO_ENV:?}"
@@ -362,16 +362,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "${SNAPSHOT_ENGINE_SHA}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+          [[ "${SNAPSHOT_FORGE_CI_SHA}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
           helpers="${RUNNER_TEMP:?}/snapshot-engine"
-          object_format=sha1; if [[ ${#SNAPSHOT_ENGINE_SHA} == 64 ]]; then object_format=sha256; fi
+          object_format=sha1; if [[ ${#SNAPSHOT_FORGE_CI_SHA} == 64 ]]; then object_format=sha256; fi
           git init --quiet --object-format="${object_format}" "${helpers}"
           git -C "${helpers}" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_ENGINE_SHA}"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_FORGE_CI_SHA}"; then
             GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "${helpers}" checkout --quiet --detach "${SNAPSHOT_ENGINE_SHA}"
-          test "$(git -C "${helpers}" rev-parse HEAD)" = "${SNAPSHOT_ENGINE_SHA}"
+          git -C "${helpers}" checkout --quiet --detach "${SNAPSHOT_FORGE_CI_SHA}"
+          test "$(git -C "${helpers}" rev-parse HEAD)" = "${SNAPSHOT_FORGE_CI_SHA}"
           source "${helpers}/.engine/bin/lib-forge-ci.sh"
           fetch_forge_ci
           printf 'SNAPSHOT_HELPERS=%s\n' "${helpers}" >> "${FORGEJO_ENV:?}"
@@ -445,16 +445,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "${SNAPSHOT_ENGINE_SHA}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+          [[ "${SNAPSHOT_FORGE_CI_SHA}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
           helpers="${GITHUB_WORKSPACE:?}/snapshot-engine"
-          object_format=sha1; if [[ ${#SNAPSHOT_ENGINE_SHA} == 64 ]]; then object_format=sha256; fi
+          object_format=sha1; if [[ ${#SNAPSHOT_FORGE_CI_SHA} == 64 ]]; then object_format=sha256; fi
           git init --quiet --object-format="${object_format}" "${helpers}"
           git -C "${helpers}" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_ENGINE_SHA}"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_FORGE_CI_SHA}"; then
             GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "${helpers}" checkout --quiet --detach "${SNAPSHOT_ENGINE_SHA}"
-          test "$(git -C "${helpers}" rev-parse HEAD)" = "${SNAPSHOT_ENGINE_SHA}"
+          git -C "${helpers}" checkout --quiet --detach "${SNAPSHOT_FORGE_CI_SHA}"
+          test "$(git -C "${helpers}" rev-parse HEAD)" = "${SNAPSHOT_FORGE_CI_SHA}"
           source "${helpers}/.engine/bin/lib-forge-ci.sh"
           fetch_forge_ci
           printf 'SNAPSHOT_HELPERS=%s\n' "${helpers}" >> "${FORGEJO_ENV:?}"
@@ -505,16 +505,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "${SNAPSHOT_ENGINE_SHA}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+          [[ "${SNAPSHOT_FORGE_CI_SHA}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
           helpers="${GITHUB_WORKSPACE:?}/snapshot-engine"
-          object_format=sha1; if [[ ${#SNAPSHOT_ENGINE_SHA} == 64 ]]; then object_format=sha256; fi
+          object_format=sha1; if [[ ${#SNAPSHOT_FORGE_CI_SHA} == 64 ]]; then object_format=sha256; fi
           git init --quiet --object-format="${object_format}" "${helpers}"
           git -C "${helpers}" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_ENGINE_SHA}"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_FORGE_CI_SHA}"; then
             GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "${helpers}" checkout --quiet --detach "${SNAPSHOT_ENGINE_SHA}"
-          test "$(git -C "${helpers}" rev-parse HEAD)" = "${SNAPSHOT_ENGINE_SHA}"
+          git -C "${helpers}" checkout --quiet --detach "${SNAPSHOT_FORGE_CI_SHA}"
+          test "$(git -C "${helpers}" rev-parse HEAD)" = "${SNAPSHOT_FORGE_CI_SHA}"
           source "${helpers}/.engine/bin/lib-forge-ci.sh"
           fetch_forge_ci
           printf 'SNAPSHOT_HELPERS=%s\n' "${helpers}" >> "${FORGEJO_ENV:?}"
@@ -583,16 +583,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "${SNAPSHOT_ENGINE_SHA}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+          [[ "${SNAPSHOT_FORGE_CI_SHA}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
           helpers="${GITHUB_WORKSPACE:?}/snapshot-engine"
-          object_format=sha1; if [[ ${#SNAPSHOT_ENGINE_SHA} == 64 ]]; then object_format=sha256; fi
+          object_format=sha1; if [[ ${#SNAPSHOT_FORGE_CI_SHA} == 64 ]]; then object_format=sha256; fi
           git init --quiet --object-format="${object_format}" "${helpers}"
           git -C "${helpers}" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_ENGINE_SHA}"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_FORGE_CI_SHA}"; then
             GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "${helpers}" checkout --quiet --detach "${SNAPSHOT_ENGINE_SHA}"
-          test "$(git -C "${helpers}" rev-parse HEAD)" = "${SNAPSHOT_ENGINE_SHA}"
+          git -C "${helpers}" checkout --quiet --detach "${SNAPSHOT_FORGE_CI_SHA}"
+          test "$(git -C "${helpers}" rev-parse HEAD)" = "${SNAPSHOT_FORGE_CI_SHA}"
           source "${helpers}/.engine/bin/lib-forge-ci.sh"
           fetch_forge_ci
           printf 'SNAPSHOT_HELPERS=%s\n' "${helpers}" >> "${FORGEJO_ENV:?}"
@@ -659,16 +659,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "${SNAPSHOT_ENGINE_SHA}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+          [[ "${SNAPSHOT_FORGE_CI_SHA}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
           helpers="${GITHUB_WORKSPACE:?}/snapshot-engine"
-          object_format=sha1; if [[ ${#SNAPSHOT_ENGINE_SHA} == 64 ]]; then object_format=sha256; fi
+          object_format=sha1; if [[ ${#SNAPSHOT_FORGE_CI_SHA} == 64 ]]; then object_format=sha256; fi
           git init --quiet --object-format="${object_format}" "${helpers}"
           git -C "${helpers}" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_ENGINE_SHA}"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_FORGE_CI_SHA}"; then
             GIT_TERMINAL_PROMPT=0 git -C "${helpers}" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "${helpers}" checkout --quiet --detach "${SNAPSHOT_ENGINE_SHA}"
-          test "$(git -C "${helpers}" rev-parse HEAD)" = "${SNAPSHOT_ENGINE_SHA}"
+          git -C "${helpers}" checkout --quiet --detach "${SNAPSHOT_FORGE_CI_SHA}"
+          test "$(git -C "${helpers}" rev-parse HEAD)" = "${SNAPSHOT_FORGE_CI_SHA}"
           source "${helpers}/.engine/bin/lib-forge-ci.sh"
           fetch_forge_ci
           printf 'SNAPSHOT_HELPERS=%s\n' "${helpers}" >> "${FORGEJO_ENV:?}"

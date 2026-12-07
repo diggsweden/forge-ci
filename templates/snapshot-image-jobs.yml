@@ -66,10 +66,10 @@ spec:
       export CI_API_V4_URL="${RC_SERVER_URL}/api/v4"
       export FORGE_CI_PROVIDER=gitlab FORGE_CI_PACKAGE_PROVIDER=gitlab \
         SNAPSHOT_LAYER_PROJECT='$[[ inputs.forge-ci-repository ]]' \
-        SNAPSHOT_ENGINE_SHA='$[[ inputs.forge-ci-sha ]]' \
+        SNAPSHOT_FORGE_CI_SHA='$[[ inputs.forge-ci-sha ]]' \
         CI_IMAGE_BUILDER='$[[ inputs.image-builder ]]' \
         CI_IMAGE_BUILDER_JOB_IMAGE='$[[ inputs.builder-job-image ]]'
-      readonly FORGE_CI_PROVIDER FORGE_CI_PACKAGE_PROVIDER SNAPSHOT_LAYER_PROJECT SNAPSHOT_ENGINE_SHA \
+      readonly FORGE_CI_PROVIDER FORGE_CI_PACKAGE_PROVIDER SNAPSHOT_LAYER_PROJECT SNAPSHOT_FORGE_CI_SHA \
         CI_IMAGE_BUILDER CI_IMAGE_BUILDER_JOB_IMAGE
       # The administrator's settings, which every engine call passes as flags.
       readonly SNAPSHOT_ADMIN_APPLICATION_TESTS='$[[ inputs.enforce-application-tests ]]' \
@@ -86,14 +86,14 @@ spec:
       # A 64-hex pin is a SHA-256 commit, which fetches only into a SHA-256
       # repository.
       object_format=sha1
-      if [ "${#SNAPSHOT_ENGINE_SHA}" -eq 64 ]; then object_format=sha256; fi
+      if [ "${#SNAPSHOT_FORGE_CI_SHA}" -eq 64 ]; then object_format=sha256; fi
       git init --quiet --object-format="${object_format}" "${SNAPSHOT_HELPERS}"
       git -C "${SNAPSHOT_HELPERS}" remote add origin "${FORGE_CI_REPOSITORY_URL}"
       # A forge that could not be reached is asked three times, and the job
       # then ends as unavailable, exit 69. Any other refusal of the fetch
       # ends it at once.
       for attempt in 1 2 3; do
-        fetch_error=$(GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c core.hooksPath=/dev/null -C "${SNAPSHOT_HELPERS}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_ENGINE_SHA}" 2>&1) && break
+        fetch_error=$(GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c core.hooksPath=/dev/null -C "${SNAPSHOT_HELPERS}" fetch --quiet --depth=1 --no-tags origin "${SNAPSHOT_FORGE_CI_SHA}" 2>&1) && break
         printf '%s\n' "${fetch_error}" >&2
         case "${fetch_error}" in
         "fatal: unable to access '"*"': Could not resolve host: "* | "fatal: unable to access '"*"': Failed to connect to "*) ;;
@@ -102,8 +102,8 @@ spec:
         if [ "${attempt}" -eq 3 ]; then exit 69; fi
         sleep 5
       done
-      git -C "${SNAPSHOT_HELPERS}" checkout --quiet --detach "${SNAPSHOT_ENGINE_SHA}"
-      test "$(git -C "${SNAPSHOT_HELPERS}" rev-parse HEAD)" = "${SNAPSHOT_ENGINE_SHA}"
+      git -C "${SNAPSHOT_HELPERS}" checkout --quiet --detach "${SNAPSHOT_FORGE_CI_SHA}"
+      test "$(git -C "${SNAPSHOT_HELPERS}" rev-parse HEAD)" = "${SNAPSHOT_FORGE_CI_SHA}"
       source "${SNAPSHOT_HELPERS}/.engine/bin/lib-forge-ci.sh"
       fetch_forge_ci
       export CI_OUTPUT="${CI_PROJECT_DIR}/snapshot-outputs.env"

@@ -76,7 +76,7 @@ snapshot_gitlab_publish() {
 # after the subcommand is a duplicate the engine refuses.
 snapshot_gitlab_generate() {
   snapshot_engine plan gitlab-snapshot-pipeline --image-plan "$1" --output "$2" \
-    --project "${SNAPSHOT_LAYER_PROJECT:?}" --forge-ci-sha "${SNAPSHOT_ENGINE_SHA:?}" \
+    --project "${SNAPSHOT_LAYER_PROJECT:?}" --forge-ci-sha "${SNAPSHOT_FORGE_CI_SHA:?}" \
     --registry "${RC_REGISTRY?}" --pipeline-id "${CI_PIPELINE_ID:?}" \
     --context-job "${SNAPSHOT_CONTEXT_JOB:-}" --job-image "${SNAPSHOT_JOB_IMAGE:?}" --build-image "${SNAPSHOT_BUILD_IMAGE:?}" \
     --image-builder "${CI_IMAGE_BUILDER:-buildah}" --builder-job-image "${CI_IMAGE_BUILDER_JOB_IMAGE:-}" \

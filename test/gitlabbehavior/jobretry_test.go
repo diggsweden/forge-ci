@@ -230,7 +230,7 @@ func TestHelperFetch_RetriesOnlyAForgeItCouldNotReach(t *testing.T) {
 			calls := filepath.Join(dir, "calls")
 
 			script := "git() { echo call >>\"$CALLS\"; printf '%s\\n' \"$SAID\" >&2; return 128; }\nsleep() { :; }\n" +
-				"git_options=(); RC_HELPERS_DIR=h; work=w; SNAPSHOT_HELPERS=s; expected=abc; SNAPSHOT_ENGINE_SHA=abc\n" + helperFetch(t, path)
+				"git_options=(); RC_HELPERS_DIR=h; work=w; SNAPSHOT_HELPERS=s; expected=abc; SNAPSHOT_FORGE_CI_SHA=abc\n" + helperFetch(t, path)
 
 			command := exec.CommandContext(t.Context(), componentBash(t), "--noprofile", "--norc", "-euo", "pipefail", "-c", script)
 			command.Env = []string{"PATH=/usr/bin:/bin", "CALLS=" + calls, "SAID=" + said}
@@ -245,7 +245,7 @@ func TestHelperFetch_RetriesOnlyAForgeItCouldNotReach(t *testing.T) {
 
 		// A fetch that succeeds is made once.
 		command := exec.CommandContext(t.Context(), componentBash(t), "--noprofile", "--norc", "-euo", "pipefail", "-c",
-			"git() { :; }\ngit_options=(); RC_HELPERS_DIR=h; work=w; SNAPSHOT_HELPERS=s; expected=abc; SNAPSHOT_ENGINE_SHA=abc\n"+helperFetch(t, path)+"echo fetched")
+			"git() { :; }\ngit_options=(); RC_HELPERS_DIR=h; work=w; SNAPSHOT_HELPERS=s; expected=abc; SNAPSHOT_FORGE_CI_SHA=abc\n"+helperFetch(t, path)+"echo fetched")
 		command.Env = []string{"PATH=/usr/bin:/bin"}
 
 		if output, err := command.CombinedOutput(); err != nil || string(output) != "fetched\n" {

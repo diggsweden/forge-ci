@@ -83,7 +83,7 @@ env:
   PUBLICATION_REF: ${{ forgejo.ref }}
   RUNTIME_PUBLICATION_BRANCH: ${{ inputs['publication-branch'] }}
   RUNTIME_IMAGE_NAMESPACE: ${{ inputs['image-namespace'] }}
-  RUNTIME_ENGINE_SHA: ${{ inputs['forge-ci-sha'] }}
+  RUNTIME_FORGE_CI_SHA: ${{ inputs['forge-ci-sha'] }}
   GIT_DEFAULT_HASH: sha1
 jobs:
   coordinates:
@@ -144,7 +144,7 @@ jobs:
             echo 'ERROR: forge-ci repository must be a plain owner/repository or HTTPS clone URL' >&2
             exit 1
           fi
-          [[ "$RUNTIME_ENGINE_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+          [[ "$RUNTIME_FORGE_CI_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
           builder=${BUILDER_INPUT:-buildah}
           builder_job_image=${BUILDER_JOB_IMAGE_INPUT:-}
           case "$builder" in buildah | kaniko) ;; *) echo 'ERROR: CI_IMAGE_BUILDER must be buildah or kaniko' >&2; exit 1 ;; esac
@@ -188,16 +188,16 @@ jobs:
         run: |
           set -euo pipefail
           helpers="${RUNNER_TEMP:?}/runtime-layer"
-          format=sha1; if [[ ${#RUNTIME_ENGINE_SHA} == 64 ]]; then format=sha256; fi
+          format=sha1; if [[ ${#RUNTIME_FORGE_CI_SHA} == 64 ]]; then format=sha256; fi
           git init --quiet --object-format="$format" "$helpers"
           git -C "$helpers" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_ENGINE_SHA"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_FORGE_CI_SHA"; then
             GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "$helpers" checkout --quiet --detach "$RUNTIME_ENGINE_SHA"
+          git -C "$helpers" checkout --quiet --detach "$RUNTIME_FORGE_CI_SHA"
           printf 'RUNTIME_LAYER_ROOT=%s\nFORGE_CI_REPOSITORY_URL=%s\n' "$helpers" "$FORGE_CI_REPOSITORY_URL" >>"${FORGEJO_ENV:?}"
       - name: Verify trusted helper checkout
-        run: test "$(git -C "${RUNTIME_LAYER_ROOT:?}" rev-parse HEAD)" = "$RUNTIME_ENGINE_SHA"
+        run: test "$(git -C "${RUNTIME_LAYER_ROOT:?}" rev-parse HEAD)" = "$RUNTIME_FORGE_CI_SHA"
       - name: Fetch engine binary
         run: |
           set -euo pipefail
@@ -265,14 +265,14 @@ jobs:
         run: |
           set -euo pipefail
           helpers="${RUNNER_TEMP:?}/runtime-layer"
-          format=sha1; if [[ ${#RUNTIME_ENGINE_SHA} == 64 ]]; then format=sha256; fi
+          format=sha1; if [[ ${#RUNTIME_FORGE_CI_SHA} == 64 ]]; then format=sha256; fi
           git init --quiet --object-format="$format" "$helpers"
           git -C "$helpers" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_ENGINE_SHA"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_FORGE_CI_SHA"; then
             GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "$helpers" checkout --quiet --detach "$RUNTIME_ENGINE_SHA"
-          test "$(git -C "$helpers" rev-parse HEAD)" = "$RUNTIME_ENGINE_SHA"
+          git -C "$helpers" checkout --quiet --detach "$RUNTIME_FORGE_CI_SHA"
+          test "$(git -C "$helpers" rev-parse HEAD)" = "$RUNTIME_FORGE_CI_SHA"
           bash "$helpers/.forgejo/actions/setup-forge-ci/setup-forge-ci.sh" "$helpers/.engine"
           printf 'RUNTIME_LAYER_ROOT=%s\nFORGE_CI_REPOSITORY_URL=%s\n' "$helpers" "$FORGE_CI_REPOSITORY_URL" >>"${FORGEJO_ENV:?}"
       - run: forge-ci platform checkout --object-format sha1 --depth 1
@@ -306,16 +306,16 @@ jobs:
         run: |
           set -euo pipefail
           helpers="${RUNNER_TEMP:?}/runtime-layer"
-          format=sha1; if [[ ${#RUNTIME_ENGINE_SHA} == 64 ]]; then format=sha256; fi
+          format=sha1; if [[ ${#RUNTIME_FORGE_CI_SHA} == 64 ]]; then format=sha256; fi
           git init --quiet --object-format="$format" "$helpers"
           git -C "$helpers" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_ENGINE_SHA"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_FORGE_CI_SHA"; then
             GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "$helpers" checkout --quiet --detach "$RUNTIME_ENGINE_SHA"
+          git -C "$helpers" checkout --quiet --detach "$RUNTIME_FORGE_CI_SHA"
           printf 'RUNTIME_LAYER_ROOT=%s\nFORGE_CI_REPOSITORY_URL=%s\n' "$helpers" "$FORGE_CI_REPOSITORY_URL" >>"${FORGEJO_ENV:?}"
       - name: Verify trusted helper checkout
-        run: test "$(git -C "${RUNTIME_LAYER_ROOT:?}" rev-parse HEAD)" = "$RUNTIME_ENGINE_SHA"
+        run: test "$(git -C "${RUNTIME_LAYER_ROOT:?}" rev-parse HEAD)" = "$RUNTIME_FORGE_CI_SHA"
       - name: Fetch engine binary
         run: |
           set -euo pipefail
@@ -366,14 +366,14 @@ jobs:
         run: |
           set -euo pipefail
           helpers="${RUNNER_TEMP:?}/runtime-layer"
-          format=sha1; if [[ ${#RUNTIME_ENGINE_SHA} == 64 ]]; then format=sha256; fi
+          format=sha1; if [[ ${#RUNTIME_FORGE_CI_SHA} == 64 ]]; then format=sha256; fi
           git init --quiet --object-format="$format" "$helpers"
           git -C "$helpers" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_ENGINE_SHA"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_FORGE_CI_SHA"; then
             GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "$helpers" checkout --quiet --detach "$RUNTIME_ENGINE_SHA"
-          test "$(git -C "$helpers" rev-parse HEAD)" = "$RUNTIME_ENGINE_SHA"
+          git -C "$helpers" checkout --quiet --detach "$RUNTIME_FORGE_CI_SHA"
+          test "$(git -C "$helpers" rev-parse HEAD)" = "$RUNTIME_FORGE_CI_SHA"
           bash "$helpers/.forgejo/actions/setup-forge-ci/setup-forge-ci.sh" "$helpers/.engine"
           printf 'RUNTIME_LAYER_ROOT=%s\nFORGE_CI_REPOSITORY_URL=%s\n' "$helpers" "$FORGE_CI_REPOSITORY_URL" >>"${FORGEJO_ENV:?}"
       - run: forge-ci platform checkout --object-format sha1 --depth 1
@@ -414,16 +414,16 @@ jobs:
         run: |
           set -euo pipefail
           helpers="${RUNNER_TEMP:?}/runtime-layer"
-          format=sha1; if [[ ${#RUNTIME_ENGINE_SHA} == 64 ]]; then format=sha256; fi
+          format=sha1; if [[ ${#RUNTIME_FORGE_CI_SHA} == 64 ]]; then format=sha256; fi
           git init --quiet --object-format="$format" "$helpers"
           git -C "$helpers" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_ENGINE_SHA"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_FORGE_CI_SHA"; then
             GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "$helpers" checkout --quiet --detach "$RUNTIME_ENGINE_SHA"
+          git -C "$helpers" checkout --quiet --detach "$RUNTIME_FORGE_CI_SHA"
           printf 'RUNTIME_LAYER_ROOT=%s\nFORGE_CI_REPOSITORY_URL=%s\n' "$helpers" "$FORGE_CI_REPOSITORY_URL" >>"${FORGEJO_ENV:?}"
       - name: Verify trusted helper checkout
-        run: test "$(git -C "${RUNTIME_LAYER_ROOT:?}" rev-parse HEAD)" = "$RUNTIME_ENGINE_SHA"
+        run: test "$(git -C "${RUNTIME_LAYER_ROOT:?}" rev-parse HEAD)" = "$RUNTIME_FORGE_CI_SHA"
       - name: Fetch engine binary
         run: |
           set -euo pipefail
@@ -454,16 +454,16 @@ jobs:
         run: |
           set -euo pipefail
           helpers="${RUNNER_TEMP:?}/runtime-layer"
-          format=sha1; if [[ ${#RUNTIME_ENGINE_SHA} == 64 ]]; then format=sha256; fi
+          format=sha1; if [[ ${#RUNTIME_FORGE_CI_SHA} == 64 ]]; then format=sha256; fi
           git init --quiet --object-format="$format" "$helpers"
           git -C "$helpers" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_ENGINE_SHA"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_FORGE_CI_SHA"; then
             GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "$helpers" checkout --quiet --detach "$RUNTIME_ENGINE_SHA"
+          git -C "$helpers" checkout --quiet --detach "$RUNTIME_FORGE_CI_SHA"
           printf 'RUNTIME_LAYER_ROOT=%s\nFORGE_CI_REPOSITORY_URL=%s\n' "$helpers" "$FORGE_CI_REPOSITORY_URL" >>"${FORGEJO_ENV:?}"
       - name: Verify trusted helper checkout
-        run: test "$(git -C "${RUNTIME_LAYER_ROOT:?}" rev-parse HEAD)" = "$RUNTIME_ENGINE_SHA"
+        run: test "$(git -C "${RUNTIME_LAYER_ROOT:?}" rev-parse HEAD)" = "$RUNTIME_FORGE_CI_SHA"
       - name: Fetch engine binary
         run: |
           set -euo pipefail
@@ -563,16 +563,16 @@ jobs:
         run: |
           set -euo pipefail
           helpers="${RUNNER_TEMP:?}/runtime-layer"
-          format=sha1; if [[ ${#RUNTIME_ENGINE_SHA} == 64 ]]; then format=sha256; fi
+          format=sha1; if [[ ${#RUNTIME_FORGE_CI_SHA} == 64 ]]; then format=sha256; fi
           git init --quiet --object-format="$format" "$helpers"
           git -C "$helpers" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_ENGINE_SHA"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_FORGE_CI_SHA"; then
             GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "$helpers" checkout --quiet --detach "$RUNTIME_ENGINE_SHA"
+          git -C "$helpers" checkout --quiet --detach "$RUNTIME_FORGE_CI_SHA"
           printf 'RUNTIME_LAYER_ROOT=%s\nFORGE_CI_REPOSITORY_URL=%s\n' "$helpers" "$FORGE_CI_REPOSITORY_URL" >>"${FORGEJO_ENV:?}"
       - name: Verify trusted helper checkout
-        run: test "$(git -C "${RUNTIME_LAYER_ROOT:?}" rev-parse HEAD)" = "$RUNTIME_ENGINE_SHA"
+        run: test "$(git -C "${RUNTIME_LAYER_ROOT:?}" rev-parse HEAD)" = "$RUNTIME_FORGE_CI_SHA"
       - name: Fetch engine binary
         run: |
           set -euo pipefail
@@ -633,16 +633,16 @@ jobs:
         run: |
           set -euo pipefail
           helpers="${RUNNER_TEMP:?}/runtime-layer"
-          format=sha1; if [[ ${#RUNTIME_ENGINE_SHA} == 64 ]]; then format=sha256; fi
+          format=sha1; if [[ ${#RUNTIME_FORGE_CI_SHA} == 64 ]]; then format=sha256; fi
           git init --quiet --object-format="$format" "$helpers"
           git -C "$helpers" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_ENGINE_SHA"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_FORGE_CI_SHA"; then
             GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "$helpers" checkout --quiet --detach "$RUNTIME_ENGINE_SHA"
+          git -C "$helpers" checkout --quiet --detach "$RUNTIME_FORGE_CI_SHA"
           printf 'RUNTIME_LAYER_ROOT=%s\nFORGE_CI_REPOSITORY_URL=%s\n' "$helpers" "$FORGE_CI_REPOSITORY_URL" >>"${FORGEJO_ENV:?}"
       - name: Verify trusted helper checkout
-        run: test "$(git -C "${RUNTIME_LAYER_ROOT:?}" rev-parse HEAD)" = "$RUNTIME_ENGINE_SHA"
+        run: test "$(git -C "${RUNTIME_LAYER_ROOT:?}" rev-parse HEAD)" = "$RUNTIME_FORGE_CI_SHA"
       - name: Fetch engine binary
         run: |
           set -euo pipefail
@@ -718,16 +718,16 @@ jobs:
         run: |
           set -euo pipefail
           helpers="${RUNNER_TEMP:?}/runtime-layer"
-          format=sha1; if [[ ${#RUNTIME_ENGINE_SHA} == 64 ]]; then format=sha256; fi
+          format=sha1; if [[ ${#RUNTIME_FORGE_CI_SHA} == 64 ]]; then format=sha256; fi
           git init --quiet --object-format="$format" "$helpers"
           git -C "$helpers" remote add origin "${FORGE_CI_REPOSITORY_URL:?}"
-          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_ENGINE_SHA"; then
+          if ! GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet --depth=1 --no-tags origin "$RUNTIME_FORGE_CI_SHA"; then
             GIT_TERMINAL_PROMPT=0 git -C "$helpers" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
           fi
-          git -C "$helpers" checkout --quiet --detach "$RUNTIME_ENGINE_SHA"
+          git -C "$helpers" checkout --quiet --detach "$RUNTIME_FORGE_CI_SHA"
           printf 'RUNTIME_LAYER_ROOT=%s\nFORGE_CI_REPOSITORY_URL=%s\n' "$helpers" "$FORGE_CI_REPOSITORY_URL" >>"${FORGEJO_ENV:?}"
       - name: Verify trusted helper checkout
-        run: test "$(git -C "${RUNTIME_LAYER_ROOT:?}" rev-parse HEAD)" = "$RUNTIME_ENGINE_SHA"
+        run: test "$(git -C "${RUNTIME_LAYER_ROOT:?}" rev-parse HEAD)" = "$RUNTIME_FORGE_CI_SHA"
       - name: Fetch engine binary
         run: |
           set -euo pipefail

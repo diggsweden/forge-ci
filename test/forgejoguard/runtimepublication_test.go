@@ -133,7 +133,7 @@ func TestRuntimePublicationPreflight_AdmitsOnlyPinnedBuildImages(t *testing.T) {
 		{"mutable go", []string{"GO_BUILD_IMAGE_INPUT=registry.example/acme/go:latest"}, false},
 		{"missing go", []string{"GO_BUILD_IMAGE_INPUT="}, false},
 		{"malformed key pin", []string{"PUBLIC_KEY_SHA256=not-a-digest"}, false},
-		{"short engine commit", []string{"RUNTIME_ENGINE_SHA=1234567"}, false},
+		{"short engine commit", []string{"RUNTIME_FORGE_CI_SHA=1234567"}, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
