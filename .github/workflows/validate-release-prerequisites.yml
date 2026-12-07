@@ -241,7 +241,6 @@ jobs:
         if: always()
         env:
           PREREQUISITE_CHECKS_FILE: ${{ steps.prerequisites.outcome != 'skipped' && format('{0}/prerequisite-checks.json', runner.temp) || '' }}
-          TAG_NAME: ${{ github.ref_name }}
           RELEASE_POLICY: ${{ inputs['release-policy'] }}
           COMMIT_SHA: ${{ github.sha }}
           REF_TYPE: ${{ github.ref_type }}

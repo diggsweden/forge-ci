@@ -488,7 +488,6 @@ jobs:
           SIGN_METHOD: gpg
           GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
-          GPG_KEY_ID: ${{ steps.import-gpg.outputs.keyid }}
           RELEASE_ASSEMBLY: .forge-ci/release-assembly.json
         run: forge-ci release sign
       - &release-notes
