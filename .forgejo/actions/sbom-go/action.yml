@@ -6,9 +6,9 @@ name: 'Go SBOM'
 description: >-
   The build SBOMs of the release's container-first Go artifacts, a step of the consumer's own build job, as sbom-go.yml is on GitHub and "Build: go SBOM" on GitLab: one `forge-ci sbom assemble --artifacts-config`, which writes the build SBOM of every container-first Go artifact the declaration plans one for from its lockfile, without building, into output-dir as <artifact>-<version>-<sha>-build-sbom.cyclonedx.json. Declare them with `release files declare --sbom '<output-dir>/*'`; the signer refuses a release whose SBOM bundle lacks one. The job brings go (see setup-toolchain) and runs on the prepared release commit, checked out with its tags (`platform checkout --fetch-all-refs`): cyclonedx-gomod takes the SBOM's version from the release tag, and `sbom assemble` refuses the pseudo-version it writes without one. The step installs its pinned cyclonedx-gomod unless the job already has one on PATH. The step holds no secret.
 inputs:
-  version:
+  release-tag:
     description: >-
-      Release version in the SBOM names, with or without a leading v: the prepare job's release-tag.
+      The prepare job's release-tag; the SBOM names carry it without its v.
     required: true
   artifacts-config:
     description: The release's artifacts.yml.
@@ -37,7 +37,7 @@ runs:
     - name: Write the container-first Go build SBOMs
       shell: bash
       env:
-        SBOM_VERSION: ${{ inputs.version }}
+        SBOM_RELEASE_TAG: ${{ inputs.release-tag }}
         SBOM_ARTIFACTS_CONFIG: ${{ inputs.artifacts-config }}
         SBOM_OUTPUT_DIR: ${{ inputs.output-dir }}
       run: |
@@ -49,5 +49,5 @@ runs:
         run_forge_ci sbom assemble \
           --artifacts-config "${SBOM_ARTIFACTS_CONFIG:?artifacts-config is required}" \
           --project-type go \
-          --version "${SBOM_VERSION:?version is required}" \
+          --tag "${SBOM_RELEASE_TAG:?release-tag is required}" \
           --output-dir "${SBOM_OUTPUT_DIR:?output-dir is required}"

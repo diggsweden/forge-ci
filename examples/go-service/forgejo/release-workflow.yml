@@ -205,7 +205,7 @@ jobs:
       - name: Build SBOM
         uses: https://FORGE_HOST/OWNER/forge-ci/.forgejo/actions/sbom-go@PIN_FORGE_CI_SHA
         with:
-          version: ${{ needs.prepare.outputs.release-tag }}
+          release-tag: ${{ needs.prepare.outputs.release-tag }}
       - name: Prepare the image context
         id: context
         run: |

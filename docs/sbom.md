@@ -178,7 +178,7 @@ on every forge, under one name in the release's SBOM bundle,
 | Forgejo | the `sbom-go` and `sbom-cargo` actions, a step of the build job, which write to `dist/sboms/` |
 
 Each runs `forge-ci sbom assemble --artifacts-config <artifacts.yml>
---project-type go|cargo --version <tag> --output-dir dist/sboms`. On GitLab
+--project-type go|cargo --tag <tag> --output-dir dist/sboms`. On GitLab
 and Forgejo the build commands declare them with `release files declare
 --sbom 'dist/sboms/*'`, and an `--asset` pattern leaves `dist/sboms/` out.
 `release files validate` refuses an SBOM bundle that lacks one, on GitLab and

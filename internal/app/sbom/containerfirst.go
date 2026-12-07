@@ -28,7 +28,8 @@ type ContainerFirstBuildSBOMsInput struct {
 	Artifacts []pipeline.PlannedArtifact
 	// ProjectType selects the artifacts of the job's toolchain, go or cargo.
 	ProjectType projecttype.Type
-	Version     string
+	// Tag is the release tag; the SBOM names carry it without its v.
+	Tag string
 	// OutputDir receives each build SBOM under its release name.
 	OutputDir string
 }
@@ -37,15 +38,15 @@ type ContainerFirstBuildSBOMsInput struct {
 // artifact of one project type from its lockfile, as GitHub's sbom-go.yml
 // and sbom-cargo.yml do, and moves it into OutputDir under the name the
 // build layer has on every forge: <artifact>-<version>[-<sha>]-build-sbom.
-// cyclonedx.json, the version without its v. An artifact of the type is never skipped: the declaration
+// cyclonedx.json, the version being the tag without its v. An artifact of the type is never skipped: the declaration
 // plans its SBOM, and the release refuses a bundle without it.
 func ContainerFirstBuildSBOMs(ctx context.Context, gitRepo GitOps, gen BuildSBOMGenerator, out, stderr io.Writer, in ContainerFirstBuildSBOMsInput) (_ []string, err error) {
 	if in.ProjectType != projecttype.Go && in.ProjectType != projecttype.Cargo {
 		return nil, fmt.Errorf("container-first build SBOMs are written for go or cargo, not %q: %w", in.ProjectType, errs.ErrUsage)
 	}
 
-	if strings.TrimSpace(in.Version) == "" || strings.TrimSpace(in.OutputDir) == "" {
-		return nil, fmt.Errorf("container-first build SBOMs need --version and --output-dir: %w", errs.ErrUsage)
+	if strings.TrimSpace(in.Tag) == "" || strings.TrimSpace(in.OutputDir) == "" {
+		return nil, fmt.Errorf("container-first build SBOMs need --tag and --output-dir: %w", errs.ErrUsage)
 	}
 
 	if err := os.MkdirAll(in.OutputDir, 0o755); err != nil { //nolint:gosec // release files under the workspace.
@@ -83,7 +84,7 @@ func ContainerFirstBuildSBOMs(ctx context.Context, gitRepo GitOps, gen BuildSBOM
 		if err := Generate(ctx, nil, nil, gitRepo, gen, out, stderr, GenerateInput{
 			ProjectType:      string(artifact.ProjectType),
 			Layers:           "build",
-			Version:          version.StripVPrefix(strings.TrimSpace(in.Version)),
+			Version:          version.StripVPrefix(strings.TrimSpace(in.Tag)),
 			Name:             artifact.Name,
 			WorkingDir:       dir,
 			generatedOutputs: outputs,

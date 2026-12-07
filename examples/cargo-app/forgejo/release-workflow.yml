@@ -206,7 +206,7 @@ jobs:
       - name: Build SBOM
         uses: https://FORGE_HOST/OWNER/forge-ci/.forgejo/actions/sbom-cargo@PIN_FORGE_CI_SHA
         with:
-          version: ${{ needs.prepare.outputs.release-tag }}
+          release-tag: ${{ needs.prepare.outputs.release-tag }}
 
       # Both crates' binaries and SBOMs go into one dist/. The hand-off the
       # signer takes: the public files, exactly one checksums

@@ -386,8 +386,8 @@ func TestContainerFirstSBOMJob_RunsNoBuildCommand(t *testing.T) {
 	script := filepath.Join(reporoot.Path(t), ".gitlab", "bin", "release.sh")
 
 	for family, want := range map[string]string{
-		"rust": "--project-type cargo --version v1.2.3 --output-dir %s/_release-sbom-rust/dist/sboms",
-		"go":   "--project-type go --version v1.2.3 --output-dir %s/_release-sbom-go/dist/sboms",
+		"rust": "--project-type cargo --tag v1.2.3 --output-dir %s/_release-sbom-rust/dist/sboms",
+		"go":   "--project-type go --tag v1.2.3 --output-dir %s/_release-sbom-go/dist/sboms",
 		"java": "",
 	} {
 		t.Run(family, func(t *testing.T) {

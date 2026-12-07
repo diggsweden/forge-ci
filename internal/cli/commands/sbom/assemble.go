@@ -60,13 +60,13 @@ EXAMPLES:
    # The build SBOMs of the release's container-first Cargo artifacts, from
    # their lockfiles, into dist/sboms/ for release files declare --sbom
    forge-ci sbom assemble --artifacts-config .forge-ci/artifacts.yml \
-       --project-type=cargo --version "${RELEASE_TAG}" --output-dir dist/sboms
+       --project-type=cargo --tag "${RELEASE_TAG}" --output-dir dist/sboms
 
 With --artifacts-config, writes the build SBOM of every container-first
 artifact of --project-type (go or cargo) the declaration plans one for, as
 GitHub's sbom-go.yml and sbom-cargo.yml do, on a runner with that toolchain:
 each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
---output-dir. The release refuses an SBOM bundle without them.`,
+--output-dir, the version being --tag (RELEASE_TAG) without its v. The release refuses an SBOM bundle without them.`,
 		Flags: append([]cli.Flag{
 			&cli.StringFlag{Name: "project-type", Value: string(projecttype.Auto), Usage: "ecosystem driving the syft scan (auto/maven/gradle/npm/go/cargo/…)"},
 			&cli.StringFlag{Name: "layers", Value: "all", Usage: "comma/space/newline-separated CISA layers to assemble: all | build | analyzed-artifact | analyzed-container (\"all\" = every layer)"},
@@ -80,6 +80,7 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 			&cli.StringFlag{Name: "sboms", Value: "all", Sources: cli.EnvVars("SBOMS"), Usage: "plan mode: sboms enum (\"all\", \"build,source\", …) selecting which layers to produce per artifact"},
 			// Container-first mode: the build SBOMs forge-ci writes itself.
 			&cli.StringFlag{Name: "artifacts-config", Usage: "container-first mode: the release's artifacts.yml; writes the build SBOM of each container-first artifact of --project-type it plans one for"},
+			&cli.StringFlag{Name: "tag", Sources: cienv.ReleaseTag(), Usage: "container-first mode: release tag, e.g. v1.2.3; the SBOM names carry it without its v"},
 			&cli.StringFlag{Name: "output-dir", Usage: "container-first mode: directory the build SBOMs are written to"},
 			// Multi-artifact container mode (was `sbom generate container`).
 			&cli.StringFlag{Name: "image-name", Sources: cli.EnvVars("IMAGE_NAME"), Usage: "container mode: base image name without tag/digest; with --image-digest forms the syft target"},
@@ -137,7 +138,7 @@ func runAssembleMode(ctx context.Context, cmd *cli.Command) error {
 		_, err = appsbom.ContainerFirstBuildSBOMs(ctx, git.New(), buildSBOMGenerator{}, os.Stderr, os.Stderr, appsbom.ContainerFirstBuildSBOMsInput{
 			Artifacts:   plans.ContainerFirstBuildSBOMs,
 			ProjectType: projecttype.Type(cmd.String("project-type")),
-			Version:     cmd.String("version"),
+			Tag:         cmd.String("tag"),
 			OutputDir:   cmd.String("output-dir"),
 		})
 

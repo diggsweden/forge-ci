@@ -621,7 +621,7 @@
         "type": "",
         "default": "dist/sboms"
       },
-      "version": {
+      "release-tag": {
         "required": true,
         "type": ""
       }
@@ -642,7 +642,7 @@
         "type": "",
         "default": "dist/sboms"
       },
-      "version": {
+      "release-tag": {
         "required": true,
         "type": ""
       }

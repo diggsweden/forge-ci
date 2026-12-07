@@ -68,6 +68,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | GitHub | secret `container-registry-password` of `release-snapshot-orchestrator.yml`, and the OCI secret `registry-password` of `snapshot-images.yml` and the `release-images-*.yml` helpers | `image-registry-password`; an old caller's `registry-password` is refused as an unknown secret, so an npm token never reaches the image registry |
 | Forgejo | variable `FORGE_CI_REPOSITORY` | the `forge-ci-repository` input, now required |
 | Forgejo | `forgejo-repo` of the `prepare-release` action | none: delete it; the engine reads the run's own repository |
+| Forgejo | `version` of the `sbom-go` and `sbom-cargo` actions | `release-tag` |
 | Forgejo | `assemble-release-dist` action | none: `sign-and-publish-release.yml` joins the release files and images in its `handoff` job |
 | Forgejo | `registry` of the `registry-login` action, empty meant the server's host | the same input, now required |
 | Forgejo | output `all-found` (`true`) of `verify-base-container-images.yml` | `found`: `all`, `none` or `some` |
@@ -78,7 +79,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | GitLab | `request-allowed-signers` | `release-request-allowed-signers` |
 | GitLab | `request-tag` (`publish-maven-central`) | `release-request-tag` |
 | CLI | `--forge-ci-binary-ref`, `FORGE_CI_BINARY_REF` | `--forge-ci-sha`, `FORGE_CI_SHA` |
-| CLI | `--release-version` (`release notes`, `report release`), `--release-tag` (`container release-images`), `--version` (`release sbom-bundle`, `publish forge-packages android-release`); `RELEASE_VERSION`, `TAG_NAME` | `--tag`, `RELEASE_TAG` |
+| CLI | `--release-version` (`release notes`, `report release`), `--release-tag` (`container release-images`), `--version` (`release sbom-bundle`, `publish forge-packages android-release`, `sbom assemble --artifacts-config`); `RELEASE_VERSION`, `TAG_NAME` | `--tag`, `RELEASE_TAG` |
 | CLI | `--release-commit`, `RELEASE_COMMIT` | `--release-sha`, `RELEASE_SHA` |
 | CLI | `--release-repository` (`plan snapshot-release`, `report snapshot-release`) | the global `--repository` |
 | CLI | `--plan` | `--image-plan` |

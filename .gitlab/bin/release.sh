@@ -332,7 +332,7 @@ rc_container_first_sboms() {
   rc_release_checkout || return
   rc_new_handoff "${handoff}" || return
   rc_engine sbom assemble --artifacts-config "${RC_ARTIFACTS_CONFIG:-.forge-ci/artifacts.yml}" \
-    --project-type "${type}" --version "${RELEASE_TAG:?}" --output-dir "${handoff}/dist/sboms"
+    --project-type "${type}" --tag "${RELEASE_TAG:?}" --output-dir "${handoff}/dist/sboms"
 }
 
 # rc_planned_jobs writes the names of the release child's plan-driven jobs,

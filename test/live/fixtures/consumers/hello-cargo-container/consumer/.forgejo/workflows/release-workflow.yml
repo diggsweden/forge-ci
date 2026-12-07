@@ -232,7 +232,7 @@ jobs:
           mise-locked: true
       - uses: https://codefloe.com/itiquette/forge-ci/.forgejo/actions/sbom-cargo@c08b59fe61f4b926d80875ce850f6bdc695b1d9a
         with:
-          version: ${{ needs.prepare.outputs.release-tag }}
+          release-tag: ${{ needs.prepare.outputs.release-tag }}
       - name: Declare release files
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}

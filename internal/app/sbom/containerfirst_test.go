@@ -51,7 +51,7 @@ func TestSBOM_ContainerFirstBuildSBOMs(t *testing.T) {
 			{Name: "worker", ProjectType: projecttype.Cargo, WorkingDirectory: "worker"},
 		},
 		ProjectType: projecttype.Cargo,
-		Version:     "v1.2.3",
+		Tag:         "v1.2.3",
 		OutputDir:   "dist/sboms",
 	})
 	if err != nil {
@@ -95,7 +95,7 @@ func TestContainerFirstBuildSBOMs_RefusesABOMAlreadyThere(t *testing.T) {
 
 	_, err := appsbom.ContainerFirstBuildSBOMs(context.Background(), &fakeGit{sha: "abc1234"}, gen, io.Discard, io.Discard, appsbom.ContainerFirstBuildSBOMsInput{
 		Artifacts:   []pipeline.PlannedArtifact{{Name: "svc", ProjectType: projecttype.Cargo, WorkingDirectory: "svc"}},
-		ProjectType: projecttype.Cargo, Version: "1.2.3", OutputDir: "dist/sboms",
+		ProjectType: projecttype.Cargo, Tag: "v1.2.3", OutputDir: "dist/sboms",
 	})
 	if !errors.Is(err, errs.ErrValidation) || len(gen.ran) != 0 {
 		t.Fatalf("err %v after running for %q, want ErrValidation before any run", err, gen.ran)
@@ -103,14 +103,14 @@ func TestContainerFirstBuildSBOMs_RefusesABOMAlreadyThere(t *testing.T) {
 }
 
 // Only go and cargo have a lockfile-reading generator, and the release names
-// need the version and a place to go.
+// need the release tag and a place to go.
 func TestContainerFirstBuildSBOMs_RefusesAnIncompleteCall(t *testing.T) {
 	t.Chdir(t.TempDir())
 
 	for name, in := range map[string]appsbom.ContainerFirstBuildSBOMsInput{
-		"maven":      {ProjectType: projecttype.Maven, Version: "1.2.3", OutputDir: "dist/sboms"},
-		"no version": {ProjectType: projecttype.Go, OutputDir: "dist/sboms"},
-		"no output":  {ProjectType: projecttype.Go, Version: "1.2.3"},
+		"maven":      {ProjectType: projecttype.Maven, Tag: "v1.2.3", OutputDir: "dist/sboms"},
+		"no tag":     {ProjectType: projecttype.Go, OutputDir: "dist/sboms"},
+		"no output":  {ProjectType: projecttype.Go, Tag: "v1.2.3"},
 	} {
 		if _, err := appsbom.ContainerFirstBuildSBOMs(context.Background(), &fakeGit{}, &lockfileGenerator{}, io.Discard, io.Discard, in); err == nil {
 			t.Errorf("%s: no refusal", name)
@@ -146,7 +146,7 @@ func TestContainerFirstBuildSBOMs_InACargoWorkspace(t *testing.T) {
 			{Name: "svc", ProjectType: projecttype.Cargo, WorkingDirectory: "svc"},
 			{Name: "worker", ProjectType: projecttype.Cargo, WorkingDirectory: "worker"},
 		},
-		ProjectType: projecttype.Cargo, Version: "1.2.3", OutputDir: "dist/sboms",
+		ProjectType: projecttype.Cargo, Tag: "v1.2.3", OutputDir: "dist/sboms",
 	}
 
 	for name, fail := range map[string]error{"written": nil, "failed": errs.ErrValidation} {
