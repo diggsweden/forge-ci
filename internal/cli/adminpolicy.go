@@ -5,6 +5,7 @@ package cli
 
 import (
 	"context"
+	"strings"
 
 	"github.com/urfave/cli/v3"
 
@@ -23,11 +24,11 @@ const flagEnforce = "enforce"
 // names the mechanism, flag, not an owner. Unset, a setting keeps the
 // default embedded in this engine.
 func adminPolicyFlags() []cli.Flag {
-	return []cli.Flag{&cli.StringSliceFlag{
+	return []cli.Flag{&settingsFlag{
 		Name:     flagEnforce,
 		Category: "Administrator policy",
 		Usage: "enforcement setting as NAME=true|false, NAME one of " + enforcement.CheckNames() +
-			" (default: the engine's embedded policy); false reports that check's findings without blocking. Repeatable, each NAME once. " +
+			" (default: the engine's embedded policy); false reports that check's findings without blocking. One setting per --enforce; a comma never separates two. Repeatable, each NAME once. " +
 			"Read only from the command line, never from the environment; the receipt names its source as flag",
 		Validator: func(values []string) error {
 			_, err := enforcement.ParseAdminFlags(values)
@@ -36,6 +37,39 @@ func adminPolicyFlags() []cli.Flag {
 		},
 	}}
 }
+
+// settingsFlag takes each --enforce value whole. A string slice flag splits
+// a value at commas on most commands but not on those that disable it, so
+// one argument would mean two settings or one malformed one depending on
+// where it is given; here "a=true,b=false" is always one malformed setting.
+type settingsFlag = cli.FlagBase[[]string, cli.StringConfig, settingValues]
+
+// settingValues appends each value as given, never split.
+type settingValues struct{ values *[]string }
+
+func (settingValues) Create(defaults []string, dest *[]string, _ cli.StringConfig) cli.Value {
+	*dest = append([]string{}, defaults...)
+
+	return &settingValues{values: dest}
+}
+
+func (settingValues) ToString(values []string) string { return strings.Join(values, ", ") }
+
+func (v *settingValues) Set(value string) error {
+	*v.values = append(*v.values, value)
+
+	return nil
+}
+
+func (v *settingValues) String() string {
+	if v.values == nil {
+		return ""
+	}
+
+	return strings.Join(*v.values, ", ")
+}
+
+func (v *settingValues) Get() any { return *v.values }
 
 // withAdminPolicy hands the administrator settings given on this command
 // line to the gates. Values were admitted by the flag's validator.

@@ -61,8 +61,8 @@ func TestAdminSettings_HaveNoSourceButTheCommandLine(t *testing.T) {
 				t.Errorf("--%s has a value source besides the command line: %s", name, chain.GoString())
 			}
 
-			if setting, ok := flag.(*urfavecli.StringSliceFlag); !ok || setting.Validator == nil {
-				t.Errorf("--%s is not a validated string slice flag", name)
+			if setting, ok := flag.(*cli.SettingsFlag); !ok || setting.Validator == nil {
+				t.Errorf("--%s is not a validated settings flag", name)
 			}
 
 			declared = true
@@ -133,6 +133,8 @@ func TestAdminSetting_ReachesThePolicyOfItsInvocation(t *testing.T) {
 		{"forge-ci", "policy", "show", "--enforce", "lints=false"},
 		{"forge-ci", "policy", "show", "--enforce", "lint"},
 		{"forge-ci", "policy", "show", "--enforce", "lint=true", "--enforce", "lint=true"},
+		{"forge-ci", "policy", "show", "--enforce", "lint=false,vulnerabilities=false"},
+		{"forge-ci", "--enforce", "lint=false,vulnerabilities=false", "policy", "show"},
 		{"forge-ci", "policy", "show", "--enforce-lint=false"},
 	} {
 		root := cli.New(cli.BuildInfo{Version: "dev"})
