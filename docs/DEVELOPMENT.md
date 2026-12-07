@@ -331,7 +331,7 @@ change. A guide edit under `docs/` needs only the last step.
   destination needs read access. User-placed symlinks are refused.
 - Go and Cargo builds refuse a linked `dist` directory. `just clean-build`
   accepts only the default `bin/` and `dist/`; its regression,
-  `bash scripts/ci/test-clean-build.sh`, is part of `just test-unit`.
+  `TestCleanBuild_RemovesOnlyDefaultOutputs` in `scripts/`, is part of `just test-unit`.
 - When `pathsafe.ArtifactStaging` cannot restore replaced files, the error
   names the kept `.forge-ci-artifact-backup-*` directory; recover from it
   before retrying.

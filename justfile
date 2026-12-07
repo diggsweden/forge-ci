@@ -158,7 +158,6 @@ test: (_job "test" "steps=tagged compile-checks + unit/integration; containers/n
 [doc('Run unit tests')]
 [group('test')]
 test-unit *args: (_job "test-unit" "suite=untagged unit + local fixtures; execution=native; race=enabled")
-    @bash scripts/ci/test-clean-build.sh
     @go test -shuffle=on -count=1 -race -buildvcs=false "$@" ./...
 
 # The tier to reach for once a change touches gpg, git, a container or an
