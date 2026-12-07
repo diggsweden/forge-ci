@@ -14,8 +14,10 @@ const (
 	flagRepositoryURL = "repository-url"
 	flagProjectType   = "project-type"
 	flagChangelogFile = "changelog-file"
-	// defaultCommitMessageFile is the shared default for --commit-message-file.
+	// defaultCommitMessageFile is the commit message render-changelog writes
+	// and commit-changelog-release commits with.
 	defaultCommitMessageFile = "commit-msg.txt"
-	// defaultCommitBodyFile is the shared default for --commit-body-path.
+	// defaultCommitBodyFile is the commit body render-changelog writes and
+	// commit-changelog-release removes after the release commit.
 	defaultCommitBodyFile = "commit-body.txt"
 )

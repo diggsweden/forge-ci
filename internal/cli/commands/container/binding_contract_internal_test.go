@@ -20,40 +20,20 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-func TestBuildBinding_CompleteInputAndSecretForms(t *testing.T) {
-	for _, raw := range []string{`["id=a,src=fixture/a","id=b,src=fixture/b"]`, "id=a,src=fixture/a\nid=b,src=fixture/b"} {
-		t.Run(raw, func(t *testing.T) {
-			testenv.New(t)
+func TestBuildBinding_CompleteInput(t *testing.T) {
+	testenv.New(t)
 
-			cmd := buildCmd()
+	cmd := buildCmd()
 
-			var got appcontainer.BuildImageInput
+	var got appcontainer.BuildImageInput
 
-			cmd.Action = func(_ context.Context, parsed *cli.Command) error {
-				var err error
+	cmd.Action = func(_ context.Context, parsed *cli.Command) error {
+		got = buildImageInputFromCmd(parsed)
 
-				got, err = buildImageInputFromCmd(parsed)
-
-				return err
-			}
-			require.NoError(t, cmd.Run(t.Context(), []string{cmd.Name, "--context", "ctx", "--file", "fixture.Containerfile", "--target", "compile-stage", "--platform", "linux/amd64", "--build-args", "A=1\nB=2", "--secrets", raw, "--labels", "x=y", "--source-date-epoch", "7", "--cache-repo", "registry.example/cache", "--cache-push", "--mode", "load", "--image-ref", "registry.example/app:tag", "--output-dir", "out"}))
-			require.Equal(t, appcontainer.BuildImageInput{Context: "ctx", Containerfile: "fixture.Containerfile", Target: "compile-stage", Platform: "linux/amd64", HostArch: runtime.GOARCH, BuildArgs: []string{"A=1", "B=2"}, Secrets: []string{"id=a,src=fixture/a", "id=b,src=fixture/b"}, Labels: []string{"x=y"}, SourceDateEpoch: "7", CacheRepo: "registry.example/cache", CachePush: true, Mode: domaincontainer.BuildModeLoad, ImageRef: "registry.example/app:tag", OutputDir: "out"}, got)
-		})
+		return nil
 	}
-
-	for _, raw := range []string{`[1]`, `["broken"`, `[""]`, `["line\nbreak"]`} {
-		t.Run(raw, func(t *testing.T) {
-			testenv.New(t)
-
-			cmd := buildCmd()
-			cmd.Action = func(_ context.Context, parsed *cli.Command) error {
-				_, err := buildImageInputFromCmd(parsed)
-
-				return err
-			}
-			require.Error(t, cmd.Run(t.Context(), []string{cmd.Name, "--mode", "load", "--secrets", raw}))
-		})
-	}
+	require.NoError(t, cmd.Run(t.Context(), []string{cmd.Name, "--context", "ctx", "--file", "fixture.Containerfile", "--target", "compile-stage", "--platform", "linux/amd64", "--labels", "x=y", "--source-date-epoch", "7", "--cache-repo", "registry.example/cache", "--mode", "load", "--image-ref", "registry.example/app:tag", "--output-dir", "out"}))
+	require.Equal(t, appcontainer.BuildImageInput{Context: "ctx", Containerfile: "fixture.Containerfile", Target: "compile-stage", Platform: "linux/amd64", HostArch: runtime.GOARCH, Labels: []string{"x=y"}, SourceDateEpoch: "7", CacheRepo: "registry.example/cache", Mode: domaincontainer.BuildModeLoad, ImageRef: "registry.example/app:tag", OutputDir: "out"}, got)
 }
 
 var errAuditCopy = errors.New("copy fixture failure")

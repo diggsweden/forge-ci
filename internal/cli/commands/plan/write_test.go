@@ -71,20 +71,18 @@ func TestPlanWrite_CreatesAndMergesScopes(t *testing.T) {
 	require.Equal(t, "dist/", plan["release assemble-dist"]["dist-dir"])
 }
 
-// A value may hold commas. release-images-build.yml records the scan's
-// severity list and the OCI labels this way; split on commas, the second
-// half became a pair without '=' and the release image build failed.
+// A value may hold commas. release-images-build.yml records the OCI labels
+// this way; split on commas, the second half became a pair without '=' and
+// the release image build failed.
 func TestPlanWrite_KeepsCommasInAValue(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "plan.json")
 
 	require.NoError(t, runPlanWrite(t,
 		"--plan-file", path,
 		"--scope", "container build",
-		"--set", "scan-severity=CRITICAL,HIGH",
 		"--set", "labels=org.opencontainers.image.description=one, two"))
 
 	plan := readPlan(t, path)
-	require.Equal(t, "CRITICAL,HIGH", plan["container build"]["scan-severity"])
 	require.Equal(t, "org.opencontainers.image.description=one, two", plan["container build"]["labels"])
 }
 

@@ -105,7 +105,7 @@ func TestValidatePublishedRelease_ComparesTheForgeWithThePlannedFiles(t *testing
 	}
 }
 
-// Without --asset or --assembly the planned files are the ones `release
+// Without assets or --assembly the planned files are the ones `release
 // publish` uploads from the same dist: no second list names them.
 func TestValidatePublishedRelease_PlansTheFilesPublishUploads(t *testing.T) {
 	t.Chdir(t.TempDir())

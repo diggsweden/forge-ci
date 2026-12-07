@@ -200,7 +200,7 @@ func provenanceRootEnv(t *testing.T, runner string) *testenv.Env {
 
 	for key, value := range map[string]string{
 		"FORGE_CI_PLAN": "", "FORGE_CI_PROVIDER": "", "FORGE_CI_RUNNER": "",
-		"SIGN_METHOD": "", "SIGN_KEY": "", "SLSA_EXTERNAL_PARAMETERS_JSON": "",
+		"SIGN_METHOD": "", "SIGN_KEY": "",
 		"SOURCE_DATE_EPOCH": "invalid-unused-epoch",
 		"GITHUB_SERVER_URL": "https://github.invalid///", "GITHUB_REPOSITORY": "gh/source", "GITHUB_REF_NAME": "v1.2.3", "GITHUB_SHA": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		"GITHUB_WORKFLOW_REF": "gh/source/.github/workflows/build.yml@refs/tags/v1.2.3", "GITHUB_WORKFLOW": "Wrong display name", "GITHUB_RUN_ID": "11",

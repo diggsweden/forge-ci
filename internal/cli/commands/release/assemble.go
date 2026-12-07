@@ -21,7 +21,7 @@ func assembleCmd() *cli.Command {
 
 EXAMPLE:
    CONFIG_PLAN_JSON="$(forge-ci config parse-artifacts)" \
-   forge-ci release assemble --project-name app --version 1.2.3 --release-artifacts-dir dist`,
+   forge-ci release assemble --project-name app --version 1.2.3`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "acquisition-dir", Sources: cli.EnvVars("ACQUISITION_DIR"), Usage: "fresh external producer tree from release download-artifacts --isolated; source checkout is attachment-only"},
 			&cli.StringFlag{Name: "config-plan-json", Required: true, Sources: cli.EnvVars("CONFIG_PLAN_JSON"), Usage: "typed config plan JSON emitted by config parse-artifacts"},
@@ -30,8 +30,6 @@ EXAMPLE:
 			&cli.StringFlag{Name: flagProjectName, Required: true, Sources: cli.EnvVars("PROJECT_NAME"), Usage: "project slug used for computed release asset names"},
 			&cli.StringFlag{Name: flagVersion, Required: true, Sources: cli.EnvVars("VERSION"), Usage: "release version used for computed release asset names"},
 			&cli.StringFlag{Name: flagAssembly, Value: domainrelease.DefaultAssemblyFile, Sources: cli.EnvVars("RELEASE_ASSEMBLY"), Usage: "assembly manifest path to write"},
-			&cli.StringFlag{Name: "release-files-dir", Value: domainrelease.DefaultReleaseFilesDir, Sources: cli.EnvVars("RELEASE_FILES_DIR"), Usage: "staging directory for final release files"},
-			&cli.StringFlag{Name: flagReleaseArtifactsDir, Sources: cli.EnvVars("RELEASE_ARTIFACTS_DIR"), Usage: "downloaded release artifact directory"},
 			&cli.StringFlag{Name: flagSBOMDir, Sources: cli.EnvVars("SBOM_DIR"), Usage: "downloaded analyzed-container SBOM directory"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
@@ -43,8 +41,6 @@ EXAMPLE:
 				ProjectName:              cmd.String(flagProjectName),
 				Version:                  cmd.String(flagVersion),
 				OutputFile:               cmd.String(flagAssembly),
-				ReleaseFilesDir:          cmd.String("release-files-dir"),
-				ReleaseArtifactsDir:      cmd.String(flagReleaseArtifactsDir),
 				SBOMDir:                  cmd.String(flagSBOMDir),
 			})
 

@@ -214,7 +214,7 @@ func TestPredicate_BaseLineage(t *testing.T) {
 		BaseInputID: strings.Repeat("a", 64),
 		ResolvedDeps: []provenance.Dependency{
 			provenance.SourceDependency("https://forge.example/examplescope/ci-layer", "refs/tags/v1.2.3", strings.Repeat("c", 40)),
-			provenance.BaseImageDependency("docker.io/library/debian:trixie-slim", "sha256:"+strings.Repeat("b", 64)),
+			{URI: "docker.io/library/debian:trixie-slim", DigestType: "sha256", Digest: strings.Repeat("b", 64), Annotations: map[string]string{"role": "base-image"}},
 		},
 	})
 	if err != nil {
@@ -265,12 +265,12 @@ func TestPredicate_BaseLineage(t *testing.T) {
 	}
 
 	if base.Digest["sha256"] != strings.Repeat("b", 64) {
-		t.Errorf("base sha256 = %q, want %q (sha256: prefix must be stripped)", base.Digest["sha256"], strings.Repeat("b", 64))
+		t.Errorf("base sha256 = %q, want %q", base.Digest["sha256"], strings.Repeat("b", 64))
 	}
 
-	// Pin the generic forge-ci base-lineage predicate bytes (the
-	// `container attest --base-*` path; forgejo-ci's retired shipped
-	// compatibility shape now lives on only in signed attestations).
+	// Pin the generic forge-ci base-lineage predicate bytes
+	// (forgejo-ci's retired shipped compatibility shape now lives on only in
+	// signed attestations).
 	golden.Equal(t, "provenance_base_lineage_predicate.json", body)
 }
 

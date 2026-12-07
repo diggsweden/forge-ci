@@ -211,7 +211,7 @@ func defaultSigPath(artifact string, method domainrelease.SignMethod) string {
 
 func verifyGPG(artifactPath, signaturePath string, pubKeyArmor []byte) error {
 	if len(pubKeyArmor) == 0 {
-		return fmt.Errorf("validate artifact-signature (gpg): --public-key is required: %w", errs.ErrMissingInput)
+		return fmt.Errorf("validate artifact-signature (gpg): --public-key-file is required: %w", errs.ErrMissingInput)
 	}
 
 	artifact, err := os.Open(artifactPath) //nolint:gosec // caller-controlled artifact path.

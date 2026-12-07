@@ -64,10 +64,6 @@ EXAMPLE:
 				return err
 			}
 
-			if cmd.Bool("validate-dependencies-only") {
-				return nil
-			}
-
 			var access *appbuild.NPMDependencyAccess
 			if cmd.Bool("private-dependencies") {
 				access = &appbuild.NPMDependencyAccess{Registry: cmd.String("dependency-registry"), Token: environment.token, Environment: environment.base}

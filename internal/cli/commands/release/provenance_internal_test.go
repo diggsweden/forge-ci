@@ -6,7 +6,6 @@ package release
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 
 	apprelease "github.com/diggsweden/forge-ci/internal/app/release"
@@ -224,19 +223,4 @@ func (f *fakeCommitUnixTimer) CommitUnixTime(_ context.Context, ref string) (str
 	f.ref = ref
 
 	return f.epoch, f.err
-}
-
-// TestProvenanceCommand_ExposesExternalParametersFlag pins the generic
-// externalParameters-extras flag on `release provenance`, the successor
-// to the per-field lineage flags slated for the coordinated flip.
-func TestProvenanceCommand_ExposesExternalParametersFlag(t *testing.T) {
-	t.Parallel()
-
-	for _, flag := range provenanceCmd().Flags {
-		if slices.Contains(flag.Names(), flagExternalParametersJSON) {
-			return
-		}
-	}
-
-	t.Fatalf("release provenance missing --%s", flagExternalParametersJSON)
 }

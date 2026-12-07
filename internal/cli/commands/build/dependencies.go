@@ -19,12 +19,6 @@ import (
 )
 
 func dependencyFlags() []cli.Flag {
-	return append([]cli.Flag{
-		&cli.BoolFlag{Name: "validate-dependencies-only", Usage: "check dependency credentials/settings without running any project tool"},
-	}, dependencyAccessFlags()...)
-}
-
-func dependencyAccessFlags() []cli.Flag {
 	return []cli.Flag{
 		&cli.BoolFlag{Name: "private-dependencies", Sources: cli.EnvVars("PRIVATE_DEPENDENCIES"), Usage: "explicitly allow dependency resolution to use the read-only dependency credential"},
 		&cli.StringFlag{Name: "dependency-token-file", Usage: "read-only package token file; defaults to $DEPENDENCY_TOKEN"},

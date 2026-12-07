@@ -43,7 +43,6 @@ const (
 	flagMiseRoot = "root"
 	flagTools    = "tools"
 	flagLocked   = "locked"
-	flagBinHome  = "bin-home"
 	flagPathFile = "path-file"
 	flagEnvFile  = "env-file"
 	// lockedDefault is the shared default for the --locked flags.
@@ -106,14 +105,12 @@ rustup-managed cargo/rustc bins when the repository declares rustup and
 rust-toolchain.toml. Intended to run unconditionally after cache restore/install.`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagMiseRoot, Value: ".", Sources: cli.EnvVars("MISE_PROJECT_ROOT"), Usage: usageMiseRoot},
-			&cli.StringFlag{Name: flagBinHome, Sources: cli.EnvVars("TOOLCHAIN_BIN_HOME"), Usage: "directory where executable symlinks are written (default: $HOME/.local/bin)"},
 			&cli.StringFlag{Name: flagPathFile, Required: true, Sources: cli.EnvVars("FORGEJO_PATH", "GITHUB_PATH"), Usage: "runner path file to append exposed bin directories to"},
 			&cli.StringFlag{Name: flagLocked, Value: lockedDefault, Sources: cli.EnvVars("MISE_LOCKED_INSTALL"), Usage: "whether rustup cargo exposure should use locked mise mode: true|false"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return apptoolchain.ExposeMiseTools(ctx, mise.New(), os.Stdout, apptoolchain.ExposeMiseToolsInput{
 				Root:     cmd.String(flagMiseRoot),
-				BinHome:  cmd.String(flagBinHome),
 				PathFile: cmd.String(flagPathFile),
 				Locked:   cmd.String(flagLocked),
 			})
@@ -180,7 +177,6 @@ Every flag may also be fed from the $FORGE_CI_PLAN plan file under the
 			&cli.StringFlag{Name: "linux-x64-sha256", Required: true, Sources: planfile.Vars(planScopeInstallChangelogRenderer, "linux-x64-sha256", "CHANGELOG_RENDERER_LINUX_X64_SHA256"), Usage: "SHA-256 of the renderer's linux x86-64 release archive"},
 			&cli.StringFlag{Name: "linux-arm64-sha256", Required: true, Sources: planfile.Vars(planScopeInstallChangelogRenderer, "linux-arm64-sha256", "CHANGELOG_RENDERER_LINUX_ARM64_SHA256"), Usage: "SHA-256 of the renderer's linux arm64 release archive"},
 			&cli.StringFlag{Name: "base-url", Sources: planfile.Vars(planScopeInstallChangelogRenderer, "base-url", "CHANGELOG_RENDERER_BASE_URL"), Usage: "override the renderer's release base URL for tests/mirrors"},
-			&cli.StringFlag{Name: flagBinHome, Sources: planfile.Vars(planScopeInstallChangelogRenderer, flagBinHome, "TOOLCHAIN_BIN_HOME"), Usage: "directory the renderer is installed into (default: $HOME/.local/bin)"},
 			&cli.StringFlag{Name: flagPathFile, Required: true, Sources: planfile.Vars(planScopeInstallChangelogRenderer, flagPathFile, "FORGEJO_PATH", "GITHUB_PATH"), Usage: "runner path file to append the bin directory to"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -190,7 +186,6 @@ Every flag may also be fed from the $FORGE_CI_PLAN plan file under the
 				LinuxX64SHA256:   cmd.String("linux-x64-sha256"),
 				LinuxARM64SHA256: cmd.String("linux-arm64-sha256"),
 				BaseURL:          cmd.String("base-url"),
-				BinHome:          cmd.String(flagBinHome),
 				PathFile:         cmd.String(flagPathFile),
 			})
 		},
@@ -283,7 +278,6 @@ func setupMiseEnvCmd() *cli.Command {
 the "toolchain setup-mise-env" scope (flag > plan > env > default).`,
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "cache", Value: true, Sources: planfile.Vars(planScopeSetupMiseEnv, "cache", "SETUP_CACHE"), Usage: "setup-toolchain cache mode; false isolates the mise directories"},
-			&cli.StringFlag{Name: flagBinHome, Sources: planfile.Vars(planScopeSetupMiseEnv, flagBinHome, "TOOLCHAIN_BIN_HOME"), Usage: "directory containing exposed tool symlinks (default: $HOME/.local/bin)"},
 			&cli.StringFlag{Name: flagPathFile, Required: true, Sources: planfile.Vars(planScopeSetupMiseEnv, flagPathFile, "FORGEJO_PATH", "GITHUB_PATH"), Usage: "runner path file to append PATH entries to"},
 			&cli.StringFlag{Name: flagEnvFile, Required: true, Sources: planfile.Vars(planScopeSetupMiseEnv, flagEnvFile, "FORGEJO_ENV", "GITHUB_ENV"), Usage: "runner env file receiving MISE_* directory exports"},
 			&cli.StringFlag{Name: flagTempDir, Sources: planfile.Chain(planScopeSetupMiseEnv, flagTempDir, cienv.TempDir()), Usage: "scratch directory for the isolated mise dirs"},
@@ -291,7 +285,6 @@ the "toolchain setup-mise-env" scope (flag > plan > env > default).`,
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			return apptoolchain.SetupMiseEnv(apptoolchain.SetupMiseEnvInput{
 				Cache:      cmd.Bool("cache"),
-				BinHome:    cmd.String(flagBinHome),
 				PathFile:   cmd.String(flagPathFile),
 				EnvFile:    cmd.String(flagEnvFile),
 				RunnerTemp: cmd.String(flagTempDir),
@@ -346,7 +339,6 @@ Every flag may also be fed from the $FORGE_CI_PLAN plan file under the
 			&cli.StringFlag{Name: "version", Required: true, Sources: planfile.Vars(planScopeInstallMise, "version", "MISE_VERSION"), Usage: "mise version without leading v"},
 			&cli.StringFlag{Name: "linux-x64-sha256", Required: true, Sources: planfile.Vars(planScopeInstallMise, "linux-x64-sha256", "MISE_LINUX_X64_MUSL_TAR_GZ_SHA256"), Usage: "SHA-256 of mise-v<version>-linux-x64-musl.tar.gz"},
 			&cli.StringFlag{Name: "linux-arm64-sha256", Required: true, Sources: planfile.Vars(planScopeInstallMise, "linux-arm64-sha256", "MISE_LINUX_ARM64_MUSL_TAR_GZ_SHA256"), Usage: "SHA-256 of mise-v<version>-linux-arm64-musl.tar.gz"},
-			&cli.StringFlag{Name: "dest-dir", Sources: planfile.Vars(planScopeInstallMise, "dest-dir", "MISE_INSTALL_DEST_DIR"), Usage: "installation directory (default: $HOME/.local/bin)"},
 			&cli.StringFlag{Name: "base-url", Sources: planfile.Vars(planScopeInstallMise, "base-url", "MISE_RELEASE_BASE_URL"), Usage: "override release base URL for tests/mirrors (default: GitHub mise releases)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -354,7 +346,6 @@ Every flag may also be fed from the $FORGE_CI_PLAN plan file under the
 				Version:          cmd.String("version"),
 				LinuxX64SHA256:   cmd.String("linux-x64-sha256"),
 				LinuxARM64SHA256: cmd.String("linux-arm64-sha256"),
-				DestDir:          cmd.String("dest-dir"),
 				BaseURL:          cmd.String("base-url"),
 			})
 

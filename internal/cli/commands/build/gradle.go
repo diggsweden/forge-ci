@@ -57,10 +57,6 @@ EXAMPLE:
 				return err
 			}
 
-			if cmd.Bool("validate-dependencies-only") {
-				return nil
-			}
-
 			return dependencyDiagnostics(environment.token, func(out, stderr io.Writer) error {
 				return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 					return appbuild.GradleReleaseBuild(ctx, d.SummarySink, &gradle.Adapter{Env: environment.authenticated, NoDaemon: cmd.Bool("private-dependencies")}, out, stderr, appbuild.GradleReleaseBuildInput{

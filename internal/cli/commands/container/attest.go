@@ -54,8 +54,6 @@ func attestCmd() *cli.Command {
 			&cli.StringFlag{Name: "builder-id", Sources: cli.EnvVars("BUILDER_ID"), Usage: "override the SLSA provenance builder.id (e.g. an operator's documented KMS builder identity for an isolated L3 attestor); defaults to the CI-derived workflow identity"},
 			&cli.StringFlag{Name: flagFlavor, Sources: cli.EnvVars("BUILD_FLAVOR"), Usage: "build variant recorded as externalParameters.flavor (e.g. a ci-builder flavor like \"rust\")"},
 			&cli.StringFlag{Name: flagBaseInputID, Sources: cli.EnvVars("BASE_INPUT_ID"), Usage: "sha256 content id of this build's base inputs, recorded as externalParameters.base_input_id (the SLSA-standard home for base lineage)"},
-			&cli.StringFlag{Name: "base-ref", Sources: cli.EnvVars("BASE_IMAGE_REF"), Usage: "the base image this was built FROM, recorded as a resolvedDependency annotated role=base-image (requires --base-digest)"},
-			&cli.StringFlag{Name: "base-digest", Sources: cli.EnvVars("BASE_IMAGE_DIGEST"), Usage: "sha256 digest of --base-ref (with or without the sha256: prefix)"},
 		),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			image := cmd.Args().First()
@@ -75,15 +73,6 @@ func attestCmd() *cli.Command {
 
 			prov.Flavor = cmd.String(flagFlavor)
 			prov.BaseInputID = cmd.String(flagBaseInputID)
-
-			baseRef, baseDigest := cmd.String("base-ref"), cmd.String("base-digest")
-			if (baseRef == "") != (baseDigest == "") {
-				return fmt.Errorf("container attest: --base-ref and --base-digest must be set together: %w", errs.ErrUsage)
-			}
-
-			if baseRef != "" {
-				prov.ResolvedDeps = append(prov.ResolvedDeps, provenance.BaseImageDependency(baseRef, baseDigest))
-			}
 
 			endpoints := signflags.ReadEndpoints(cmd)
 

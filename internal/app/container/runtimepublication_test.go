@@ -18,10 +18,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestContainer_RuntimeTargetProjectionReusesCompletePlanAndMetadataAdmission(t *testing.T) {
+func TestContainer_RuntimeTargetProjectionReusesCompletePlanAdmission(t *testing.T) {
 	t.Parallel()
 
-	for _, scenario := range []string{"valid", "platform mismatch", "unselected target", "unselected arch", "invalid other row", "bad final metadata", "missing final metadata"} {
+	for _, scenario := range []string{"valid", "platform mismatch", "unselected target", "unselected arch", "invalid other row"} {
 		t.Run(scenario, func(t *testing.T) {
 			t.Parallel()
 
@@ -49,20 +49,9 @@ func TestContainer_RuntimeTargetProjectionReusesCompletePlanAndMetadataAdmission
 				selected = "s390x"
 			}
 
-			archs, field, value := "amd64,arm64", "", ""
-			if scenario == "missing final metadata" {
-				archs = "amd64"
-			}
-
-			if scenario == "bad final metadata" {
-				field, value = "tag", "registry.example/acme/runtime-go:stale"
-			}
-
-			writeRuntimeIndexFixture(t, root, "registry.example/acme/runtime-go", "runtime-go", "registry.example/acme/runtime-go:staging-123-1-aaaaaaaaaaaa", archs, field, value)
-
 			var out bytes.Buffer
 
-			err := appcontainer.PlanRuntimeTarget(t.Context(), &out, in, target, selected, root)
+			err := appcontainer.PlanRuntimeTarget(t.Context(), &out, in, target, selected)
 			if scenario != "valid" {
 				require.Error(t, err)
 				require.Empty(t, out.String(), "a rejected late candidate must not emit an earlier projection")
@@ -73,15 +62,12 @@ func TestContainer_RuntimeTargetProjectionReusesCompletePlanAndMetadataAdmission
 			require.NoError(t, err)
 
 			var got struct {
-				Repository string `json:"repository"`
-				Candidates []struct {
-					Arch string `json:"arch"`
-					Ref  string `json:"ref"`
-				} `json:"candidates"`
+				Repository string   `json:"repository"`
+				Archs      []string `json:"archs"`
 			}
 			require.NoError(t, json.Unmarshal(out.Bytes(), &got))
 			require.Equal(t, "registry.example/acme/runtime-go", got.Repository)
-			require.Len(t, got.Candidates, 2)
+			require.Equal(t, []string{"amd64", "arm64"}, got.Archs)
 		})
 	}
 }

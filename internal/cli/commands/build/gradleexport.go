@@ -20,7 +20,7 @@ func gradleExportCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "export-publications",
 		Usage: "export immutable JVM Maven publications without signing or publishing credentials",
-		Flags: append(dependencyAccessFlags(), []cli.Flag{
+		Flags: append(dependencyFlags(), []cli.Flag{
 			commonflags.WorkingDir("prepared Gradle project root"),
 			&cli.StringFlag{Name: "project", Usage: "exact Gradle project path to export (e.g. :lib); omitted exports every project"},
 			&cli.StringFlag{Name: "output", Required: true, Usage: "fresh output directory for the local Maven-layout repository"},

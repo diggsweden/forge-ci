@@ -21,10 +21,9 @@ func dependencyCmd() *cli.Command {
 			&cli.StringFlag{Name: "job", Required: true, Usage: "local job ID, with no namespace prefix"},
 			&cli.StringSliceFlag{Name: "result", Usage: "admitted result (repeatable); defaults to success"},
 			&cli.StringFlag{Name: "output", Usage: "return this string output instead of the dependency JSON object"},
-			&cli.BoolFlag{Name: "allow-missing-output", Usage: "allow absent/empty output after result admission; only for explicitly optional paths"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
-			value, err := appplatform.Dependency(appplatform.DependencyInput{NeedsJSON: cmd.String("needs-json"), Job: cmd.String("job"), Results: cmd.StringSlice("result"), Output: cmd.String("output"), AllowMissingOutput: cmd.Bool("allow-missing-output")})
+			value, err := appplatform.Dependency(appplatform.DependencyInput{NeedsJSON: cmd.String("needs-json"), Job: cmd.String("job"), Results: cmd.StringSlice("result"), Output: cmd.String("output")})
 			if err != nil {
 				return err
 			}

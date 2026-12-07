@@ -230,7 +230,6 @@ func generateDevCmd() *cli.Command {
    # Prints e.g. 1.2.3-snapshot-feature-x-abc1234 to stdout
    forge-ci version generate-snapshot --ref-name feature/x`,
 		Flags: []cli.Flag{
-			&cli.BoolFlag{Name: "container-tag", Usage: "emit <base>-<sanitized-branch>-<shortsha>-snapshot as a bounded OCI tag"},
 			&cli.StringFlag{
 				Name:    "ref-name",
 				Usage:   "source branch / ref to sanitise into the snapshot-version suffix",
@@ -248,10 +247,9 @@ func generateDevCmd() *cli.Command {
 				// designed to be captured via $(...) or piped. Per clig.dev
 				// the value goes to stdout; progress/errors go to stderr.
 				return appversion.GenerateSnapshotVersion(ctx, git.New(), os.Stdout, appversion.GenerateSnapshotVersionInput{
-					ContainerTag: cmd.Bool("container-tag"),
-					RefName:      cmd.String("ref-name"),
-					Format:       format,
-					Sink:         dependencies.OutputSink,
+					RefName: cmd.String("ref-name"),
+					Format:  format,
+					Sink:    dependencies.OutputSink,
 				})
 			})
 		},
@@ -261,10 +259,9 @@ func generateDevCmd() *cli.Command {
 func deriveReleaseCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "derive-release",
-		Usage: "derive the release tag, version and original-tagger commit trailers from an explicit ref or the sole release-request/v* tag at a revision; emits CI outputs so workflows don't parse refs in bash",
+		Usage: "derive the release tag, version and original-tagger commit trailers from the pushed ref; emits CI outputs so workflows don't parse refs in bash",
 		Description: `EXAMPLE:
-   forge-ci version derive-release --ref-name release-request/v1.2.3
-   forge-ci version derive-release --resolve-release-request --revision HEAD`,
+   forge-ci version derive-release --ref-name release-request/v1.2.3`,
 		Flags: []cli.Flag{
 			// --ref-name, not --ref: this resolves cienv.RefName(), the SHORT
 			// name (release-request/v1.2.3). --ref elsewhere means the FULL ref
@@ -272,10 +269,8 @@ func deriveReleaseCmd() *cli.Command {
 			&cli.StringFlag{
 				Name:    "ref-name",
 				Sources: cienv.RefName(),
-				Usage:   "the pushed ref name (e.g. release-request/v1.2.3); required unless --resolve-release-request is selected",
+				Usage:   "the pushed ref name (e.g. release-request/v1.2.3)",
 			},
-			&cli.BoolFlag{Name: "resolve-release-request", Usage: "resolve exactly one release-request/v* tag pointing at --revision (HEAD when omitted), ignoring the ambient ref name"},
-			&cli.StringFlag{Name: "revision", Usage: "git revision nominated for --resolve-release-request"},
 			&cli.BoolFlag{Name: "require-release-request", Sources: cli.EnvVars("RELEASE_CONTEXT_REQUIRE_REQUEST"), Usage: "reject refs outside release-request/vMAJOR.MINOR.PATCH"},
 			commonflags.ReleasePolicy(),
 			&cli.StringFlag{Name: "trailer-mode", Value: "default", Sources: cli.EnvVars("RELEASE_CONTEXT_TRAILER_MODE"), Usage: "commit trailer mode: default (Release-Authorized-By + Co-authored-by) or coauthor-only"},
@@ -285,8 +280,6 @@ func deriveReleaseCmd() *cli.Command {
 				return appversion.ReleaseContext(ctx, git.New(),
 					appversion.ReleaseContextInput{
 						Ref:                   cmd.String("ref-name"),
-						ResolveReleaseRequest: cmd.Bool("resolve-release-request"),
-						Revision:              cmd.String("revision"),
 						RequireReleaseRequest: cmd.Bool("require-release-request"),
 						ReleasePolicy:         cmd.String("release-policy"),
 						TrailerMode:           cmd.String("trailer-mode"),
@@ -316,12 +309,6 @@ func tagReleaseCmd() *cli.Command {
 				Hidden: true,
 				Usage:  "skip GPG signing (intended for tests; production always signs)",
 			},
-			&cli.BoolFlag{
-				Name:    "signed",
-				Value:   true,
-				Sources: cli.EnvVars("TAG_RELEASE_SIGNED"),
-				Usage:   "create a signed tag; set TAG_RELEASE_SIGNED=false for unsigned annotated test tags",
-			},
 			clitoken.FileFlag("token for the tag push (environment selection prefers $RELEASE_TOKEN)"),
 			dryrun.Flag("git mutations (tag create, tag push)"),
 		},
@@ -333,7 +320,7 @@ func tagReleaseCmd() *cli.Command {
 
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				_, err := appversion.TagRelease(ctx, git.New(),
-					appversion.TagReleaseInput{ReleasePolicy: cmd.String("release-policy"), Tag: cmd.String(flagTag), Signed: cmd.Bool("signed") && !cmd.Bool("no-sign"), Token: token, DryRun: dryrun.Enabled(cmd)},
+					appversion.TagReleaseInput{ReleasePolicy: cmd.String("release-policy"), Tag: cmd.String(flagTag), Signed: !cmd.Bool("no-sign"), Token: token, DryRun: dryrun.Enabled(cmd)},
 					d.OutputSink, os.Stderr)
 
 				return err

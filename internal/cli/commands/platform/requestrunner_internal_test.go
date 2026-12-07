@@ -45,7 +45,7 @@ func TestRequestRunnerCommand_BuildsTheLenderFromFlagsAndTheTokenFile(t *testing
 		return lend, "github:acme/lender", nil
 	})
 
-	err := command.Run(t.Context(), []string{"request-runner", "--lender", "GitHub", "--lender-repository", "acme/lender", "--arch", "arm64", "--ttl-minutes", "30", "--token-file", tokenFile})
+	err := command.Run(t.Context(), []string{"request-runner", "--lender", "GitHub", "--lender-repository", "acme/lender", "--arch", "arm64", "--token-file", tokenFile})
 	require.NoError(t, err)
 
 	require.Equal(t, lenderSelection{Provider: "github", Target: "acme/lender", Ref: "main"}, gotSelection)

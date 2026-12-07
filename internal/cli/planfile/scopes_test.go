@@ -42,7 +42,7 @@ func TestPlanScopedVerbs_ResolveFromPlan(t *testing.T) {
 		{scope: "release provenance", flag: "dist-dir"},
 		// oidc-issuer comes from the shared signflags.Cosign set.
 		{scope: "release provenance", flag: "oidc-issuer"},
-		{scope: "toolchain install-mise", flag: "dest-dir"},
+		{scope: "toolchain install-mise", flag: "base-url"},
 		{scope: "toolchain install-mise-tools", flag: "tools"},
 		{scope: "toolchain install-changelog-renderer", flag: "base-url"},
 		{scope: "toolchain setup-mise-env", flag: "cache"},

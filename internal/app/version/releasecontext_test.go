@@ -19,23 +19,12 @@ import (
 )
 
 type fakeReleaseContextRepo struct {
-	tagger     git.TaggerInfo
-	taggerErr  error
-	tags       []string
-	tagsErr    error
-	tagQueries *[]string
+	tagger    git.TaggerInfo
+	taggerErr error
 }
 
 func (f fakeReleaseContextRepo) TaggerInfo(_ context.Context, _ string) (git.TaggerInfo, error) {
 	return f.tagger, f.taggerErr
-}
-
-func (f fakeReleaseContextRepo) TagsPointingAt(_ context.Context, revision string) ([]string, error) {
-	if f.tagQueries != nil {
-		*f.tagQueries = append(*f.tagQueries, revision)
-	}
-
-	return f.tags, f.tagsErr
 }
 
 func TestReleaseContext_DefaultModePreservesGenericOutputs(t *testing.T) {
@@ -154,97 +143,6 @@ func TestReleaseContext_RejectsUnknownTrailerMode(t *testing.T) {
 	}
 }
 
-func TestReleaseContext_ResolveReleaseRequestAtRevision(t *testing.T) {
-	t.Parallel()
-
-	for _, tc := range []struct {
-		name    string
-		tags    []string
-		wantTag string
-		wantErr bool
-	}{
-		{name: "zero", tags: []string{"v1.2.3", "release-request/1.2.3", "release-request/stable"}, wantErr: true},
-		{name: "one", tags: []string{"release-request/v1.2.3"}, wantTag: "v1.2.3"},
-		{name: "multiple", tags: []string{"release-request/v1.2.3", "release-request/not-selected", "release-request/v1.2.4"}, wantErr: true},
-		{name: "mixed", tags: []string{"v1.2.3", "release-request/1.2.3", "snapshot/test", "refs/tags/release-request/v1.2.3"}, wantTag: "v1.2.3"},
-		{name: "v wildcard is not a semver validator", tags: []string{"release-request/versioned"}, wantErr: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			sink := fakeoutputsink.New(t)
-
-			err := appversion.ReleaseContext(context.Background(), fakeReleaseContextRepo{tags: tc.tags}, appversion.ReleaseContextInput{
-				ResolveReleaseRequest: true,
-				Revision:              "abc123",
-			}, sink, nil, &bytes.Buffer{})
-			if tc.wantErr {
-				if !errors.Is(err, errs.ErrValidation) {
-					t.Fatalf("err = %v, want validation", err)
-				}
-
-				return
-			}
-
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			if got := sink.Single("release-tag"); got != tc.wantTag {
-				t.Fatalf("release-tag = %q, want %q", got, tc.wantTag)
-			}
-		})
-	}
-}
-
-func TestReleaseContext_ResolveModeDefaultsToHEADAndExplicitModeIsRequired(t *testing.T) {
-	t.Parallel()
-
-	var queries []string
-
-	repo := fakeReleaseContextRepo{
-		tags:       []string{"release-request/v2.0.0"},
-		tagQueries: &queries,
-	}
-
-	err := appversion.ReleaseContext(context.Background(), repo, appversion.ReleaseContextInput{
-		Ref:                   "ambient-branch-name",
-		ResolveReleaseRequest: true,
-	}, fakeoutputsink.New(t), nil, &bytes.Buffer{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !slices.Equal(queries, []string{"HEAD"}) {
-		t.Fatalf("tag queries = %v, want HEAD", queries)
-	}
-
-	queries = nil
-
-	err = appversion.ReleaseContext(context.Background(), repo, appversion.ReleaseContextInput{
-		Ref: "v2.0.0",
-	}, fakeoutputsink.New(t), nil, &bytes.Buffer{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(queries) != 0 {
-		t.Fatalf("explicit ref mode unexpectedly queried tags: %v", queries)
-	}
-}
-
-func TestReleaseContext_RevisionWithoutResolveModeIsRejected(t *testing.T) {
-	t.Parallel()
-
-	err := appversion.ReleaseContext(context.Background(), fakeReleaseContextRepo{}, appversion.ReleaseContextInput{
-		Ref:      "v1.2.3",
-		Revision: "HEAD",
-	}, fakeoutputsink.New(t), nil, &bytes.Buffer{})
-	if !errors.Is(err, errs.ErrUsage) {
-		t.Fatalf("err = %v, want usage", err)
-	}
-}
-
 // recordingReleaseContextRepo records which tag the tagger was read from; the
 // value fake above answers any tag, so reading the final tag instead of the
 // signed request tag passed.
@@ -257,10 +155,6 @@ func (r *recordingReleaseContextRepo) TaggerInfo(_ context.Context, tag string) 
 	r.queries = append(r.queries, tag)
 
 	return r.tagger, nil
-}
-
-func (r *recordingReleaseContextRepo) TagsPointingAt(context.Context, string) ([]string, error) {
-	return nil, errors.New("not expected")
 }
 
 // noMultilineReleaseSink is a recording sink without multi-line support, like

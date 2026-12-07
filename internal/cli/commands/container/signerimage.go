@@ -18,7 +18,6 @@ func multiarchImageParamFlags() []cli.Flag {
 	return []cli.Flag{
 		&cli.StringFlag{Name: "repository-suffix", Sources: cli.EnvVars("IMAGE_REPOSITORY_SUFFIX"), Usage: "suffix for the derived image repository; unused with image-repository"},
 		&cli.StringFlag{Name: flagImageRepository, Sources: cli.EnvVars("IMAGE_REPOSITORY"), Usage: "expected full destination OCI repository"},
-		&cli.StringFlag{Name: "tag-prefix", Sources: cli.EnvVars("IMAGE_TAG_PREFIX"), Usage: "prefix prepended to the source-SHA tag"},
 		&cli.StringFlag{Name: flagTag, Usage: "expected candidate tag name"},
 		&cli.StringFlag{Name: flagName, Value: "image", Sources: cli.EnvVars("IMAGE_METADATA_NAME"), Usage: "planned image name"},
 	}

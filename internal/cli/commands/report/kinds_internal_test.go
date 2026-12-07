@@ -45,7 +45,7 @@ func kindCases() map[string]kindCase {
 			marker: "## Maven Central deployment command completed",
 		},
 		"publish forge-packages": {
-			args:   []string{"--repository", "org/app", "--package-type", "maven", "--registry-name", "GitHub Packages"},
+			args:   []string{"--repository", "org/app", "--package-type", "maven"},
 			marker: "## Published to GitHub Packages",
 		},
 	}

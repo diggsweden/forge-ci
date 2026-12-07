@@ -524,13 +524,15 @@ func checksumsCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "checksums",
 		Usage: "compute SHA256 over release artifacts, attached patterns, and SBOM layers",
-		Description: `EXAMPLE:
-   forge-ci release checksums --release-artifacts-dir dist --output checksums.sha256`,
+		Description: `Hashes every file of the release-artifacts directory, the attached
+patterns and the SBOM layers.
+
+EXAMPLE:
+   forge-ci release checksums --output checksums.sha256`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagOutput, Sources: cli.EnvVars("OUTPUT_FILE"),
 				Usage: "manifest path (default: checksums.sha256)"},
 			&cli.StringFlag{Name: flagAssembly, Sources: cli.EnvVars("RELEASE_ASSEMBLY"), Usage: "release assembly manifest to checksum exactly"},
-			&cli.StringFlag{Name: flagReleaseArtifactsDir, Sources: cli.EnvVars("RELEASE_ARTIFACTS_DIR"), Usage: "directory whose files are each hashed into the manifest"},
 			&cli.StringFlag{Name: flagAttachArtifacts, Sources: cli.EnvVars("ATTACH_ARTIFACTS"),
 				Usage: "comma-separated globs for additional files to checksum (paths kept verbatim)"},
 			&cli.StringFlag{Name: flagSBOMDir, Sources: cli.EnvVars("SBOM_DIR"), Usage: "directory of SBOM layer files to include in the manifest"},
@@ -538,7 +540,6 @@ func checksumsCmd() *cli.Command {
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			n, err := apprelease.Checksums(os.Stderr, apprelease.ChecksumsInput{
 				OutputFile:          cmd.String(flagOutput),
-				ReleaseArtifactsDir: cmd.String(flagReleaseArtifactsDir),
 				AttachArtifacts:     cmd.String(flagAttachArtifacts),
 				SBOMDir:             cmd.String(flagSBOMDir),
 				AssemblyFile:        cmd.String(flagAssembly),

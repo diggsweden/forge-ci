@@ -52,8 +52,8 @@ const AnalyzedContainerSBOMPattern = "*-analyzed-container-*-sbom.*.json"
 const ChecksumsFile = "checksums.sha256"
 
 // DefaultReleaseArtifactsDir is the cwd-relative directory release-flow
-// commands scan for build outputs by default. Mirrors // $RELEASE_ARTIFACTS_DIR fallback. Keep callers using this constant
-// rather than the literal string so the convention has one home.
+// commands scan for build outputs. Keep callers using this constant rather
+// than the literal string so the convention has one home.
 const DefaultReleaseArtifactsDir = "./release-artifacts"
 
 // DefaultSBOMArtifactsDir is the cwd-relative directory containing

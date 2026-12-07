@@ -17,11 +17,10 @@ import (
 // DependencyInput admits one dependency from a forge's serialized needs object.
 // Job is a local ID; Forgejo may qualify it with reusable-workflow namespaces.
 type DependencyInput struct {
-	NeedsJSON          string
-	Job                string
-	Results            []string
-	Output             string
-	AllowMissingOutput bool
+	NeedsJSON string
+	Job       string
+	Results   []string
+	Output    string
 }
 
 // Dependency resolves exactly one job, checks its result and returns either a
@@ -30,10 +29,6 @@ type DependencyInput struct {
 func Dependency(in DependencyInput) (string, error) {
 	if in.Job == "" || strings.ContainsAny(in.Job, ".\r\n\t ") || len(in.NeedsJSON) > 1<<20 {
 		return "", fmt.Errorf("dependency requires a local job ID and bounded needs JSON: %w", errs.ErrUsage)
-	}
-
-	if in.AllowMissingOutput && in.Output == "" {
-		return "", fmt.Errorf("allow-missing-output requires output: %w", errs.ErrUsage)
 	}
 
 	results, err := dependencyResults(in.Results)
@@ -114,24 +109,16 @@ func selectDependency(needsJSON, id string) (map[string]json.RawMessage, error) 
 	return dependencyObject(selected)
 }
 
-// dependencyOutput is the job's requested output: a single-line string, or
-// empty when the caller allows it to be missing.
+// dependencyOutput is the job's requested output: a nonempty single-line
+// string.
 func dependencyOutput(job map[string]json.RawMessage, in DependencyInput) (string, error) {
 	outputs, err := dependencyObject(job["outputs"])
 	if err != nil {
-		if in.AllowMissingOutput && absentJSON(job["outputs"]) {
-			return "", nil
-		}
-
 		return "", err
 	}
 
 	raw := outputs[in.Output]
 	if absentJSON(raw) {
-		if in.AllowMissingOutput {
-			return "", nil
-		}
-
 		return "", fmt.Errorf("dependency %q is missing output %q: %w", in.Job, in.Output, errs.ErrMissingInput)
 	}
 
@@ -140,7 +127,7 @@ func dependencyOutput(job map[string]json.RawMessage, in DependencyInput) (strin
 		return "", fmt.Errorf("dependency output %q must be a single-line string: %w", in.Output, errs.ErrValidation)
 	}
 
-	if value == "" && !in.AllowMissingOutput {
+	if value == "" {
 		return "", fmt.Errorf("dependency %q has empty output %q: %w", in.Job, in.Output, errs.ErrMissingInput)
 	}
 

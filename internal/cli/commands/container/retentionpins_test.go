@@ -15,7 +15,7 @@ import (
 func TestRetentionInventory_AllowsPinOnlyRulesAndRefusesMixedSelectors(t *testing.T) {
 	raw := fmt.Sprintf(`{"include":[{"repository":"ghcr.io/acme/runtime","digest":"sha256:%s"}]}`, strings.Repeat("a", 64))
 	for _, selection := range [][]string{
-		nil, {"--image-repository", "ghcr.io/acme/runtime"}, {"--image-repository-prefix", "ghcr.io/acme/"},
+		nil, {"--image-repository", "ghcr.io/acme/runtime"},
 		{"--keep-digest", "sha256:" + strings.Repeat("b", 64)},
 	} {
 		command := packageRetentionCmd()
@@ -25,8 +25,8 @@ func TestRetentionInventory_AllowsPinOnlyRulesAndRefusesMixedSelectors(t *testin
 			return err
 		}
 
-		args := make([]string, 0, 6+len(selection))
-		args = append(args, "package-retention", "--packages-json", raw, "--keep-tags=", "--recent-tags=", "--recent-count=0")
+		args := make([]string, 0, 5+len(selection))
+		args = append(args, "package-retention", "--packages-json", raw, "--keep-tags=", "--recent-count=0")
 		args = append(args, selection...)
 
 		err := command.Run(t.Context(), args)
@@ -39,7 +39,6 @@ func TestRetentionInventory_AllowsPinOnlyRulesAndRefusesMixedSelectors(t *testin
 func TestRetentionDigest_RequiresExactlyOnePackage(t *testing.T) {
 	for _, selection := range [][]string{
 		nil,
-		{"--image-repository-prefix", "ghcr.io/acme/runtime"},
 		{"--image-repository", "ghcr.io/acme/one", "--image-repository", "ghcr.io/acme/two"},
 		{"--image-repository", "ghcr.io/acme/one"},
 	} {

@@ -147,9 +147,8 @@ func Checksums(out io.Writer, in ChecksumsInput) (int, error) {
 	write := manifest.add
 
 	// Compute the output-file absolute path once so the per-walk
-	// helpers can skip it. Without this guard, pointing
-	// --release-artifacts-dir at the directory that holds the
-	// checksums file itself would hash the freshly-created empty
+	// helpers can skip it. Without this guard, a release-artifacts
+	// directory that holds the checksums file itself would hash the freshly-created empty
 	// file (sha256 e3b0c44…) and the resulting manifest would fail
 	// `sha256sum --check` against itself.
 	outputAbs := absOrSelf(in.OutputFile)

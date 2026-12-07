@@ -89,17 +89,16 @@ EXAMPLE:
 func resolveRefCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "resolve-ref",
-		Usage: "resolve a remote git ref to a commit SHA output",
+		Usage: "resolve a ref of this repository on its forge to a commit SHA output",
 		Description: `Publishes the resolved commit SHA as the sha output.
 
 EXAMPLE:
-   forge-ci platform resolve-ref --remote-url https://github.com/org/app --ref v1.2.3`,
+   forge-ci platform resolve-ref --ref v1.2.3`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "remote-url", Sources: cli.EnvVars("REMOTE_URL"), Usage: "remote git URL queried with 'git ls-remote' (default: this repository, derived from --server-url + --repository)"},
 			&cli.StringFlag{Name: flagRef, Sources: cienv.Ref(), Usage: "ref to resolve (tag, branch, or full refs/X/Y)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			remoteURL, err := resolveRemoteURL(cmd.String("remote-url"), cienv.ServerURLOf(cmd), cienv.RepositoryOf(cmd))
+			remoteURL, err := resolveRemoteURL(cienv.ServerURLOf(cmd), cienv.RepositoryOf(cmd))
 			if err != nil {
 				return err
 			}
@@ -116,14 +115,10 @@ EXAMPLE:
 	}
 }
 
-// resolveRemoteURL returns the explicit --remote-url, or derives it from the
-// run context (server-url + repository) so `resolve-ref` targets the current
-// repository on any forge without a baked-in org default.
-func resolveRemoteURL(remoteURL, serverURL, repository string) (string, error) {
-	if u := strings.TrimSpace(remoteURL); u != "" {
-		return u, nil
-	}
-
+// resolveRemoteURL derives the remote from the run context (server-url +
+// repository) so `resolve-ref` targets the current repository on any forge
+// without a baked-in org default.
+func resolveRemoteURL(serverURL, repository string) (string, error) {
 	server := strings.TrimRight(strings.TrimSpace(serverURL), "/")
 	repo := strings.Trim(strings.TrimSpace(repository), "/")
 
@@ -131,7 +126,7 @@ func resolveRemoteURL(remoteURL, serverURL, repository string) (string, error) {
 		return server + "/" + repo, nil
 	}
 
-	return "", fmt.Errorf("platform resolve-ref: --remote-url is required (or provide --server-url and --repository): %w", errs.ErrUsage)
+	return "", fmt.Errorf("platform resolve-ref: --server-url and --repository are required: %w", errs.ErrUsage)
 }
 
 func debugWorkspaceCmd() *cli.Command {

@@ -6,7 +6,6 @@ package release
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -14,9 +13,7 @@ import (
 	"testing"
 
 	apprelease "github.com/diggsweden/forge-ci/internal/app/release"
-	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
-	"github.com/diggsweden/forge-ci/internal/testutil/ghaenv"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 	"github.com/stretchr/testify/require"
 	"github.com/urfave/cli/v3"
@@ -57,52 +54,6 @@ func TestGPGImportCommand_ForwardsResolvedPassphraseWithoutOutput(t *testing.T) 
 			require.Equal(t, 1, calls)
 			require.Equal(t, apprelease.GPGImportInput{PrivateKey: "synthetic-private-key", Passphrase: want, GitUserSigningKey: true, GitCommitGPGSign: true, GitConfigGlobal: true}, got)
 			require.Empty(t, out.String())
-		})
-	}
-}
-
-func TestProvenanceCommand_ExternalParametersReachStatement(t *testing.T) {
-	for _, tc := range []struct {
-		value string
-		want  error
-	}{{`{"fixture":{"value":42}}`, nil}, {`{`, errs.ErrMalformedInput}, {`{"image":"override"}`, errs.ErrValidation}, {`{"source":"override"}`, errs.ErrValidation}} {
-		t.Run(tc.value, func(t *testing.T) {
-			env := ghaenv.Setup(t)
-			env.Setenv("GITHUB_REPOSITORY", "owner/repo")
-			env.Setenv("GITHUB_SERVER_URL", "https://github.invalid")
-			env.Setenv("GITHUB_REF_NAME", "v1.2.3")
-			env.Setenv("GITHUB_REF_TYPE", "tag")
-			env.Setenv("GITHUB_SHA", strings.Repeat("a", 40))
-			env.Setenv("GITHUB_WORKFLOW_REF", "owner/repo/.github/workflows/release.yml@refs/tags/v1.2.3")
-			env.Setenv("GITHUB_RUN_ID", "7")
-
-			root := t.TempDir()
-			t.Chdir(root)
-			require.NoError(t, os.WriteFile("checksums", []byte(strings.Repeat("b", 64)+"  asset.tgz\n"), 0o600))
-
-			args := []string{New().Name, "provenance", "--checksums-file", "checksums", "--go-sum", "", "--started-on", "2026-01-01T00:00:00Z", "--external-parameters-json", tc.value, "--output", "statement.json"}
-			err := cliroot.Run(t.Context(), New(), args)
-			require.ErrorIs(t, err, tc.want)
-
-			if tc.want != nil {
-				_, statErr := os.Stat("statement.json")
-				require.ErrorIs(t, statErr, os.ErrNotExist)
-
-				return
-			}
-
-			body, err := os.ReadFile("statement.json")
-			require.NoError(t, err)
-
-			var statement struct {
-				Predicate struct {
-					BuildDefinition struct {
-						ExternalParameters map[string]json.RawMessage `json:"externalParameters"`
-					} `json:"buildDefinition"`
-				} `json:"predicate"`
-			}
-			require.NoError(t, json.Unmarshal(body, &statement))
-			require.JSONEq(t, `{"value":42}`, string(statement.Predicate.BuildDefinition.ExternalParameters["fixture"]))
 		})
 	}
 }

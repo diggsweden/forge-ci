@@ -36,7 +36,7 @@ func mavenExecCmd() *cli.Command {
 	return &cli.Command{
 		Name: "exec", Usage: "run Maven goals with job-local CA trust and scoped dependency credentials",
 		ArgsUsage: "-- <maven arguments...>",
-		Flags:     append(dependencyAccessFlags(), commonflags.WorkingDir("workspace-relative directory in which Maven executes; parent-directory steps and linked directories are refused")),
+		Flags:     append(dependencyFlags(), commonflags.WorkingDir("workspace-relative directory in which Maven executes; parent-directory steps and linked directories are refused")),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() == 0 {
 				return fmt.Errorf("maven exec requires Maven arguments after --: %w", errs.ErrUsage)
@@ -139,10 +139,6 @@ EXAMPLE:
 				return err
 			}
 
-			if cmd.Bool("validate-dependencies-only") {
-				return nil
-			}
-
 			return dependencyDiagnostics(environment.token, func(out, stderr io.Writer) error {
 				return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 					return appbuild.MavenReleaseBuild(ctx, d.SummarySink, &maven.Adapter{Env: environment.authenticated, Options: options, Dir: directory}, out, stderr, appbuild.MavenReleaseBuildInput{
@@ -167,7 +163,7 @@ func mavenMetadataCmd() *cli.Command {
 		Usage: "parse pom.xml for {version,groupId,artifactId} and emit CI outputs (falls back to `mvn help:evaluate` only for ${property} references)",
 		Description: `EXAMPLE:
    forge-ci build maven metadata --working-dir .`,
-		Flags: append(dependencyAccessFlags(), []cli.Flag{
+		Flags: append(dependencyFlags(), []cli.Flag{
 			commonflags.WorkingDir("directory containing the pom.xml to parse"),
 			&cli.StringFlag{Name: "settings-path", Sources: cli.EnvVars("MAVEN_SETTINGS_PATH", "SETTINGS_PATH"), Usage: "consumer-owned settings used when metadata needs Maven evaluation"},
 			&cli.StringFlag{Name: "profile", Sources: cli.EnvVars("MAVEN_PROFILE"), Usage: "profile used for resolved metadata"},

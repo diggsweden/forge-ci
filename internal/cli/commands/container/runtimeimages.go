@@ -47,8 +47,7 @@ func runtimeImagesPlanCmd() *cli.Command {
 		Flags: append(runtimeImagesFlags(),
 			&cli.StringFlag{Name: flagOutput, Usage: "write a source/run-bound shared native plan for release-images build/publish --runtime-target"},
 			&cli.StringFlag{Name: flagTarget, Usage: "project one admitted target as JSON instead of emitting workflow matrices"},
-			&cli.StringFlag{Name: flagArch, Usage: "with target: require and select one declared native architecture"},
-			&cli.StringFlag{Name: "metadata-root", Usage: "with target: validate all selected native metadata under this directory before emitting candidate refs"}),
+			&cli.StringFlag{Name: flagArch, Usage: "with target: require and select one declared native architecture"}),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if output := cmd.String(flagOutput); output != "" {
 				if err := appcontainer.WriteRuntimeNativePlan(ctx, runtimeImagesInput(cmd), output); err != nil {
@@ -57,11 +56,11 @@ func runtimeImagesPlanCmd() *cli.Command {
 			}
 
 			if cmd.String(flagTarget) != "" {
-				return appcontainer.PlanRuntimeTarget(ctx, os.Stdout, runtimeImagesInput(cmd), cmd.String(flagTarget), cmd.String(flagArch), cmd.String("metadata-root"))
+				return appcontainer.PlanRuntimeTarget(ctx, os.Stdout, runtimeImagesInput(cmd), cmd.String(flagTarget), cmd.String(flagArch))
 			}
 
-			if cmd.IsSet(flagArch) || cmd.IsSet("metadata-root") {
-				return fmt.Errorf("runtime architecture/metadata projection requires --target: %w", errs.ErrUsage)
+			if cmd.IsSet(flagArch) {
+				return fmt.Errorf("runtime architecture projection requires --target: %w", errs.ErrUsage)
 			}
 
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
@@ -119,7 +118,7 @@ func runtimeManifestInput(cmd *cli.Command) appcontainer.SignerImageAssembleInpu
 		AuthFile: cmd.String(flagAuthFile), SourceSHA: cmd.String(flagSourceSHA),
 		ServerURL: cienv.ServerURLOf(cmd), Repository: cienv.RepositoryOf(cmd),
 		ImageRepository: cmd.String(flagImageRepository), RepositorySuffix: cmd.String("repository-suffix"),
-		TagPrefix: cmd.String("tag-prefix"), TagName: cmd.String("tag"),
+		TagName: cmd.String("tag"),
 		Name: cmd.String(flagName), Archs: splitSignerLines(cmd.String(flagArchs)),
 	}
 }

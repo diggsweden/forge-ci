@@ -37,9 +37,7 @@ func commitChangelogReleaseCmd() *cli.Command {
 			&cli.StringFlag{Name: flagTag, Required: true, Sources: cli.EnvVars("RELEASE_TAG", "TAG_NAME"), Usage: "final release tag to create under release-policy"},
 			&cli.StringFlag{Name: flagBranch, Value: "main", Usage: "branch to push the signed changelog commit to"},
 			&cli.StringFlag{Name: flagChangelogFile, Value: defaultChangelogFile, Sources: cli.EnvVars("CHANGELOG_FILE"), Usage: "pre-generated changelog file to commit"},
-			&cli.StringFlag{Name: "commit-message-file", Value: defaultCommitMessageFile, Sources: cli.EnvVars("COMMIT_MESSAGE_FILE"), Usage: "pre-generated commit message file used with git commit -F"},
 			&cli.StringFlag{Name: "include-paths-file", Usage: "file naming further repository-relative files to commit beside the changelog, one per line (apply-bump --paths-file)"},
-			&cli.StringFlag{Name: "commit-body-path", Value: defaultCommitBodyFile, Sources: cli.EnvVars("COMMIT_BODY_PATH"), Usage: "rendered commit body removed after the release commit"},
 			&cli.StringFlag{Name: "author-name", Sources: cli.EnvVars("GIT_USER_NAME", "COMMIT_AUTHOR_NAME"), Usage: "git user.name for the release bump commit (required; no org default)"},
 			&cli.StringFlag{Name: "author-email", Sources: cli.EnvVars("GIT_USER_EMAIL", "COMMIT_AUTHOR_EMAIL"), Usage: "git user.email for the release bump commit (required; no org default)"},
 			&cli.StringFlag{Name: "private-key-file", Usage: "path to the OpenSSH private signing key (use '-' for stdin; defaults to $SSH_SIGNING_KEY)"},
@@ -47,7 +45,6 @@ func commitChangelogReleaseCmd() *cli.Command {
 			&cli.StringFlag{Name: "host-key-type", Value: defaultHostKeyType, Sources: cli.EnvVars("RELEASE_GIT_HOST_KEY_TYPE"), Usage: "host key type to pin: ed25519, ecdsa or rsa"},
 			&cli.StringFlag{Name: "host-key-fingerprint", Sources: cli.EnvVars("RELEASE_GIT_HOST_KEY_FINGERPRINT"), Usage: "expected SSH host key fingerprint, SHA256:<base64> alone, required (a trust anchor, never defaulted; take it from the forge operator, not from the host it verifies)"},
 			&cli.BoolFlag{Name: "no-sign", Hidden: true, Usage: "skip final tag signing (intended for tests; production always signs)"},
-			&cli.BoolFlag{Name: "signed", Value: true, Sources: cli.EnvVars("TAG_RELEASE_SIGNED"), Usage: "create a signed final tag; set TAG_RELEASE_SIGNED=false for unsigned annotated test tags"},
 			clitoken.FileFlag("optional HTTP token (environment selection prefers $RELEASE_TOKEN; SSH remotes use the signing key)"),
 			dryrun.Flag("git mutations (changelog commit, push, release tag, checkout)"),
 		},
@@ -111,7 +108,7 @@ func commitChangelogReleaseCmd() *cli.Command {
 				// A preview reads the remote over the same pinned route as the
 				// release, and leaves the message files for the real run.
 				if !in.DryRun {
-					defer cleanupCommitMessageFiles(cmd.String("commit-body-path"), cmd.String("commit-message-file"))
+					defer cleanupCommitMessageFiles(defaultCommitBodyFile, defaultCommitMessageFile)
 
 					in.SigningKeyPath, in.SigningProgram = ssh.SigningKeyPath, ssh.SigningProgram
 				}
@@ -184,11 +181,11 @@ func changelogReleaseInput(cmd *cli.Command) (appversion.ChangelogReleaseInput, 
 		GitURL:            gitURL,
 		Branch:            cmd.String(flagBranch),
 		ChangelogPath:     cmd.String(flagChangelogFile),
-		CommitMessageFile: cmd.String("commit-message-file"),
+		CommitMessageFile: defaultCommitMessageFile,
 		IncludePaths:      includePaths,
 		AuthorName:        cmd.String("author-name"),
 		AuthorEmail:       cmd.String("author-email"),
-		TagSigned:         cmd.Bool("signed") && !cmd.Bool("no-sign"),
+		TagSigned:         !cmd.Bool("no-sign"),
 		Token:             token,
 		DryRun:            dryrun.Enabled(cmd),
 	}

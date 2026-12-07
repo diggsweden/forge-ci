@@ -43,13 +43,13 @@ func selfBuildArgs(ctx context.Context, in appsnapshot.ArtifactBuildRequest) []s
 }
 
 func snapshotBuildArtifactCmd() *cli.Command {
-	return &cli.Command{Name: "build-artifact", Usage: "build one frozen artifact with the existing ecosystem CLI, or prepare its already-built CI upload", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: flagName, Required: true, Usage: "planned artifact name"}, &cli.StringFlag{Name: flagOutputDir, Value: snapshotimage.DefaultProducerDir, Usage: "producer root the artifact's output directory is written under"}, &cli.StringFlag{Name: "from-artifact", Usage: "exact downloaded artifact directory; skips the ecosystem build"}}, Action: func(ctx context.Context, cmd *cli.Command) error {
+	return &cli.Command{Name: "build-artifact", Usage: "build one frozen artifact with the existing ecosystem CLI", Flags: []cli.Flag{&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: flagName, Required: true, Usage: "planned artifact name"}, &cli.StringFlag{Name: flagOutputDir, Value: snapshotimage.DefaultProducerDir, Usage: "producer root the artifact's output directory is written under"}}, Action: func(ctx context.Context, cmd *cli.Command) error {
 		p, err := appsnapshot.ReadPlan(cmd.String(flagPlan))
 		if err != nil {
 			return err
 		}
 
-		return appsnapshot.BuildArtifact(ctx, gitadapter.New(), snapshotSelfBuild{}, p, appsnapshot.BuildArtifactInput{Name: cmd.String(flagName), OutputDir: cmd.String(flagOutputDir), FromArtifact: cmd.String("from-artifact"), Environment: os.Environ()})
+		return appsnapshot.BuildArtifact(ctx, gitadapter.New(), snapshotSelfBuild{}, p, appsnapshot.BuildArtifactInput{Name: cmd.String(flagName), OutputDir: cmd.String(flagOutputDir), Environment: os.Environ()})
 	}}
 }
 

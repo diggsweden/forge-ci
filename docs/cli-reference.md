@@ -318,7 +318,6 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--validate-dependencies-only` | check dependency credentials/settings without running any project tool | bool | `false` | n/a |
 | `--private-dependencies` | explicitly allow dependency resolution to use the read-only dependency credential | bool | `false` | `$PRIVATE_DEPENDENCIES` |
 | `--dependency-token-file` | read-only package token file; defaults to $DEPENDENCY_TOKEN | string | `""` | n/a |
 | `--dependency-username` | username for the project's dependency repository settings | string | `""` | `$DEPENDENCY_USERNAME` |
@@ -448,7 +447,6 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--validate-dependencies-only` | check dependency credentials/settings without running any project tool | bool | `false` | n/a |
 | `--private-dependencies` | explicitly allow dependency resolution to use the read-only dependency credential | bool | `false` | `$PRIVATE_DEPENDENCIES` |
 | `--dependency-token-file` | read-only package token file; defaults to $DEPENDENCY_TOKEN | string | `""` | n/a |
 | `--dependency-username` | username for the project's dependency repository settings | string | `""` | `$DEPENDENCY_USERNAME` |
@@ -511,7 +509,6 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--validate-dependencies-only` | check dependency credentials/settings without running any project tool | bool | `false` | n/a |
 | `--private-dependencies` | explicitly allow dependency resolution to use the read-only dependency credential | bool | `false` | `$PRIVATE_DEPENDENCIES` |
 | `--dependency-token-file` | read-only package token file; defaults to $DEPENDENCY_TOKEN | string | `""` | n/a |
 | `--dependency-username` | username for the project's dependency repository settings | string | `""` | `$DEPENDENCY_USERNAME` |
@@ -672,8 +669,6 @@ EXAMPLES:
 | `--builder-id` | override the SLSA provenance builder.id (e.g. an operator's documented KMS builder identity for an isolated L3 attestor); defaults to the CI-derived workflow identity | string | `""` | `$BUILDER_ID` |
 | `--flavor` | build variant recorded as externalParameters.flavor (e.g. a ci-builder flavor like "rust") | string | `""` | `$BUILD_FLAVOR` |
 | `--base-input-id` | sha256 content id of this build's base inputs, recorded as externalParameters.base_input_id (the SLSA-standard home for base lineage) | string | `""` | `$BASE_INPUT_ID` |
-| `--base-ref` | the base image this was built FROM, recorded as a resolvedDependency annotated role=base-image (requires --base-digest) | string | `""` | `$BASE_IMAGE_REF` |
-| `--base-digest` | sha256 digest of --base-ref (with or without the sha256: prefix) | string | `""` | `$BASE_IMAGE_DIGEST` |
 
 ### `forge-ci container base-images`
 
@@ -779,7 +774,6 @@ delete; pass --dry-run=false to delete them.
 | `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE`, `$BASE_IMAGES_EXPECTED_SOURCE` |
 | `--expected-workflow` | workflow filename expected in SLSA lineage | string | `""` | `$EXPECTED_WORKFLOW` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
-| `--shared-core-images-json` | JSON array of shared-core base image metadata | string | `"[]"` | `$SHARED_CORE_IMAGES_JSON` |
 | `--base-images-json` | JSON array of base image metadata; exclusive with --ledger | string | `"[]"` | `$BASE_IMAGES_JSON` |
 | `--ledger` | publication base-image ledger whose candidates to clean up, admitted and projected as base-images promote --ledger does; exclusive with --base-images-json | string | `""` | n/a |
 | `--base-inputs-json` | JSON array mapping flavors to content/base input IDs | string | `"[]"` | `$BASE_INPUTS_JSON` |
@@ -1082,12 +1076,11 @@ build a single native-platform container image with buildah or kaniko, without p
 Builds ONE native-platform image into local storage, a directory or an OCI
 layout. It pushes nothing: release images are built and published by
 `container release-images build`. In oci mode the exported layout is
-scanned before it is kept; findings at or above --scan-severity with a fix,
-and unfixed CRITICAL ones .trivyignore.yaml does not approve, stop it.
-Authentication uses --auth-file when supplied, otherwise the shared config written by
-`container login`; secrets are read from caller-owned private files
-and mounted via `RUN --mount=type=secret`;
-the layer cache is a registry repo. Every flag may also be fed from the
+scanned before it is kept; fixable findings at or above the default
+blocking threshold, and unfixed CRITICAL ones .trivyignore.yaml does not
+approve, stop it. Authentication uses --auth-file when supplied, otherwise
+the shared config written by `container login`; the layer cache is a
+registry repo, read only. Every flag may also be fed from the
 $FORGE_CI_PLAN plan file under the "container build" scope
 (flag > plan > env > default).
 
@@ -1106,7 +1099,7 @@ EXAMPLES:
 
    # Build and scan a single platform into an OCI layout
    forge-ci container build --mode oci --output-dir layout --image-ref ghcr.io/owner/app \
-     --platform linux/amd64 --scan-severity HIGH
+     --platform linux/amd64
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -1116,16 +1109,12 @@ EXAMPLES:
 | `--file` | path to the Containerfile/Dockerfile | string | `""` | `$CONTAINER_FILE` |
 | `--target` | multi-stage target stage to build | string | `""` | `$BUILD_TARGET` |
 | `--platform` | single target platform, e.g. linux/arm64; must be the host's architecture (built natively, never emulated) | string | `""` | `$BUILD_PLATFORM` |
-| `--build-args` | newline-separated KEY=VALUE build args | string | `""` | `$BUILD_ARGS` |
-| `--secrets` | JSON array or newline-separated id=NAME,src=PATH mounts of caller-owned private secret files | string | `""` | `$BUILD_SECRETS` |
 | `--labels` | newline-separated key=value OCI labels | string | `""` | `$LABELS` |
 | `--source-date-epoch` | unix seconds; clamps image/layer timestamps for reproducible digests | string | `""` | `$SOURCE_DATE_EPOCH` |
-| `--cache-repo` | dedicated registry repo for the layer cache (e.g. ghcr.io/owner/buildcache). Empty disables caching. Imported best-effort; --cache-push also exports. | string | `""` | `$BUILD_CACHE_REPO` |
-| `--cache-push` | also export the layer cache on trusted builds; disabled in oci mode, where the scan gates the layout | bool | `false` | `$BUILD_CACHE_PUSH` |
+| `--cache-repo` | dedicated registry repo for the layer cache (e.g. ghcr.io/owner/buildcache). Empty disables caching. Imported best-effort, never exported. | string | `""` | `$BUILD_CACHE_REPO` |
 | `--mode` | output mode: load \| local \| oci (oci never exports registry cache) (required) | string | `""` | `$BUILD_MODE` |
 | `--image-ref` | local tag (load), or the image the oci-mode scan reports on | string | `""` | `$IMAGE_REF` |
 | `--output-dir` | destination for local export, or a fresh directory for oci mode | string | `""` | `$OUTPUT_DIR` |
-| `--scan-severity` | blocking threshold for fixable findings (a level or comma-list whose lowest entry counts); the scan always reports down to HIGH | string | `"CRITICAL"` | `$SCAN_SEVERITY` |
 | `--trivy-version` | version embedded in the GitLab container-scanning report | string | `""` | `$TRIVY_VERSION` |
 | `--image-builder` | image builder type: buildah (default; rootless, needs user namespaces) or kaniko (for a pool that denies them; runs as root in the job image CI_IMAGE_BUILDER_JOB_IMAGE names, builds to a layout, exports a stage's files in local mode, no load mode, no build secrets). Set CI_IMAGE_BUILDER on the repository to select it. | string | `"buildah"` | `$CI_IMAGE_BUILDER` |
 | `--kaniko-executor` | path of the kaniko executor (default /kaniko/executor) | string | `""` | `$KANIKO_EXECUTOR` |
@@ -1185,7 +1174,6 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--ledger` | ledger JSON file (a bare array; created if absent on add) | string | `"dist/release-images.json"` | `$RELEASE_IMAGES_PATH` |
 | `--tag` | release tag that final_tag (and candidate_tag) must be scoped to | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
-| `--allow-empty` | accept a ledger with no entries (default: an empty ledger is a failure) | bool | `false` | n/a |
 
 ### `forge-ci container login`
 
@@ -1254,7 +1242,7 @@ the registry API: versions are removed through the GitHub Packages API, and a
 version is one manifest with all its tags.
 
 A version is kept when it holds a --keep-tags tag, when it is one of the newest
---recent-count versions holding a --recent-tags tag, or when a kept version
+--recent-count versions holding a sha-<hex> tag, or when a kept version
 lists it (an index's platform manifests) or it refers to a kept version (a
 Cosign signature, attestation or SBOM tag, or an OCI referrers index). The rest
 is deleted, untagged leftovers of interrupted pushes included. A manifest that
@@ -1266,8 +1254,8 @@ protected digest missing from the complete package inventory refuses the pass.
 
 --packages-json accepts {"include":[{"repository":"ghcr.io/owner/name","digest":"sha256:..."}]}.
 It groups all protected pins by repository before inventory work, preserving
-their union in one pass per package. It cannot be mixed with image-repository, prefix
-or keep-digest selectors. All declarations are validated before credentials.
+their union in one pass per package. It cannot be mixed with image-repository or
+keep-digest selectors. All declarations are validated before credentials.
 
 The token is $GITHUB_TOKEN with packages: write for packages linked to the
 repository, or a classic token with read:packages and delete:packages.
@@ -1276,18 +1264,16 @@ repository, or a classic token with read:packages and delete:packages.
 
 EXAMPLE:
    forge-ci container package-retention \
-     --image-repository-prefix ghcr.io/example-org/forge-ci-runtime --recent-count 10
+     --image-repository ghcr.io/example-org/forge-ci-runtime --recent-count 10
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--packages-json` | protected inventory JSON with include rows of repository/digest; all pins for each package are kept together; exclusive with image-repository, prefix and keep-digest | string | `""` | n/a |
+| `--packages-json` | protected inventory JSON with include rows of repository/digest; all pins for each package are kept together; exclusive with image-repository and keep-digest | string | `""` | n/a |
 | `--keep-digest` | consumer-pinned sha256 digest to preserve regardless of tag age; repeatable with one --image-repository | string | `""` | n/a |
 | `--image-repository` | package to prune, as ghcr.io/<owner>/<name>; repeatable | string | `""` | n/a |
-| `--image-repository-prefix` | prune every container package of the owner whose name starts with this, given as ghcr.io/<owner>/<name-prefix> | string | `""` | `$PACKAGE_RETENTION_PREFIX` |
 | `--keep-tags` | regular expression of tags kept whatever their age | string | `"^v[0-9]+(\\.[0-9]+){0,2}(-[0-9A-Za-z.]+)?$"` | `$PACKAGE_RETENTION_KEEP_TAGS` |
-| `--recent-tags` | regular expression of tags of which the newest --recent-count versions are kept | string | `"^sha-[0-9a-f]+$"` | `$PACKAGE_RETENTION_RECENT_TAGS` |
-| `--recent-count` | how many of the newest --recent-tags versions to keep | int | `10` | `$PACKAGE_RETENTION_RECENT_COUNT` |
+| `--recent-count` | how many of the newest sha-<hex> tagged versions to keep (0 keeps none by recency) | int | `10` | `$PACKAGE_RETENTION_RECENT_COUNT` |
 | `--max-delete` | refuse a package that would lose more versions than this (0 disables the bound) | int | `100` | `$PACKAGE_RETENTION_MAX_DELETE` |
 | `--dry-run` | report what would be deleted without deleting it (default: true; pass --dry-run=false to delete) | bool | `true` | `$PACKAGE_RETENTION_DRY_RUN` |
 | `--token-file` | file holding the GitHub token (default: $GH_TOKEN, then $GITHUB_TOKEN) | string | `""` | n/a |
@@ -1719,7 +1705,6 @@ validate the complete product roster and emit native build/image matrices
 | `--output` | write a source/run-bound shared native plan for release-images build/publish --runtime-target | string | `""` | n/a |
 | `--target` | project one admitted target as JSON instead of emitting workflow matrices | string | `""` | n/a |
 | `--arch` | with target: require and select one declared native architecture | string | `""` | n/a |
-| `--metadata-root` | with target: validate all selected native metadata under this directory before emitting candidate refs | string | `""` | n/a |
 
 #### `forge-ci container runtime-images promote`
 
@@ -1735,7 +1720,6 @@ Run from the downloaded evidence directory. Requires a provider with authenticat
 | `--source-sha` | expected full source commit | string | `""` | `$SOURCE_SHA` |
 | `--repository-suffix` | suffix for the derived image repository; unused with image-repository | string | `""` | `$IMAGE_REPOSITORY_SUFFIX` |
 | `--image-repository` | expected full destination OCI repository | string | `""` | `$IMAGE_REPOSITORY` |
-| `--tag-prefix` | prefix prepended to the source-SHA tag | string | `""` | `$IMAGE_TAG_PREFIX` |
 | `--tag` | expected candidate tag name | string | `""` | n/a |
 | `--name` | planned image name | string | `"image"` | `$IMAGE_METADATA_NAME` |
 | `--cosign-public-key-path` | relative path to the trusted Cosign public key in the consumer checkout | string | `""` | `$COSIGN_PUBLIC_KEY_PATH` |
@@ -1759,7 +1743,6 @@ Run from shared publication evidence containing release-images.json, index-<name
 | `--source-sha` | expected full source commit | string | `""` | `$SOURCE_SHA` |
 | `--repository-suffix` | suffix for the derived image repository; unused with image-repository | string | `""` | `$IMAGE_REPOSITORY_SUFFIX` |
 | `--image-repository` | expected full destination OCI repository | string | `""` | `$IMAGE_REPOSITORY` |
-| `--tag-prefix` | prefix prepended to the source-SHA tag | string | `""` | `$IMAGE_TAG_PREFIX` |
 | `--tag` | expected candidate tag name | string | `""` | n/a |
 | `--name` | planned image name | string | `"image"` | `$IMAGE_METADATA_NAME` |
 | `--method` | signing backend: sigstore (keyless cosign + OIDC) or kms (cosign + --key). gpg is rejected — it cannot sign OCI images. | string | `""` | `$SIGN_METHOD` |
@@ -1838,8 +1821,6 @@ EXAMPLE:
 | `--print-store` | print selected buildah storage details after setup | bool | `false` | `$CONTAINER_STORAGE_PRINT_STORE` |
 | `--summary` | append selected storage details to the step summary | bool | `false` | `$CONTAINER_STORAGE_SUMMARY` |
 | `--storage-conf` | containers storage config path (default: $RUNNER_TEMP/containers-storage.conf) | string | `""` | `$CONTAINERS_STORAGE_CONF` |
-| `--storage-root` | containers storage root path (default: $RUNNER_TEMP/containers-storage) | string | `""` | `$CONTAINER_STORAGE_ROOT` |
-| `--container-tmpdir` | job-local temp directory (default: $RUNNER_TEMP/container-tmp) | string | `""` | `$CONTAINER_TMPDIR` |
 | `--temp-dir` | existing scratch parent for a private storage directory; job-specific when storage overrides are set (required) | string | `""` | `$CI_TEMP_DIR`, `$RUNNER_TEMP` |
 | `--env-file` | runner env file receiving CONTAINERS_STORAGE_CONF and TMPDIR | string | `""` | `$FORGEJO_ENV`, `$GITHUB_ENV` |
 | `--require-job-image` | require a digest-pinned job image for either backend (GitLab release policy) | bool | `false` | n/a |
@@ -1872,14 +1853,13 @@ stage one planned architecture natively, after dependency validation; no uploads
 
 #### `forge-ci container snapshot-images build-artifact`
 
-build one frozen artifact with the existing ecosystem CLI, or prepare its already-built CI upload
+build one frozen artifact with the existing ecosystem CLI
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--image-plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
 | `--name` | planned artifact name (required) | string | `""` | n/a |
 | `--output-dir` | producer root the artifact's output directory is written under | string | `"_snapshot-artifacts"` | n/a |
-| `--from-artifact` | exact downloaded artifact directory; skips the ecosystem build | string | `""` | n/a |
 
 #### `forge-ci container snapshot-images build-files`
 
@@ -2674,7 +2654,6 @@ Requires exactly one matching local job ID and an admitted result (success by de
 | `--job` | local job ID, with no namespace prefix (required) | string | `""` | n/a |
 | `--result` | admitted result (repeatable); defaults to success | string | `""` | n/a |
 | `--output` | return this string output instead of the dependency JSON object | string | `""` | n/a |
-| `--allow-missing-output` | allow absent/empty output after result admission; only for explicitly optional paths | bool | `false` | n/a |
 
 ### `forge-ci platform extract-archive`
 
@@ -2719,23 +2698,21 @@ EXAMPLES:
 | `--lender-ref` | github: the branch lend-runner.yml is dispatched on | string | `"main"` | `$CI_RUNNER_LENDER_REF` |
 | `--lender-api-url` | github: the API root of an enterprise server (default: api.github.com; never the runner's $GITHUB_API_URL) | string | `""` | `$CI_RUNNER_LENDER_API_URL` |
 | `--arch` | architecture of the container job: amd64 or arm64 (required) | string | `""` | n/a |
-| `--ttl-minutes` | how long the lent runner waits for its job before the machine is released | int | `20` | n/a |
 | `--token-file` | the lender's token, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 
 ### `forge-ci platform resolve-ref`
 
-resolve a remote git ref to a commit SHA output
+resolve a ref of this repository on its forge to a commit SHA output
 
 ```
 Publishes the resolved commit SHA as the sha output.
 
 EXAMPLE:
-   forge-ci platform resolve-ref --remote-url https://github.com/org/app --ref v1.2.3
+   forge-ci platform resolve-ref --ref v1.2.3
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--remote-url` | remote git URL queried with 'git ls-remote' (default: this repository, derived from --server-url + --repository) | string | `""` | `$REMOTE_URL` |
 | `--ref` | ref to resolve (tag, branch, or full refs/X/Y) | string | `""` | `$REF`, `$FORGEJO_REF`, `$GITHUB_REF` |
 
 ### `forge-ci platform stage-public-key`
@@ -2836,12 +2813,11 @@ decode the App Store Connect API private key to private_keys/AuthKey_&lt;KEY_ID&
 ```
 EXAMPLE:
    # Key ID from $APP_STORE_CONNECT_API_KEY_ID; base64 key from env or --private-key-file
-   forge-ci publish appstore prepare-credentials --private-keys-dir private_keys
+   forge-ci publish appstore prepare-credentials
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--private-keys-dir` | destination directory for the decoded key | string | `"private_keys"` | `$PRIVATE_KEYS_DIR` |
 | `--private-key-file` | path to a file containing the base64 App Store Connect API private key (use "-" for stdin; defaults to $APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64) | string | `""` | n/a |
 
 ### `forge-ci publish forge-packages`
@@ -3027,7 +3003,6 @@ verify and submit a signed Maven-layout bundle once, then observe its Central de
 | `--username-file` | Central token username file; defaults to $MAVEN_CENTRAL_USERNAME | string | `""` | n/a |
 | `--password-file` | Central token password file; defaults to $MAVEN_CENTRAL_PASSWORD | string | `""` | n/a |
 | `--automatic` | request/observe automatic publication; success requires PUBLISHED, not just VALIDATED | bool | `false` | n/a |
-| `--wait-timeout` | maximum observation time; timeout never resubmits the bundle | duration | `30m0s` | n/a |
 
 #### `forge-ci publish maven-central deploy`
 
@@ -3106,7 +3081,6 @@ resume observation of a Central deployment by ID; never uploads or releases anyt
 | `--username-file` | Central token username file; defaults to $MAVEN_CENTRAL_USERNAME | string | `""` | n/a |
 | `--password-file` | Central token password file; defaults to $MAVEN_CENTRAL_PASSWORD | string | `""` | n/a |
 | `--automatic` | request/observe automatic publication; success requires PUBLISHED, not just VALIDATED | bool | `false` | n/a |
-| `--wait-timeout` | maximum observation time; timeout never resubmits the bundle | duration | `30m0s` | n/a |
 | `--deployment-id` | deployment ID printed by the accepted submission (required) | string | `""` | n/a |
 
 ### `forge-ci publish npm`
@@ -3187,7 +3161,7 @@ CONFIG_PLAN_JSON is produced by `config parse-artifacts`.
 
 EXAMPLE:
    CONFIG_PLAN_JSON="$(forge-ci config parse-artifacts)" \
-   forge-ci release assemble --project-name app --version 1.2.3 --release-artifacts-dir dist
+   forge-ci release assemble --project-name app --version 1.2.3
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -3199,8 +3173,6 @@ EXAMPLE:
 | `--project-name` | project slug used for computed release asset names (required) | string | `""` | `$PROJECT_NAME` |
 | `--version` | release version used for computed release asset names (required) | string | `""` | `$VERSION` |
 | `--assembly` | assembly manifest path to write | string | `".forge-ci/release-assembly.json"` | `$RELEASE_ASSEMBLY` |
-| `--release-files-dir` | staging directory for final release files | string | `"release-files"` | `$RELEASE_FILES_DIR` |
-| `--release-artifacts-dir` | downloaded release artifact directory | string | `""` | `$RELEASE_ARTIFACTS_DIR` |
 | `--sbom-dir` | downloaded analyzed-container SBOM directory | string | `""` | `$SBOM_DIR` |
 
 ### `forge-ci release assemble-dist`
@@ -3296,15 +3268,17 @@ EXAMPLE:
 compute SHA256 over release artifacts, attached patterns, and SBOM layers
 
 ```
+Hashes every file of the release-artifacts directory, the attached
+patterns and the SBOM layers.
+
 EXAMPLE:
-   forge-ci release checksums --release-artifacts-dir dist --output checksums.sha256
+   forge-ci release checksums --output checksums.sha256
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--output` | manifest path (default: checksums.sha256) | string | `""` | `$OUTPUT_FILE` |
 | `--assembly` | release assembly manifest to checksum exactly | string | `""` | `$RELEASE_ASSEMBLY` |
-| `--release-artifacts-dir` | directory whose files are each hashed into the manifest | string | `""` | `$RELEASE_ARTIFACTS_DIR` |
 | `--attach-artifacts` | comma-separated globs for additional files to checksum (paths kept verbatim) | string | `""` | `$ATTACH_ARTIFACTS` |
 | `--sbom-dir` | directory of SBOM layer files to include in the manifest | string | `""` | `$SBOM_DIR` |
 
@@ -3480,7 +3454,6 @@ bundle.
 | `--release-images-ledger` | write the image SBOMs this ledger pins into the SBOM bundle; requires --unsigned | string | `""` | n/a |
 | `--image-sbom` | image SBOM file a trusted publisher wrote, admitted against --release-images-ledger; the named files must be exactly the index SBOMs and platform inventories the ledger pins (repeatable) | string | `""` | n/a |
 | `--image-sboms-from-ledger` | take the image SBOMs from the dist directory by the pins of --release-images-ledger instead of naming each; an entry without a pin, or a base image, has none to bundle; any other pinned SBOM outside the dist directory is refused | bool | `false` | n/a |
-| `--project-name` | with --release-images-ledger: project in the name of an SBOM bundle the hand-off does not have yet (default: the name of --repository) | string | `""` | n/a |
 | `--version` | with --release-images-ledger: release version or tag in the name of an SBOM bundle the hand-off does not have yet, and in the names of the files --image-sbom names; a v prefix is dropped | string | `""` | n/a |
 
 #### `forge-ci release files validate`
@@ -3739,7 +3712,6 @@ EXAMPLES:
 | `--source-sha` | source commit recorded as the provenance gitCommit (default: the commit of the run) | string | `""` | n/a |
 | `--started-on` | RFC3339 build timestamp (default: $SOURCE_DATE_EPOCH) | string | `""` | n/a |
 | `--started-on-commit` | commit/ref whose commit timestamp becomes the RFC3339 build timestamp | string | `""` | n/a |
-| `--external-parameters-json` | JSON object of extra buildDefinition.externalParameters merged into the predicate; already-present (engine-computed) keys are reserved, a collision fails. Generic successor to the per-field lineage flags (--base-ref/--base-digest/--base-input-id) | string | `""` | `$SLSA_EXTERNAL_PARAMETERS_JSON` |
 | `--output` | output file ("-" for stdout) | string | `"-"` | n/a |
 | `--bundle` | signature bundle output path (default: <output>.bundle) | string | `""` | n/a |
 | `--method` | signing backend: sigstore (keyless cosign + OIDC) or kms (cosign + --key). With no method or key configured, generates only. | string | `""` | `$SIGN_METHOD` |
@@ -4095,7 +4067,6 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--package-type` | package type (maven/npm/container/…) | string | `""` | `$PACKAGE_TYPE` |
-| `--registry-name` | registry display name for the summary; defaults to the detected forge's (e.g. "GitHub Packages") | string | `""` | `$REGISTRY_NAME` |
 
 #### `forge-ci report publish google-play`
 
@@ -4254,14 +4225,12 @@ EXAMPLE:
 | `--commit` | commit SHA the tag points at | string | `""` | `$CI_COMMIT`, `$CI_COMMIT_SHA`, `$COMMIT_SHA`, `$FORGEJO_SHA`, `$GITHUB_SHA` |
 | `--ref-type` | trigger ref type (tag/branch/…) | string | `""` | `$REF_TYPE`, `$FORGEJO_REF_TYPE`, `$GITHUB_REF_TYPE` |
 | `--config-plan-json` | typed config-plan JSON used to describe targets in the summary | string | `""` | `$CONFIG_PLAN_JSON` |
-| `--project-types` | comma-separated ecosystems detected in the project | string | `""` | `$PROJECT_TYPES` |
 | `--artifact-build-types` | comma-separated artifact build-type values planned (library/application); overrides --config-plan-json | string | `""` | `$ARTIFACT_BUILD_TYPES` |
 | `--registry` | container registry the release will push to | string | `""` | `$CONTAINER_REGISTRY` |
 | `--sign-artifacts` | GPG signing was requested for release artifacts | bool | `false` | `$SIGN_ARTIFACTS` |
 | `--require-allowlisted-signer` | the signer-allowlist gate is enforced for this release | bool | `false` | `$REQUIRE_ALLOWLISTED_SIGNER` |
 | `--job-status` | validator job outcome (success/failure/cancelled) | string | `""` | `$JOB_STATUS` |
 | `--checks-file` | the checks' outcomes 'validate prerequisites --checks-file' wrote; the report opens with their verdict | string | `""` | `$PREREQUISITE_CHECKS_FILE` |
-| `--publish-to` | comma/space/newline-separated publish targets in the plan (maven-central/npm/…) | string | `""` | `$PUBLISH_TO` |
 | `--has-release-gpg-private-key` | the GPG private-key secret is configured | bool | `false` | `$HAS_RELEASE_GPG_PRIVATE_KEY` |
 | `--has-release-gpg-passphrase` | the GPG passphrase secret is configured | bool | `false` | `$HAS_RELEASE_GPG_PASSPHRASE` |
 | `--has-release-token` | the release-bot token secret is configured | bool | `false` | `$HAS_RELEASE_TOKEN` |
@@ -4637,7 +4606,6 @@ rust-toolchain.toml. Intended to run unconditionally after cache restore/install
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--root` | repository root containing mise config | string | `"."` | `$MISE_PROJECT_ROOT` |
-| `--bin-home` | directory where executable symlinks are written (default: $HOME/.local/bin) | string | `""` | `$TOOLCHAIN_BIN_HOME` |
 | `--path-file` | runner path file to append exposed bin directories to (required) | string | `""` | `$FORGEJO_PATH`, `$GITHUB_PATH` |
 | `--locked` | whether rustup cargo exposure should use locked mise mode: true\|false | string | `"false"` | `$MISE_LOCKED_INSTALL` |
 
@@ -4664,7 +4632,6 @@ Every flag may also be fed from the $FORGE_CI_PLAN plan file under the
 | `--linux-x64-sha256` | SHA-256 of the renderer's linux x86-64 release archive (required) | string | `""` | `$CHANGELOG_RENDERER_LINUX_X64_SHA256` |
 | `--linux-arm64-sha256` | SHA-256 of the renderer's linux arm64 release archive (required) | string | `""` | `$CHANGELOG_RENDERER_LINUX_ARM64_SHA256` |
 | `--base-url` | override the renderer's release base URL for tests/mirrors | string | `""` | `$CHANGELOG_RENDERER_BASE_URL` |
-| `--bin-home` | directory the renderer is installed into (default: $HOME/.local/bin) | string | `""` | `$TOOLCHAIN_BIN_HOME` |
 | `--path-file` | runner path file to append the bin directory to (required) | string | `""` | `$FORGEJO_PATH`, `$GITHUB_PATH` |
 
 ### `forge-ci toolchain install-mise`
@@ -4685,7 +4652,6 @@ Every flag may also be fed from the $FORGE_CI_PLAN plan file under the
 | `--version` | mise version without leading v (required) | string | `""` | `$MISE_VERSION` |
 | `--linux-x64-sha256` | SHA-256 of mise-v<version>-linux-x64-musl.tar.gz (required) | string | `""` | `$MISE_LINUX_X64_MUSL_TAR_GZ_SHA256` |
 | `--linux-arm64-sha256` | SHA-256 of mise-v<version>-linux-arm64-musl.tar.gz (required) | string | `""` | `$MISE_LINUX_ARM64_MUSL_TAR_GZ_SHA256` |
-| `--dest-dir` | installation directory (default: $HOME/.local/bin) | string | `""` | `$MISE_INSTALL_DEST_DIR` |
 | `--base-url` | override release base URL for tests/mirrors (default: GitHub mise releases) | string | `""` | `$MISE_RELEASE_BASE_URL` |
 
 ### `forge-ci toolchain install-mise-tools`
@@ -4753,7 +4719,6 @@ the "toolchain setup-mise-env" scope (flag > plan > env > default).
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--cache` | setup-toolchain cache mode; false isolates the mise directories | bool | `true` | `$SETUP_CACHE` |
-| `--bin-home` | directory containing exposed tool symlinks (default: $HOME/.local/bin) | string | `""` | `$TOOLCHAIN_BIN_HOME` |
 | `--path-file` | runner path file to append PATH entries to (required) | string | `""` | `$FORGEJO_PATH`, `$GITHUB_PATH` |
 | `--env-file` | runner env file receiving MISE_* directory exports (required) | string | `""` | `$FORGEJO_ENV`, `$GITHUB_ENV` |
 | `--temp-dir` | scratch directory for the isolated mise dirs | string | `""` | `$CI_TEMP_DIR`, `$RUNNER_TEMP` |
@@ -4860,8 +4825,7 @@ EXAMPLES:
 | `--artifact` | path to the artifact whose signature is verified (e.g. ./app.tgz) (required) | string | `""` | `$ARTIFACT` |
 | `--signature` | path to the signature sidecar (default: <artifact>.sig or <artifact>.asc, auto-detected) | string | `""` | `$SIGNATURE` |
 | `--method` | force verification method (gpg\|sigstore\|kms); omit to auto-detect from sidecar files | string | `""` | `$SIGN_METHOD` |
-| `--public-key` | armored GPG public key for --method=gpg verification (PEM literal) | string | `""` | `$PUBLIC_KEY` |
-| `--public-key-file` | path to an armored GPG public key file for --method=gpg (alternative to --public-key) | string | `""` | `$PUBLIC_KEY_FILE` |
+| `--public-key-file` | path to an armored GPG public key file for --method=gpg | string | `""` | `$PUBLIC_KEY_FILE` |
 | `--cert-identity-regexp` | regexp the Fulcio cert identity must match for --method=sigstore (matched against the full identity URL: on GitHub the signing workflow, e.g. ^https://github\.com/diggsweden/forge-ci/\.github/workflows/; on GitLab the project, e.g. ^https://gitlab\.com/<group>/<project>/) | string | `""` | `$CERT_IDENTITY_REGEXP` |
 | `--cert-oidc-issuer` | OIDC issuer URL the Fulcio cert must claim for --method=sigstore (e.g. https://token.actions.githubusercontent.com) | string | `""` | `$CERT_OIDC_ISSUER` |
 | `--cert-github-workflow-repository` | owner/repo whose GitHub Actions run must have signed, for --method=sigstore (the certificate's repository claim; a reusable workflow's identity names its own repository, not the caller's); required with a GitHub issuer, and defaults to this repository on a GitHub runner | string | `""` | `$CERT_GITHUB_WORKFLOW_REPOSITORY` |
@@ -5196,7 +5160,7 @@ read the published release back from the forge and compare its files with the pl
 
 ```
 Run after "release publish", with the input that named its files: the
-finalized --manifest, the --assembly, or the --asset values. The planned
+finalized --manifest or the --assembly. The planned
 files are the ones publish uploads from that input, signatures and the
 provenance statement included; no separate list is kept.
 
@@ -5232,7 +5196,6 @@ EXAMPLES:
 |------|-------------|------|---------|----------|
 | `--tag` | tag of the published release (e.g. v1.2.3) (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG` |
 | `--draft` | the release was published as a draft and may still be one; the token must be able to read drafts | bool | `false` | `$RELEASE_DRAFT`, `$DRAFT` |
-| `--asset` | planned release file (repeatable); defaults to the assets of the finalized --manifest | string | `""` | n/a |
 | `--assembly` | release assembly manifest whose assets were published (--strategy=recreate) | string | `""` | `$RELEASE_ASSEMBLY` |
 | `--dist-dir` | dist directory containing GoReleaser artifacts.json and release files; use a workspace-relative path for manifest/asset operations | string | `"dist"` | n/a |
 | `--manifest` | release file manifest path; a manifest named here must exist | string | `"dist/release-files.json"` | `$RELEASE_FILES_MANIFEST` |
@@ -5480,16 +5443,13 @@ EXAMPLE:
 | `--tag` | final release tag to create under release-policy (required) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME` |
 | `--branch` | branch to push the signed changelog commit to | string | `"main"` | n/a |
 | `--changelog-file` | pre-generated changelog file to commit | string | `"CHANGELOG.md"` | `$CHANGELOG_FILE` |
-| `--commit-message-file` | pre-generated commit message file used with git commit -F | string | `"commit-msg.txt"` | `$COMMIT_MESSAGE_FILE` |
 | `--include-paths-file` | file naming further repository-relative files to commit beside the changelog, one per line (apply-bump --paths-file) | string | `""` | n/a |
-| `--commit-body-path` | rendered commit body removed after the release commit | string | `"commit-body.txt"` | `$COMMIT_BODY_PATH` |
 | `--author-name` | git user.name for the release bump commit (required; no org default) | string | `""` | `$GIT_USER_NAME`, `$COMMIT_AUTHOR_NAME` |
 | `--author-email` | git user.email for the release bump commit (required; no org default) | string | `""` | `$GIT_USER_EMAIL`, `$COMMIT_AUTHOR_EMAIL` |
 | `--private-key-file` | path to the OpenSSH private signing key (use '-' for stdin; defaults to $SSH_SIGNING_KEY) | string | `""` | n/a |
 | `--git-url` | SSH origin URL in ssh://git@host[:port]/owner/repository.git form; defaults to the repository on the host of --server-url, port 22 | string | `""` | `$RELEASE_GIT_URL` |
 | `--host-key-type` | host key type to pin: ed25519, ecdsa or rsa | string | `"ed25519"` | `$RELEASE_GIT_HOST_KEY_TYPE` |
 | `--host-key-fingerprint` | expected SSH host key fingerprint, SHA256:<base64> alone, required (a trust anchor, never defaulted; take it from the forge operator, not from the host it verifies) | string | `""` | `$RELEASE_GIT_HOST_KEY_FINGERPRINT` |
-| `--signed` | create a signed final tag; set TAG_RELEASE_SIGNED=false for unsigned annotated test tags | bool | `true` | `$TAG_RELEASE_SIGNED` |
 | `--token-file` | optional HTTP token (environment selection prefers $RELEASE_TOKEN; SSH remotes use the signing key), read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 | `--dry-run` | preview git mutations (changelog commit, push, release tag, checkout) without performing them | bool | `false` | n/a |
 
@@ -5516,19 +5476,16 @@ EXAMPLE:
 
 ### `forge-ci version derive-release`
 
-derive the release tag, version and original-tagger commit trailers from an explicit ref or the sole release-request/v\* tag at a revision; emits CI outputs so workflows don't parse refs in bash
+derive the release tag, version and original-tagger commit trailers from the pushed ref; emits CI outputs so workflows don't parse refs in bash
 
 ```
 EXAMPLE:
    forge-ci version derive-release --ref-name release-request/v1.2.3
-   forge-ci version derive-release --resolve-release-request --revision HEAD
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--ref-name` | the pushed ref name (e.g. release-request/v1.2.3); required unless --resolve-release-request is selected | string | `""` | `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
-| `--resolve-release-request` | resolve exactly one release-request/v* tag pointing at --revision (HEAD when omitted), ignoring the ambient ref name | bool | `false` | n/a |
-| `--revision` | git revision nominated for --resolve-release-request | string | `""` | n/a |
+| `--ref-name` | the pushed ref name (e.g. release-request/v1.2.3) | string | `""` | `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 | `--require-release-request` | reject refs outside release-request/vMAJOR.MINOR.PATCH | bool | `false` | `$RELEASE_CONTEXT_REQUIRE_REQUEST` |
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--trailer-mode` | commit trailer mode: default (Release-Authorized-By + Co-authored-by) or coauthor-only | string | `"default"` | `$RELEASE_CONTEXT_TRAILER_MODE` |
@@ -5559,7 +5516,6 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--container-tag` | emit <base>-<sanitized-branch>-<shortsha>-snapshot as a bounded OCI tag | bool | `false` | n/a |
 | `--ref-name` | source branch / ref to sanitise into the snapshot-version suffix | string | `""` | `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 
 ### `forge-ci version history-pattern`
@@ -5597,8 +5553,6 @@ EXAMPLE:
 | `--commit-body-config` | renderer config for the release bump commit body (required) | string | `""` | `$COMMIT_BODY_CONFIG` |
 | `--commit-trailers` | commit trailers appended after [skip ci] | string | `""` | `$COMMIT_TRAILERS` |
 | `--changelog-file` | output changelog path | string | `"CHANGELOG.md"` | `$CHANGELOG_FILE` |
-| `--commit-body-path` | output commit body path | string | `"commit-body.txt"` | `$COMMIT_BODY_PATH` |
-| `--commit-message-file` | output commit message path | string | `"commit-msg.txt"` | `$COMMIT_MESSAGE_FILE` |
 | `--remote` | git remote to query | string | `"origin"` | `$RELEASE_REMOTE` |
 | `--branch` | branch containing the release bump (no environment source, like the push) | string | `"main"` | n/a |
 | `--token-file` | token for private repository fetches, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
@@ -5616,6 +5570,5 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--tag` | final release tag to create (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME` |
-| `--signed` | create a signed tag; set TAG_RELEASE_SIGNED=false for unsigned annotated test tags | bool | `true` | `$TAG_RELEASE_SIGNED` |
 | `--token-file` | token for the tag push (environment selection prefers $RELEASE_TOKEN), read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 | `--dry-run` | preview git mutations (tag create, tag push) without performing them | bool | `false` | n/a |

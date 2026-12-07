@@ -85,6 +85,17 @@ func sbomBundleNaming(cmd *cli.Command) apprelease.SBOMBundleNaming {
 	return apprelease.SBOMBundleNaming{ProjectName: project, Version: cmd.String(flagVersion)}
 }
 
+// manifestSBOMBundleNaming names the bundle a hand-off without one gets: the
+// project is always the name of --repository.
+func manifestSBOMBundleNaming(cmd *cli.Command) apprelease.SBOMBundleNaming {
+	naming := apprelease.SBOMBundleNaming{Version: cmd.String(flagVersion)}
+	if repository := cienv.RepositoryOf(cmd); repository != "" {
+		naming.ProjectName = domainrelease.ProjectNameFromRepo("", repository)
+	}
+
+	return naming
+}
+
 func filesImportGoReleaserCmd() *cli.Command {
 	flags := append(releaseFilesFlags(),
 		&cli.StringSliceFlag{Name: flagEvidenceFile, Usage: "additional dist file to sign and publish as evidence (repeatable)"},
@@ -179,7 +190,6 @@ func filesManifestCmd() *cli.Command {
 		&cli.BoolFlag{Name: "image-sboms-from-ledger", Usage: "take the image SBOMs from the dist directory by the pins of --release-images-ledger instead of naming each; an entry without a pin, or a base image, has none to bundle; any other pinned SBOM outside the dist directory is refused"},
 		// Named by the trusted step that completes the bundle, not read from
 		// the job's environment as a producer's hand-off reads them.
-		&cli.StringFlag{Name: flagProjectName, Usage: "with --release-images-ledger: project in the name of an SBOM bundle the hand-off does not have yet (default: the name of --repository)"},
 		&cli.StringFlag{Name: flagVersion, Usage: "with --release-images-ledger: release version or tag in the name of an SBOM bundle the hand-off does not have yet, and in the names of the files --image-sbom names; a v prefix is dropped"},
 	)
 
@@ -230,7 +240,7 @@ bundle.`,
 					FromLedger: cmd.Bool("image-sboms-from-ledger"),
 					ReleaseTag: cmd.String(flagVersion),
 				},
-				SBOMBundleNaming: sbomBundleNaming(cmd),
+				SBOMBundleNaming: manifestSBOMBundleNaming(cmd),
 			}
 
 			_, err := apprelease.WriteReleaseFileManifest(input)

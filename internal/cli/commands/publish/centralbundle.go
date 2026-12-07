@@ -86,7 +86,6 @@ func mavenPublicationSignCmd() *cli.Command {
 func centralCredentialFlags() []cli.Flag {
 	return append(centralAuthFlags(),
 		&cli.BoolFlag{Name: "automatic", Usage: "request/observe automatic publication; success requires PUBLISHED, not just VALIDATED"},
-		&cli.DurationFlag{Name: "wait-timeout", Value: apppublish.DefaultCentralWaitTimeout, Usage: "maximum observation time; timeout never resubmits the bundle"},
 	)
 }
 
@@ -98,12 +97,10 @@ func centralAuthFlags() []cli.Flag {
 }
 
 func centralClient(cmd *cli.Command) (central.Client, error) {
-	var client central.Client
-	if cmd.Duration("wait-timeout") <= 0 {
-		return client, fmt.Errorf("--wait-timeout must be positive: %w", errs.ErrUsage)
-	}
-
-	var err error
+	var (
+		client central.Client
+		err    error
+	)
 
 	client.Username, client.Password, err = centralCredentials(cmd)
 
@@ -150,7 +147,7 @@ func centralBundleCmd() *cli.Command {
 				return err
 			}
 
-			return apppublish.SubmitCentralBundle(ctx, client, os.Stderr, apppublish.CentralBundleInput{Directory: cmd.String("working-dir"), Version: want, PublicKey: cmd.String("release-gpg-public-key"), Automatic: cmd.Bool("automatic"), WaitTimeout: cmd.Duration("wait-timeout")})
+			return apppublish.SubmitCentralBundle(ctx, client, os.Stderr, apppublish.CentralBundleInput{Directory: cmd.String("working-dir"), Version: want, PublicKey: cmd.String("release-gpg-public-key"), Automatic: cmd.Bool("automatic"), WaitTimeout: apppublish.DefaultCentralWaitTimeout})
 		},
 	}
 }
@@ -165,7 +162,7 @@ func centralWaitCmd() *cli.Command {
 				return err
 			}
 
-			return apppublish.WaitCentralDeployment(ctx, client, os.Stderr, cmd.String("deployment-id"), cmd.Bool("automatic"), cmd.Duration("wait-timeout"), 0)
+			return apppublish.WaitCentralDeployment(ctx, client, os.Stderr, cmd.String("deployment-id"), cmd.Bool("automatic"), apppublish.DefaultCentralWaitTimeout, 0)
 		},
 	}
 }

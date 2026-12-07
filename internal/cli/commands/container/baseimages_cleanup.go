@@ -35,7 +35,6 @@ Requires a forge implementing both container tag listing and tag deletion
 --dry-run is the default: it runs every check and lists the tags it would
 delete; pass --dry-run=false to delete them.`,
 		Flags: append(baseImagesRepositoryFlags(),
-			&cli.StringFlag{Name: "shared-core-images-json", Value: "[]", Sources: cli.EnvVars("SHARED_CORE_IMAGES_JSON"), Usage: "JSON array of shared-core base image metadata"},
 			&cli.StringFlag{Name: "base-images-json", Value: "[]", Sources: cli.EnvVars("BASE_IMAGES_JSON"), Usage: "JSON array of base image metadata; exclusive with --ledger"},
 			&cli.StringFlag{Name: flagLedger, Usage: "publication base-image ledger whose candidates to clean up, admitted and projected as base-images promote --ledger does; exclusive with --base-images-json"},
 			&cli.StringFlag{Name: flagBaseInputsJSON, Value: "[]", Sources: cli.EnvVars("BASE_INPUTS_JSON"), Usage: "JSON array mapping flavors to content/base input IDs"},
@@ -45,11 +44,6 @@ delete; pass --dry-run=false to delete them.`,
 		),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			common, err := baseImagesCommonFromCmd(cmd, false, false)
-			if err != nil {
-				return err
-			}
-
-			sharedImages, err := parseBaseImages(cmd.String("shared-core-images-json"))
 			if err != nil {
 				return err
 			}
@@ -76,7 +70,7 @@ delete; pass --dry-run=false to delete them.`,
 			}
 
 			return appbaseimages.CleanupStagingBaseImages(ctx, registry, cleaner, os.Stderr, appbaseimages.BaseImageCleanupStagingInput{
-				Images:             append(sharedImages, baseImages...),
+				Images:             baseImages,
 				BaseInputs:         baseInputs,
 				ExpectedRepository: common.ExpectedRepository,
 				DryRun:             dryrun.Enabled(cmd),

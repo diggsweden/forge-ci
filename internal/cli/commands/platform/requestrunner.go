@@ -31,7 +31,6 @@ const (
 	flagLenderRef    = "lender-ref"
 	flagLenderAPIURL = "lender-api-url"
 	flagArch         = "arch"
-	flagTTLMinutes   = "ttl-minutes"
 
 	defaultTTLMinutes = 20
 )
@@ -70,7 +69,6 @@ func requestRunnerCommand(build func(lenderSelection, runcontext.Credential) (le
 			&cli.StringFlag{Name: flagLenderRef, Value: "main", Sources: cli.EnvVars("CI_RUNNER_LENDER_REF"), Usage: "github: the branch lend-runner.yml is dispatched on"},
 			&cli.StringFlag{Name: flagLenderAPIURL, Sources: cli.EnvVars("CI_RUNNER_LENDER_API_URL"), Usage: "github: the API root of an enterprise server (default: api.github.com; never the runner's $GITHUB_API_URL)"},
 			&cli.StringFlag{Name: flagArch, Required: true, Usage: "architecture of the container job: amd64 or arm64"},
-			&cli.IntFlag{Name: flagTTLMinutes, Value: defaultTTLMinutes, Usage: "how long the lent runner waits for its job before the machine is released"},
 			clitoken.FileFlag("the lender's token"),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -81,7 +79,7 @@ func requestRunnerCommand(build func(lenderSelection, runcontext.Credential) (le
 				APIURL:   cmd.String(flagLenderAPIURL),
 			}
 
-			in := apprunner.RequestInput{Arch: cmd.String(flagArch), TTLMinutes: cmd.Int(flagTTLMinutes)}
+			in := apprunner.RequestInput{Arch: cmd.String(flagArch), TTLMinutes: defaultTTLMinutes}
 
 			if selection.Provider == "" || selection.Provider == lenderNone {
 				return apprunner.Request(ctx, nil, os.Stdout, in)

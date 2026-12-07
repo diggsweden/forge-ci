@@ -221,26 +221,6 @@ func TestPromotionJournalVerbsExposeIt(t *testing.T) {
 	}
 }
 
-// TestLedgerValidate_ExposesAllowEmpty pins the empty-ledger contract on the
-// command surface: --allow-empty is the opt-out from the default refusal.
-func TestLedgerValidate_ExposesAllowEmpty(t *testing.T) {
-	t.Parallel()
-
-	for _, sub := range ledgerGroup().Commands {
-		if sub.Name != "validate" {
-			continue
-		}
-
-		if !hasFlag(sub, "allow-empty") {
-			t.Error("ledger validate missing --allow-empty")
-		}
-
-		return
-	}
-
-	t.Fatal("ledger validate command not found")
-}
-
 func hasFlag(cmd *cli.Command, name string) bool {
 	for _, f := range cmd.Flags {
 		if slices.Contains(f.Names(), name) {

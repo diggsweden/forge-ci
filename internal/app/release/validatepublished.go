@@ -135,7 +135,7 @@ func plannedReleaseFiles(in ValidatePublishedInput) (map[string]plannedFile, err
 func plannedReleasePaths(in ValidatePublishedInput) ([]string, error) {
 	switch {
 	case in.AssemblyFile != "" && len(in.Assets) > 0:
-		return nil, fmt.Errorf("--assembly and --asset both name the planned files; pass one: %w", errs.ErrUsage)
+		return nil, fmt.Errorf("the assembly and the asset list both name the planned files; pass one: %w", errs.ErrUsage)
 	case in.AssemblyFile != "":
 		return collectCreateAssetsFromAssembly(in.AssemblyFile)
 	case len(in.Assets) > 0:

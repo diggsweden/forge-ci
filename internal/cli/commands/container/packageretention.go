@@ -23,9 +23,7 @@ import (
 
 const (
 	flagRetentionRepository = "image-repository"
-	flagRetentionPrefix     = "image-repository-prefix"
 	flagKeepTags            = "keep-tags"
-	flagRecentTags          = "recent-tags"
 	flagRecentCount         = "recent-count"
 	flagPackagesTokenFile   = "token-file"
 	flagKeepDigest          = "keep-digest"
@@ -33,9 +31,11 @@ const (
 
 	// defaultKeepTags keeps release and pre-release tags such as v1.2.3,
 	// v1.2, v1 and v1.0.0-rc.1, and a rolling tag such as v0.90.0-pre; a
-	// stamped tag such as v0.90.0-pre-20261015 is left to --recent-tags.
-	defaultKeepTags   = `^v[0-9]+(\.[0-9]+){0,2}(-[0-9A-Za-z.]+)?$`
-	defaultRecentTags = `^sha-[0-9a-f]+$`
+	// stamped tag such as v0.90.0-pre-20261015 is left to recency.
+	defaultKeepTags = `^v[0-9]+(\.[0-9]+){0,2}(-[0-9A-Za-z.]+)?$`
+	// recentTags are the source-SHA tags of which the newest --recent-count
+	// versions are kept.
+	recentTags = `^sha-[0-9a-f]+$`
 )
 
 func packageRetentionCmd() *cli.Command {
@@ -47,7 +47,7 @@ the registry API: versions are removed through the GitHub Packages API, and a
 version is one manifest with all its tags.
 
 A version is kept when it holds a --keep-tags tag, when it is one of the newest
---recent-count versions holding a --recent-tags tag, or when a kept version
+--recent-count versions holding a sha-<hex> tag, or when a kept version
 lists it (an index's platform manifests) or it refers to a kept version (a
 Cosign signature, attestation or SBOM tag, or an OCI referrers index). The rest
 is deleted, untagged leftovers of interrupted pushes included. A manifest that
@@ -59,8 +59,8 @@ protected digest missing from the complete package inventory refuses the pass.
 
 --packages-json accepts {"include":[{"repository":"ghcr.io/owner/name","digest":"sha256:..."}]}.
 It groups all protected pins by repository before inventory work, preserving
-their union in one pass per package. It cannot be mixed with image-repository, prefix
-or keep-digest selectors. All declarations are validated before credentials.
+their union in one pass per package. It cannot be mixed with image-repository or
+keep-digest selectors. All declarations are validated before credentials.
 
 The token is $GITHUB_TOKEN with packages: write for packages linked to the
 repository, or a classic token with read:packages and delete:packages.
@@ -69,15 +69,13 @@ repository, or a classic token with read:packages and delete:packages.
 
 EXAMPLE:
    forge-ci container package-retention \
-     --image-repository-prefix ghcr.io/example-org/forge-ci-runtime --recent-count 10`,
+     --image-repository ghcr.io/example-org/forge-ci-runtime --recent-count 10`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagProtectedPackages, Usage: "protected inventory JSON with include rows of repository/digest; all pins for each package are kept together; exclusive with image-repository, prefix and keep-digest"},
+			&cli.StringFlag{Name: flagProtectedPackages, Usage: "protected inventory JSON with include rows of repository/digest; all pins for each package are kept together; exclusive with image-repository and keep-digest"},
 			&cli.StringSliceFlag{Name: flagKeepDigest, Usage: "consumer-pinned sha256 digest to preserve regardless of tag age; repeatable with one --image-repository"},
 			&cli.StringSliceFlag{Name: flagRetentionRepository, Usage: "package to prune, as ghcr.io/<owner>/<name>; repeatable"},
-			&cli.StringFlag{Name: flagRetentionPrefix, Sources: cli.EnvVars("PACKAGE_RETENTION_PREFIX"), Usage: "prune every container package of the owner whose name starts with this, given as ghcr.io/<owner>/<name-prefix>"},
 			&cli.StringFlag{Name: flagKeepTags, Value: defaultKeepTags, Sources: cli.EnvVars("PACKAGE_RETENTION_KEEP_TAGS"), Usage: "regular expression of tags kept whatever their age"},
-			&cli.StringFlag{Name: flagRecentTags, Value: defaultRecentTags, Sources: cli.EnvVars("PACKAGE_RETENTION_RECENT_TAGS"), Usage: "regular expression of tags of which the newest --recent-count versions are kept"},
-			&cli.IntFlag{Name: flagRecentCount, Value: 10, Sources: cli.EnvVars("PACKAGE_RETENTION_RECENT_COUNT"), Usage: "how many of the newest --recent-tags versions to keep"},
+			&cli.IntFlag{Name: flagRecentCount, Value: 10, Sources: cli.EnvVars("PACKAGE_RETENTION_RECENT_COUNT"), Usage: "how many of the newest sha-<hex> tagged versions to keep (0 keeps none by recency)"},
 			&cli.IntFlag{Name: flagMaxDelete, Value: 100, Sources: cli.EnvVars("PACKAGE_RETENTION_MAX_DELETE"), Usage: "refuse a package that would lose more versions than this (0 disables the bound)"},
 			dryrun.DeletionFlag("PACKAGE_RETENTION_DRY_RUN"),
 			&cli.StringFlag{Name: flagPackagesTokenFile, Usage: "file holding the GitHub token (default: $GH_TOKEN, then $GITHUB_TOKEN)"},
@@ -105,7 +103,7 @@ EXAMPLE:
 				return err
 			}
 
-			repositories, protected, err := retentionTargets(ctx, cmd, packages)
+			repositories, protected, err := retentionTargets(cmd)
 			if err != nil {
 				return err
 			}
@@ -142,14 +140,14 @@ EXAMPLE:
 }
 
 func retentionRuleFromCmd(cmd *cli.Command) (domaincontainer.RetentionRule, error) {
-	if len(cmd.StringSlice(flagKeepDigest)) != 0 && (len(cmd.StringSlice(flagRetentionRepository)) != 1 || cmd.String(flagRetentionPrefix) != "") {
-		return domaincontainer.RetentionRule{}, fmt.Errorf("package retention: --keep-digest requires exactly one --image-repository and no prefix: %w", errs.ErrUsage)
+	if len(cmd.StringSlice(flagKeepDigest)) != 0 && len(cmd.StringSlice(flagRetentionRepository)) != 1 {
+		return domaincontainer.RetentionRule{}, fmt.Errorf("package retention: --keep-digest requires exactly one --image-repository: %w", errs.ErrUsage)
 	}
 
 	rule := domaincontainer.RetentionRule{RecentCount: cmd.Int(flagRecentCount), KeepDigests: cmd.StringSlice(flagKeepDigest)}
 	if raw := cmd.String(flagProtectedPackages); raw != "" {
-		if len(cmd.StringSlice(flagRetentionRepository)) != 0 || cmd.String(flagRetentionPrefix) != "" || len(rule.KeepDigests) != 0 {
-			return rule, fmt.Errorf("packages-json is exclusive with image-repository, image-repository-prefix and keep-digest: %w", errs.ErrUsage)
+		if len(cmd.StringSlice(flagRetentionRepository)) != 0 || len(rule.KeepDigests) != 0 {
+			return rule, fmt.Errorf("packages-json is exclusive with image-repository and keep-digest: %w", errs.ErrUsage)
 		}
 
 		groups, err := domaincontainer.ParsePackageRetentionPins(raw)
@@ -162,34 +160,31 @@ func retentionRuleFromCmd(cmd *cli.Command) (domaincontainer.RetentionRule, erro
 		rule.KeepDigests = groups[0].Digests
 	}
 
-	for flag, target := range map[string]**regexp.Regexp{flagKeepTags: &rule.Keep, flagRecentTags: &rule.Recent} {
-		pattern := strings.TrimSpace(cmd.String(flag))
-		if pattern == "" {
-			continue
-		}
-
+	if pattern := strings.TrimSpace(cmd.String(flagKeepTags)); pattern != "" {
 		compiled, err := regexp.Compile(pattern)
 		if err != nil {
-			return rule, fmt.Errorf("package retention: --%s: %w: %w", flag, err, errs.ErrUsage)
+			return rule, fmt.Errorf("package retention: --%s: %w: %w", flagKeepTags, err, errs.ErrUsage)
 		}
 
-		*target = compiled
+		rule.Keep = compiled
+	}
+
+	if rule.RecentCount != 0 {
+		rule.Recent = regexp.MustCompile(recentTags)
 	}
 
 	return rule, rule.Validate()
 }
 
-// retentionRepositories resolves the packages to prune: the named ones and
-// every package matching the prefix, all on GHCR.
 // retentionTargets names the packages one pass prunes and the digests each
 // keeps: the protected-inventory rows when given, the selected repositories
 // otherwise.
-func retentionTargets(ctx context.Context, cmd *cli.Command, packages *github.Packages) ([]string, map[string][]string, error) {
+func retentionTargets(cmd *cli.Command) ([]string, map[string][]string, error) {
 	protected := make(map[string][]string)
 
 	raw := cmd.String(flagProtectedPackages)
 	if raw == "" {
-		repositories, err := retentionRepositories(ctx, cmd, packages)
+		repositories, err := retentionRepositories(cmd)
 
 		return repositories, protected, err
 	}
@@ -208,31 +203,10 @@ func retentionTargets(ctx context.Context, cmd *cli.Command, packages *github.Pa
 	return repositories, protected, nil
 }
 
-func retentionRepositories(ctx context.Context, cmd *cli.Command, packages *github.Packages) ([]string, error) {
+func retentionRepositories(cmd *cli.Command) ([]string, error) {
 	repositories := cmd.StringSlice(flagRetentionRepository)
-
-	if prefix := strings.TrimSpace(cmd.String(flagRetentionPrefix)); prefix != "" {
-		owner, namePrefix, err := ghcrOwnerAndName(prefix)
-		if err != nil {
-			return nil, err
-		}
-
-		names, err := packages.ContainerPackages(ctx, owner, namePrefix)
-		if err != nil {
-			return nil, err
-		}
-
-		if len(names) == 0 {
-			return nil, fmt.Errorf("package retention: %s matches no container package: %w", prefix, errs.ErrMissingInput)
-		}
-
-		for _, name := range names {
-			repositories = append(repositories, github.GHCRHost+"/"+owner+"/"+name)
-		}
-	}
-
 	if len(repositories) == 0 {
-		return nil, fmt.Errorf("package retention: name --%s or --%s: %w", flagRetentionRepository, flagRetentionPrefix, errs.ErrUsage)
+		return nil, fmt.Errorf("package retention: name --%s: %w", flagRetentionRepository, errs.ErrUsage)
 	}
 
 	for _, repository := range repositories {

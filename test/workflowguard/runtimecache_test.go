@@ -39,10 +39,8 @@ func TestSelfRuntimeCache_IsRepositoryScoped(t *testing.T) {
 
 				if id == "verify" {
 					require.Equal(t, "${{ github.event_name != 'pull_request' && needs.image-coordinates.outputs.build-cache-repo || '' }}", cache)
-					require.Empty(t, step.Env["BUILD_CACHE_PUSH"])
 				} else {
 					require.Equal(t, "${{ needs.image-coordinates.outputs.build-cache-repo }}", cache)
-					require.Empty(t, step.Env["BUILD_CACHE_PUSH"], "layout builds import cache without publication authority")
 				}
 			}
 

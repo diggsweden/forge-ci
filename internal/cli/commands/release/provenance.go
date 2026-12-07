@@ -33,10 +33,6 @@ import (
 // $FORGE_CI_PLAN (flag > plan > env > default).
 const planScopeProvenance = "release provenance"
 
-// flagExternalParametersJSON is the generic externalParameters-extras
-// flag: a JSON object merged into buildDefinition.externalParameters
-// with every engine-computed key reserved.
-const flagExternalParametersJSON = "external-parameters-json"
 
 // provenanceCmd generates an in-toto/SLSA-v1.0 provenance statement from a
 // checksums file, optionally signing the output with cosign sign-blob.
@@ -130,7 +126,6 @@ EXAMPLES:
 				&cli.StringFlag{Name: flagSourceSHA, Sources: planfile.Vars(planScopeProvenance, flagSourceSHA), Usage: "source commit recorded as the provenance gitCommit (default: the commit of the run)"},
 				&cli.StringFlag{Name: "started-on", Sources: planfile.Vars(planScopeProvenance, "started-on"), Usage: "RFC3339 build timestamp (default: $SOURCE_DATE_EPOCH)"},
 				&cli.StringFlag{Name: "started-on-commit", Sources: planfile.Vars(planScopeProvenance, "started-on-commit"), Usage: "commit/ref whose commit timestamp becomes the RFC3339 build timestamp"},
-				&cli.StringFlag{Name: flagExternalParametersJSON, Sources: planfile.Vars(planScopeProvenance, flagExternalParametersJSON, "SLSA_EXTERNAL_PARAMETERS_JSON"), Usage: "JSON object of extra buildDefinition.externalParameters merged into the predicate; already-present (engine-computed) keys are reserved, a collision fails. Generic successor to the per-field lineage flags (--base-ref/--base-digest/--base-input-id)"},
 				&cli.StringFlag{Name: flagOutput, Value: cliio.StdSentinel, Sources: planfile.Vars(planScopeProvenance, flagOutput), Usage: "output file (\"-\" for stdout)"},
 				&cli.StringFlag{Name: "bundle", Sources: planfile.Vars(planScopeProvenance, "bundle"), Usage: "signature bundle output path (default: <output>.bundle)"},
 			},
@@ -154,20 +149,13 @@ func runProvenance(ctx context.Context, cmd *cli.Command, dependencies *deps.Dep
 		return err
 	}
 
-	// Parse the declared extras up front so a malformed
-	// document fails before any context resolution or output.
-	extraParams, err := provenance.ParseExternalParametersJSON(cmd.String(flagExternalParametersJSON))
-	if err != nil {
-		return fmt.Errorf("provenance: --%s: %w", flagExternalParametersJSON, err)
-	}
-
 	in, err := provenanceContext(ctx, cmd, dependencies, profile)
 	if err != nil {
 		return err
 	}
 
 	if checkpoint := cmd.String("image-checkpoint"); checkpoint != "" {
-		return writeCheckpointProvenance(cmd, in, checkpoint, len(extraParams) != 0)
+		return writeCheckpointProvenance(cmd, in, checkpoint)
 	}
 
 	if cmd.String("image-checkpoint-digest") != "" {
@@ -201,7 +189,6 @@ func runProvenance(ctx context.Context, cmd *cli.Command, dependencies *deps.Dep
 
 	in.GoSum = openGoSum(cmd.String("go-sum"))
 	in.StartedOn = startedOn
-	in.ExternalParameters = extraParams
 
 	out, err := apprelease.GenerateProvenance(in)
 	if err != nil {
@@ -230,12 +217,12 @@ func selectedImageProvenanceSubjects(ctx context.Context, cmd *cli.Command, in a
 	return provenanceImageSubjects(cmd, in.Ref)
 }
 
-func writeCheckpointProvenance(cmd *cli.Command, in apprelease.ProvenanceInput, checkpoint string, hasExtras bool) error {
+func writeCheckpointProvenance(cmd *cli.Command, in apprelease.ProvenanceInput, checkpoint string) error {
 	if _, _, err := provenanceChecksumsAndOutput(cmd); err != nil {
 		return err
 	}
 
-	if cmd.Bool("include-image-evidence") || cmd.String("image-ledger") == "" || in.Profile != apprelease.ProvenanceProfileGeneric || cmd.String("method") != "" || cmd.String("key") != "" || cmd.IsSet("started-on") || cmd.IsSet("started-on-commit") || hasExtras {
+	if cmd.Bool("include-image-evidence") || cmd.String("image-ledger") == "" || in.Profile != apprelease.ProvenanceProfileGeneric || cmd.String("method") != "" || cmd.String("key") != "" || cmd.IsSet("started-on") || cmd.IsSet("started-on-commit") {
 		return fmt.Errorf("image-checkpoint requires image-ledger and forbids regeneration or signing options: %w", errs.ErrUsage)
 	}
 

@@ -55,14 +55,9 @@ func artifactSignatureCmd() *cli.Command {
 			},
 			// GPG-method flags
 			&cli.StringFlag{
-				Name:    "public-key",
-				Sources: cli.EnvVars("PUBLIC_KEY"),
-				Usage:   "armored GPG public key for --method=gpg verification (PEM literal)",
-			},
-			&cli.StringFlag{
 				Name:    "public-key-file",
 				Sources: cli.EnvVars("PUBLIC_KEY_FILE"),
-				Usage:   "path to an armored GPG public key file for --method=gpg (alternative to --public-key)",
+				Usage:   "path to an armored GPG public key file for --method=gpg",
 			},
 			// Sigstore-keyless flags (the Fulcio cert is embedded
 			// in the v3 bundle — no separate --certificate file
@@ -104,9 +99,7 @@ func artifactSignatureCmd() *cli.Command {
 				KeyRef:                       keyRef,
 			}
 
-			if raw := cmd.String("public-key"); raw != "" {
-				in.PublicKey = []byte(raw)
-			} else if path := cmd.String("public-key-file"); path != "" {
+			if path := cmd.String("public-key-file"); path != "" {
 				body, err := os.ReadFile(path) //nolint:gosec // operator-supplied verification key path.
 				if err != nil {
 					return err

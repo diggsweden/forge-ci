@@ -93,20 +93,13 @@ func PlanRuntimePublication(ctx context.Context, sink ci.OutputSink, in RuntimeP
 type runtimeTargetProjection struct {
 	domaincontainer.RuntimeImage
 
-	Repository string                   `json:"repository"`
-	Tag        string                   `json:"tag"`
-	Candidates []runtimeTargetCandidate `json:"candidates,omitempty"`
-}
-
-type runtimeTargetCandidate struct {
-	Arch string `json:"arch"`
-	Ref  string `json:"ref"`
+	Repository string `json:"repository"`
+	Tag        string `json:"tag"`
 }
 
 // PlanRuntimeTarget projects one admitted target for build/assembly adapters.
-// Metadata, when requested, uses the same native validator as collection.
-// Nothing is emitted until the full roster and selected metadata pass.
-func PlanRuntimeTarget(ctx context.Context, out io.Writer, in RuntimePublicationInput, target, arch, metadataRoot string) error {
+// Nothing is emitted until the full roster passes.
+func PlanRuntimeTarget(ctx context.Context, out io.Writer, in RuntimePublicationInput, target, arch string) error {
 	plan, err := loadRuntimePublicationPlan(ctx, in)
 	if err != nil {
 		return err
@@ -126,17 +119,6 @@ func PlanRuntimeTarget(ctx context.Context, out io.Writer, in RuntimePublication
 		}
 
 		projection := runtimeTargetProjection{RuntimeImage: image, Repository: in.Namespace + "/" + image.Name, Tag: plan.CandidateTag}
-		if metadataRoot != "" {
-			for _, selected := range image.Archs {
-				ref, err := runtimeNativeRef(metadataRoot, selected, projection.Repository, "runtime-"+target, projection.Repository+":"+projection.Tag)
-				if err != nil {
-					return err
-				}
-
-				projection.Candidates = append(projection.Candidates, runtimeTargetCandidate{Arch: selected, Ref: ref})
-			}
-		}
-
 		if err := ctx.Err(); err != nil {
 			return err
 		}

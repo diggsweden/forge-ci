@@ -40,21 +40,6 @@ func TestDependency_RequiresUniqueSuccessfulProducerAndRequestedOutput(t *testin
 	}
 }
 
-func TestDependencyOptionalOutput_DoesNotWaiveResultOrUniqueness(t *testing.T) {
-	t.Parallel()
-
-	for _, body := range []string{`{"promote":{"result":"skipped"}}`, `{"promote":{"result":"success","outputs":{}}}`, `{"promote":{"result":"success","outputs":{"images":null}}}`} {
-		value, err := appplatform.Dependency(appplatform.DependencyInput{NeedsJSON: body, Job: "promote", Results: []string{"success", "skipped"}, Output: "images", AllowMissingOutput: true})
-		require.NoError(t, err)
-		require.Empty(t, value)
-	}
-
-	for _, body := range []string{`{}`, `{"promote":{"result":"failure"}}`, `{"promote":{"result":"cancelled"}}`, `{"promote":{"result":"success","outputs":[]}}`} {
-		_, err := appplatform.Dependency(appplatform.DependencyInput{NeedsJSON: body, Job: "promote", Results: []string{"success", "skipped"}, Output: "images", AllowMissingOutput: true})
-		require.Error(t, err)
-	}
-}
-
 func TestDependencyObject_AndUsage(t *testing.T) {
 	t.Parallel()
 
@@ -62,7 +47,7 @@ func TestDependencyObject_AndUsage(t *testing.T) {
 	require.NoError(t, err)
 	require.JSONEq(t, `{"result":"success","outputs":{"images":"[]"}}`, value)
 
-	for _, in := range []appplatform.DependencyInput{{Job: "outer.build"}, {Job: "build", Results: []string{"unknown"}}, {Job: "build", AllowMissingOutput: true}} {
+	for _, in := range []appplatform.DependencyInput{{Job: "outer.build"}, {Job: "build", Results: []string{"unknown"}}} {
 		_, err := appplatform.Dependency(in)
 		require.Error(t, err)
 	}

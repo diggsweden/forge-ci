@@ -58,28 +58,24 @@ func TestPlanWrite_RejectsActualUnwiredFlagsBeforeWriting(t *testing.T) {
 func TestPlanWrite_ActualRegistrationsPrecedence(t *testing.T) {
 	for _, tc := range []struct {
 		name, env, plan, flag, want string
-		wantCache                   bool
 	}{
 		{name: "default", want: "."},
-		{name: "env beats default", env: "from-env", want: "from-env", wantCache: true},
+		{name: "env beats default", env: "from-env", want: "from-env"},
 		{name: "plan beats env", env: "from-env", plan: "from-plan", want: "from-plan"},
-		{name: "flag beats plan", env: "from-env", plan: "from-plan", flag: "from-flag", want: "from-flag", wantCache: true},
+		{name: "flag beats plan", env: "from-env", plan: "from-plan", flag: "from-flag", want: "from-flag"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "plan.json")
 			t.Setenv(planfile.EnvVar, path)
 			t.Setenv("BUILD_CONTEXT", tc.env)
-			t.Setenv("BUILD_CACHE_PUSH", "false")
 
-			if tc.env != "" {
-				t.Setenv("BUILD_CACHE_PUSH", "true")
-			} else {
+			if tc.env == "" {
 				isolatedenv.Unsetenv(t, "BUILD_CONTEXT")
 			}
 
 			if tc.plan != "" {
 				require.NoError(t, runPlanWrite(t, "--scope", "container build",
-					"--set", "context="+tc.plan, "--set", "cache-push=false"))
+					"--set", "context="+tc.plan))
 			}
 
 			root := cli.New(cli.BuildInfo{Version: "dev"})
@@ -103,14 +99,13 @@ func TestPlanWrite_ActualRegistrationsPrecedence(t *testing.T) {
 				called = true
 
 				require.Equal(t, tc.want, cmd.String("context"))
-				require.Equal(t, tc.wantCache, cmd.Bool("cache-push"))
 
 				return nil
 			}
 
 			args := []string{"forge-ci", "container", "build", "--mode", "local"}
 			if tc.flag != "" {
-				args = append(args, "--context", tc.flag, "--cache-push=true")
+				args = append(args, "--context", tc.flag)
 			}
 
 			require.NoError(t, root.Run(context.Background(), args))

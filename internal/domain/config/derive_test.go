@@ -194,7 +194,7 @@ func TestDerive_BuildArgsFraming(t *testing.T) {
 			}
 			require.NoError(t, config.Validate(cfg))
 			require.NoError(t, config.Derive(cfg))
-			// The CLI's --build-args consumes newline-separated KEY=VALUE lines,
+			// The image build consumes newline-separated KEY=VALUE build args,
 			// not comma-separated values or shell words.
 			require.Equal(t, tc.want, cfg.Containers[0].BuildArgsString)
 		})
