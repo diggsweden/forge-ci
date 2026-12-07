@@ -21,6 +21,9 @@ import (
 
 const stagePlanVersion = 1
 
+// artifactsJSONOutput is the fixed output the artifact fields are published under.
+const artifactsJSONOutput = "artifacts-json"
+
 // StageResultInput drives the generic `summary stage-result` command.
 //
 // Per-target results come from one of two sources, in priority order:
@@ -39,8 +42,9 @@ type StageResultInput struct {
 	Results       []domainsummary.KeyValue
 	JobResultsMap string
 	Extras        []domainsummary.KeyValue
-	JSONOutputKey string
-	JSONFields    []domainsummary.KeyValue
+	// ArtifactFields, when given, are published as one JSON object under the
+	// fixed artifacts-json output.
+	ArtifactFields []domainsummary.KeyValue
 }
 
 type genericStagePlanJSON struct {
@@ -56,7 +60,7 @@ type stagePlanTarget struct {
 // StageResult composes a stage-result manifest from any typed stage plan whose
 // targets object contains per-target runs flags.
 //
-//nolint:cyclop,gocognit // complete preflight precedes target aggregation and the existing multi-sink publication sequence.
+//nolint:cyclop // complete preflight precedes target aggregation and the existing multi-sink publication sequence.
 func StageResult(
 	ctx context.Context,
 	out ci.OutputSink,
@@ -79,26 +83,14 @@ func StageResult(
 		return nil, err
 	}
 
-	if in.JSONOutputKey != "" && (in.JSONOutputKey != strings.TrimSpace(in.JSONOutputKey) || !isStageFieldName(in.JSONOutputKey)) {
-		return nil, fmt.Errorf("invalid json output key: %w", errs.ErrUsage)
-	}
-
-	switch in.JSONOutputKey {
-	case "stage-result", "stage-ran", "result-json":
-		return nil, fmt.Errorf("json output key %q is reserved: %w", in.JSONOutputKey, errs.ErrUsage)
-	}
-
 	extras, err := normalizedStagePairs("extra", in.Extras, reservedStageResultKeys())
 	if err != nil {
 		return nil, err
 	}
 
-	var jsonFields []domainsummary.KeyValue
-	if in.JSONOutputKey != "" {
-		jsonFields, err = normalizedStagePairs("json-field", in.JSONFields, nil)
-		if err != nil {
-			return nil, err
-		}
+	artifactFields, err := normalizedStagePairs("artifact-field", in.ArtifactFields, nil)
+	if err != nil {
+		return nil, err
 	}
 
 	targetNames := make([]string, 0, len(plan.Targets))
@@ -161,8 +153,8 @@ func StageResult(
 		return nil, err
 	}
 
-	if in.JSONOutputKey != "" {
-		if err := emitJSONOutput(ctx, out, in.JSONOutputKey, jsonFields); err != nil {
+	if len(artifactFields) > 0 {
+		if err := emitJSONOutput(ctx, out, artifactsJSONOutput, artifactFields); err != nil {
 			return nil, err
 		}
 	}

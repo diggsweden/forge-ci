@@ -21,11 +21,13 @@ type GitOps interface {
 	Run(ctx context.Context, args ...string) (string, error)
 }
 
+// resolveRefOutputKey is the fixed output the resolved SHA is published under.
+const resolveRefOutputKey = "sha"
+
 // ResolveRefInput drives `ci resolve-ref`.
 type ResolveRefInput struct {
 	RemoteURL string
 	Ref       string
-	OutputKey string
 }
 
 // ResolveRef queries exact branch/tag names (not globs). Branch/tag collisions
@@ -54,15 +56,6 @@ func ResolveRef(ctx context.Context, git GitOps, sink domainci.OutputSink, write
 		return "", err
 	}
 
-	key := in.OutputKey
-	if key == "" {
-		key = "sha"
-	}
-
-	if !validOutputKey(key) {
-		return "", fmt.Errorf("output-key %q is invalid: %w", key, errs.ErrUsage)
-	}
-
 	patterns := []string{in.Ref}
 	if strings.HasPrefix(in.Ref, "refs/tags/") {
 		patterns = append(patterns, in.Ref+"^{}")
@@ -80,7 +73,7 @@ func ResolveRef(ctx context.Context, git GitOps, sink domainci.OutputSink, write
 		return "", fmt.Errorf("ref %q was not found in %s: %w", in.Ref, remote, errs.ErrInvalidConfig)
 	}
 
-	if err := sink.Set(ctx, key, sha); err != nil {
+	if err := sink.Set(ctx, resolveRefOutputKey, sha); err != nil {
 		return "", err
 	}
 
@@ -150,34 +143,3 @@ func resolveLSRemoteSHA(ref, out string) (string, bool) { //nolint:cyclop // one
 
 	return "", false
 }
-
-func validOutputKey(key string) bool {
-	if key == "" {
-		return false
-	}
-
-	for i, r := range key {
-		if !validKeyRune(r, i) {
-			return false
-		}
-	}
-
-	return true
-}
-
-func validKeyRune(r rune, position int) bool {
-	switch {
-	case isASCIIAlpha(r), r == '_':
-		return true
-	case position > 0 && (isASCIIDigit(r) || r == '-'):
-		return true
-	}
-
-	return false
-}
-
-func isASCIIAlpha(r rune) bool {
-	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
-}
-
-func isASCIIDigit(r rune) bool { return r >= '0' && r <= '9' }

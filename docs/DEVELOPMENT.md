@@ -319,6 +319,18 @@ just refresh-engine-binary # last: the binary embeds the generated reference
 Commit the generated files and the two `.engine/bin/*.sha256` lines with the
 change. A guide edit under `docs/` needs only the last step.
 
+### Where a command writes its results
+
+A command has two kinds of result, each with one rule:
+
+- **Step outputs** go to the forge's output sink (`$GITHUB_OUTPUT`,
+  `$FORGEJO_OUTPUT`, or GitLab's dotenv report) under fixed names the help
+  text documents, such as `checkout-sha` or `artifacts-json`. No flag renames
+  them; a workflow maps a fixed name onto its own output.
+- **Files** are named by the caller: `--output FILE` (or `--output-dir DIR`)
+  for the command's main result, `--<content>-output FILE` for each further
+  file, such as `--matrix-output`. Where `-` is accepted it means stdout.
+
 ## Path checks
 
 - `release gpg sign-packages` signs the `.deb`, `.rpm` and `.apk` files in its

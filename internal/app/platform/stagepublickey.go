@@ -23,9 +23,8 @@ import (
 const (
 	maxPublicKeyBytes = 1 << 20
 
-	// defaultDigestOutputKey is the output key the staged digest is published
-	// under when the caller names none.
-	defaultDigestOutputKey = "sha256"
+	// digestOutputKey is the fixed output the staged digest is published under.
+	digestOutputKey = "sha256"
 )
 
 // StagePublicKeyInput drives StagePublicKey.
@@ -34,7 +33,6 @@ type StagePublicKeyInput struct {
 	DigestFile  string // sha256sum-format sidecar recording Source's digest
 	Destination string // workspace-relative path to write
 	Workspace   string // workspace root; empty means the working directory
-	OutputKey   string // output key for the staged digest; empty means sha256
 }
 
 // StagePublicKey copies a reviewed public key into the workspace and publishes
@@ -81,17 +79,13 @@ func StagePublicKey(ctx context.Context, sink domainci.OutputSink, out io.Writer
 		return err
 	}
 
-	return publishStaged(ctx, sink, out, in.OutputKey, destination, digest)
+	return publishStaged(ctx, sink, out, destination, digest)
 }
 
 // publishStaged reports the staged key to the workflow and to the operator.
-func publishStaged(ctx context.Context, sink domainci.OutputSink, out io.Writer, key, destination, digest string) error {
-	if key == "" {
-		key = defaultDigestOutputKey
-	}
-
+func publishStaged(ctx context.Context, sink domainci.OutputSink, out io.Writer, destination, digest string) error {
 	if sink != nil {
-		if err := sink.Set(ctx, key, digest); err != nil {
+		if err := sink.Set(ctx, digestOutputKey, digest); err != nil {
 			return fmt.Errorf("stage-public-key: publish staged digest: %w", err)
 		}
 	}

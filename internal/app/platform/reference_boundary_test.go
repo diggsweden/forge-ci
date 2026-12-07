@@ -70,7 +70,7 @@ func TestResolveBoundary_BoundRowsAndExactCall(t *testing.T) {
 
 			var out bytes.Buffer
 
-			got, err := appplatform.ResolveRef(t.Context(), recorder, sink, &out, appplatform.ResolveRefInput{RemoteURL: "https://forge.example/owner/repo.git", Ref: tc.ref, OutputKey: "selected-sha"})
+			got, err := appplatform.ResolveRef(t.Context(), recorder, sink, &out, appplatform.ResolveRefInput{RemoteURL: "https://forge.example/owner/repo.git", Ref: tc.ref})
 
 			patterns := []string{tc.ref}
 			if tc.ref == "v1" || tc.ref == "main" {
@@ -87,7 +87,7 @@ func TestResolveBoundary_BoundRowsAndExactCall(t *testing.T) {
 			}
 
 			if tc.want != "" {
-				if err != nil || got != tc.want || sink.Single("selected-sha") != tc.want || out.String() != tc.want+"\n" {
+				if err != nil || got != tc.want || sink.Single("sha") != tc.want || out.String() != tc.want+"\n" {
 					t.Fatalf("got=%s err=%v out=%s", got, err, &out)
 				}
 			} else if err == nil || got != "" || len(sink.Keys()) != 0 || out.Len() != 0 {
@@ -104,7 +104,6 @@ func TestResolveBoundary_RefusalAndDependencyIdentity(t *testing.T) {
 		{RemoteURL: "--upload-pack=unexpected", Ref: "main"}, {RemoteURL: "https://forge.example/o/r\nextra", Ref: "main"},
 		{RemoteURL: "https://forge.example/o/r", Ref: "--heads"}, {RemoteURL: "https://forge.example/o/r", Ref: "main*"},
 		{RemoteURL: "https://forge.example/o/r", Ref: "HEAD~1"}, {RemoteURL: "https://forge.example/o/r", Ref: "a\xffb"},
-		{RemoteURL: "https://forge.example/o/r", Ref: "main", OutputKey: "bad\nkey"},
 	} {
 		recorder := &refRecorder{}
 		sink := fakeoutputsink.New(t)
@@ -188,7 +187,7 @@ func TestCheckoutBoundary_InputsAndObjectFormats(t *testing.T) {
 	t.Parallel()
 
 	for _, change := range []func(*appplatform.CheckoutInput){
-		func(in *appplatform.CheckoutInput) { in.OutputKey = "bad\nkey" }, func(in *appplatform.CheckoutInput) { in.Depth = -1 },
+		func(in *appplatform.CheckoutInput) { in.Depth = -1 },
 		func(in *appplatform.CheckoutInput) { in.ObjectFormat = "sha512" }, func(in *appplatform.CheckoutInput) { in.Ref = strings.Repeat("a", 64) },
 		func(in *appplatform.CheckoutInput) { in.ObjectFormat = "sha256"; in.Ref = strings.Repeat("a", 40) },
 		func(in *appplatform.CheckoutInput) { in.FetchBase = "x:y" }, func(in *appplatform.CheckoutInput) { in.FetchBase = "bad*" },

@@ -145,8 +145,7 @@ func TestStageResult_MissingResultMatrix(t *testing.T) {
 					// authoritative, incomplete explicit result set.
 					in.JobResultsMap = `{"cargo":{"result":"success"},"npm":{"result":"success"},"xcode":{"result":"success"}}`
 
-					in.JSONOutputKey = "artifacts-json"
-					in.JSONFields = []domainsummary.KeyValue{{Key: "package", Value: "synthetic"}}
+					in.ArtifactFields = []domainsummary.KeyValue{{Key: "package", Value: "synthetic"}}
 				}
 
 				out, manifest := fakeoutputsink.New(t), fakemanifestsink.New(t)
@@ -226,8 +225,7 @@ func TestStageResult_ResultSourcePriorityMatrix(t *testing.T) {
 
 			in := appsummary.StageResultInput{StagePlanJSON: resultMatrixPlan, Results: tc.explicit, JobResultsMap: tc.jobMap}
 			if tc.wantErr != nil {
-				in.JSONOutputKey = "artifacts-json"
-				in.JSONFields = []domainsummary.KeyValue{{Key: "package", Value: "synthetic"}}
+				in.ArtifactFields = []domainsummary.KeyValue{{Key: "package", Value: "synthetic"}}
 			}
 
 			out, manifest := fakeoutputsink.New(t), fakemanifestsink.New(t)
@@ -302,8 +300,7 @@ func TestStageResult_ExplicitStatusRefusalMatrix(t *testing.T) {
 			in := resultMatrixInput(t, "explicit", resultMatrixPlan, []domainsummary.KeyValue{
 				{Key: "cargo", Value: "success"}, {Key: "npm", Value: "success"}, {Key: "xcode", Value: tc.status},
 			})
-			in.JSONOutputKey = "artifacts-json"
-			in.JSONFields = []domainsummary.KeyValue{{Key: "package", Value: "synthetic"}}
+			in.ArtifactFields = []domainsummary.KeyValue{{Key: "package", Value: "synthetic"}}
 			out, manifest := fakeoutputsink.New(t), fakemanifestsink.New(t)
 			env, err := appsummary.StageResult(t.Context(), out, manifest, in)
 

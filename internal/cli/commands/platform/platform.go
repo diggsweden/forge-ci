@@ -31,14 +31,10 @@ const (
 	flagServerURL  = "server-url"
 	flagRepository = "repository"
 	flagRef        = "ref"
-	flagOutputKey  = "output-key"
 	flagFetchBase  = "fetch-base"
 	flagSparse     = "sparse"
 	flagPath       = "path"
 	flagWorkspace  = "workspace"
-
-	// outputKeySHA256 is the default output key for a published digest.
-	outputKeySHA256 = "sha256"
 )
 
 // New returns the `platform` subgroup command tree.
@@ -69,14 +65,15 @@ func stagePublicKeyCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "stage-public-key",
 		Usage: "copy a reviewed public key into the workspace at its recorded digest",
-		Description: `EXAMPLE:
+		Description: `Publishes the staged key's digest as the sha256 output.
+
+EXAMPLE:
    forge-ci platform stage-public-key --source keys/cosign.pub      --digest-file keys/cosign.pub.sha256 --output .trust/cosign.pub`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "source", Required: true, Usage: "reviewed public key file, read without following a symlink"},
 			&cli.StringFlag{Name: "digest-file", Required: true, Usage: "sha256sum-format sidecar recording the source key's digest"},
 			&cli.StringFlag{Name: "output", Required: true, Usage: "workspace-relative path to write the key to"},
 			&cli.StringFlag{Name: flagWorkspace, Sources: cienv.Workspace(), Usage: "workspace root the destination is confined to (default: the working directory)"},
-			&cli.StringFlag{Name: flagOutputKey, Value: outputKeySHA256, Sources: cli.EnvVars("OUTPUT_KEY"), Usage: "key written to the platform output sink"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
@@ -85,7 +82,6 @@ func stagePublicKeyCmd() *cli.Command {
 					DigestFile:  cmd.String("digest-file"),
 					Destination: cmd.String("output"),
 					Workspace:   cmd.String(flagWorkspace),
-					OutputKey:   cmd.String(flagOutputKey),
 				})
 			})
 		},
@@ -96,14 +92,15 @@ func resolveRefCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "resolve-ref",
 		Usage: "resolve a remote git ref to a commit SHA output",
-		Description: `EXAMPLE:
+		Description: `Publishes the resolved commit SHA as the sha output.
+
+EXAMPLE:
    forge-ci platform resolve-ref --remote-url https://github.com/org/app --ref v1.2.3`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "remote-url", Sources: cli.EnvVars("REMOTE_URL"), Usage: "remote git URL queried with 'git ls-remote' (default: this repository, derived from --server-url + --repository)"},
 			&cli.StringFlag{Name: flagServerURL, Sources: cienv.ServerURL(), Usage: "forge base URL used to derive --remote-url when it is unset"},
 			&cli.StringFlag{Name: flagRepository, Sources: cienv.Repository(), Usage: `"owner/repo" used to derive --remote-url when it is unset`},
 			&cli.StringFlag{Name: flagRef, Sources: cienv.Ref(), Usage: "ref to resolve (tag, branch, or full refs/X/Y)"},
-			&cli.StringFlag{Name: flagOutputKey, Value: "sha", Sources: cli.EnvVars("OUTPUT_KEY"), Usage: "key written to the platform output sink"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			remoteURL, err := resolveRemoteURL(cmd.String("remote-url"), cmd.String(flagServerURL), cmd.String(flagRepository))
@@ -115,7 +112,6 @@ func resolveRefCmd() *cli.Command {
 				_, err := appplatform.ResolveRef(ctx, git.New(), d.OutputSink, os.Stderr, appplatform.ResolveRefInput{
 					RemoteURL: remoteURL,
 					Ref:       cmd.String(flagRef),
-					OutputKey: cmd.String(flagOutputKey),
 				})
 
 				return err

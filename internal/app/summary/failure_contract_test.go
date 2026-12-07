@@ -205,8 +205,7 @@ func TestStageResult_SinkFailureContract(t *testing.T) {
 				StagePlanJSON: `{"version":1,"stage":"build","targets":{"npm":{"runs":true}}}`,
 				JobResultsMap: `{"npm":{"result":"success"}}`,
 				Extras:        []domainsummary.KeyValue{{Key: "project_type", Value: "npm"}},
-				JSONOutputKey: "artifacts-json",
-				JSONFields: []domainsummary.KeyValue{
+				ArtifactFields: []domainsummary.KeyValue{
 					{Key: "package_version", Value: "2.3.4"},
 					{Key: "package_name", Value: "synthetic-package"},
 				},

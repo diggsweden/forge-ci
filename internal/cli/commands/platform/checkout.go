@@ -35,7 +35,7 @@ func checkoutCommand(withDeps func(context.Context, *cli.Command, appplatform.Ch
 		Usage: "exact, credential-free, sha256-aware checkout of a repository into the workspace",
 		Description: "Git-based checkout that works in minimal containers and for sha256 repositories. " +
 			"Resolves the object format from the current GitLab project's commit SHA or forge metadata, " +
-			"materializes the workspace at the given ref, and writes the resolved commit SHA to the output sink. " +
+			"materializes the workspace at the given ref, and writes the resolved commit SHA as the checkout-sha output. " +
 			"The token (when set) is sent as transient HTTP Basic auth and never persisted to .git/config.\n\n" +
 			"EXAMPLES:\n" +
 			"   # Check out a tag of a repo into the current directory\n" +
@@ -55,7 +55,6 @@ func checkoutCommand(withDeps func(context.Context, *cli.Command, appplatform.Ch
 			&cli.IntFlag{Name: "depth", Sources: cli.EnvVars("CHECKOUT_FETCH_DEPTH"), Usage: "shallow history depth for the checked-out ref (git --depth); 0 = full history (the JS actions/checkout fetch-depth, where 0 means all). Use 1 to speed up build/scan jobs that only need the tree. Orthogonal to --fetch-all-refs, which always brings full topology."},
 			&cli.StringSliceFlag{Name: flagSparse, Sources: cli.EnvVars("CHECKOUT_SPARSE"), Usage: "cone-mode sparse-checkout dir(s), e.g. scripts/bootstrap; restricts the working tree to these subtrees (repeatable / comma-separated)"},
 			&cli.StringFlag{Name: flagPath, Sources: cli.EnvVars("CHECKOUT_PATH"), Usage: "subdirectory to check out into, relative to $GITHUB_WORKSPACE (the JS actions/checkout path:); alternative to --workspace"},
-			&cli.StringFlag{Name: flagOutputKey, Value: "checkout-sha", Sources: cli.EnvVars("OUTPUT_KEY"), Usage: "key written to the output sink for the resolved SHA"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if _, err := deps.ParseRepository(cmd, cmd.String(flagRepository)); err != nil {
@@ -78,7 +77,6 @@ func checkoutCommand(withDeps func(context.Context, *cli.Command, appplatform.Ch
 				FetchAllRefs: cmd.Bool("fetch-all-refs"),
 				Depth:        cmd.Int("depth"),
 				Sparse:       cmd.StringSlice(flagSparse),
-				OutputKey:    cmd.String(flagOutputKey),
 			}
 			if err = appplatform.PreflightCheckout(git.CheckoutDestinations{}, in); err != nil {
 				return err

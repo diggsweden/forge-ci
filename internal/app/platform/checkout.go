@@ -58,6 +58,9 @@ const (
 	objectSHA256 = "sha256"
 )
 
+// checkoutOutputKey is the fixed output the resolved SHA is published under.
+const checkoutOutputKey = "checkout-sha"
+
 // CheckoutInput drives Checkout.
 type CheckoutInput struct {
 	Repository   string                // "owner/name"
@@ -71,7 +74,6 @@ type CheckoutInput struct {
 	FetchAllRefs bool                  // fetch every branch into refs/remotes/origin/* plus all tags (actions/checkout fetch-depth:0)
 	Depth        int                   // shallow history depth for the primary ref fetch; 0 = full history (mirrors the JS actions/checkout fetch-depth, where 0 means "all"). Ignored for fetch-all-refs/fetch-tags, which are inherently full.
 	Sparse       []string              // cone patterns; non-empty restricts the working tree to these dirs
-	OutputKey    string                // OutputSink key for the resolved SHA (default "checkout-sha")
 }
 
 // Checkout materializes a consumer repository at an exact ref into the
@@ -239,14 +241,9 @@ func reportCheckout(ctx context.Context, git CheckoutGit, sink domainci.OutputSi
 		return "", fmt.Errorf("checked-out HEAD does not match the selected object format: %w", errs.ErrValidation)
 	}
 
-	key := in.OutputKey
-	if key == "" {
-		key = "checkout-sha"
-	}
-
 	// The machine output is the commit point; diagnostics follow it. A writer
 	// error is reported, but cannot undo an already accepted sink value.
-	if err := sink.Set(ctx, key, sha); err != nil {
+	if err := sink.Set(ctx, checkoutOutputKey, sha); err != nil {
 		return "", err
 	}
 
@@ -391,8 +388,8 @@ func validateCheckoutInput(in CheckoutInput) error { //nolint:cyclop // flat loc
 		return fmt.Errorf("ref and object format disagree: %w", errs.ErrValidation)
 	}
 
-	if in.Depth < 0 || (in.OutputKey != "" && !validOutputKey(in.OutputKey)) {
-		return fmt.Errorf("invalid checkout depth or output key: %w", errs.ErrUsage)
+	if in.Depth < 0 {
+		return fmt.Errorf("invalid checkout depth: %w", errs.ErrUsage)
 	}
 
 	if in.FetchBase != "" && (strings.HasPrefix(in.FetchBase, "-") || !domaingit.ValidRefName("refs/heads/"+in.FetchBase)) {

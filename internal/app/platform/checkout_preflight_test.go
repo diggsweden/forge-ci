@@ -68,7 +68,6 @@ func TestCheckoutPreflight_AllLocalFieldsBeforeCreation(t *testing.T) {
 		{"ref-tab", func(in *appplatform.CheckoutInput) { in.Ref = "main\tx" }, errs.ErrValidation},
 		{"base-control", func(in *appplatform.CheckoutInput) { in.FetchBase = "base\x7f" }, errs.ErrValidation},
 		{"base-absolute-ref", func(in *appplatform.CheckoutInput) { in.FetchBase = "refs/heads/../x" }, errs.ErrValidation},
-		{"output", func(in *appplatform.CheckoutInput) { in.OutputKey = "output\nkey" }, errs.ErrUsage},
 		{"workspace-required", func(in *appplatform.CheckoutInput) { in.Workspace = "" }, errs.ErrUsage},
 		{"workspace-whitespace", func(in *appplatform.CheckoutInput) { in.Workspace = "   " }, errs.ErrUsage},
 		{"workspace-parent", func(in *appplatform.CheckoutInput) { in.Workspace += "/../other" }, errs.ErrValidation},
@@ -79,7 +78,7 @@ func TestCheckoutPreflight_AllLocalFieldsBeforeCreation(t *testing.T) {
 			t.Parallel()
 
 			root := t.TempDir()
-			in := appplatform.CheckoutInput{Repository: "team/sub/repo", ServerURL: "https://forge.example/base", Ref: "release", Workspace: filepath.Join(root, "missing", "checkout"), Depth: 7, FetchBase: "base", FetchTags: true, FetchAllRefs: true, Sparse: []string{"src", "scripts/bootstrap"}, OutputKey: "selected-sha"}
+			in := appplatform.CheckoutInput{Repository: "team/sub/repo", ServerURL: "https://forge.example/base", Ref: "release", Workspace: filepath.Join(root, "missing", "checkout"), Depth: 7, FetchBase: "base", FetchTags: true, FetchAllRefs: true, Sparse: []string{"src", "scripts/bootstrap"}}
 			tc.change(&in)
 			require.ErrorIs(t, appplatform.PreflightCheckout(checkoutDestinations(), in), tc.cause)
 			git, sink := &fakeCheckoutGit{}, fakeoutputsink.New(t)

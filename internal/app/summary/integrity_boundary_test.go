@@ -22,16 +22,11 @@ import (
 func TestStageIntegrityBoundary_ReservedFieldsAndRoundTrip(t *testing.T) {
 	t.Parallel()
 
-	for _, key := range []string{"version", "stage", "result", "ran", "targets", "stage-result", "stage-ran", "result-json", "custom"} {
+	for _, key := range []string{"version", "stage", "result", "ran", "targets", "custom"} {
 		out := fakeoutputsink.New(t)
 		manifest := fakemanifestsink.New(t)
 
-		in := appsummary.StageResultInput{StagePlanJSON: `{"version":1,"stage":"build","targets":{"npm":{"runs":true}}}`, Results: []domainsummary.KeyValue{{Key: "npm", Value: "success"}}}
-		if strings.Contains(key, "-") {
-			in.JSONOutputKey = key
-		} else {
-			in.Extras = []domainsummary.KeyValue{{Key: key, Value: "value"}}
-		}
+		in := appsummary.StageResultInput{StagePlanJSON: `{"version":1,"stage":"build","targets":{"npm":{"runs":true}}}`, Results: []domainsummary.KeyValue{{Key: "npm", Value: "success"}}, Extras: []domainsummary.KeyValue{{Key: key, Value: "value"}}}
 
 		env, err := appsummary.StageResult(t.Context(), out, manifest, in)
 		if key != "custom" {

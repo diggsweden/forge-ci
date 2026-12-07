@@ -115,24 +115,3 @@ func TestResolveRef_FailsWhenNamedRefNotFound(t *testing.T) {
 		t.Fatalf("err = %v, want ErrInvalidConfig — the ref names nothing on the remote", err)
 	}
 }
-
-func TestResolveRef_RejectsUnsafeOutputKey(t *testing.T) {
-	t.Parallel()
-	sink := fakeoutputsink.New(t)
-
-	_, err := appplatform.ResolveRef(context.Background(), fakeRefGit{out: "abc123\trefs/tags/v1"}, sink, nil, appplatform.ResolveRefInput{
-		RemoteURL: "https://example.com/o/r",
-		Ref:       "v1",
-		OutputKey: "bad\nkey",
-	})
-
-	// The key reaches a line-oriented output file, so a newline in it would
-	// forge a further output.
-	if !errors.Is(err, errs.ErrUsage) {
-		t.Fatalf("err = %v, want ErrUsage", err)
-	}
-
-	if got := sink.Keys(); len(got) != 0 {
-		t.Errorf("emitted %q under an unusable key", got)
-	}
-}

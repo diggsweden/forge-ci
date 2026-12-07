@@ -1597,7 +1597,7 @@ copy unsigned release-image digests to a separate publication repository and wri
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
 | `--expected-image-repository` | optional exact image repository allowed for ledger refs/tags at the signer/publisher boundary | string | `""` | `$LEDGER_EXPECTED_IMAGE_REPOSITORY` |
 | `--destination-repository` | exact publication image repository, without tag or digest (required) | string | `""` | n/a |
-| `--output-ledger` | new publication ledger under --dist-dir; the input ledger is preserved (required) | string | `""` | n/a |
+| `--output` | new publication ledger under --dist-dir; the input ledger is preserved (required) | string | `""` | n/a |
 
 #### `forge-ci container release-images plan`
 
@@ -2767,7 +2767,7 @@ CI-runtime git + workspace operations (check out a repo, resolve a ref, inspect 
 exact, credential-free, sha256-aware checkout of a repository into the workspace
 
 ```
-Git-based checkout that works in minimal containers and for sha256 repositories. Resolves the object format from the current GitLab project's commit SHA or forge metadata, materializes the workspace at the given ref, and writes the resolved commit SHA to the output sink. The token (when set) is sent as transient HTTP Basic auth and never persisted to .git/config.
+Git-based checkout that works in minimal containers and for sha256 repositories. Resolves the object format from the current GitLab project's commit SHA or forge metadata, materializes the workspace at the given ref, and writes the resolved commit SHA as the checkout-sha output. The token (when set) is sent as transient HTTP Basic auth and never persisted to .git/config.
 
 EXAMPLES:
    # Check out a tag of a repo into the current directory
@@ -2791,7 +2791,6 @@ EXAMPLES:
 | `--depth` | shallow history depth for the checked-out ref (git --depth); 0 = full history (the JS actions/checkout fetch-depth, where 0 means all). Use 1 to speed up build/scan jobs that only need the tree. Orthogonal to --fetch-all-refs, which always brings full topology. | int | `0` | `$CHECKOUT_FETCH_DEPTH` |
 | `--sparse` | cone-mode sparse-checkout dir(s), e.g. scripts/bootstrap; restricts the working tree to these subtrees (repeatable / comma-separated) | string | `""` | `$CHECKOUT_SPARSE` |
 | `--path` | subdirectory to check out into, relative to $GITHUB_WORKSPACE (the JS actions/checkout path:); alternative to --workspace | string | `""` | `$CHECKOUT_PATH` |
-| `--output-key` | key written to the output sink for the resolved SHA | string | `"checkout-sha"` | `$OUTPUT_KEY` |
 
 ### `forge-ci platform debug-workspace`
 
@@ -2875,6 +2874,8 @@ EXAMPLES:
 resolve a remote git ref to a commit SHA output
 
 ```
+Publishes the resolved commit SHA as the sha output.
+
 EXAMPLE:
    forge-ci platform resolve-ref --remote-url https://github.com/org/app --ref v1.2.3
 ```
@@ -2885,13 +2886,14 @@ EXAMPLE:
 | `--server-url` | forge base URL used to derive --remote-url when it is unset | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--repository` | "owner/repo" used to derive --remote-url when it is unset | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--ref` | ref to resolve (tag, branch, or full refs/X/Y) | string | `""` | `$REF`, `$FORGEJO_REF`, `$GITHUB_REF` |
-| `--output-key` | key written to the platform output sink | string | `"sha"` | `$OUTPUT_KEY` |
 
 ### `forge-ci platform stage-public-key`
 
 copy a reviewed public key into the workspace at its recorded digest
 
 ```
+Publishes the staged key's digest as the sha256 output.
+
 EXAMPLE:
    forge-ci platform stage-public-key --source keys/cosign.pub      --digest-file keys/cosign.pub.sha256 --output .trust/cosign.pub
 ```
@@ -2902,7 +2904,6 @@ EXAMPLE:
 | `--digest-file` | sha256sum-format sidecar recording the source key's digest (required) | string | `""` | n/a |
 | `--output` | workspace-relative path to write the key to (required) | string | `""` | n/a |
 | `--workspace` | workspace root the destination is confined to (default: the working directory) | string | `""` | `$CI_WORKSPACE`, `$FORGEJO_WORKSPACE`, `$GITHUB_WORKSPACE` |
-| `--output-key` | key written to the platform output sink | string | `"sha256"` | `$OUTPUT_KEY` |
 
 ## `forge-ci policy`
 
@@ -4393,8 +4394,7 @@ GitHub/Forgejo workflow env binding (YAML, not shell):
 | `--job-results` | JSON {job:{result}} map of job outcomes (GitHub/Forgejo pass toJson(needs)) | string | `""` | `$JOB_RESULTS` |
 | `--result` | target=result pair; when set, supplies results explicitly instead of --job-results | string | `""` | n/a |
 | `--extra` | manifest extra key=value pair | string | `""` | n/a |
-| `--json-output-key` | optional extra output key for JSON fields | string | `""` | n/a |
-| `--json-field` | field=value pair for --json-output-key | string | `""` | n/a |
+| `--artifact-field` | field=value pair published in the artifacts-json output, written only when given | string | `""` | n/a |
 
 ### `forge-ci report status`
 

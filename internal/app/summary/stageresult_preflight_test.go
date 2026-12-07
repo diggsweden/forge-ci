@@ -74,7 +74,7 @@ func TestStageResult_RetainedNamesRefuseBeforeSources(t *testing.T) {
 func TestStageResult_PairPreflightRejectsBeforeCollectionOrMapParsing(t *testing.T) {
 	t.Parallel()
 
-	for _, label := range []string{"result", "extra", "json-field"} {
+	for _, label := range []string{"result", "extra", "artifact-field"} {
 		cases := []struct{ key, want string }{
 			{"", label + ` key "" has invalid name`},
 			{"bad\nkey", label + ` key "bad\nkey" has invalid name`},
@@ -98,10 +98,9 @@ func TestStageResult_PairPreflightRejectsBeforeCollectionOrMapParsing(t *testing
 						t.Parallel()
 						ports := newResultFailurePorts(t, 1)
 						in := appsummary.StageResultInput{
-							StagePlanJSON: fmt.Sprintf(`{"version":1,"stage":"build","targets":{"cargo":{"runs":true},"npm":{"runs":%t}}}`, runs),
-							Extras:        []domainsummary.KeyValue{{Key: "project_type", Value: "npm"}},
-							JSONOutputKey: "artifacts-json",
-							JSONFields:    []domainsummary.KeyValue{{Key: "package_name", Value: "fixture"}},
+							StagePlanJSON:  fmt.Sprintf(`{"version":1,"stage":"build","targets":{"cargo":{"runs":true},"npm":{"runs":%t}}}`, runs),
+							Extras:         []domainsummary.KeyValue{{Key: "project_type", Value: "npm"}},
+							ArtifactFields: []domainsummary.KeyValue{{Key: "package_name", Value: "fixture"}},
 						}
 						pairs := []domainsummary.KeyValue{
 							{Key: "cargo", Value: "success"}, {Key: "npm", Value: "success"}, {Key: tc.key, Value: "success"},
@@ -112,8 +111,8 @@ func TestStageResult_PairPreflightRejectsBeforeCollectionOrMapParsing(t *testing
 							in.Results = pairs
 						case "extra":
 							in.Extras = pairs
-						case "json-field":
-							in.JSONFields = pairs
+						case "artifact-field":
+							in.ArtifactFields = pairs
 						}
 
 						if source == "malformed-map" {
@@ -121,7 +120,7 @@ func TestStageResult_PairPreflightRejectsBeforeCollectionOrMapParsing(t *testing
 						}
 
 						before := in
-						before.Results, before.Extras, before.JSONFields = slices.Clone(in.Results), slices.Clone(in.Extras), slices.Clone(in.JSONFields)
+						before.Results, before.Extras, before.ArtifactFields = slices.Clone(in.Results), slices.Clone(in.Extras), slices.Clone(in.ArtifactFields)
 						env, err := appsummary.StageResult(t.Context(), ports, ports, in)
 						assert.Equal(t, before, in, "refusal changed caller-owned pairs")
 						assertStagePairPreflightRefusal(t, env, err, errs.ErrUsage, tc.want, ports)
@@ -136,69 +135,63 @@ func TestStageResult_PairPreflightRejectsBeforeCollectionOrMapParsing(t *testing
 func TestStageResult_PaddedPairsPublishNormalizedCopies(t *testing.T) {
 	t.Parallel()
 
-	for _, outputKey := range []string{"artifacts-json", "artifacts_json"} {
-		t.Run(outputKey, func(t *testing.T) {
-			t.Parallel()
-			ports := newResultFailurePorts(t, 0)
-			in := appsummary.StageResultInput{
-				StagePlanJSON: `{"version":1,"stage":"build","targets":{"npm":{"runs":true}}}`,
-				Results:       []domainsummary.KeyValue{{Key: " \tnpm\r\n ", Value: "success"}},
-				JobResultsMap: "unused malformed map",
-				Extras: []domainsummary.KeyValue{
-					{Key: "project_type\n", Value: " npm=\"quoted\"\n "},
-					{Key: " package_name ", Value: " underscore=\"two\"\n "},
-					{Key: "\tpackage-name\r\n", Value: " hyphen=\"one\"\n "},
-				},
-				JSONOutputKey: outputKey,
-				JSONFields: []domainsummary.KeyValue{
-					{Key: " package_name\n", Value: " underscore=\"two\"\n "},
-					{Key: "\tpackage-name ", Value: " hyphen=\"one\"\n "},
-					{Key: " version\n", Value: " field version "},
-				},
-			}
-			before := in
-			before.Results, before.Extras, before.JSONFields = slices.Clone(in.Results), slices.Clone(in.Extras), slices.Clone(in.JSONFields)
-			env, err := appsummary.StageResult(t.Context(), retainedPairOutput{ports}, ports, in)
-			require.NoError(t, err)
-			assert.Equal(t, before, in, "normalization mutated caller-owned slices")
-			require.NotNil(t, env)
-			assert.Equal(t, &domainsummary.StageResultEnvelope{
-				Version: 0, Stage: "build", Result: domainsummary.ResultSuccess, Ran: true,
-				Extras: []domainsummary.KeyValue{
-					{Key: "project_type", Value: " npm=\"quoted\"\n "},
-					{Key: "package_name", Value: " underscore=\"two\"\n "},
-					{Key: "package-name", Value: " hyphen=\"one\"\n "},
-				},
-				Targets: []domainsummary.Target{{Name: "npm", Result: domainsummary.ResultSuccess}},
-			}, env)
-
-			const (
-				wantJSON     = `{"version":1,"stage":"build","result":"success","ran":true,"project_type":" npm=\"quoted\"\n ","package_name":" underscore=\"two\"\n ","package-name":" hyphen=\"one\"\n ","targets":{"npm":"success"}}`
-				optionalJSON = `{"package-name":" hyphen=\"one\"\n ","package_name":" underscore=\"two\"\n ","version":" field version "}`
-			)
-
-			body, err := env.MarshalJSON()
-			require.NoError(t, err)
-			assert.True(t, json.Valid(body), "envelope must be valid JSON: %q", body)
-			assert.Equal(t, wantJSON, string(body))
-			assert.Equal(t, []resultSinkEvent{
-				{"WriteJSON", "build", wantJSON},
-				{"SetBool", "stage-ran", "true"},
-				{"Set", "stage-result", "success"},
-				{"Set", "result-json", wantJSON},
-				{"Set", outputKey, optionalJSON},
-			}, ports.events)
-			assert.Equal(t, []string{"build"}, ports.manifest.Stages())
-			assert.Equal(t, wantJSON, ports.manifest.Body("build"))
-			require.Len(t, ports.events, 5)
-			assert.True(t, json.Valid([]byte(ports.events[4].body)))
-
-			in.Extras[0].Key, in.Extras[0].Value = "changed", "changed"
-			body, err = env.MarshalJSON()
-			require.NoError(t, err)
-			assert.Equal(t, wantJSON, string(body), "returned extras still alias caller storage")
-		})
+	ports := newResultFailurePorts(t, 0)
+	in := appsummary.StageResultInput{
+		StagePlanJSON: `{"version":1,"stage":"build","targets":{"npm":{"runs":true}}}`,
+		Results:       []domainsummary.KeyValue{{Key: " \tnpm\r\n ", Value: "success"}},
+		JobResultsMap: "unused malformed map",
+		Extras: []domainsummary.KeyValue{
+			{Key: "project_type\n", Value: " npm=\"quoted\"\n "},
+			{Key: " package_name ", Value: " underscore=\"two\"\n "},
+			{Key: "\tpackage-name\r\n", Value: " hyphen=\"one\"\n "},
+		},
+		ArtifactFields: []domainsummary.KeyValue{
+			{Key: " package_name\n", Value: " underscore=\"two\"\n "},
+			{Key: "\tpackage-name ", Value: " hyphen=\"one\"\n "},
+			{Key: " version\n", Value: " field version "},
+		},
 	}
+	before := in
+	before.Results, before.Extras, before.ArtifactFields = slices.Clone(in.Results), slices.Clone(in.Extras), slices.Clone(in.ArtifactFields)
+	env, err := appsummary.StageResult(t.Context(), retainedPairOutput{ports}, ports, in)
+	require.NoError(t, err)
+	assert.Equal(t, before, in, "normalization mutated caller-owned slices")
+	require.NotNil(t, env)
+	assert.Equal(t, &domainsummary.StageResultEnvelope{
+		Version: 0, Stage: "build", Result: domainsummary.ResultSuccess, Ran: true,
+		Extras: []domainsummary.KeyValue{
+			{Key: "project_type", Value: " npm=\"quoted\"\n "},
+			{Key: "package_name", Value: " underscore=\"two\"\n "},
+			{Key: "package-name", Value: " hyphen=\"one\"\n "},
+		},
+		Targets: []domainsummary.Target{{Name: "npm", Result: domainsummary.ResultSuccess}},
+	}, env)
+
+	const (
+		wantJSON     = `{"version":1,"stage":"build","result":"success","ran":true,"project_type":" npm=\"quoted\"\n ","package_name":" underscore=\"two\"\n ","package-name":" hyphen=\"one\"\n ","targets":{"npm":"success"}}`
+		optionalJSON = `{"package-name":" hyphen=\"one\"\n ","package_name":" underscore=\"two\"\n ","version":" field version "}`
+	)
+
+	body, err := env.MarshalJSON()
+	require.NoError(t, err)
+	assert.True(t, json.Valid(body), "envelope must be valid JSON: %q", body)
+	assert.Equal(t, wantJSON, string(body))
+	assert.Equal(t, []resultSinkEvent{
+		{"WriteJSON", "build", wantJSON},
+		{"SetBool", "stage-ran", "true"},
+		{"Set", "stage-result", "success"},
+		{"Set", "result-json", wantJSON},
+		{"Set", "artifacts-json", optionalJSON},
+	}, ports.events)
+	assert.Equal(t, []string{"build"}, ports.manifest.Stages())
+	assert.Equal(t, wantJSON, ports.manifest.Body("build"))
+	require.Len(t, ports.events, 5)
+	assert.True(t, json.Valid([]byte(ports.events[4].body)))
+
+	in.Extras[0].Key, in.Extras[0].Value = "changed", "changed"
+	body, err = env.MarshalJSON()
+	require.NoError(t, err)
+	assert.Equal(t, wantJSON, string(body), "returned extras still alias caller storage")
 }
 
 //nolint:testifylint // Exact JSON bytes protect target order and wire spelling.
@@ -255,36 +248,6 @@ func TestStageResult_RetainedGenericNamesAndTargetAliases(t *testing.T) {
 			})
 		}
 	}
-}
-
-//nolint:testifylint // The inactive control must preserve the complete literal wire document.
-func TestStageResult_InactiveJSONFieldsIgnoreInvalidAndDuplicateKeys(t *testing.T) {
-	t.Parallel()
-	ports := newResultFailurePorts(t, 0)
-
-	in := appsummary.StageResultInput{
-		StagePlanJSON: `{"version":1,"stage":"build","targets":{"npm":{"runs":true}}}`,
-		JobResultsMap: `{"npm":{"result":"success"}}`,
-		JSONFields: []domainsummary.KeyValue{
-			{Key: "package", Value: " first "}, {Key: " package\n", Value: " second "}, {Key: "bad/key", Value: " ignored "},
-		},
-	}
-	before := slices.Clone(in.JSONFields)
-	env, err := appsummary.StageResult(t.Context(), ports, ports, in)
-	require.NoError(t, err)
-	require.NotNil(t, env)
-	assert.Equal(t, before, in.JSONFields)
-
-	const wantJSON = `{"version":1,"stage":"build","result":"success","ran":true,"targets":{"npm":"success"}}`
-	assert.Equal(t, []resultSinkEvent{
-		{"WriteJSON", "build", wantJSON},
-		{"SetBool", "stage-ran", "true"},
-		{"Set", "stage-result", "success"},
-		{"Set", "result-json", wantJSON},
-	}, ports.events)
-	assert.Equal(t, []string{"build"}, ports.manifest.Stages())
-	assert.Equal(t, wantJSON, ports.manifest.Body("build"))
-	assert.Equal(t, map[string]string{"stage-ran": "true", "stage-result": "success", "result-json": wantJSON}, ports.out.AllScalar())
 }
 
 func assertStagePairPreflightRefusal(t *testing.T, env *domainsummary.StageResultEnvelope, err, wantErr error, wantText string, ports *resultFailurePorts) {

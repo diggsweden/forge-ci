@@ -273,7 +273,7 @@ func TestCheckoutCommand_LocalPreflightBeforeMetadata(t *testing.T) {
 		{flagRef, ""}, {flagRef, "--upload-pack=bad"}, {flagRef, "main~1"}, {flagRef, "bad\nref"}, {flagRef, "bad*"},
 		{"depth", "-1"}, {"object-format", "sha512"}, {flagFetchBase, "--bad"}, {flagFetchBase, "bad:base"},
 		{flagSparse, "../escape"}, {flagSparse, "src,src"}, {flagSparse, "src/../other"}, {flagSparse, "src*"}, {flagSparse, "/absolute"},
-		{flagOutputKey, "bad\nkey"}, {flagPath, "../escape"}, {flagPath, "/absolute"}, {"workspace", " \t"},
+		{flagPath, "../escape"}, {flagPath, "/absolute"}, {"workspace", " \t"},
 	} {
 		t.Run(tc.flag+"/"+tc.value, func(t *testing.T) {
 			root := t.TempDir()

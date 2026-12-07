@@ -180,7 +180,7 @@ func TestStageOutputBoundary_ExactAllChannels(t *testing.T) {
 	for _, ran := range []bool{true, false} {
 		out, manifest := fakeoutputsink.New(t), fakemanifestsink.New(t)
 
-		env, err := appsummary.StageResult(t.Context(), out, manifest, appsummary.StageResultInput{StagePlanJSON: fmt.Sprintf(`{"version":1,"stage":"build","targets":{"npm":{"runs":%t}}}`, ran), Results: []domainsummary.KeyValue{{Key: "npm", Value: "success"}}, JSONOutputKey: "artifacts-json", JSONFields: []domainsummary.KeyValue{{Key: "name", Value: "fixture"}, {Key: "version", Value: "2.3.4"}}})
+		env, err := appsummary.StageResult(t.Context(), out, manifest, appsummary.StageResultInput{StagePlanJSON: fmt.Sprintf(`{"version":1,"stage":"build","targets":{"npm":{"runs":%t}}}`, ran), Results: []domainsummary.KeyValue{{Key: "npm", Value: "success"}}, ArtifactFields: []domainsummary.KeyValue{{Key: "name", Value: "fixture"}, {Key: "version", Value: "2.3.4"}}})
 		if err != nil {
 			t.Fatal(err)
 		}

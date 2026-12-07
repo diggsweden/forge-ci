@@ -988,7 +988,7 @@ rc_sign_release() {
       rc_engine container release-images import --dist-dir "${DIST_DIR}" --ledger "${DIST_DIR}/release-images.json" \
       --tag "${RELEASE_TAG}" --registry "${RC_REGISTRY}" --server-url "${RC_SERVER_URL}" --repository "${CI_PROJECT_PATH}" \
       --expected-image-repository "${RC_REGISTRY_IMAGE}" --destination-repository "${RC_PUBLICATION_IMAGE_REPOSITORY:?}" \
-      --output-ledger "${DIST_DIR}/release-images-publication.json"
+      --output "${DIST_DIR}/release-images-publication.json"
   fi
   if [ "${RC_SIGN_DISTRO_PACKAGES}" = true ]; then
     GPG_SIGNING_KEY="${RELEASE_GPG_PRIVATE_KEY:?}" GPG_SIGNING_PASSWORD="${RELEASE_GPG_PASSPHRASE:?}" \

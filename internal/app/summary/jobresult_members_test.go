@@ -53,10 +53,9 @@ func TestStageResult_DuplicateJobMembersRefuseBeforePublication(t *testing.T) {
 			beforeKeys := ports.out.Keys()
 
 			env, err := appsummary.StageResult(t.Context(), ports, ports, appsummary.StageResultInput{
-				StagePlanJSON: `{"version":1,"stage":"build","targets":{"cargo":{"runs":true},"npm":{"runs":true}}}`,
-				JobResultsMap: tc.jobMap,
-				JSONOutputKey: "artifacts-json",
-				JSONFields:    []domainsummary.KeyValue{{Key: "package", Value: "synthetic"}},
+				StagePlanJSON:  `{"version":1,"stage":"build","targets":{"cargo":{"runs":true},"npm":{"runs":true}}}`,
+				JobResultsMap:  tc.jobMap,
+				ArtifactFields: []domainsummary.KeyValue{{Key: "package", Value: "synthetic"}},
 			})
 			require.ErrorIs(t, err, errs.ErrMalformedInput)
 			require.Nil(t, env)
@@ -118,8 +117,7 @@ func TestStageResult_JobMemberPolicyPreservesSourcePriorityAndPublication(t *tes
 			env, err := appsummary.StageResult(t.Context(), ports, ports, appsummary.StageResultInput{
 				StagePlanJSON: `{"version":1,"stage":"build","targets":{"cargo":{"runs":true},"npm":{"runs":true}}}`,
 				Results:       tc.explicit, JobResultsMap: tc.jobMap,
-				JSONOutputKey: "artifacts-json",
-				JSONFields:    []domainsummary.KeyValue{{Key: "package", Value: "synthetic"}},
+				ArtifactFields: []domainsummary.KeyValue{{Key: "package", Value: "synthetic"}},
 			})
 			require.NoError(t, err)
 			require.NotNil(t, env)

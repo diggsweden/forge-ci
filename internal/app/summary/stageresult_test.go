@@ -53,8 +53,7 @@ func TestStageResult_EmitsJSONOutput(t *testing.T) {
 	_, err := appsummary.StageResult(context.Background(), out, mf, appsummary.StageResultInput{
 		StagePlanJSON: `{"version":1,"stage":"dev-publish","targets":{"npm":{"runs":true}}}`,
 		Results:       []domainsummary.KeyValue{{Key: "npm", Value: "success"}},
-		JSONOutputKey: "artifacts-json",
-		JSONFields: []domainsummary.KeyValue{
+		ArtifactFields: []domainsummary.KeyValue{
 			{Key: "npm_package_name", Value: "pkg"},
 			{Key: "npm_package_version", Value: "1.2.3"},
 			{Key: "npm_publish_status", Value: "published"},

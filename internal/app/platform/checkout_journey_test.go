@@ -81,8 +81,6 @@ func TestCheckoutJourney_OrderedFailuresAndRetainedDestination(t *testing.T) {
 			want := []checkoutEvent{{method: "init", args: []string{policy.format}}, {method: "remote", args: []string{"origin", remote}}}
 
 			if extras != "minimal" {
-				key = "selected-commit"
-
 				want = append(want, checkoutEvent{method: "sparse-init", args: []string{"true"}},
 					checkoutEvent{method: "sparse-set", args: []string{"src", "scripts/bootstrap"}}, checkoutEvent{method: "all", args: []string{remote}, credential: cred})
 			}
@@ -136,7 +134,7 @@ func TestCheckoutJourney_OrderedFailuresAndRetainedDestination(t *testing.T) {
 						in := appplatform.CheckoutInput{Repository: "team/sub/repo", ServerURL: "https://forge.example", Ref: policy.ref, Workspace: workspace, ObjectFormat: policy.format, Token: cred, Depth: 7}
 						if extras != "minimal" {
 							in.FetchBase, in.FetchTags, in.FetchAllRefs = "base", true, true
-							in.Sparse, in.OutputKey = []string{"src", "scripts/bootstrap"}, key
+							in.Sparse = []string{"src", "scripts/bootstrap"}
 						}
 
 						journal := &checkoutJournal{Sink: fakeoutputsink.New(t)}

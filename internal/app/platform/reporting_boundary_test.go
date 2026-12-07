@@ -67,7 +67,7 @@ func TestPlatformReportingBoundary_ExactOutputAndCommitOrder(t *testing.T) {
 			writer := &reportingWriter{events: &events, fail: failure == "writer"}
 			sha := strings.Repeat("d", 40)
 			want := sha + "\n"
-			key := "selected-sha"
+			key := "sha"
 
 			var (
 				got string
@@ -77,16 +77,15 @@ func TestPlatformReportingBoundary_ExactOutputAndCommitOrder(t *testing.T) {
 			if checkout {
 				git := &fakeCheckoutGit{}
 				in := baseInput(t, "refs/heads/main")
-				in.OutputKey = key
 				got, err = appplatform.Checkout(t.Context(), checkoutDestinations(), checkoutGitFactory(git), sink, writer, in)
-				want = "Checked out owner/repo at " + sha + " (sha1)\n"
+				key, want = "checkout-sha", "Checked out owner/repo at "+sha+" (sha1)\n"
 
 				last := git.events[len(git.events)-1]
 				if last.method != "rev-parse" || !reflect.DeepEqual(last.args, []string{"HEAD"}) {
 					t.Fatalf("HEAD lookup=%+v", last)
 				}
 			} else {
-				got, err = appplatform.ResolveRef(t.Context(), fakeRefGit{out: sha + "\trefs/heads/main"}, sink, writer, appplatform.ResolveRefInput{RemoteURL: "https://forge.example/o/r", Ref: "main", OutputKey: key})
+				got, err = appplatform.ResolveRef(t.Context(), fakeRefGit{out: sha + "\trefs/heads/main"}, sink, writer, appplatform.ResolveRefInput{RemoteURL: "https://forge.example/o/r", Ref: "main"})
 			}
 
 			wantEvents := []string{"sink", "writer"}

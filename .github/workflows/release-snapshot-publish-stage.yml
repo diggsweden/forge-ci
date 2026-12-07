@@ -271,7 +271,7 @@ jobs:
           NPM_PACKAGE_VERSION: ${{ needs.npm.outputs.package-version }}
           NPM_PUBLISH_STATUS: ${{ fromJson(inputs['snapshot-publish-stage-plan-json']).targets.npm.runs && (needs.npm.outputs.publish-status || 'published') || 'skipped' }}
         run: >-
-          forge-ci report stage-result --extra "project_type=${PROJECT_TYPE}" --json-output-key artifacts-json --json-field "npm_package_name=${NPM_PACKAGE_NAME}" --json-field "npm_package_version=${NPM_PACKAGE_VERSION}" --json-field "npm_publish_status=${NPM_PUBLISH_STATUS}"
+          forge-ci report stage-result --extra "project_type=${PROJECT_TYPE}" --artifact-field "npm_package_name=${NPM_PACKAGE_NAME}" --artifact-field "npm_package_version=${NPM_PACKAGE_VERSION}" --artifact-field "npm_publish_status=${NPM_PUBLISH_STATUS}"
       - name: Upload snapshot publish stage manifests
         if: always() && hashFiles('.ci-results/*.json') != ''
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

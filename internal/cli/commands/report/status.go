@@ -44,7 +44,7 @@ func stageResultCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "stage-result",
 		Usage: "compose a typed stage-result manifest from a stage plan and target results",
-		// Each --result, --extra and --json-field is one key=value pair whose
+		// Each --result, --extra and --artifact-field is one key=value pair whose
 		// value may hold commas; splitting on them broke a pair, as it did for
 		// plan write --set.
 		DisableSliceFlagSeparator: true,
@@ -69,8 +69,7 @@ GitHub/Forgejo workflow env binding (YAML, not shell):
 			&cli.StringFlag{Name: "job-results", Sources: cli.EnvVars("JOB_RESULTS"), Usage: "JSON {job:{result}} map of job outcomes (GitHub/Forgejo pass toJson(needs))"},
 			&cli.StringSliceFlag{Name: "result", Usage: "target=result pair; when set, supplies results explicitly instead of --job-results"},
 			&cli.StringSliceFlag{Name: "extra", Usage: "manifest extra key=value pair"},
-			&cli.StringFlag{Name: "json-output-key", Usage: "optional extra output key for JSON fields"},
-			&cli.StringSliceFlag{Name: "json-field", Usage: "field=value pair for --json-output-key"},
+			&cli.StringSliceFlag{Name: "artifact-field", Usage: "field=value pair published in the artifacts-json output, written only when given"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			results, err := parseKeyValues("--result", cmd.StringSlice("result"))
@@ -83,19 +82,18 @@ GitHub/Forgejo workflow env binding (YAML, not shell):
 				return err
 			}
 
-			jsonFields, err := parseKeyValues("--json-field", cmd.StringSlice("json-field"))
+			artifactFields, err := parseKeyValues("--artifact-field", cmd.StringSlice("artifact-field"))
 			if err != nil {
 				return err
 			}
 
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				_, err := appsummary.StageResult(ctx, d.OutputSink, d.ManifestSink, appsummary.StageResultInput{
-					StagePlanJSON: cmd.String("stage-plan-json"),
-					JobResultsMap: cmd.String("job-results"),
-					Results:       results,
-					Extras:        extras,
-					JSONOutputKey: cmd.String("json-output-key"),
-					JSONFields:    jsonFields,
+					StagePlanJSON:  cmd.String("stage-plan-json"),
+					JobResultsMap:  cmd.String("job-results"),
+					Results:        results,
+					Extras:         extras,
+					ArtifactFields: artifactFields,
 				})
 
 				return err

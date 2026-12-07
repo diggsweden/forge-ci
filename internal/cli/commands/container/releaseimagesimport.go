@@ -23,7 +23,7 @@ func releaseImagesImportCmd() *cli.Command {
 		Usage: "copy unsigned release-image digests to a separate publication repository and write its ledger",
 		Flags: append(releaseImagesCommonFlags(),
 			&cli.StringFlag{Name: "destination-repository", Required: true, Usage: "exact publication image repository, without tag or digest"},
-			&cli.StringFlag{Name: "output-ledger", Required: true, Usage: "new publication ledger under --dist-dir; the input ledger is preserved"},
+			&cli.StringFlag{Name: flagOutput, Required: true, Usage: "new publication ledger under --dist-dir; the input ledger is preserved"},
 		),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			common, err := releaseImagesCommonFromCmd(cmd)
@@ -35,13 +35,13 @@ func releaseImagesImportCmd() *cli.Command {
 				return stageErr
 			}
 
-			output := cmd.String("output-ledger")
+			output := cmd.String(flagOutput)
 			if pathErr := appcontainer.ValidateReleaseImagesPath(output, common.DistDir); pathErr != nil {
 				return pathErr
 			}
 
 			if filepath.Clean(output) == filepath.Clean(common.Ledger) {
-				return fmt.Errorf("release images: output-ledger must preserve the input ledger: %w", errs.ErrUsage)
+				return fmt.Errorf("release images: --output must preserve the input ledger: %w", errs.ErrUsage)
 			}
 
 			entries, _, err := common.admitLedger(cmd, true)
