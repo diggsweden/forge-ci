@@ -2826,7 +2826,7 @@ publish to the forge-native package registry (GitHub Packages / GitLab Package R
 admit or publish the policy release's exported Android Maven libraries
 
 ```
-Selects only explicit Android libraries declaring forge-packages. SDK producers export each repository into dist/<publication_artifact_name> and declare its files before signing. --list prints the planned publication artifact names, without credentials or effects. --admit checks the declaration and optional unsigned manifest without resolving a registry; normal publication requires a finalized manifest and an exact version. The trusted caller must authenticate the signed dist handoff first. No project lifecycle is run.
+Selects only explicit Android libraries declaring forge-packages. SDK producers export each repository into dist/<publication_artifact_name> and declare its files before signing. --list prints the planned publication artifact names, without credentials or effects. --admit checks the declaration and optional unsigned manifest without resolving a registry; normal publication requires a finalized manifest and the release tag. The trusted caller must authenticate the signed dist handoff first. No project lifecycle is run.
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -2834,10 +2834,10 @@ Selects only explicit Android libraries declaring forge-packages. SDK producers 
 | `--file` | release artifacts declaration | string | `".forge-ci/artifacts.yml"` | n/a |
 | `--manifest` | release file manifest, required for publication | string | `""` | n/a |
 | `--dist-dir` | release dist directory | string | `"dist"` | n/a |
-| `--version` | exact immutable release version | string | `""` | n/a |
+| `--tag` | release tag the libraries publish as, e.g. v1.2.3; the version is the tag without its v | string | `""` | `$RELEASE_TAG` |
 | `--admit` | validate without a registry or credential | bool | `false` | n/a |
 | `--list` | print planned publication artifact names only | bool | `false` | n/a |
-| `--list-files` | validate exported repositories and print their release asset paths for declaration; requires --version | bool | `false` | n/a |
+| `--list-files` | validate exported repositories and print their release asset paths for declaration; requires --tag | bool | `false` | n/a |
 | `--token-configured` | with --admit: true or false, whether the package credential is configured | string | `""` | n/a |
 
 #### `forge-ci publish forge-packages deploy`

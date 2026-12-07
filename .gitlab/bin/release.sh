@@ -426,14 +426,14 @@ rc_publish_android_maven() {
   local -a file=()
   if [ -n "${RC_ARTIFACTS_CONFIG?}" ]; then file=(--file "${RC_ARTIFACTS_CONFIG}"); fi
   rc_engine publish forge-packages android-release "${file[@]}" \
-    --manifest "${RELEASE_FILES_MANIFEST:?}" --dist-dir "${DIST_DIR:?}" --version "${RELEASE_VERSION:?}"
+    --manifest "${RELEASE_FILES_MANIFEST:?}" --dist-dir "${DIST_DIR:?}" --tag "${RELEASE_TAG:?}"
 }
 
 rc_admit_android_maven() {
   local -a file=()
   if [ -n "${RC_ARTIFACTS_CONFIG?}" ]; then file=(--file "${RC_ARTIFACTS_CONFIG}"); fi
   rc_engine publish forge-packages android-release --admit "${file[@]}" \
-    --manifest "$1/release-files.json" --dist-dir "$1" --version "${RELEASE_VERSION:?}"
+    --manifest "$1/release-files.json" --dist-dir "$1" --tag "${RELEASE_TAG:?}"
 }
 
 rc_build_handoff() {

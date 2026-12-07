@@ -361,14 +361,14 @@ rc_publish_android_maven
 `
 			command := exec.CommandContext(commandContext(t), componentBash(t), "--noprofile", "--norc", "-eu", "-c", body, "publisher", script)
 
-			command.Env = []string{"PATH=/usr/bin:/bin", "MODE=" + mode, "CI_PROJECT_DIR=/fixture", "RC_ARTIFACTS_CONFIG=declarations/library.yml", "RELEASE_VERSION=1.2.3"}
+			command.Env = []string{"PATH=/usr/bin:/bin", "MODE=" + mode, "CI_PROJECT_DIR=/fixture", "RC_ARTIFACTS_CONFIG=declarations/library.yml", "RELEASE_TAG=v1.2.3"}
 			if mode != "missing token" {
 				command.Env = append(command.Env, "RELEASE_PACKAGE_TOKEN=inert-package-authority")
 			}
 
 			out, err := command.CombinedOutput()
 			if mode == "valid" {
-				if err != nil || !strings.HasPrefix(string(out), "checkout\nverified\npublish ") || !strings.Contains(string(out), "--file declarations/library.yml --manifest dist/release-files.json --dist-dir dist --version 1.2.3") {
+				if err != nil || !strings.HasPrefix(string(out), "checkout\nverified\npublish ") || !strings.Contains(string(out), "--file declarations/library.yml --manifest dist/release-files.json --dist-dir dist --tag v1.2.3") {
 					t.Fatalf("publisher did not follow the signed handoff: %v\n%s", err, out)
 				}
 			} else if err == nil || strings.Contains(string(out), "publish ") {

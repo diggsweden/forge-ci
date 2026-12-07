@@ -462,7 +462,7 @@ The policy-release route also supports explicit Android libraries declaring
 `forge-packages`. The SDK producer exports each repository into
 `dist/<publication_artifact_name>` and declares its files. The fixture's build
 script uses `publish forge-packages android-release --list` to select exports,
-and `--list-files --version <version>` to validate and enumerate the release
+and `--list-files --tag <release tag>` to validate and enumerate the release
 assets; it does not give Gradle publication credentials.
 
 GitLab plans a separate `Publish: Android Maven packages` job after signing and

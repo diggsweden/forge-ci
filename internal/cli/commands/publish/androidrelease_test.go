@@ -38,7 +38,7 @@ func TestAndroidReleaseAdmission_IsCredentialFreeAndFailsClosed(t *testing.T) {
 	require.Equal(t, "true", env.Output("android-maven-packages"))
 	require.ErrorIs(t, run("--admit", "--token-configured", "perhaps"), errs.ErrUsage)
 	require.ErrorIs(t, run("--list-files"), errs.ErrUsage)
-	require.Error(t, run("--admit", "--manifest", "missing.json", "--version", "1.2.3"))
+	require.Error(t, run("--admit", "--manifest", "missing.json", "--tag", "v1.2.3"))
 	require.ErrorIs(t, run("--list", "--admit"), errs.ErrUsage)
 
 	// The producer's listing path reads only exported bytes, never Gradle or
@@ -50,6 +50,6 @@ func TestAndroidReleaseAdmission_IsCredentialFreeAndFailsClosed(t *testing.T) {
 	pom := `<project><modelVersion>4.0.0</modelVersion><groupId>org.example</groupId><artifactId>library</artifactId><version>1.2.3</version><packaging>aar</packaging></project>`
 	require.NoError(t, os.WriteFile(filepath.Join(repository, "library-1.2.3.pom"), []byte(pom), 0600))
 	require.NoError(t, os.WriteFile(filepath.Join(repository, "library-1.2.3.aar"), []byte("producer AAR"), 0600))
-	require.NoError(t, run("--list-files", "--version", "1.2.3", "--dist-dir", dist))
-	require.Error(t, run("--list-files", "--version", "9.9.9", "--dist-dir", dist))
+	require.NoError(t, run("--list-files", "--tag", "v1.2.3", "--dist-dir", dist))
+	require.Error(t, run("--list-files", "--tag", "v9.9.9", "--dist-dir", dist))
 }

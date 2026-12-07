@@ -32,7 +32,7 @@ android)
   forge-ci release notes --changelog-file CHANGELOG.md --stub-missing-section \
     --tag "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" \
     --target-file dist/release-notes.md
-  publication_files=$(forge-ci publish forge-packages android-release --list-files "${file[@]}" --version "${RELEASE_VERSION}")
+  publication_files=$(forge-ci publish forge-packages android-release --list-files "${file[@]}" --tag "${RELEASE_TAG}")
   assets=(--asset 'dist/*.aar')
   while IFS= read -r publication_file; do
     [ -n "${publication_file}" ] || continue

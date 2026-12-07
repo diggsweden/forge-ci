@@ -362,7 +362,7 @@ func TestReleaseBuildHandoff_RefusesAConsumerLedger(t *testing.T) {
 				}
 			}
 
-			output, err := runReleaseFunction(t, work, `rc_planned_packages() { : >"$1"; }; rc_build_handoff`, "RC_WORK="+work, "RC_ARTIFACTS_CONFIG=", "CI_PROJECT_DIR="+filepath.Join(work, "project"), "RELEASE_VERSION=1.2.3")
+			output, err := runReleaseFunction(t, work, `rc_planned_packages() { : >"$1"; }; rc_build_handoff`, "RC_WORK="+work, "RC_ARTIFACTS_CONFIG=", "CI_PROJECT_DIR="+filepath.Join(work, "project"), "RELEASE_TAG=v1.2.3")
 			if tc.planted {
 				if err == nil || !strings.Contains(output, "reserved for this job") {
 					t.Fatalf("a planted hand-off was merged into: %v\n%s", err, output)

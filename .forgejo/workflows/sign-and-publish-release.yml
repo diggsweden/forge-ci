@@ -653,7 +653,7 @@ jobs:
             run_forge_ci publish forge-packages android-release --admit "${file[@]}" \
               --token-configured "${PACKAGE_TOKEN_CONFIGURED:?}" \
               --manifest "${RELEASE_FILES_MANIFEST:?}" \
-              --dist-dir "${DIST_DIR:?}" --version "${RELEASE_TAG:?}"
+              --dist-dir "${DIST_DIR:?}" --tag "${RELEASE_TAG:?}"
 
       # Read as data before anything is signed: gpg when the declaration at
       # the release commit says sign.method or sign.files-method gpg, cosign
@@ -1703,7 +1703,7 @@ jobs:
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci publish forge-packages android-release "${file[@]}" \
               --manifest "${RELEASE_FILES_MANIFEST:?}" \
-              --dist-dir "${DIST_DIR:?}" --version "${RELEASE_TAG:?}"
+              --dist-dir "${DIST_DIR:?}" --tag "${RELEASE_TAG:?}"
 
       - name: Cleanup signer workspace
         if: always()

@@ -77,7 +77,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | GitLab | `request-allowed-signers` | `release-request-allowed-signers` |
 | GitLab | `request-tag` (`publish-maven-central`) | `release-request-tag` |
 | CLI | `--forge-ci-binary-ref`, `FORGE_CI_BINARY_REF` | `--forge-ci-sha`, `FORGE_CI_SHA` |
-| CLI | `--release-version` (`release notes`, `report release`), `--release-tag` (`container release-images`), `--version` (`release sbom-bundle`); `RELEASE_VERSION`, `TAG_NAME` | `--tag`, `RELEASE_TAG` |
+| CLI | `--release-version` (`release notes`, `report release`), `--release-tag` (`container release-images`), `--version` (`release sbom-bundle`, `publish forge-packages android-release`); `RELEASE_VERSION`, `TAG_NAME` | `--tag`, `RELEASE_TAG` |
 | CLI | `--release-commit`, `RELEASE_COMMIT` | `--release-sha`, `RELEASE_SHA` |
 | CLI | `--release-repository` (`plan snapshot-release`, `report snapshot-release`) | the global `--repository` |
 | CLI | `--plan` | `--image-plan` |

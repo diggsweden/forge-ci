@@ -32,15 +32,15 @@ const (
 func forgePackagesAndroidReleaseCmd() *cli.Command {
 	return &cli.Command{
 		Name: "android-release", Usage: "admit or publish the policy release's exported Android Maven libraries",
-		Description: "Selects only explicit Android libraries declaring forge-packages. SDK producers export each repository into dist/<publication_artifact_name> and declare its files before signing. --list prints the planned publication artifact names, without credentials or effects. --admit checks the declaration and optional unsigned manifest without resolving a registry; normal publication requires a finalized manifest and an exact version. The trusted caller must authenticate the signed dist handoff first. No project lifecycle is run.",
+		Description: "Selects only explicit Android libraries declaring forge-packages. SDK producers export each repository into dist/<publication_artifact_name> and declare its files before signing. --list prints the planned publication artifact names, without credentials or effects. --admit checks the declaration and optional unsigned manifest without resolving a registry; normal publication requires a finalized manifest and the release tag. The trusted caller must authenticate the signed dist handoff first. No project lifecycle is run.",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagArtifactsFile, Value: defaultArtifactsFile, Usage: "release artifacts declaration"},
 			&cli.StringFlag{Name: flagManifest, Usage: "release file manifest, required for publication"},
 			&cli.StringFlag{Name: flagDistDir, Value: "dist", Usage: "release dist directory"},
-			&cli.StringFlag{Name: flagVersion, Usage: "exact immutable release version"},
+			&cli.StringFlag{Name: flagTag, Sources: cienv.ReleaseTag(), Usage: "release tag the libraries publish as, e.g. v1.2.3; the version is the tag without its v"},
 			&cli.BoolFlag{Name: flagAdmit, Usage: "validate without a registry or credential"},
 			&cli.BoolFlag{Name: "list", Usage: "print planned publication artifact names only"},
-			&cli.BoolFlag{Name: "list-files", Usage: "validate exported repositories and print their release asset paths for declaration; requires --version"},
+			&cli.BoolFlag{Name: "list-files", Usage: "validate exported repositories and print their release asset paths for declaration; requires --tag"},
 			&cli.StringFlag{Name: flagTokenConfigured, Usage: "with --admit: true or false, whether the package credential is configured"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -85,7 +85,7 @@ func publishAndroidRelease(ctx context.Context, cmd *cli.Command, dep *deps.Deps
 
 	defer func() { result = errors.Join(result, os.RemoveAll(work)) }()
 
-	version := strings.TrimPrefix(cmd.String(flagVersion), "v")
+	version := strings.TrimPrefix(cmd.String(flagTag), "v")
 	if err := stageAndroidPublications(ctx, cmd, artifacts, work, version); err != nil {
 		return err
 	}
@@ -127,8 +127,8 @@ func printAndroidPublications(artifacts []pipeline.PlannedArtifact) error {
 }
 
 func printAndroidReleaseFiles(cmd *cli.Command, artifacts []pipeline.PlannedArtifact) error {
-	if cmd.String(flagVersion) == "" {
-		return fmt.Errorf("--list-files requires --version: %w", errs.ErrUsage)
+	if cmd.String(flagTag) == "" {
+		return fmt.Errorf("--list-files requires --tag: %w", errs.ErrUsage)
 	}
 
 	var paths []string
@@ -136,7 +136,7 @@ func printAndroidReleaseFiles(cmd *cli.Command, artifacts []pipeline.PlannedArti
 	for _, artifact := range artifacts {
 		directory := filepath.Join(cmd.String(flagDistDir), artifact.PublicationArtifactName)
 
-		set, err := apppublish.InspectMavenPublication(directory, strings.TrimPrefix(cmd.String(flagVersion), "v"), false)
+		set, err := apppublish.InspectMavenPublication(directory, strings.TrimPrefix(cmd.String(flagTag), "v"), false)
 		if err != nil {
 			return err
 		}
@@ -174,8 +174,8 @@ func androidReleaseNeedsNoFiles(ctx context.Context, cmd *cli.Command, dep *deps
 		return true, dep.OutputSink.Set(ctx, outputAndroidMavenPackages, "true")
 	}
 
-	if cmd.String(flagManifest) == "" || cmd.String(flagVersion) == "" {
-		return true, fmt.Errorf("the Android Maven release files require --manifest and --version: %w", errs.ErrUsage)
+	if cmd.String(flagManifest) == "" || cmd.String(flagTag) == "" {
+		return true, fmt.Errorf("the Android Maven release files require --manifest and --tag: %w", errs.ErrUsage)
 	}
 
 	return false, nil

@@ -19,6 +19,7 @@ import "github.com/urfave/cli/v3"
 const (
 	commandDeploy   = "deploy"
 	flagVersion     = "version"
+	flagTag         = "tag"
 	flagNPMTag      = "npm-tag"
 	flagNPMRegistry = "npm-registry"
 	flagSnapshot    = "snapshot"
