@@ -69,10 +69,9 @@ func TestForgejoBehavior_RegistryLogin(t *testing.T) {
 	}
 }
 
-// An empty registry input is this forge's own registry: the action names the
-// host of the server URL itself, since the engine never derives a registry
-// from one.
-func TestForgejoBehavior_RegistryLoginDefaultsToTheForgesHost(t *testing.T) {
+// An empty registry input reaches the engine empty, which refuses it: the
+// action never derives a registry from the server URL either.
+func TestForgejoBehavior_RegistryLoginDerivesNoRegistry(t *testing.T) {
 	t.Parallel()
 	script := actionStep(t, "registry-login", "login")
 
@@ -80,7 +79,7 @@ func TestForgejoBehavior_RegistryLoginDefaultsToTheForgesHost(t *testing.T) {
 	env := append(installRecordingFakes(box),
 		"REGISTRY_LOGIN_TOKEN=token", "REGISTRY_LOGIN_REGISTRY=", "REGISTRY_LOGIN_TOOL=buildah", "REGISTRY_LOGIN_USERNAME=", "REGISTRY_LOGIN_AUTHFILE=",
 		"REGISTRY_LOGIN_CREATE_AUTHFILE=false", "REGISTRY_LOGIN_EXPORT_ENV=false",
-		"REGISTRY_LOGIN_SERVER=https://forgejo.invalid:8443/",
+		"GITHUB_SERVER_URL=https://forgejo.invalid:8443/",
 	)
 
 	got := box.run(script, env...)
@@ -88,8 +87,8 @@ func TestForgejoBehavior_RegistryLoginDefaultsToTheForgesHost(t *testing.T) {
 		t.Fatalf("status %d stdout %q stderr %q", got.status, got.stdout, got.stderr)
 	}
 
-	if argv := box.argv(); len(argv) < 4 || argv[2] != "--registry" || argv[3] != "forgejo.invalid:8443" {
-		t.Fatalf("argv = %q, want --registry forgejo.invalid:8443", argv)
+	if argv := box.argv(); len(argv) < 4 || argv[2] != "--registry" || argv[3] != "" {
+		t.Fatalf("argv = %q, want an empty --registry", argv)
 	}
 }
 
