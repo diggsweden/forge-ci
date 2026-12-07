@@ -124,10 +124,10 @@ include:
         SNAPSHOT_IMAGE_REPOSITORY='$[[ inputs.image-repository ]]' \
         SNAPSHOT_JOB_IMAGE='$[[ inputs.job-image ]]' \
         SNAPSHOT_BUILD_IMAGE='$[[ inputs.build-image ]]' \
-        SNAPSHOT_ARTIFACT_IMAGE_GO='$[[ inputs.runtime-image-go ]]' \
-        SNAPSHOT_ARTIFACT_IMAGE_JAVA='$[[ inputs.runtime-image-java ]]' \
-        SNAPSHOT_ARTIFACT_IMAGE_NODE='$[[ inputs.runtime-image-node ]]' \
-        SNAPSHOT_ARTIFACT_IMAGE_RUST='$[[ inputs.runtime-image-rust ]]' \
+        SNAPSHOT_RUNTIME_IMAGE_GO='$[[ inputs.runtime-image-go ]]' \
+        SNAPSHOT_RUNTIME_IMAGE_JAVA='$[[ inputs.runtime-image-java ]]' \
+        SNAPSHOT_RUNTIME_IMAGE_NODE='$[[ inputs.runtime-image-node ]]' \
+        SNAPSHOT_RUNTIME_IMAGE_RUST='$[[ inputs.runtime-image-rust ]]' \
         SNAPSHOT_CONTEXT_JOB='$[[ inputs.context-job ]]' \
         SNAPSHOT_RUNNER_TAGS='$[[ inputs.runner-tags ]]' \
         SNAPSHOT_AMD64_TAGS='$[[ inputs.build-runner-tags-linux-amd64 ]]' \

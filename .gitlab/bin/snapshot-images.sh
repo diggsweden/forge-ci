@@ -80,9 +80,9 @@ snapshot_gitlab_generate() {
     --registry "${RC_REGISTRY?}" --pipeline-id "${CI_PIPELINE_ID:?}" \
     --context-job "${SNAPSHOT_CONTEXT_JOB:-}" --job-image "${SNAPSHOT_JOB_IMAGE:?}" --build-image "${SNAPSHOT_BUILD_IMAGE:?}" \
     --image-builder "${CI_IMAGE_BUILDER:-buildah}" --builder-job-image "${CI_IMAGE_BUILDER_JOB_IMAGE:-}" \
-    --runtime-image-go "${SNAPSHOT_ARTIFACT_IMAGE_GO:-${SNAPSHOT_JOB_IMAGE}}" \
-    --runtime-image-java "${SNAPSHOT_ARTIFACT_IMAGE_JAVA:-${SNAPSHOT_JOB_IMAGE}}" \
-    --runtime-image-node "${SNAPSHOT_ARTIFACT_IMAGE_NODE:-${SNAPSHOT_JOB_IMAGE}}" \
-    --runtime-image-rust "${SNAPSHOT_ARTIFACT_IMAGE_RUST:-${SNAPSHOT_JOB_IMAGE}}" \
+    --runtime-image-go "${SNAPSHOT_RUNTIME_IMAGE_GO:-${SNAPSHOT_JOB_IMAGE}}" \
+    --runtime-image-java "${SNAPSHOT_RUNTIME_IMAGE_JAVA:-${SNAPSHOT_JOB_IMAGE}}" \
+    --runtime-image-node "${SNAPSHOT_RUNTIME_IMAGE_NODE:-${SNAPSHOT_JOB_IMAGE}}" \
+    --runtime-image-rust "${SNAPSHOT_RUNTIME_IMAGE_RUST:-${SNAPSHOT_JOB_IMAGE}}" \
     --runner-tags "${SNAPSHOT_RUNNER_TAGS:-[]}" --amd64-tags "${SNAPSHOT_AMD64_TAGS:-[]}" --arm64-tags "${SNAPSHOT_ARM64_TAGS:-[]}"
 }

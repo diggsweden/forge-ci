@@ -151,7 +151,7 @@ func TestSnapshotNativeAutomaticArtifacts_UseToolchainFamiliesAndCompleteGatherB
 	  "artifacts":[{"name":"binary","project_type":"go"},{"name":"crate","project_type":"cargo"},{"name":"jar","project_type":"maven"},{"name":"gradle","project_type":"gradle"},{"name":"web","project_type":"npm"}],
 	  "builds":[{"name":"api","arch":"amd64"},{"name":"worker","arch":"amd64"}],
 	  "images":[{"name":"api"},{"name":"worker"}]
-	}`, "SNAPSHOT_ARTIFACT_IMAGE_GO="+goImage, "SNAPSHOT_ARTIFACT_IMAGE_JAVA="+javaImage, "SNAPSHOT_ARTIFACT_IMAGE_NODE="+nodeImage, "SNAPSHOT_ARTIFACT_IMAGE_RUST="+rustImage)
+	}`, "SNAPSHOT_RUNTIME_IMAGE_GO="+goImage, "SNAPSHOT_RUNTIME_IMAGE_JAVA="+javaImage, "SNAPSHOT_RUNTIME_IMAGE_NODE="+nodeImage, "SNAPSHOT_RUNTIME_IMAGE_RUST="+rustImage)
 	if err != nil {
 		t.Fatalf("automatic graph: %v\n%s", err, output)
 	}
