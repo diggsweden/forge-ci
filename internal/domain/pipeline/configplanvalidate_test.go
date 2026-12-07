@@ -155,9 +155,9 @@ func TestConfigPlanInvariant_ProducerShapes(t *testing.T) {
 		t.Fatal("disabled version bump must retain all items")
 	}
 
-	snapshot, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, ProjectType: projecttype.Maven, SBOMs: "none"})
-	if err != nil || snapshot.Context.ProjectType != projecttype.Maven {
-		t.Fatalf("explicit snapshot override = %+v, %v", snapshot.Context, err)
+	snapshot, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, SBOMs: "none"})
+	if err != nil || snapshot.Context.ProjectType != plan.FallbackProjectType {
+		t.Fatalf("snapshot project type is not the config plan's = %+v, %v", snapshot.Context, err)
 	}
 
 	for _, target := range []pipeline.TargetPlan[pipeline.PlannedArtifact]{snapshot.Stages.Publish.Targets.NPM, snapshot.Stages.Publish.Targets.GoArtifactFirst, snapshot.Stages.Publish.Targets.CargoArtifactFirst, snapshot.Stages.Publish.Targets.GoContainerFirst} {
@@ -219,7 +219,7 @@ func assertInvariantRefusal(t *testing.T, plan pipeline.ConfigPlan, reason strin
 		t.Errorf("release refusal = %+v, %v", release, err)
 	}
 
-	snapshot, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, ProjectType: projecttype.Maven, SBOMs: "none"})
+	snapshot, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, SBOMs: "none"})
 	if !errors.Is(err, errs.ErrInvalidConfig) || !strings.Contains(err.Error(), reason) || !reflect.DeepEqual(snapshot, pipeline.SnapshotReleasePlan{}) {
 		t.Errorf("snapshot refusal = %+v, %v", snapshot, err)
 	}

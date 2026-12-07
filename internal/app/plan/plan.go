@@ -123,7 +123,6 @@ func warnSBOMConflict(ctx context.Context, summary ci.SummarySink, releaseSBOMs,
 type SnapshotReleaseInput struct {
 	Runners               *runners.Inputs
 	ConfigPlanJSON        string
-	ProjectType           string
 	Branch                string
 	ReleaseSHA            string
 	ReleaseActor          string
@@ -156,7 +155,6 @@ func SnapshotRelease(ctx context.Context, sink ci.OutputSink, in SnapshotRelease
 	devPlan, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{
 		Runners:               in.Runners,
 		ConfigPlan:            configPlan,
-		ProjectType:           projecttype.Type(in.ProjectType),
 		Branch:                in.Branch,
 		ReleaseSHA:            in.ReleaseSHA,
 		ReleaseActor:          in.ReleaseActor,

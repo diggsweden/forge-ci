@@ -59,7 +59,7 @@ func TestLocalPlanComposition_ExtractsTheConfigEnvelope(t *testing.T) {
 		key  string
 	}{
 		{"release", []string{"--tag", "v1.2.3", "--branch", "main", "--repository-visibility", "public"}, "release-plan-json"},
-		{"snapshot-release", []string{"--project-type", "go", "--branch", "main"}, "snapshot-release-plan-json"},
+		{"snapshot-release", []string{"--branch", "main"}, "snapshot-release-plan-json"},
 	} {
 		t.Run(command.name, func(t *testing.T) {
 			env.Setenv("CONFIG_PLAN_JSON", configPlan)

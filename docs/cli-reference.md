@@ -2686,14 +2686,14 @@ compose typed snapshot-release and stage plan contracts
 
 ```
 Extract the serialized plan from config parse-artifacts' JSON object.
-This example composes a snapshot plan for a Go project; set the primary project
-type to match your configuration. Composition does not publish a snapshot.
+The project type comes from artifacts.yml through the config plan, or is
+meta for a container-only declaration. Composition does not publish a snapshot.
 
 EXAMPLE:
    config_output="$(forge-ci --runner local --json config parse-artifacts --file .forge-ci/artifacts.yml)" &&
    config_plan="$(printf '%s\n' "$config_output" | jq -er '."config-plan-json"')" &&
    CONFIG_PLAN_JSON="$config_plan" forge-ci --runner local --json plan snapshot-release \
-     --project-type go --branch main
+     --branch main
 
 Pass --runner-input name=value for each runner input of the calling layer.
 The plan refuses a planned image or Xcode platform without its own runner.
@@ -2702,7 +2702,6 @@ The plan refuses a planned image or Xcode platform without its own runner.
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--config-plan-json` | typed config-plan JSON (output of 'config parse-artifacts') | string | `""` | `$CONFIG_PLAN_JSON` |
-| `--project-type` | primary ecosystem of the project (maven/npm/go/cargo/…) | string | `""` | `$PROJECT_TYPE` |
 | `--branch` | git branch the snapshot-release is being built from | string | `""` | `$BRANCH` |
 | `--release-sha` | commit SHA the snapshot-release is anchored to | string | `""` | `$RELEASE_SHA` |
 | `--release-actor` | user triggering the snapshot-release | string | `""` | `$RELEASE_ACTOR` |

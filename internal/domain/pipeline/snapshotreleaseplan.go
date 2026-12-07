@@ -21,7 +21,6 @@ const SnapshotReleasePlanVersion = 1
 type SnapshotReleasePlanInput struct {
 	Runners               *runners.Inputs
 	ConfigPlan            ConfigPlan
-	ProjectType           projecttype.Type
 	Branch                string
 	ReleaseSHA            string
 	ReleaseActor          string
@@ -149,21 +148,13 @@ func NewSnapshotReleasePlan(in SnapshotReleasePlanInput) (SnapshotReleasePlan, e
 		return SnapshotReleasePlan{}, err
 	}
 
-	projectType := in.ProjectType
-	if projectType == "" {
-		projectType = in.ConfigPlan.FallbackProjectType
-	}
-
+	projectType := in.ConfigPlan.FallbackProjectType
 	if projectType == "" && len(in.ConfigPlan.Containers.All) > 0 && len(in.ConfigPlan.Artifacts.All) == 0 {
 		projectType = projecttype.Meta
 	}
 
 	if projectType == "" {
-		return SnapshotReleasePlan{}, fmt.Errorf("project-type is empty and no fallback could be derived from config-plan-json: %w", errs.ErrInvalidConfig)
-	}
-
-	if !projecttype.IsIn(projectType, config.ValidProjectTypes) {
-		return SnapshotReleasePlan{}, fmt.Errorf("unknown project-type %q: %w", projectType, errs.ErrInvalidConfig)
+		return SnapshotReleasePlan{}, fmt.Errorf("no project type could be derived from config-plan-json: %w", errs.ErrInvalidConfig)
 	}
 
 	context := SnapshotReleaseContext{

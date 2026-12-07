@@ -142,11 +142,11 @@ func TestReleaseExecution_RepeatedPlatformsStayProducerLocal(t *testing.T) {
 					snapshotExtracted[i].Required = false
 				}
 
-				snapshot, snapshotErr := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, ProjectType: projecttype.Maven, SBOMs: "analyzed-artifact"})
+				snapshot, snapshotErr := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, SBOMs: "analyzed-artifact"})
 				require.NoError(t, snapshotErr, "same-producer repeated platforms must not become a collision")
 				require.Equal(t, pipeline.ArtifactTransferPlan{Version: 1, Items: snapshotExtracted}, snapshot.ArtifactTransfers)
 
-				disabled, disabledErr := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, ProjectType: projecttype.Maven, SBOMs: "none"})
+				disabled, disabledErr := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, SBOMs: "none"})
 				require.NoError(t, disabledErr)
 				require.Empty(t, disabled.ArtifactTransfers.Items)
 			})

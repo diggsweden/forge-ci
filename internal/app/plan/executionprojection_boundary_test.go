@@ -106,7 +106,7 @@ func TestExecutionProjectionBoundary_LateRefusalsPreserveState(t *testing.T) {
 
 				events = nil
 				beforeOutputs = sink.AllScalar()
-				snapshotInput := appplan.SnapshotReleaseInput{ConfigPlanJSON: changed, ProjectType: "maven", SBOMs: "all"}
+				snapshotInput := appplan.SnapshotReleaseInput{ConfigPlanJSON: changed, SBOMs: "all"}
 				beforeSnapshotInput := snapshotInput
 
 				t.Run("snapshot", func(t *testing.T) {

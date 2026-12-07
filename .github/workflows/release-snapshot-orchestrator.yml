@@ -67,11 +67,6 @@ on:
         required: false
         default: ".forge-ci/artifacts.yml"
         type: string
-      project-type:
-        description: "Project type override. Optional — defaults to the first artefact's project-type from artifacts.yml."
-        required: false
-        default: ""
-        type: string
       registry:
         description: "Snapshot container registry (default ghcr.io)"
         required: false
@@ -356,7 +351,6 @@ jobs:
           RUNNER_BUILD_ARM64: ${{ inputs['build-runs-on-linux-arm64'] }}
           RUNNER_DARWIN_ARM64: ${{ inputs['runs-on-darwin-arm64'] }}
           CONFIG_PLAN_JSON: ${{ steps.parse.outputs.config-plan-json }}
-          PROJECT_TYPE: ${{ inputs['project-type'] }}
           BRANCH: ${{ inputs.branch }}
           RELEASE_SHA: ${{ steps.checkout.outputs['checkout-sha'] }}
           RELEASE_ACTOR: ${{ github.actor }}

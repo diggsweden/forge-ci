@@ -107,13 +107,13 @@ func TestConfigPlanBoundary_ProducerControl(t *testing.T) {
 	for _, publishNPM := range []bool{false, true} {
 		snapshotSink := fakeoutputsink.New(t)
 
-		snapshot, snapshotErr := appplan.SnapshotRelease(t.Context(), snapshotSink, appplan.SnapshotReleaseInput{ConfigPlanJSON: raw, ProjectType: "maven", SBOMs: "none", PublishNPM: publishNPM})
+		snapshot, snapshotErr := appplan.SnapshotRelease(t.Context(), snapshotSink, appplan.SnapshotReleaseInput{ConfigPlanJSON: raw, SBOMs: "none", PublishNPM: publishNPM})
 		if snapshotErr != nil || snapshot == nil {
 			t.Fatalf("snapshot producer control: %v", snapshotErr)
 		}
 
-		if snapshot.Context.ProjectType != "maven" || snapshot.Stages.Publish.Targets.NPM.Runs != publishNPM || len(snapshot.Stages.Publish.Targets.NPM.Items) != 1 {
-			t.Fatalf("override or disabled items changed: %+v", snapshot)
+		if snapshot.Context.ProjectType != "npm" || snapshot.Stages.Publish.Targets.NPM.Runs != publishNPM || len(snapshot.Stages.Publish.Targets.NPM.Items) != 1 {
+			t.Fatalf("derived project type or disabled items changed: %+v", snapshot)
 		}
 
 		assertBoundaryOutputs(t, snapshotSink, []string{"snapshot-release-plan-json", "snapshot-build-stage-plan-json", "snapshot-publish-stage-plan-json", "artifact-transfer-plan-json"}, []any{snapshot, snapshot.Stages.Build, snapshot.Stages.Publish, snapshot.ArtifactTransfers})
@@ -137,7 +137,7 @@ func assertConfigPlanBoundaryRefusal(t *testing.T, raw, reason string) {
 		t.Errorf("release refusal published: calls=%v outputs=%v summary=%q", events, sink.AllScalar(), summary.buf.String())
 	}
 
-	snapshot, err := appplan.SnapshotRelease(t.Context(), sink, appplan.SnapshotReleaseInput{ConfigPlanJSON: raw, ProjectType: "maven", SBOMs: "none", PublishNPM: true})
+	snapshot, err := appplan.SnapshotRelease(t.Context(), sink, appplan.SnapshotReleaseInput{ConfigPlanJSON: raw, SBOMs: "none", PublishNPM: true})
 	if snapshot != nil || !errors.Is(err, errs.ErrInvalidConfig) || !strings.Contains(err.Error(), reason) {
 		t.Errorf("snapshot = %+v, %v, want nil / %s / ErrInvalidConfig", snapshot, err, reason)
 	}

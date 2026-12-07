@@ -2335,11 +2335,6 @@
         "type": "string",
         "default": ""
       },
-      "project-type": {
-        "required": false,
-        "type": "string",
-        "default": ""
-      },
       "publish-containers": {
         "required": false,
         "type": "boolean",

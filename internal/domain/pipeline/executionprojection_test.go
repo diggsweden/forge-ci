@@ -120,7 +120,7 @@ func TestConfigPlanExecution_ProducerControls(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, release.Stages.Publish.Targets.Containers.Runs)
 
-	snapshot, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, ProjectType: projecttype.Maven, SBOMs: "none"})
+	snapshot, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, SBOMs: "none"})
 	require.NoError(t, err)
 	require.False(t, snapshot.Stages.Publish.Targets.NPM.Runs)
 	require.Len(t, snapshot.Stages.Publish.Targets.NPM.Items, 2)
@@ -208,11 +208,11 @@ func TestReleaseExecution_SelectedConcreteTransferCollisions(t *testing.T) {
 			require.ErrorContains(t, err, "duplicate concrete name \""+testCase.collision+"\"")
 			require.Equal(t, pipeline.ReleasePlan{}, release)
 
-			snapshot, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, ProjectType: projecttype.Maven, SBOMs: testCase.sboms})
+			snapshot, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, SBOMs: testCase.sboms})
 			require.ErrorIs(t, err, errs.ErrInvalidConfig)
 			require.ErrorContains(t, err, "duplicate concrete name \""+testCase.collision+"\"")
 			require.Equal(t, pipeline.SnapshotReleasePlan{}, snapshot)
-			snapshot, err = pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, ProjectType: projecttype.Maven, SBOMs: "none"})
+			snapshot, err = pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, SBOMs: "none"})
 			require.NoError(t, err)
 			require.Empty(t, snapshot.ArtifactTransfers.Items)
 
@@ -255,7 +255,7 @@ func TestReleaseExecution_TransferSelectionControls(t *testing.T) {
 		{Kind: "build_sbom", Name: "api-go-build-sbom", Path: "./release-artifacts/", Required: true},
 	}, release.ArtifactTransfers.Items)
 
-	snapshot, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, ProjectType: projecttype.Maven, SBOMs: "build"})
+	snapshot, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, SBOMs: "build"})
 	require.NoError(t, err)
 	require.Equal(t, []pipeline.ArtifactTransfer{{Kind: "build_sbom", Name: "api-go-build-sbom", Path: "./release-artifacts/"}}, snapshot.ArtifactTransfers.Items)
 }
@@ -270,7 +270,7 @@ func TestReleaseExecution_ReleaseCapExcludesDormantCollisions(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []pipeline.ArtifactTransfer{{Kind: "build_artifact", Name: "api-go-build-artifacts", Path: "./release-artifacts/", Required: true}}, release.ArtifactTransfers.Items)
 
-	snapshot, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, ProjectType: projecttype.Maven, SBOMs: "analyzed-artifact"})
+	snapshot, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: plan, SBOMs: "analyzed-artifact"})
 	require.NoError(t, err)
 	require.Equal(t, []pipeline.ArtifactTransfer{{Kind: "build_artifact", Name: "api-go-build-artifacts", Path: "./release-artifacts/"}}, snapshot.ArtifactTransfers.Items)
 }

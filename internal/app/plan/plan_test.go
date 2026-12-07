@@ -294,32 +294,6 @@ func TestPlanSnapshotRelease_EmitsTypedPlanOutputs(t *testing.T) {
 	}
 }
 
-func TestPlanSnapshotRelease_ProjectTypeOverrideWins(t *testing.T) {
-	t.Parallel()
-	sink := fakeoutputsink.New(t)
-
-	cfg := &config.Config{
-		Artifacts: []config.Artifact{{Name: "web", ProjectType: projecttype.NPM}},
-	}
-	if err := config.Derive(cfg); err != nil {
-		t.Fatal(err)
-	}
-
-	configPlanJSON := mustConfigPlanJSON(t, pipeline.NewConfigPlan(cfg))
-
-	got, err := appplan.SnapshotRelease(context.Background(), sink, appplan.SnapshotReleaseInput{
-		ConfigPlanJSON: configPlanJSON,
-		ProjectType:    "maven",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if got.Context.ProjectType != projecttype.Maven {
-		t.Errorf("project type = %q", got.Context.ProjectType)
-	}
-}
-
 func TestPlanSnapshotRelease_MissingConfigPlanErrors(t *testing.T) {
 	t.Parallel()
 	sink := fakeoutputsink.New(t)

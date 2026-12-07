@@ -63,7 +63,7 @@ func assertDuplicatePlanRefusal(t *testing.T, raw, reason string) {
 			require.ErrorContains(t, err, reason)
 		})
 		t.Run("snapshot/"+seed, func(t *testing.T) {
-			plan, err := appplan.SnapshotRelease(t.Context(), sink, appplan.SnapshotReleaseInput{ConfigPlanJSON: raw, ProjectType: "maven", SBOMs: "none", PublishNPM: false})
+			plan, err := appplan.SnapshotRelease(t.Context(), sink, appplan.SnapshotReleaseInput{ConfigPlanJSON: raw, SBOMs: "none", PublishNPM: false})
 			require.Empty(t, events)
 			require.Equal(t, before, sink.AllScalar())
 			require.Equal(t, seed, writer.String())

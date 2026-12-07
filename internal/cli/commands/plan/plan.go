@@ -146,21 +146,20 @@ func snapshotReleaseCmd() *cli.Command {
 		Name:  "snapshot-release",
 		Usage: "compose typed snapshot-release and stage plan contracts",
 		Description: `Extract the serialized plan from config parse-artifacts' JSON object.
-This example composes a snapshot plan for a Go project; set the primary project
-type to match your configuration. Composition does not publish a snapshot.
+The project type comes from artifacts.yml through the config plan, or is
+meta for a container-only declaration. Composition does not publish a snapshot.
 
 EXAMPLE:
    config_output="$(forge-ci --runner local --json config parse-artifacts --file .forge-ci/artifacts.yml)" &&
    config_plan="$(printf '%s\n' "$config_output" | jq -er '."config-plan-json"')" &&
    CONFIG_PLAN_JSON="$config_plan" forge-ci --runner local --json plan snapshot-release \
-     --project-type go --branch main
+     --branch main
 
 Pass --runner-input name=value for each runner input of the calling layer.
 The plan refuses a planned image or Xcode platform without its own runner.`,
 		DisableSliceFlagSeparator: true,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: configPlanJSONFlag, Sources: cli.EnvVars("CONFIG_PLAN_JSON"), Usage: "typed config-plan JSON (output of 'config parse-artifacts')"},
-			&cli.StringFlag{Name: "project-type", Sources: cli.EnvVars("PROJECT_TYPE"), Usage: "primary ecosystem of the project (maven/npm/go/cargo/…)"},
 			&cli.StringFlag{Name: "branch", Sources: cli.EnvVars("BRANCH"), Usage: "git branch the snapshot-release is being built from"},
 			&cli.StringFlag{Name: "release-sha", Sources: cli.EnvVars("RELEASE_SHA"), Usage: "commit SHA the snapshot-release is anchored to"},
 			&cli.StringFlag{Name: "release-actor", Sources: cli.EnvVars("RELEASE_ACTOR"), Usage: "user triggering the snapshot-release"},
@@ -189,7 +188,6 @@ The plan refuses a planned image or Xcode platform without its own runner.`,
 				_, err = appplan.SnapshotRelease(ctx, d.OutputSink, appplan.SnapshotReleaseInput{
 					Runners:               runnerInputs,
 					ConfigPlanJSON:        cmd.String(configPlanJSONFlag),
-					ProjectType:           cmd.String("project-type"),
 					Branch:                cmd.String("branch"),
 					ReleaseSHA:            cmd.String("release-sha"),
 					ReleaseActor:          cmd.String("release-actor"),

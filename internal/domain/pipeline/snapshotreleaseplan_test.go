@@ -114,9 +114,8 @@ func TestNewSnapshotReleasePlan_ComputesExplicitBinaryTransfers(t *testing.T) {
 	})
 
 	plan, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{
-		ConfigPlan:  configPlan,
-		ProjectType: projecttype.Go,
-		SBOMs:       "analyzed-artifact",
+		ConfigPlan: configPlan,
+		SBOMs:      "analyzed-artifact",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -131,24 +130,6 @@ func TestNewSnapshotReleasePlan_ComputesExplicitBinaryTransfers(t *testing.T) {
 	// does not. One flag for both ran a build SBOM nobody requested.
 	if !plan.Stages.Publish.Targets.SBOM.Runs || plan.Stages.Publish.Targets.GoContainerFirst.Runs {
 		t.Errorf("publish targets = %+v, want the dev SBOM target and not the build SBOM target", plan.Stages.Publish.Targets)
-	}
-}
-
-func TestNewSnapshotReleasePlan_ProjectTypeOverrideWins(t *testing.T) {
-	t.Parallel()
-
-	configPlan := executionConfigPlan(t, &config.Config{Artifacts: []config.Artifact{{Name: "api", ProjectType: projecttype.NPM}}})
-
-	plan, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{
-		ConfigPlan:  configPlan,
-		ProjectType: projecttype.Maven,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if plan.Context.ProjectType != projecttype.Maven {
-		t.Errorf("project type = %q", plan.Context.ProjectType)
 	}
 }
 
@@ -177,15 +158,6 @@ func TestNewSnapshotReleasePlan_ContainerOnlyUsesMetaWithoutPackageWork(t *testi
 
 	if plan.Stages.Publish.Targets.NPM.Runs || plan.Stages.Publish.Targets.ForgePackages.Runs || plan.Stages.Publish.Targets.MavenCentral.Runs || plan.Stages.Publish.Targets.SBOM.Runs || len(plan.ArtifactTransfers.Items) != 0 {
 		t.Fatalf("container-only snapshot inferred package publication/transfers: %+v", plan)
-	}
-
-	override, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{ConfigPlan: configPlan, ProjectType: projecttype.Go})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if override.Context.ProjectType != projecttype.Go {
-		t.Fatalf("explicit project type was replaced by meta: %q", override.Context.ProjectType)
 	}
 }
 
@@ -232,25 +204,7 @@ func TestNewSnapshotReleasePlan_EmptyProjectTypeErrors(t *testing.T) {
 		t.Fatalf("err = %v, want ErrInvalidConfig", err)
 	}
 
-	if !strings.Contains(err.Error(), "project-type is empty") {
-		t.Errorf("err = %v, want it to explain why", err)
-	}
-}
-
-func TestNewSnapshotReleasePlan_RejectsUnknownProjectType(t *testing.T) {
-	t.Parallel()
-
-	configPlan := executionConfigPlan(t, &config.Config{Artifacts: []config.Artifact{{Name: "api", ProjectType: projecttype.NPM}}})
-
-	_, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{
-		ConfigPlan:  configPlan,
-		ProjectType: "rust",
-	})
-	if !errors.Is(err, errs.ErrInvalidConfig) {
-		t.Fatalf("err = %v, want ErrInvalidConfig", err)
-	}
-
-	if !strings.Contains(err.Error(), "unknown project-type") {
+	if !strings.Contains(err.Error(), "no project type could be derived") {
 		t.Errorf("err = %v, want it to explain why", err)
 	}
 }
@@ -264,9 +218,8 @@ func TestNewSnapshotReleasePlan_RejectsMultipleNPMDevPublishTargets(t *testing.T
 	}})
 
 	_, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{
-		ConfigPlan:  configPlan,
-		ProjectType: projecttype.NPM,
-		PublishNPM:  true,
+		ConfigPlan: configPlan,
+		PublishNPM: true,
 	})
 	if !errors.Is(err, errs.ErrInvalidConfig) {
 		t.Fatalf("err = %v, want ErrInvalidConfig", err)
@@ -286,9 +239,8 @@ func TestNewSnapshotReleasePlan_RejectsMultipleCargoDevSBOMTargets(t *testing.T)
 	}})
 
 	_, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{
-		ConfigPlan:  configPlan,
-		ProjectType: projecttype.Cargo,
-		SBOMs:       "build",
+		ConfigPlan: configPlan,
+		SBOMs:      "build",
 	})
 	if !errors.Is(err, errs.ErrInvalidConfig) {
 		t.Fatalf("err = %v, want ErrInvalidConfig", err)
@@ -308,9 +260,8 @@ func TestNewSnapshotReleasePlan_RejectsAmbiguousGoDevSBOMArtifactName(t *testing
 	}})
 
 	_, err := pipeline.NewSnapshotReleasePlan(pipeline.SnapshotReleasePlanInput{
-		ConfigPlan:  configPlan,
-		ProjectType: projecttype.Go,
-		SBOMs:       "analyzed-artifact",
+		ConfigPlan: configPlan,
+		SBOMs:      "analyzed-artifact",
 	})
 	if !errors.Is(err, errs.ErrInvalidConfig) {
 		t.Fatalf("err = %v, want ErrInvalidConfig", err)
