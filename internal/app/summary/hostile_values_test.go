@@ -100,7 +100,7 @@ func TestSummaries_RunSummariesKeepCellsAndDropCredentialedLinks(t *testing.T) {
 
 		sink := &fakeSummarySink{}
 		if err := appsummary.ReleaseSummary(context.Background(), sink, appsummary.ReleaseSummaryInput{
-			ReleaseVersion: "v1`" + hostileLink + "`", ReleaseBranch: "main|x", ReleaseCommit: strings.Repeat("a", 40), ReleaseActor: "bot|x",
+			ReleaseVersion: "v1`" + hostileLink + "`", ReleaseBranch: "main|x", ReleaseSHA: strings.Repeat("a", 40), ReleaseActor: "bot|x",
 			RunURL: credentialURL, Now: now,
 		}); err != nil {
 			t.Fatal(err)

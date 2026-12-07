@@ -194,7 +194,7 @@ EXAMPLE:
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "release-version", Sources: planfile.Vars(planScopeRelease, "release-version", "RELEASE_VERSION"), Usage: "release version (e.g. v1.2.3)"},
 			&cli.StringFlag{Name: "release-branch", Sources: planfile.Vars(planScopeRelease, "release-branch", "RELEASE_BRANCH"), Usage: "branch the release was cut from"},
-			&cli.StringFlag{Name: "release-commit", Sources: planfile.Vars(planScopeRelease, "release-commit", "RELEASE_COMMIT"), Usage: "commit SHA the release was cut from"},
+			&cli.StringFlag{Name: "release-sha", Sources: planfile.Vars(planScopeRelease, "release-sha", "RELEASE_SHA"), Usage: "commit SHA the release was cut from"},
 			&cli.StringFlag{Name: "release-actor", Sources: planfile.Vars(planScopeRelease, "release-actor", "RELEASE_ACTOR"), Usage: "user who triggered the release"},
 			&cli.StringFlag{Name: "run-url", Sources: planfile.Chain(planScopeRelease, "run-url", cienv.RunURL()), Usage: "URL of the CI run linked from the summary"},
 			&cli.StringFlag{Name: "create-release-result", Usage: "outcome of the create-release step (success/failure/skipped); overrides --job-results"},
@@ -237,7 +237,7 @@ EXAMPLE:
 					},
 					ReleaseVersion: cmd.String("release-version"),
 					ReleaseBranch:  cmd.String("release-branch"),
-					ReleaseCommit:  cmd.String("release-commit"),
+					ReleaseSHA:     cmd.String("release-sha"),
 					ReleaseActor:   cmd.String("release-actor"),
 					RunURL:         cmd.String("run-url"),
 					Jobs:           jobs,

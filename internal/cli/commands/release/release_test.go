@@ -86,7 +86,7 @@ func TestNotesCmd_UsesDefaultsAndWritesFallbackContentFromEnv(t *testing.T) {
 
 	env := ghaenv.Setup(t)
 	env.Setenv("RELEASE_VERSION", "v2.0.0")
-	env.Setenv("RELEASE_COMMIT", "abc1234")
+	env.Setenv("RELEASE_SHA", "abc1234")
 
 	cmd := releasecmd.New()
 	if err := cliroot.Run(context.Background(), cmd, []string{"release", "notes"}); err != nil {

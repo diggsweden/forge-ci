@@ -27,7 +27,7 @@ func notesCmd() *cli.Command {
 			&cli.StringFlag{Name: "source-file", Value: "ReleasenotesTmp", Sources: cli.EnvVars("SOURCE_FILE"), Usage: "path to the git-cliff–generated changelog used as the source body"},
 			&cli.StringFlag{Name: "target-file", Value: domainrelease.DefaultReleaseNotesFile, Sources: cli.EnvVars("TARGET_FILE"), Usage: "destination path for the assembled release-notes body (\"-\" writes to stdout)"},
 			&cli.StringFlag{Name: "release-version", Sources: cli.EnvVars("RELEASE_VERSION"), Usage: "version to extract with --changelog-file, or use in the fallback header when no source file is found"},
-			&cli.StringFlag{Name: "release-commit", Sources: cli.EnvVars("RELEASE_COMMIT"), Usage: "release commit SHA used in the fallback body"},
+			&cli.StringFlag{Name: "release-sha", Sources: cli.EnvVars("RELEASE_SHA"), Usage: "release commit SHA used in the fallback body"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.IsSet("changelog-file") && cmd.IsSet("source-file") {
@@ -43,7 +43,7 @@ func notesCmd() *cli.Command {
 				ChangelogFile:  cmd.String("changelog-file"),
 				TargetFile:     cmd.String("target-file"),
 				ReleaseVersion: cmd.String("release-version"),
-				ReleaseCommit:  cmd.String("release-commit"),
+				ReleaseSHA:     cmd.String("release-sha"),
 
 				StubMissingSection: cmd.Bool("stub-missing-section"),
 			})

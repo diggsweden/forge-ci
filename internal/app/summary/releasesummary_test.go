@@ -24,7 +24,7 @@ func TestReleaseSummary_HappyPath(t *testing.T) {
 	err := appsummary.ReleaseSummary(context.Background(), sink, appsummary.ReleaseSummaryInput{
 		ReleaseVersion:      "v1.2.3",
 		ReleaseBranch:       "main",
-		ReleaseCommit:       "abcdef0123",
+		ReleaseSHA:          "abcdef0123",
 		ReleaseActor:        "bot",
 		RunURL:              "https://example.com/run/42",
 		CreateReleaseResult: "success",

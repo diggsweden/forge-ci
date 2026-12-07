@@ -208,7 +208,7 @@ jobs:
             --source-file release-notes.md \
             --target-file dist/release-notes.md \
             --release-version "${RELEASE_TAG}" \
-            --release-commit "${RELEASE_SHA}"
+            --release-sha "${RELEASE_SHA}"
           forge-ci release files declare \
             --asset 'dist/*/*' \
             --sbom "dist/${ARTIFACT_NAME}.cdx.json"
@@ -289,7 +289,7 @@ jobs:
         env:
           CI_RUN_URL: ${{ forgejo.server_url }}/${{ forgejo.repository }}/actions/runs/${{ forgejo.run_number }}
           RELEASE_VERSION: ${{ needs.prepare.outputs.release-tag }}
-          RELEASE_COMMIT: ${{ needs.prepare.outputs.release-sha }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.release-sha }}
           RELEASE_ACTOR: ${{ forgejo.actor }}
           PREPARE_RESULT: ${{ needs.prepare.result }}
           BUILD_RESULT: ${{ needs.build.result }}

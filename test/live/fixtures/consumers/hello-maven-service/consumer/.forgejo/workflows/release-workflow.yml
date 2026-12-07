@@ -49,7 +49,7 @@ jobs:
       - uses: https://codefloe.com/itiquette/forge-ci/.forgejo/actions/setup-forge-ci@c08b59fe61f4b926d80875ce850f6bdc695b1d9a
       - env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.release-tag }}
-          RELEASE_COMMIT: ${{ needs.prepare.outputs.release-sha }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.release-sha }}
           PREPARE_RESULT: ${{ needs.prepare.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           IMAGES_RESULT: ${{ needs.release-images.result }}
@@ -99,7 +99,7 @@ jobs:
           cp -- "target/${ARTIFACT_NAME}-${RELEASE_TAG#v}.jar" dist/
           cp -- target/bom.json "dist/${ARTIFACT_NAME}.cdx.json"
           forge-ci release notes --changelog-file CHANGELOG.md --stub-missing-section \
-            --release-version "${RELEASE_TAG}" --release-commit "${RELEASE_SHA}" \
+            --release-version "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" \
             --target-file dist/release-notes.md
           forge-ci release files declare --asset 'dist/*.jar' --sbom "dist/${ARTIFACT_NAME}.cdx.json"
       - uses: https://codefloe.com/itiquette/forge-ci/.forgejo/actions/upload-dist@c08b59fe61f4b926d80875ce850f6bdc695b1d9a

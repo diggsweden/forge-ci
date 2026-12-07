@@ -19,7 +19,7 @@ type PrepareNotesInput struct {
 	SourceFile     string // default "ReleasenotesTmp"
 	TargetFile     string // default domainrelease.DefaultReleaseNotesFile
 	ReleaseVersion string
-	ReleaseCommit  string
+	ReleaseSHA     string
 	ChangelogFile  string // when set, extract ReleaseVersion
 	// StubMissingSection writes the version stub when ChangelogFile has no
 	// ReleaseVersion section; a duplicate section still fails.
@@ -30,7 +30,7 @@ type PrepareNotesInput struct {
 //
 //  1. SourceFile exists and non-empty → copy verbatim.
 //  2. ReleaseVersion set → write a fallback "# Release vX.Y.Z" header,
-//     plus "Release created from commit ABC" when ReleaseCommit is set.
+//     plus "Release created from commit ABC" when ReleaseSHA is set.
 //  3. otherwise → create the target file empty, truncating an existing one so
 //     it cannot carry a previous run's notes into this release.
 func PrepareNotes(_ context.Context, out io.Writer, in PrepareNotesInput) error {
@@ -100,8 +100,8 @@ func PrepareNotes(_ context.Context, out io.Writer, in PrepareNotesInput) error 
 // when given, its commit.
 func writeNotesStub(tgt string, in PrepareNotesInput) error {
 	body := fmt.Sprintf("# Release %s\n\n", in.ReleaseVersion)
-	if in.ReleaseCommit != "" {
-		body += fmt.Sprintf("Release created from commit %s\n", in.ReleaseCommit)
+	if in.ReleaseSHA != "" {
+		body += fmt.Sprintf("Release created from commit %s\n", in.ReleaseSHA)
 	}
 
 	return cliio.WriteFile(tgt, []byte(body), 0o644)

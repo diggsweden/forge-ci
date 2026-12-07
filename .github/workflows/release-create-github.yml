@@ -497,7 +497,7 @@ jobs:
           SOURCE_FILE: ReleasenotesTmp
           TARGET_FILE: release-notes.md
           RELEASE_VERSION: ${{ inputs['release-name'] }}
-          RELEASE_COMMIT: ${{ inputs['checkout-ref'] }}
+          RELEASE_SHA: ${{ inputs['checkout-ref'] }}
         run: forge-ci release notes
       - &stage-signed-payload
         name: Stage signed release payload

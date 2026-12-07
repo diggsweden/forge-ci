@@ -920,7 +920,7 @@ jobs:
           # Release context.
           RELEASE_VERSION: ${{ needs.parse-config.outputs.release-tag }}
           RELEASE_BRANCH: ${{ inputs.branch }}
-          RELEASE_COMMIT: ${{ needs.execute-prepare-stage.outputs.release-sha || github.sha }}
+          RELEASE_SHA: ${{ needs.execute-prepare-stage.outputs.release-sha || github.sha }}
           RELEASE_ACTOR: ${{ github.actor }}
 
           # Only what the summary reads of the jobs above, each value

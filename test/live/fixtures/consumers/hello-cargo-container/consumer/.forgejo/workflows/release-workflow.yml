@@ -54,7 +54,7 @@ jobs:
       - uses: https://codefloe.com/itiquette/forge-ci/.forgejo/actions/setup-forge-ci@c08b59fe61f4b926d80875ce850f6bdc695b1d9a
       - env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.release-tag }}
-          RELEASE_COMMIT: ${{ needs.prepare.outputs.release-sha }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.release-sha }}
           PREPARE_RESULT: ${{ needs.prepare.result }}
           TEST_RESULT: ${{ needs.test.result }}
           EXPORT_RESULT: ${{ needs.export.result }}
@@ -244,7 +244,7 @@ jobs:
           # One binary per selected platform, as dist/linux-<arch>/<name>-linux-<arch>.
           forge-ci artifact download --pattern 'release-binary-*' --merge-multiple --dir dist
           forge-ci release notes --changelog-file CHANGELOG.md --stub-missing-section \
-            --release-version "${RELEASE_TAG}" --release-commit "${RELEASE_SHA}" \
+            --release-version "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" \
             --target-file dist/release-notes.md
           forge-ci release files declare --asset "dist/linux-*/${ARTIFACT_NAME}-linux-*" --sbom 'dist/sboms/*'
       - uses: https://codefloe.com/itiquette/forge-ci/.forgejo/actions/upload-dist@c08b59fe61f4b926d80875ce850f6bdc695b1d9a

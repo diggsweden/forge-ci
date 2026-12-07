@@ -315,7 +315,7 @@ jobs:
             --source-file release-notes.md \
             --target-file dist/release-notes.md \
             --release-version "${RELEASE_TAG}" \
-            --release-commit "${RELEASE_SHA}"
+            --release-sha "${RELEASE_SHA}"
           forge-ci release files declare --asset dist/image-inventory.json
       - name: Upload dist/ with hand-off digest
         id: dist

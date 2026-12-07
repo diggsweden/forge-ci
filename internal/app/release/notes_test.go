@@ -65,7 +65,7 @@ func TestPrepareNotes_StubMissingSection(t *testing.T) {
 			fsys.WriteFile("CHANGELOG.md", []byte(tc.changelog))
 			in := apprelease.PrepareNotesInput{
 				ChangelogFile: filepath.Join(fsys.Root, "CHANGELOG.md"), TargetFile: filepath.Join(fsys.Root, "notes.md"),
-				ReleaseVersion: "v1.2.3", ReleaseCommit: "abc123", StubMissingSection: true,
+				ReleaseVersion: "v1.2.3", ReleaseSHA: "abc123", StubMissingSection: true,
 			}
 
 			err := apprelease.PrepareNotes(t.Context(), io.Discard, in)
@@ -173,7 +173,7 @@ func TestPrepareNotes_StubCitesTheCommitOnlyWhenGivenOne(t *testing.T) {
 				SourceFile:     filepath.Join(dir, "missing.md"),
 				TargetFile:     tgt,
 				ReleaseVersion: "v1.0.0",
-				ReleaseCommit:  commit,
+				ReleaseSHA:     commit,
 			})
 			if err != nil {
 				t.Fatal(err)

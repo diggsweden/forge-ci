@@ -96,7 +96,7 @@ jobs:
           set -euo pipefail
           cp -- bom.json "dist/${ARTIFACT_NAME}.cdx.json"
           forge-ci release notes --changelog-file CHANGELOG.md --stub-missing-section \
-            --release-version "${RELEASE_TAG}" --release-commit "${RELEASE_SHA}" \
+            --release-version "${RELEASE_TAG}" --release-sha "${RELEASE_SHA}" \
             --target-file dist/release-notes.md
           forge-ci release files declare --asset 'dist/*/*' --sbom "dist/${ARTIFACT_NAME}.cdx.json"
       - id: dist
@@ -145,7 +145,7 @@ jobs:
       - uses: https://codefloe.com/itiquette/forge-ci/.forgejo/actions/setup-forge-ci@c08b59fe61f4b926d80875ce850f6bdc695b1d9a
       - env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.release-tag }}
-          RELEASE_COMMIT: ${{ needs.prepare.outputs.release-sha }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.release-sha }}
           PREPARE_RESULT: ${{ needs.prepare.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           PUBLISH_RESULT: ${{ needs.sign-and-publish.result }}

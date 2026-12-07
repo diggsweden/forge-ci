@@ -24,7 +24,7 @@ import (
 type ReleaseSummaryInput struct {
 	ReleaseVersion      string
 	ReleaseBranch       string
-	ReleaseCommit       string
+	ReleaseSHA          string
 	ReleaseActor        string
 	RunURL              string
 	CreateReleaseResult string
@@ -129,8 +129,8 @@ func ReleaseSummary(ctx context.Context, sink ci.SummarySink, in ReleaseSummaryI
 		_, _ = fmt.Fprintf(&builder, "| **Branch** | `%s` |\n", domainsummary.SanitizeCell(in.ReleaseBranch))
 	}
 
-	if in.ReleaseCommit != "" {
-		_, _ = fmt.Fprintf(&builder, "| **Commit** | `%s` |\n", domainsummary.SanitizeCell(in.ReleaseCommit))
+	if in.ReleaseSHA != "" {
+		_, _ = fmt.Fprintf(&builder, "| **Commit** | `%s` |\n", domainsummary.SanitizeCell(in.ReleaseSHA))
 	}
 
 	_, _ = fmt.Fprintf(&builder, "| **Released By** | @%s |\n", domainsummary.LiteralText(in.ReleaseActor))

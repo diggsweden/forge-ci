@@ -3556,7 +3556,7 @@ EXAMPLE:
 | `--source-file` | path to the git-cliff–generated changelog used as the source body | string | `"ReleasenotesTmp"` | `$SOURCE_FILE` |
 | `--target-file` | destination path for the assembled release-notes body ("-" writes to stdout) | string | `"release-notes.md"` | `$TARGET_FILE` |
 | `--release-version` | version to extract with --changelog-file, or use in the fallback header when no source file is found | string | `""` | `$RELEASE_VERSION` |
-| `--release-commit` | release commit SHA used in the fallback body | string | `""` | `$RELEASE_COMMIT` |
+| `--release-sha` | release commit SHA used in the fallback body | string | `""` | `$RELEASE_SHA` |
 
 ### `forge-ci release prepare-dist`
 
@@ -4052,7 +4052,7 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--release-version` | release version (e.g. v1.2.3) | string | `""` | `$RELEASE_VERSION` |
 | `--release-branch` | branch the release was cut from | string | `""` | `$RELEASE_BRANCH` |
-| `--release-commit` | commit SHA the release was cut from | string | `""` | `$RELEASE_COMMIT` |
+| `--release-sha` | commit SHA the release was cut from | string | `""` | `$RELEASE_SHA` |
 | `--release-actor` | user who triggered the release | string | `""` | `$RELEASE_ACTOR` |
 | `--run-url` | URL of the CI run linked from the summary | string | `""` | `$CI_RUN_URL`, `$CI_PIPELINE_URL` |
 | `--create-release-result` | outcome of the create-release step (success/failure/skipped); overrides --job-results | string | `""` | n/a |
