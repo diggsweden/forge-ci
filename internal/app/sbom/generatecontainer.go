@@ -76,7 +76,7 @@ func GenerateContainer(
 	}
 
 	if !validPlatform(in.Platform) {
-		return fmt.Errorf("platform is required as os/arch[/variant]: pass --platform <linux/amd64> or set $PLATFORM: %w", errs.ErrUsage)
+		return fmt.Errorf("platform is required as os/arch[/variant]: pass --platform <linux/amd64> or set $IMAGE_PLATFORM: %w", errs.ErrUsage)
 	}
 
 	version := domainversion.StripVPrefix(in.RefName)

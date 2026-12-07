@@ -128,7 +128,7 @@ done
 	env.Setenv("ARTIFACT_TYPES", "maven")
 	env.Setenv("IMAGE_NAME", "registry.example.com/team/app")
 	env.Setenv("IMAGE_DIGEST", "sha256:"+strings.Repeat("d", 64))
-	env.Setenv("PLATFORM", "linux/arm64")
+	env.Setenv("IMAGE_PLATFORM", "linux/arm64")
 
 	cmd := sbomcmd.New()
 	if err := cliroot.Run(context.Background(), cmd, []string{"sbom", "assemble"}); err != nil {
@@ -211,7 +211,7 @@ done
 	env.Setenv("ARTIFACT_TYPES", "maven")
 	env.Setenv("IMAGE_NAME", "registry.example.com/team/app")
 	env.Setenv("IMAGE_DIGEST", "sha256:"+strings.Repeat("d", 64))
-	env.Setenv("PLATFORM", "linux/arm64")
+	env.Setenv("IMAGE_PLATFORM", "linux/arm64")
 	env.Setenv("MY_SIGNING_KEY", "fixture-signing-key")
 	env.Setenv("COSIGN_PASSWORD", "fixture-passphrase")
 	env.Setenv("FORGEJO_TOKEN", "fixture-token")

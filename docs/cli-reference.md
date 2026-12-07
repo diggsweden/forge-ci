@@ -4294,7 +4294,7 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 | `--image-name` | container mode: base image name without tag/digest; with --image-digest forms the syft target | string | `""` | `$IMAGE_NAME` |
 | `--image-digest` | container mode: sha256:… digest pinning the exact image manifest | string | `""` | `$IMAGE_DIGEST` |
 | `--artifact-types` | container mode: ecosystems embedded in the multi-artifact container SBOM | string | `""` | `$ARTIFACT_TYPES` |
-| `--platform` | container mode: platform the digest is the image of, os/arch[/variant]; named in the SBOM filenames | string | `""` | `$PLATFORM` |
+| `--platform` | container mode: platform the digest is the image of, os/arch[/variant]; named in the SBOM filenames | string | `""` | `$IMAGE_PLATFORM` |
 | `--ref-name` | container mode: git ref name (leading "v" stripped) used in the SBOM filename | string | `""` | `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 | `--sign` | cosign-sign each assembled SBOM (produces <file>.bundle); reuses the "release sign" signing path | bool | `false` | `$SIGN_SBOMS` |
 | `--method`, `--sign-method` | signing backend: sigstore (keyless cosign + OIDC) or kms (cosign + --key). Applies with --sign; sigstore when omitted. | string | `""` | `$SIGN_METHOD` |

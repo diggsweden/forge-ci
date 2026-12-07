@@ -286,7 +286,7 @@ jobs:
           REF_NAME: ${{ inputs['release-tag'] }}
           IMAGE_NAME: ${{ steps.image.outputs.image-repository }}
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
-          PLATFORM: linux/${{ matrix.arch }}
+          IMAGE_PLATFORM: linux/${{ matrix.arch }}
         run: forge-ci sbom assemble --name "$IMAGE_ARTIFACT_NAME"
       - name: Upload selected public inventories
         if: ${{ steps.image.outputs.public-sbom == 'true' }}
