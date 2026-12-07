@@ -41,6 +41,8 @@ func TestGeneratedContainerReportsMatchPinnedGitLabSchema(t *testing.T) {
 		{name: "distribution with advisory", metadata: `,"Metadata":{"OS":{"Family":"alpine","Name":"3.22"}}`, url: "https://example.org/CVE-2026-1234", wantOS: "alpine 3.22"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			dir := t.TempDir()
 			input, output := filepath.Join(dir, "trivy.json"), filepath.Join(dir, "gitlab.json")
 

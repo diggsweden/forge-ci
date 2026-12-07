@@ -59,8 +59,12 @@ func TestPrepareRelease_ReleaseImagesWithFailsClosed(t *testing.T) {
 			box.write(".forge-ci-helpers/.engine/bin/forge-ci", fakeEngine, 0o700)
 
 			// The step's env sets every name, empty when the JSON leaves it out.
-			env := []string{"RELEASE_IMAGES_WITH=" + test.with, "RELEASE_REQUEST=release-request/v1.2.3"}
-			for _, name := range []string{"DECLARATION_FILE", "IMAGE_REPOSITORY", "REGISTRY_USER", "RELEASE_PLATFORMS", "IMAGE_PLAN_JSON", "IMAGE_LABELS", "RUNS_ON", "BUILD_RUNS_ON_LINUX_AMD64", "BUILD_RUNS_ON_LINUX_ARM64"} {
+			names := []string{"DECLARATION_FILE", "IMAGE_REPOSITORY", "REGISTRY_USER", "RELEASE_PLATFORMS", "IMAGE_PLAN_JSON", "IMAGE_LABELS", "RUNS_ON", "BUILD_RUNS_ON_LINUX_AMD64", "BUILD_RUNS_ON_LINUX_ARM64"}
+
+			env := make([]string, 0, 2+len(names))
+			env = append(env, "RELEASE_IMAGES_WITH="+test.with, "RELEASE_REQUEST=release-request/v1.2.3")
+
+			for _, name := range names {
 				env = append(env, name+"=")
 			}
 

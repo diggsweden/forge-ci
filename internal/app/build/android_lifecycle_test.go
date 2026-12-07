@@ -62,6 +62,7 @@ func TestAndroidReleaseBuild_KnownRefusalsPreserveState(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			fsys := testfs.NewReal(t)
 			osTemp := fsys.MkdirAll("fallback")
+
 			t.Setenv("ANDROID_KEYSTORE_PATH", "parent-canary")
 
 			in := appbuild.AndroidReleaseBuildInput{
@@ -134,6 +135,7 @@ func TestAndroidReleaseBuild_PropertiesLifetime(t *testing.T) {
 func TestAndroidReleaseBuild_SigningDoesNotChangeParent(t *testing.T) {
 	fsys := testfs.NewReal(t)
 	osTemp := fsys.MkdirAll("fallback")
+
 	t.Setenv("ANDROID_KEYSTORE_PATH", "parent-canary")
 
 	before := os.Environ()
@@ -565,6 +567,7 @@ func TestAndroidReleaseBuild_PathRefusals(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			fsys := testfs.NewReal(t)
 			osTemp := fsys.MkdirAll("fallback")
+
 			t.Setenv("ANDROID_KEYSTORE_PATH", "ambient-canary")
 			fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 			fsys.WriteFile("project/gradle.properties", []byte("native=unknown\n"))
@@ -867,6 +870,7 @@ func TestAndroidReleaseBuild_CleanupErrorsPreservePrimaryAndCallerFiles(t *testi
 func TestAndroidReleaseBuild_LatePropertiesCollisionCleansKeystoreOnly(t *testing.T) {
 	fsys := testfs.NewReal(t)
 	osTemp := fsys.MkdirAll("fallback")
+
 	t.Setenv("ANDROID_KEYSTORE_PATH", "ambient-canary")
 	fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 	in := appbuild.AndroidReleaseBuildInput{

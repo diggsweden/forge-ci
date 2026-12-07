@@ -60,7 +60,6 @@ func ownedTree(t *testing.T, root string) map[string]string {
 }
 
 func TestGoForwardingBoundary_ExactReleaseInputs(t *testing.T) {
-
 	for _, override := range []bool{true, false} {
 		t.Run(strconv.FormatBool(override), func(t *testing.T) {
 			dir := newGoModDir(t)

@@ -134,7 +134,7 @@ jobs:
       publish-containers: "true"
       # The images as the release-images job below plans them, planned here
       # before the tag: the values that call's with: gives it, as JSON.
-      release-images-with: >-
+      release-images-with: |-
         {"release-platforms": ${{ toJSON(vars.RELEASE_PLATFORMS || 'linux/amd64') }},
         "runs-on": ${{ toJSON(vars.CI_RUNNER_LABEL) }},
         "build-runs-on-linux-amd64": ${{ toJSON(vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL) }},

@@ -241,6 +241,7 @@ func TestAndroidReleaseBuild_IntegratedArtifactNames(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			fsys := testfs.NewReal(t)
 			osTemp := fsys.MkdirAll("fallback")
+
 			t.Setenv("SOURCE_DATE_EPOCH", "1700000000")
 			fsys.WriteFile("project/gradlew", []byte("inert wrapper"))
 
