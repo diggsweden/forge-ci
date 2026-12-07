@@ -53,6 +53,7 @@ type WorkflowRun struct {
 	// one the workflow declared. They agree for every run a scenario judges.
 	TriggerEvent string `json:"trigger_event"`
 	WorkflowID   string `json:"workflow_id"`
+	CommitSHA    string `json:"commit_sha"`
 	// HTMLURL is the run's web page. ID is the API's id, which the page's
 	// address does not use, so a person following a log needs this.
 	HTMLURL string `json:"html_url"`
@@ -166,6 +167,23 @@ func WaitForConsumerRunAfter(tb TB, target Target, repo, file, event string, aft
 
 func waitForRunOf(tb TB, target Target, repo, file, event string, timeout time.Duration, interruptAfter string, afterID int64) WorkflowRun {
 	tb.Helper()
+
+	return waitForRunOfCommit(tb, target, repo, file, event, timeout, interruptAfter, afterID, "")
+}
+
+// WaitForConsumerDispatch requires the commit the trial pushed to the dispatched ref.
+func WaitForConsumerDispatch(tb TB, target Target, repo, file, commit string) WorkflowRun {
+	tb.Helper()
+
+	if commit == "" {
+		tb.Fatalf("livetest: consumer dispatch requires the pushed commit")
+	}
+
+	return waitForRunOfCommit(tb, target, repo, file, EventWorkflowDispatch, timeoutConsumerRun, "", 0, commit)
+}
+
+func waitForRunOfCommit(tb TB, target Target, repo, file, event string, timeout time.Duration, interruptAfter string, afterID int64, commit string) WorkflowRun {
+	tb.Helper()
 	requireForgejoActions(tb, target)
 
 	ctx, cancel := context.WithTimeout(Context(tb), timeout)
@@ -200,14 +218,14 @@ func waitForRunOf(tb TB, target Target, repo, file, event string, timeout time.D
 		// A failed read is "not yet", as in waitForRun: a run is often not
 		// listed in the moment after the event that creates it.
 		if _, err := decodeQuiet(ctx, target, actionsURL(target, repo, "/actions/runs"), &payload); err == nil {
-			run, passedOver, err := selectRun(payload.Runs, file, event, afterID)
+			runs := selectCommitRuns(payload.Runs, commit)
+
+			run, passedOver, err := selectRun(runs, file, event, afterID)
 			if err != nil {
 				tb.Fatalf("livetest: %v", err)
 			}
 
-			if run.ID != 0 {
-				observed = run
-			}
+			observed = observeWorkflowRun(tb, observed, run, commit, file)
 
 			if run.ID != 0 && runIsOver(run.Status) {
 				for _, other := range passedOver {
@@ -221,7 +239,7 @@ func waitForRunOf(tb TB, target Target, repo, file, event string, timeout time.D
 
 			progress.report(tb, run, file)
 
-			deadlock.failOn(ctx, tb, target, repo, run, payload.Runs)
+			deadlock.failOn(ctx, tb, target, repo, run, runs)
 
 			if interruptAt(ctx, tb, target, repo, run, interruptAfter) {
 				interruptAfter = ""
@@ -236,6 +254,22 @@ func waitForRunOf(tb TB, target Target, repo, file, event string, timeout time.D
 		case <-time.After(workflowPollInterval):
 		}
 	}
+}
+
+func selectCommitRuns(runs []WorkflowRun, commit string) []WorkflowRun {
+	if commit == "" {
+		return runs
+	}
+
+	var matched []WorkflowRun
+
+	for _, run := range runs {
+		if run.CommitSHA == commit {
+			matched = append(matched, run)
+		}
+	}
+
+	return matched
 }
 
 // interruptAt cancels run once a job whose name starts with prefix has
@@ -911,4 +945,18 @@ func requireForgejoActions(tb TB, target Target) {
 	if target.Forge != provider.ForgeForgejo {
 		tb.Fatalf("livetest: reading runs, jobs and artifacts is implemented for Forgejo, not for %s", target.Forge)
 	}
+}
+
+func observeWorkflowRun(tb TB, previous, current WorkflowRun, commit, file string) WorkflowRun {
+	tb.Helper()
+
+	if current.ID == 0 {
+		return previous
+	}
+
+	if commit != "" && previous.ID != 0 && current.ID != previous.ID {
+		tb.Fatalf("livetest: observed dispatch %d was replaced by %d for workflow %s", previous.ID, current.ID, file)
+	}
+
+	return current
 }

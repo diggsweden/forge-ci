@@ -433,15 +433,18 @@ func runForgejoConsumerTrial(t *testing.T, root string, releaseCase forgejoRelea
 	}
 
 	if !release {
+		var run livetest.WorkflowRun
+
 		if event == livetest.EventWorkflowDispatch {
 			livetest.DispatchConsumerWorkflow(t, target, repo, settings.Workflow, trialBranch)
+			run = livetest.WaitForConsumerDispatch(t, target, repo, settings.Workflow, head)
 		} else {
 			pull := livetest.OpenPullRequest(t, target, repo, trialBranch, layerMain, "test: consumer trial")
 			requirePullRequest(t, pull, trialBranch, head, main)
 			t.Logf("demo pull request: %s/%s/pulls/%d", strings.TrimRight(target.BaseURL(), "/"), livetest.RepoSlug(target, repo), pull.Number)
+			run = livetest.WaitForConsumerRun(t, target, repo, settings.Workflow, event, "")
 		}
 
-		run := livetest.WaitForConsumerRun(t, target, repo, settings.Workflow, event, "")
 		scenario.logJobs(t, livetest.RunJobs(t, target, repo, run.ID), facts.Secrets, plan.Secrets)
 		logArtifacts(t, run, livetest.RunArtifacts(t, target, repo, run.ID))
 		requireRunSuccess(t, run)

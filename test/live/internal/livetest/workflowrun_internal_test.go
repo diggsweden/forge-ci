@@ -7,6 +7,7 @@ package livetest
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -347,5 +348,37 @@ func TestRunProgress_NamesTheRunPageWhenTheForgeGivesIt(t *testing.T) {
 				t.Errorf("logged %q, want %q: announced once, naming the page only when known", recorder.lines, want)
 			}
 		})
+	}
+}
+func TestSelectConsumerDispatch_MatchesOnlyThePushedCommit(t *testing.T) {
+	const (
+		file   = "profile.yml"
+		commit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	)
+
+	var runs []WorkflowRun
+	if err := json.Unmarshal([]byte(`[
+		{"id":91,"workflow_id":"profile.yml","trigger_event":"workflow_dispatch","commit_sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+		{"id":90,"workflow_id":"profile.yml","trigger_event":"workflow_dispatch"},
+		{"id":89,"workflow_id":"profile.yml","trigger_event":"workflow_dispatch","commit_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+	]`), &runs); err != nil {
+		t.Fatal(err)
+	}
+
+	selected, _, err := selectRun(selectCommitRuns(runs[:2], commit), file, EventWorkflowDispatch, 0)
+	if err != nil || selected.ID != 0 {
+		t.Fatalf("selected run without matching commit evidence: %+v, %v", selected, err)
+	}
+
+	selected, _, err = selectRun(selectCommitRuns(runs, commit), file, EventWorkflowDispatch, 0)
+	if err != nil || selected.ID != 89 {
+		t.Fatalf("selected %+v, %v; want run 89", selected, err)
+	}
+
+	duplicate := runs[2]
+
+	duplicate.ID = 92
+	if _, _, err := selectRun(selectCommitRuns(append(runs, duplicate), commit), file, EventWorkflowDispatch, 0); !errors.Is(err, errs.ErrValidation) {
+		t.Fatalf("ambiguous dispatch should refuse: %v", err)
 	}
 }
