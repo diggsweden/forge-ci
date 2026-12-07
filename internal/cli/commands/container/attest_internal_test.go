@@ -4,10 +4,47 @@
 package container
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/diggsweden/forge-ci/internal/domain/provenance"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 )
+
+func TestAttestRunnerPlugin_RecordsOnlyExplicitPinnedBuilderDependency(t *testing.T) {
+	t.Parallel()
+	input := provenance.Input{BuildType: provenance.ContainerBuildType, BuilderID: "https://example.org/builder", SourceURI: "git+https://example.org/source"}
+	plain, err := provenance.Predicate(input)
+	if err != nil || strings.Contains(string(plain), "builderDependencies") {
+		t.Fatalf("no plugin should produce no builder dependency: %s (%v)", plain, err)
+	}
+	digest := strings.Repeat("a", 64)
+	const repository = "ghcr.io/example/runner-k8s-plugin"
+	pin := repository + "@sha256:" + digest
+	for _, tc := range []struct{ image, kind, file string }{
+		{"", "slsaprovenance1", ""},
+		{repository + ":latest", "slsaprovenance1", ""},
+		{repository + ":latest@sha256:" + digest, "slsaprovenance1", ""},
+		{pin, "cyclonedx", ""},
+		{pin, "slsaprovenance1", "caller-predicate.json"},
+	} {
+		if err := recordRunnerPlugin(&input, tc.image, tc.kind, tc.file); err == nil || len(input.BuilderDeps) != 0 {
+			t.Fatalf("invalid or ignored plugin input accepted: %+v", tc)
+		}
+	}
+	if err := recordRunnerPlugin(&input, pin, "slsaprovenance1", ""); err != nil {
+		t.Fatal(err)
+	}
+	got, err := provenance.Predicate(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"builderDependencies"`, `"uri": "oci://` + repository + `"`, `"sha256": "` + digest + `"`, `"role": "runner-plugin"`, `"resolvedDependencies": []`} {
+		if !strings.Contains(string(got), want) {
+			t.Errorf("predicate missing %s: %s", want, got)
+		}
+	}
+}
 
 // TestProvenanceFromEnv_ResolvesForgejoNativeNames pins that the container
 // provenance reads the run context through the shared chains: a Forgejo

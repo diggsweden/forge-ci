@@ -699,10 +699,11 @@ func TestInstallerResolvers_EveryPlatformAndAliasHasAPinnedAsset(t *testing.T) {
 			"cargo-cyclonedx-x86_64-unknown-linux-gnu.tar.xz": linuxAMD64, "cargo-cyclonedx-aarch64-unknown-linux-gnu.tar.xz": linuxARM64,
 			"cargo-cyclonedx-x86_64-apple-darwin.tar.xz": darwinAMD64, "cargo-cyclonedx-aarch64-apple-darwin.tar.xz": darwinARM64,
 		}},
-		// A runner is lent to a Linux job; there is no macOS build to lend.
+		// Linux uses release binaries; Apple Silicon builds the pinned source.
 		{name: "forgejo-runner", assets: map[string][]platform{
 			"forgejo-runner-{version}-linux-amd64": linuxAMD64, "forgejo-runner-{version}-linux-arm64": linuxARM64,
-		}, unsupported: append(darwinAMD64, darwinARM64...)},
+			"forgejo-runner-{version}-darwin-arm64": darwinARM64,
+		}, unsupported: darwinAMD64},
 	} {
 		t.Run(tool.name, func(t *testing.T) {
 			t.Parallel()

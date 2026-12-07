@@ -8,6 +8,10 @@ job](#installing-the-binary-in-a-job) says; how the CLI recognizes a Forgejo
 runner, and what it does differently there, is in
 [Providers and runners](providers.md#forgejo).
 
+For an outbound-only GitHub Actions smoke build, see
+[Try GitHub-hosted builds from Forgejo](hosted-builds.md). This is separate
+from registering a borrowed runner with Forgejo.
+
 Pin a reviewed commit of the layer, and serve that commit, its engine binary
 and the signer image on your Forgejo instance: the upstream project publishes
 neither the binary package nor the signer image for your instance. `init`

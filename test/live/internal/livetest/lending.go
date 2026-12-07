@@ -28,8 +28,10 @@ import (
 const lendingWorkerImage = "data.forgejo.org/forgejo/runner:13.2.1@sha256:568cea8c15ddc01fc8f330124892f572af7db37fa28344a2c1914405793bf61d"
 
 const (
-	lendingIdle = "idle"
-	lendingJob  = "job"
+	lendingIdle     = "idle"
+	lendingJob      = "job"
+	lendingArtifact = "artifact"
+	lendingScope    = "repository-scope"
 )
 
 var (
@@ -60,7 +62,7 @@ func (worker *lendingWorker) run(ctx context.Context, input []byte, args ...stri
 // and uses the accepted consumer credential, never lab administrator state.
 func CheckLocalLending(tb TB, target Target, scenario string) {
 	tb.Helper()
-	requireAccepted(tb, target)
+	requireAcceptedTarget(tb, target)
 
 	if target.Forge != provider.ForgeForgejo || target.Owner != labAccount || labcontract.Disposable(target.Host) != nil {
 		tb.Fatalf("local lending requires the accepted forgeci lab Forgejo target")
@@ -68,14 +70,25 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 		return
 	}
 
-	if scenario != lendingJob && scenario != lendingIdle && scenario != "cancel" {
+	runsJob := scenario == lendingJob || scenario == lendingArtifact || scenario == lendingScope
+	if !runsJob && scenario != lendingIdle && scenario != "cancel" {
 		tb.Fatalf("unknown lending case")
 
 		return
 	}
 
 	ctx := Context(tb)
+	var binary []byte
+	if scenario == lendingArtifact {
+		var err error
+		binary, err = os.ReadFile(runnerBinary(tb)) //nolint:gosec // Validated launcher-supplied runner binary.
+		if err != nil {
+			tb.Fatalf("local lending: cannot read the launcher-built runner binary: %v", err)
+		}
+	}
+
 	podman := requireLendingEngine(tb, ctx)
+	Admitted(tb)
 	repo := NewScratchRepo(tb, target, "lending-"+scenario)
 	EnableActions(tb, target, repo)
 	worker := lendingWorker{
@@ -93,11 +106,20 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 	})
 	worker.register(tb, ctx, scenario)
 	worker.start(tb, ctx)
+	if scenario == lendingArtifact {
+		if _, err := worker.run(ctx, binary, "exec", "-i", worker.container, "/bin/sh", "-c",
+			"umask 077; cat > /tmp/worker/forge-ci && chmod 700 /tmp/worker/forge-ci"); err != nil {
+			tb.Fatalf("local lending: could not stage the runner binary")
+		}
+	}
+
 	credential := worker.configure(tb, ctx)
 	worker.observeOnline(tb, ctx)
 
-	if scenario == lendingJob {
-		worker.runJob(tb)
+	if scenario == lendingScope {
+		worker.checkRepositoryScope(tb, ctx)
+	} else if runsJob {
+		worker.runJob(tb, scenario == lendingArtifact)
 	} else {
 		worker.interrupt(tb, ctx, scenario)
 
@@ -108,7 +130,7 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 
 	worker.observeExit(tb, ctx)
 
-	if scenario != lendingJob {
+	if !runsJob {
 		worker.probeRetirementAuthority(tb, ctx, credential)
 		worker.observeRegistrationLeftBehind(tb, ctx)
 
@@ -116,6 +138,53 @@ func CheckLocalLending(tb TB, target Target, scenario string) {
 	}
 
 	worker.observeRetirement(tb, ctx)
+}
+
+func (worker *lendingWorker) checkRepositoryScope(tb TB, ctx context.Context) {
+	tb.Helper()
+	const workflow = "lending-scope-check"
+	other := NewScratchRepo(tb, worker.target, "lending-unrelated")
+	EnableActions(tb, worker.target, other)
+	path, err := workflowPath(worker.target.Forge, workflow)
+	if err != nil {
+		tb.Fatalf("local lending: cannot name unrelated workflow: %v", err)
+	}
+	if err := commitFile(ctx, worker.target, other, path, "livetest: "+workflow, lendingJobWorkflow(worker.name)); err != nil {
+		tb.Fatalf("local lending: cannot queue unrelated workflow: %v", err)
+	}
+
+	var runID, jobID int64
+	observe := func() (bool, error) {
+		runs := WorkflowRuns(tb, worker.target, other)
+		if len(runs) == 0 {
+			return false, nil
+		}
+		if len(runs) != 1 || runs[0].ID <= 0 || runID != 0 && runs[0].ID != runID {
+			return false, fmt.Errorf("local lending: expected exactly the unrelated workflow run: %w", errLendingObservation)
+		}
+		jobs := RunJobs(tb, worker.target, other, runs[0].ID)
+		if len(jobs) == 0 {
+			return false, nil
+		}
+		if len(jobs) != 1 {
+			return false, fmt.Errorf("local lending: unrelated run has %d jobs, want one: %w", len(jobs), errLendingObservation)
+		}
+		job := jobs[0]
+		if job.ID <= 0 || jobID != 0 && job.ID != jobID ||
+			!slices.Equal(job.RunsOn, []string{worker.name}) || job.Started() || job.Status != runWaiting {
+			return false, fmt.Errorf("local lending: unrelated job %d must be waiting unclaimed on the exact worker label (status %q, started=%t): %w", job.ID, job.Status, job.Started(), errLendingObservation)
+		}
+		runID, jobID = runs[0].ID, job.ID
+		return true, nil
+	}
+	if err := lendingPoll(ctx, 30*time.Second, observe); err != nil {
+		tb.Fatalf("local lending: unrelated job did not queue unclaimed: %v", err)
+	}
+	worker.runJob(tb, false)
+	if ok, err := observe(); !ok || err != nil {
+		tb.Fatalf("local lending: unrelated job did not remain unclaimed after the authorized job: %v", err)
+	}
+	tb.Logf("runner=%d unrelated-run=%d unrelated-job=%d unclaimed=true", worker.created.ID, runID, jobID)
 }
 
 func requireLendingEngine(tb TB, ctx context.Context) string {
@@ -309,10 +378,31 @@ func lendingJobWorkflow(runner string) string {
 		runner, lendingWorkerUser)
 }
 
-func (worker *lendingWorker) runJob(tb TB) {
-	target, repo, name := worker.target, worker.repo, worker.name
+const lendingArtifactBytes = "lending-one-job\n"
 
-	if conclusion := RunWorkflow(tb, target, repo, "lending", lendingJobWorkflow(name)); conclusion != runSuccess {
+func lendingArtifactWorkflow(runner string) string {
+	return fmt.Sprintf(`on: [push]
+jobs:
+  one:
+    runs-on: %s
+    steps:
+      - run: |
+          set -eu
+          test "$(id -u):$(id -g)" = %s
+          mkdir fixture
+          printf '%%s\n' '%s' > fixture/result.txt
+          SSL_CERT_FILE=/tmp/worker/ca.crt /tmp/worker/forge-ci artifact upload --name lending-result --dir fixture --retention-days 1
+`, runner, lendingWorkerUser, strings.TrimSuffix(lendingArtifactBytes, "\n"))
+}
+
+func (worker *lendingWorker) runJob(tb TB, withArtifact bool) {
+	target, repo, name := worker.target, worker.repo, worker.name
+	workflow := lendingJobWorkflow(name)
+	if withArtifact {
+		workflow = lendingArtifactWorkflow(name)
+	}
+
+	if conclusion := RunWorkflow(tb, target, repo, "lending", workflow); conclusion != runSuccess {
 		tb.Fatalf("local lending job concluded %s", conclusion)
 	}
 
@@ -327,6 +417,19 @@ func (worker *lendingWorker) runJob(tb TB) {
 	}
 
 	tb.Logf("runner=%d run=%d job=%d jobs=1 result=success", worker.created.ID, runs[0].ID, jobs[0].ID)
+	if withArtifact {
+		artifacts := RunArtifacts(tb, target, repo, runs[0].ID)
+		if len(artifacts) != 1 || artifacts[0].Name != "lending-result" || artifacts[0].Expired || artifacts[0].SizeInBytes <= 0 {
+			tb.Fatalf("local lending: expected exactly one live lending-result artifact")
+		}
+
+		tree, err := ZIPTree(ArtifactZIP(tb, target, repo, artifacts[0].ID), 1024)
+		if err != nil || len(tree) != 1 || !bytes.Equal(tree["result.txt"], []byte(lendingArtifactBytes)) {
+			tb.Fatalf("local lending: artifact %d did not contain exactly the expected fixture bytes (ZIP error: %v)", artifacts[0].ID, err)
+		}
+
+		tb.Logf("run=%d artifact=%d exact-bytes=true", runs[0].ID, artifacts[0].ID)
+	}
 }
 
 func (worker *lendingWorker) interrupt(tb TB, ctx context.Context, scenario string) {

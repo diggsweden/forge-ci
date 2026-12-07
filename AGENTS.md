@@ -24,6 +24,12 @@ on Forge Lab or hosted GitHub.
   and verify the selected platform before changing runner or credential state.
 - Read a lane's outcome from the `verdict.json` beside its log. A partial
   lane pass is not provider or repository coverage.
+- When a change depends on real forge, runner or registry behavior, use the
+  smallest applicable live scenario after focused local tests and preflight.
+  Check that it exercises the changed path: a local lending lifecycle run
+  does not validate the GitHub dispatch or the VM bootstrap script. When the
+  matching lane is unavailable, name the untested boundary rather than
+  treating preflight or a substitute as a live pass.
 - When moving script logic, planning, validation, policy and result
   interpretation go to Go; see
   [`docs/workflow-design-policy.md`](docs/workflow-design-policy.md).

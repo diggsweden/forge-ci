@@ -605,6 +605,15 @@ refresh-engine-binary:
 check-engine-binary:
     @bash scripts/ci/engine-binary.sh check
 
+# Forgejo publishes forgejo-runner for Linux only; a lent Mac builds it from
+# the pinned source with the pinned Go and must get the checksum
+# scripts/bootstrap/install-forgejo-runner.sh records. Run after changing the
+# version, commit or Go release there; it prints the checksum on a mismatch.
+[doc('Check the recorded macOS forgejo-runner build; network')]
+[group('build')]
+check-forgejo-runner-darwin:
+    @mise exec go@"$(sed -n 's/^readonly FORGEJO_RUNNER_GO_VERSION="\(.*\)"$/\1/p' scripts/bootstrap/install-forgejo-runner.sh)" -- bash scripts/bootstrap/check-forgejo-runner-darwin.sh
+
 # ==================================================================================== #
 # DOCUMENTATION - Generated files
 # ==================================================================================== #

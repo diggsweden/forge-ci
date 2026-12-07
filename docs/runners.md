@@ -390,10 +390,10 @@ point the consumer cannot change, and no variable or file supplies it.
 
 ## Runner lending
 
-A lender starts one ephemeral runner on a machine that permits user
-namespaces, registered to the orchestrating forge for exactly one job, with
-the labels the waiting job requires. The workflow does not move; only that
-job's machine does.
+A lender starts one ephemeral runner on a machine the pool cannot supply:
+a Linux machine that permits user namespaces, or a Mac. It is registered to
+the orchestrating forge for exactly one job, with the labels the waiting job
+requires. The workflow does not move; only that job's machine does.
 
 ```text
 pool job: request-runner ──dispatch──▶ lender ──boots a VM──▶ forgejo-runner --ephemeral
@@ -422,10 +422,18 @@ is available:
 
 The container job then has `needs: [prepare, request-runner]` and runs on
 `CI_RUNNER_LABEL_CONTAINER`, or on the pool when that is unset. One request
-per architecture, as a matrix when the build is one. `forge-ci platform
-request-runner` validates the architecture and the wait, asks the lender, and
-prints what the next job waits for; with no lender configured it asks nothing
-and says so. The token is read
+per architecture, as a matrix when the build is one. A Mac is requested with
+`--platform darwin/arm64` instead of `--arch`, and its job waits on the labels
+the lender's machine table gives that platform (`["gh-macos","arch=arm64"]`
+by default). A Mac job runs on the host, without containers, and the layer's
+engine binary is built for Linux only: a Mac job hands its files to a Linux
+job as an ordinary artifact, and the Linux job declares and publishes them.
+`forge-ci platform request-runner` validates the platform and the wait, asks
+the lender, and
+prints that dispatch was accepted, not that registration succeeded. On
+GitHub.com it prints the lender workflow run ID when the API returns one;
+inspect that run for reachability and registration failures. With no lender
+configured it asks nothing and says so. The token is read
 from stdin and never from the runner's own credentials: those stay with the
 forge that issued them. [examples/forgejo/signer-image.yml](../examples/forgejo/signer-image.yml)
 is a complete single-build-job example. The go-service example instead calls
@@ -439,41 +447,147 @@ the multi-job `release-images.yml`, which needs persistent runner capacity
 | `CI_RUNNER_LENDER` | variable | `github`; unset or `none` when the container runners exist already |
 | `CI_RUNNER_LENDER_REPOSITORY` | variable | github: `owner/repository` of the lender repository |
 | `CI_RUNNER_LENDER_REF` | variable, optional | github: the branch `lend-runner.yml` is dispatched on; default `main` |
-| `CI_RUNNER_LENDER_API_URL` | variable, optional | github: the API root of an enterprise server; the default is api.github.com, never the runner's own `$GITHUB_API_URL` |
+| `CI_RUNNER_LENDER_API_URL` | variable, optional | HTTPS API root for a custom lender workflow. Defaults to `https://api.github.com`, not the runner's `$GITHUB_API_URL`. |
 | `CI_RUNNER_LENDER_TOKEN` | secret | github: a fine-grained token with Actions write on the lender repository and nothing else |
 
 ### Lenders
 
 | Lender | Machine | How the request arrives | Lender-side artifact |
 |---|---|---|---|
-| `github` | a GitHub-hosted VM, `ubuntu-26.04` or `ubuntu-26.04-arm`, free for public repositories | `workflow_dispatch` of `lend-runner.yml` | a public repository with [examples/runner-lender/github-actions/lend-runner.yml](../examples/runner-lender/github-actions/lend-runner.yml) |
+| `github` | an approved disposable self-hosted GitHub Actions worker from `LENDER_MACHINES`; no default worker or hosted fallback | `workflow_dispatch` of `lend-runner.yml` | a dedicated private repository with [examples/runner-lender/github-actions/lend-runner.yml](../examples/runner-lender/github-actions/lend-runner.yml) |
 | `none` | the installation's own runners | no request | none |
 
 Every lender runs the same script on the machine,
 [scripts/runner-lender/lend-forgejo-runner.sh](../scripts/runner-lender/lend-forgejo-runner.sh):
 install the pinned `forgejo-runner` by checksum, create an unprivileged user
-with subordinate ids, register `--ephemeral` with the labels, run `one-job
---wait` under a clean environment until the job is done or the wait is over.
+(on Linux with subordinate ids), close the starting user's home to it,
+register `--ephemeral` with the labels, run `one-job --wait` under a clean
+environment until the job is done or the wait is over. The VM bootstrap refuses
+an existing `lender` account or home; start each loan on a fresh VM. Forgejo
+publishes no macOS runner, so a Mac builds the pinned release from source with a pinned
+Go and keeps it only at the recorded checksum; `just
+check-forgejo-runner-darwin` recomputes that checksum when the pins move.
 
 ### Setting up the GitHub lender
 
-1. Create a public repository in the lending organization, with the
-   collaborators who may hold the instance's registration token and no one
-   else, protected default branch, signed commits.
-2. Copy the example to `.github/workflows/lend-runner.yml`, replacing
-   `OWNER/forge-ci` and `PIN_FORGE_CI_SHA` with the engine the
-   orchestrating repositories pin. The engine is fetched from that
-   repository on the instance below.
-3. Variable `FORGEJO_INSTANCE_URL`; secret `FORGEJO_RUNNER_REGISTRATION_TOKEN`,
-   a runner registration token of the instance, organization level or per
-   repository. The VM labels and the labels the runner registers with are
-   literals in the file.
+The bundled workflow supports GitHub.com only. It refuses other hosts before
+using the inventory token. A custom GitHub Enterprise Server workflow must
+bind its inventory token to the correct server independently of the dispatch CLI.
+
+1. Create a dedicated private repository in the lending organization. Limit
+   access to trusted operators, protect the default branch and require signed
+   commits. Do not allow untrusted workflows to schedule the disposable worker.
+2. Copy the example to `.github/workflows/lend-runner.yml`. Create the
+   `forgejo-lending` GitHub environment and restrict deployments to the
+   approved branch. Set environment variables `FORGEJO_INSTANCE_URL` (HTTPS
+   origin, no trailing slash), `LENDER_ENGINE_REPOSITORY` (`owner/repo` on
+   that Forgejo), and `LENDER_ENGINE_COMMIT` (full reviewed SHA). The worker
+   must be able to fetch that SHA anonymously from the separate Forgejo
+   bootstrap repository. That does not require making the GitHub lender
+   repository public or exposing the Forgejo server to the internet.
+3. Store `FORGEJO_RUNNER_REGISTRATION_TOKEN` only in that environment, scoped
+   to the disposable Forgejo repository for the pilot. Create a separate
+   environment, `forgejo-lending-inventory`, with the same branch restriction.
+   Put a fine-grained token scoped to this GitHub repository with only
+   **Administration: read** in its `LENDER_INVENTORY_TOKEN` secret. The hosted
+   inventory job reads repository-visible runner state; the lending worker
+   never gets that token. Keep the approved identities in the repository
+   variable `LENDER_MACHINES`, not the Forge Lab targets contract. Example
+   values below are illustrative, not registrations:
+
+   ```json
+   {"linux/amd64": {"runner-id": 41, "runner-name": "linux-pilot", "github-label": "lend-linux-41", "labels": "gh-vm,arch=amd64"},
+    "darwin/arm64": {"runner-id": 42, "runner-name": "macos-runner", "github-label": "lend-macos-42", "labels": "gh-macos,arch=arm64"}}
+   ```
+
+   Use a unique `lend-*` GitHub label per registration. The `labels` field
+   is separate: it names the labels the lent runner advertises to Forgejo.
+   Update the ID and label when a worker is re-registered. Missing or
+   inconsistent inventory, offline or busy workers, and duplicate labels
+   fail before a loan job is scheduled. GitHub dispatch acceptance is not
+   the availability result. Availability is a point-in-time check, not a
+   reservation; dedicate these workers to the lender and never reuse their
+   unique labels. This pilot refuses inventories that don't fit on one page.
 4. On the orchestrating side, `CI_RUNNER_LABEL_CONTAINER=["gh-vm","arch=amd64"]`,
    `CI_RUNNER_LABEL_CONTAINER_ARM64=["gh-vm","arch=arm64"]`,
    `CI_RUNNER_LENDER=github`, `CI_RUNNER_LENDER_REPOSITORY=<org>/<repo>`, and
-   the secret `CI_RUNNER_LENDER_TOKEN`.
-5. Dispatch `lend-runner.yml` once by hand and watch the runner appear and
-   disappear in the instance's runner list.
+   the secret `CI_RUNNER_LENDER_TOKEN`. A job that needs a Mac waits on the
+   labels of the table's `darwin/arm64` entry.
+5. Dispatch `lend-runner.yml` once by hand and check the exact Forgejo job
+   result and runner retirement from the forge. A successful lender run is
+   not proof of either.
+
+#### Pilot with private Forgejo ingress
+
+Use a fresh Linux VM on the lab network as a dedicated, one-job ephemeral
+self-hosted GitHub Actions worker. Restrict its registration to the pilot
+repository. Do not enable untrusted PR workflows or share the worker with
+other repositories. Pin only its real `linux/amd64` registration in
+`LENDER_MACHINES` to start, and let it connect out to GitHub.com and
+to the private Forgejo HTTPS ingress. Do not copy the default hosted labels
+for this pilot. Neither runner needs inbound access. The VM also needs access
+to the public, pinned script checkout and any separate artifact endpoint. It
+needs Bash, Git, curl, jq, and the platform prerequisites of the bootstrap
+script. The workflow checks `/api/v1/version` before the registration step;
+do the same from the VM before adding a token to the protected environment.
+
+First queue one harmless job in a disposable Forgejo repository. Manually
+dispatch the lender, match its registration to the job, and download the
+result on the trusted Forgejo pool; compare it with the known fixture digest.
+Repeat with an unrelated repository, a cancelled job, and an idle loan.
+Observe retirement from another machine: a stopped worker is not proof of
+deregistration. Do not move to shared or production workloads if an unrelated
+job can claim the runner, or if the worker or registration survives cleanup.
+The operator must arrange VM teardown independently of the borrowed job.
+
+For a restricted Linux pod pilot, `lend-forgejo-runner.sh --container`
+uses a preinstalled, non-writable `/usr/local/bin/forgejo-runner` from the
+digest-pinned worker image. It refuses root and does not install software or
+use `sudo`. Each loan gets a fresh private working directory and a clean
+runner environment. This is for a trusted smoke job only: the Forgejo job
+shares the pod's execution boundary with the GitHub worker. The published
+VM workflow does not select this mode; the pod image, provisioning and
+independent teardown must be wired and verified before dispatch.
+
+Build the Linux/amd64 payload from `containers/lending-worker/Containerfile`
+with the repository root as the build context. It pins both runner images
+and removes the GitHub base image's passwordless `sudo`. The payload has an
+inert default command. A provisioner must supply writable disposable mounts
+at `/run/forge-ci-worker` and `/tmp`, and run as `1001:1001` with a read-only
+root filesystem. Run `prepare-github-runner` once before starting the GitHub
+listener: GitHub Runner resolves `_diag` and its runtime files beside its
+executable, so it must run from the prepared copy rather than the immutable
+image directory. The helper does not register a worker or accept a token.
+
+#### Artifact policy for a lent build
+
+The pilot does not sign releases and gives neither the inventory job nor
+the borrowed job signing keys, OIDC signing authority, or publication rights.
+A separate trusted promotion workflow can require an immutable digest, a
+Sigstore signature from an approved issuer and workflow identity, and a
+verified SLSA provenance statement that binds the same digest to the expected
+source revision and builder. An SBOM can be an additional promotion gate.
+Reuse the [Forge CI signing setup](quickstart-setup-secrets.md); for private
+Forgejo, use a Fulcio instance that trusts its issuer rather than expecting
+public Fulcio to trust it. On a private pilot, decide where attestation
+metadata may be disclosed before using any public transparency log.
+
+A trusted verifier can sign a promotion decision, but it cannot turn an
+untrusted builder's claims into trusted build provenance. If policy requires
+a particular SLSA Build level, require evidence from a build platform that
+meets that level (or rebuild there). A named, online runner and a signature
+alone do not establish a SLSA level.
+
+For builds that use a runner plugin, the trusted OCI attestor can pass
+`forge-ci container attest --type slsaprovenance1 --runner-plugin-image
+<registry/plugin@sha256:…>` along with the image and signing options. Supply
+the plugin image actually used for that exact run, from trusted scheduler or
+platform evidence—not a build output or a mutable deployment tag. The plugin
+is listed in `runDetails.builder.builderDependencies` with its SHA-256, not as
+a source dependency. Omit the option for the host-mode lending pilot, which
+does not use a Kubernetes runner plugin. If promotion policy requires an
+approved plugin, reject missing or mismatched plugin evidence; do not infer
+plugin use from the runner's name or label.
 
 ## Building on the pool with kaniko
 

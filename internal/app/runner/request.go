@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: EUPL-1.2 OR GPL-3.0-or-later
 
 // Package runner implements `forge-ci platform request-runner`: the first job
-// of a workflow whose later job builds container images asks a lender for an
-// ephemeral runner, then that job waits on the lent runner's labels.
+// of a workflow whose later job needs a machine the pool cannot provide (one
+// that builds container images, or one that runs on macOS) asks a lender for
+// an ephemeral runner, then that job waits on the lent runner's labels.
 package runner
 
 import (
@@ -23,7 +24,11 @@ const ttlMinutes = 20
 
 // RequestInput drives Request.
 type RequestInput struct {
-	// Arch is the architecture of the job the runner is for.
+	// Platform is the os/arch of the job the runner is for, e.g.
+	// "darwin/arm64". Exactly one of Platform and Arch is set.
+	Platform string
+	// Arch is the bare architecture of a Linux job, the form requests took
+	// before they named a platform.
 	Arch string
 	// LenderName names the lender in the summary, e.g. "github:example-org/runner-lender".
 	// Empty means no lender is configured and nothing is requested.
@@ -35,13 +40,13 @@ type RequestInput struct {
 // waiting job finds those runners by the same labels. Either way the summary
 // names what the next job waits for.
 func Request(ctx context.Context, lend lender.Lender, out io.Writer, in RequestInput) error {
-	arch, err := lender.ParseArch(in.Arch)
+	platform, err := requestPlatform(in)
 	if err != nil {
 		return err
 	}
 
 	if lend == nil {
-		_, _ = fmt.Fprintf(out, "No runner lender is configured: the linux/%s container job runs on the pool, or on the runners CI_RUNNER_LABEL_CONTAINER names when that is set.\n", arch)
+		_, _ = fmt.Fprintf(out, "No runner lender is configured: the %s job runs on the installation's own runners its labels name (for a container job, the pool, or the runners CI_RUNNER_LABEL_CONTAINER names when that is set).\n", platform)
 
 		return nil
 	}
@@ -50,12 +55,33 @@ func Request(ctx context.Context, lend lender.Lender, out io.Writer, in RequestI
 		return fmt.Errorf("a lender needs a name for the summary: %w", errs.ErrUsage)
 	}
 
-	req := lender.Request{Arch: arch, TTL: ttlMinutes * time.Minute}
-	if err := lend.Request(ctx, req); err != nil {
-		return fmt.Errorf("request a linux/%s runner from %s: %w", arch, in.LenderName, err)
+	req := lender.Request{Platform: platform, TTL: ttlMinutes * time.Minute}
+	dispatch, err := lend.Request(ctx, req)
+	if err != nil {
+		return fmt.Errorf("request a %s runner from %s: %w", platform, in.LenderName, err)
 	}
 
-	_, _ = fmt.Fprintf(out, "Requested one ephemeral linux/%s runner from %s; it waits up to %d minutes for the container job that needs it.\n", arch, in.LenderName, ttlMinutes)
+	_, _ = fmt.Fprintf(out, "Dispatch accepted by %s for one ephemeral %s runner; registration is not yet verified. The runner waits up to %d minutes for a job.\n", in.LenderName, platform, ttlMinutes)
+	if dispatch.RunID > 0 {
+		_, _ = fmt.Fprintf(out, "Lender workflow run ID: %d.\n", dispatch.RunID)
+	} else {
+		_, _ = fmt.Fprintln(out, "The lender API did not return a workflow run ID.")
+	}
 
 	return nil
+}
+
+// requestPlatform reads the one platform a request names, by platform or by
+// its legacy Linux architecture.
+func requestPlatform(in RequestInput) (lender.Platform, error) {
+	switch {
+	case in.Platform != "" && in.Arch != "":
+		return lender.Platform{}, fmt.Errorf("a runner request names a platform or an architecture, not both: %w", errs.ErrUsage)
+	case in.Platform != "":
+		return lender.ParsePlatform(in.Platform)
+	case in.Arch != "":
+		return lender.ParseLinuxArch(in.Arch)
+	default:
+		return lender.Platform{}, fmt.Errorf("a runner request names its platform: %w", errs.ErrUsage)
+	}
 }

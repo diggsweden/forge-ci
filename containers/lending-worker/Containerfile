@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Trusted Linux/amd64 lending smoke worker only. Build from the repository
+# root. Forge Lab owns pod admission, JIT registration and teardown.
+# These pins are the amd64 manifests, not the multi-platform indexes.
+FROM data.forgejo.org/forgejo/runner@sha256:4f43704ba061636a1636c73ecc030ca557f8940a19ed089faf31d33225baeb19 AS forgejo-runner
+
+FROM ghcr.io/actions/actions-runner@sha256:4037925f16bd0626196684aff1853dabd242675c82efe08f0a2d376694738d19
+
+USER 0:0
+# The upstream image makes /home/runner writable and grants NOPASSWD sudo.
+# Keep the verified distribution read-only. The pod provisioner supplies
+# fresh writable state for the runner application, work and logs.
+RUN set -eu; \
+    rm -f /usr/bin/sudo /usr/bin/sudoedit /usr/bin/sudoreplay /etc/sudoers; \
+    find / -xdev -type f -perm /6000 -exec chmod a-s {} +; \
+    chown -R 0:0 /home/runner; \
+    chmod -R a-w /home/runner; \
+    install -d -m 0755 /usr/local/lib/forge-ci
+
+COPY --from=forgejo-runner --chown=0:0 --chmod=0555 /bin/forgejo-runner /usr/local/bin/forgejo-runner
+COPY --chown=0:0 --chmod=0444 scripts/runner-lender/lend-forgejo-runner.sh /usr/local/lib/forge-ci/lend-forgejo-runner.sh
+COPY --chown=0:0 --chmod=0555 containers/lending-worker/prepare-github-runner.sh /usr/local/bin/prepare-github-runner
+
+USER 1001:1001
+WORKDIR /home/runner
+# Deliberately inert until Forge Lab supplies an explicit one-job entry point.
+CMD ["/bin/false"]
+
+LABEL org.opencontainers.image.title="Forge CI disposable lending worker" \
+      org.opencontainers.image.source="https://github.com/diggsweden/forge-ci"

@@ -668,6 +668,7 @@ EXAMPLES:
 | `--builder-id` | override the SLSA provenance builder.id (e.g. an operator's documented KMS builder identity for an isolated L3 attestor); defaults to the CI-derived workflow identity | string | `""` | `$BUILDER_ID` |
 | `--flavor` | build variant recorded as externalParameters.flavor (e.g. a ci-builder flavor like "rust") | string | `""` | `$BUILD_FLAVOR` |
 | `--base-input-id` | sha256 content id of this build's base inputs, recorded as externalParameters.base_input_id (the SLSA-standard home for base lineage) | string | `""` | `$BASE_INPUT_ID` |
+| `--runner-plugin-image` | attestor-observed runner plugin image (registry/path@sha256:...), recorded as a SLSA builder dependency | string | `""` | n/a |
 
 ### `forge-ci container base-images`
 
@@ -2697,21 +2698,191 @@ EXAMPLE:
 | `--archive` | the .tar.gz, .tgz or .tar.xz to unpack (required) | string | `""` | n/a |
 | `--output-dir` | directory the entries are written to (required) | string | `""` | n/a |
 
-### `forge-ci platform request-runner`
+### `forge-ci platform hosted-build`
 
-ask a lender for one ephemeral runner before a job that builds container images
+build verified Go or Rust source on an already provisioned native Mac
 
 ```
-A runner pool that shares its kernel between tenants denies user namespaces, which rootless Buildah and Podman need. The first job of such a workflow runs this command on the pool; a lender starts one runner on a machine that permits them, registered to this forge for exactly one job with the labels of CI_RUNNER_LABEL_CONTAINER (or its _ARM64 variant), and the container job waits on those labels. With --lender none, or no lender configured, nothing is requested: the container runners exist already.
+Verify the authorized plan, installed toolchain and source bundle, then run the fixed recipe and verify its binary. Use only reviewed project source and a disposable runner with no credentials. Dependencies must already be staged. Does not sandbox source, transfer files, sign, or publish.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--plan` | received JSON plan receipt (required) | string | `""` | n/a |
+| `--plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
+| `--bundle` | received source tar archive (required) | string | `""` | n/a |
+| `--toolchain-lock` | reviewed JSON toolchain lock (required) | string | `""` | n/a |
+| `--workspace` | new private build workspace (required) | string | `""` | n/a |
+| `--compiler` | absolute path to provisioned go or real rustc (with sibling Cargo) (required) | string | `""` | n/a |
+| `--developer-dir` | absolute path to the trusted Xcode Contents/Developer directory (required) | string | `""` | n/a |
+| `--dependency-cache` | absolute path to a prepared, credential-free Go module cache or Cargo home (required) | string | `""` | n/a |
+
+### `forge-ci platform hosted-check-toolchain`
+
+verify the installed Go or Rust driver, Xcode and SDK on a native Mac
+
+```
+Check the reviewed build plan and toolchain lock, then compare the compiler's SHA-256 and version, native target, Xcode build, and macOS SDK. Emits a JSON observation. Does not install tools or run source code.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--plan` | received JSON plan receipt (required) | string | `""` | n/a |
+| `--plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
+| `--toolchain-lock` | reviewed JSON toolchain lock (required) | string | `""` | n/a |
+| `--compiler` | absolute path to the provisioned go or real rustc executable (required) | string | `""` | n/a |
+| `--developer-dir` | absolute path to the trusted Xcode Contents/Developer directory (required) | string | `""` | n/a |
+
+### `forge-ci platform hosted-dispatch`
+
+check or dispatch a hosted smoke or reviewed project workflow
+
+```
+Verify the lender's immutable repository ID and exact workflow from platform hosted-init. Resolve the default branch, or require a reviewed tag and commit. For a project build, provide both SHA-256 pins and a protected tag in a private lender. Print a JSON receipt. With --check-only, make read-only API calls. Otherwise dispatch once and return the run ID.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--repository` | GitHub OWNER/REPO of the lender (required) | string | `""` | n/a |
+| `--repository-id` | immutable GitHub repository ID (required) | int | `0` | n/a |
+| `--commit` | full SHA that the chosen workflow ref must match; required with --tag | string | `""` | n/a |
+| `--tag` | operator-protected lightweight lender tag instead of the default branch | string | `""` | n/a |
+| `--project-plan-sha256` | authorized project build plan object digest; enables project mode with --workflow-sha256 | string | `""` | n/a |
+| `--workflow-sha256` | SHA-256 of the reviewed forge-ci-hosted-project.yml bytes | string | `""` | n/a |
+| `--target` | darwin/arm64, darwin/amd64 or linux/amd64 | string | `"darwin/arm64"` | n/a |
+| `--check-only` | verify the installation without starting a job | bool | `false` | n/a |
+| `--token-file` | explicit GitHub token file, or - for stdin; never uses ambient CI credentials (required) | string | `""` | n/a |
+
+### `forge-ci platform hosted-fetch`
+
+save the verified result of one exact hosted run
+
+```
+Read the original hosted-dispatch receipt. Save a verified smoke ZIP, or stage a verified unsigned project binary with an independently authorized plan. Project verification is not signed provenance. Optionally wait; never dispatches or executes the artifact.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--receipt` | local JSON receipt from hosted-dispatch (required) | string | `""` | n/a |
+| `--out` | new output file (smoke ZIP or unsigned project binary) (required) | string | `""` | n/a |
+| `--plan` | local build plan receipt for a project run | string | `""` | n/a |
+| `--plan-sha256` | independently authorized project plan object digest | string | `""` | n/a |
+| `--token-file` | explicit GitHub Actions read credential file, or - for stdin (required) | string | `""` | n/a |
+| `--wait` | wait for this exact run to complete, up to 30m (default: do not wait) | duration | `0s` | n/a |
+
+### `forge-ci platform hosted-init`
+
+preview or install the fixed GitHub-hosted smoke workflow in a local lender checkout
+
+```
+Without --repo-root, print the reviewed workflow. With --repo-root, install it in that local Git checkout. This never contacts GitHub, commits changes, reads credentials or starts a job. Review and publish the workflow to the lender's default branch before dispatching it.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--repo-root` | root of an existing local Git checkout, including an empty clone | string | `""` | n/a |
+
+### `forge-ci platform hosted-pack`
+
+package a local commit for a future hosted build without uploading it
+
+```
+Export committed source into a private tar archive (maximum 64 MiB) and emit a JSON SHA-256 receipt. Uses Git archive attributes. Does not read working-tree changes, fetch missing objects, upload source, or dispatch a workflow. Submodules and symlinks are unsupported.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--repo-root` | local source checkout root (required) | string | `""` | n/a |
+| `--commit` | full local source commit SHA, not a branch or tag (required) | string | `""` | n/a |
+| `--out` | new tar archive path; an existing file is never overwritten (required) | string | `""` | n/a |
+
+### `forge-ci platform hosted-plan`
+
+emit a checksum-bound Go or Rust macOS build plan
+
+```
+Plan a fixed native Go or Rust recipe from reviewed inputs. Prints JSON and the plan SHA-256. Does not install toolchains, verify input files, upload source, or dispatch a job.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--recipe` | go or rust (required) | string | `""` | n/a |
+| `--target` | darwin/arm64 or darwin/amd64 (required) | string | `""` | n/a |
+| `--commit` | full source commit SHA (required) | string | `""` | n/a |
+| `--bundle-sha256` | SHA-256 reported by hosted-pack (required) | string | `""` | n/a |
+| `--toolchain-version` | exact Go or Rust version, major.minor.patch (required) | string | `""` | n/a |
+| `--toolchain-lock-sha256` | SHA-256 of the reviewed toolchain lock (required) | string | `""` | n/a |
+| `--xcode-build` | exact Xcode build ID expected on the runner (required) | string | `""` | n/a |
+| `--macos-minimum` | macOS deployment target, major.minor (required) | string | `""` | n/a |
+| `--binary` | output basename, or the Cargo binary target (required) | string | `""` | n/a |
+| `--go-package` | Go main package; defaults to . | string | `""` | n/a |
+| `--cgo` | enable cgo for the Go recipe | bool | `false` | n/a |
+| `--expected-binary-sha256` | optional expected SHA-256 of an independently built unsigned binary | string | `""` | n/a |
+
+### `forge-ci platform hosted-transfer`
+
+upload or download one checksum-pinned hosted build input
+
+```
+Transfer one file using a short-lived URL for an independently approved HTTPS storage origin. Checks SHA-256 before upload or saving a download. Refuses redirects and existing download paths; never prints the URL.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--direction` | upload (PUT) or download (GET) (required) | string | `""` | n/a |
+| `--origin` | independently approved HTTPS storage origin, without path or query (required) | string | `""` | n/a |
+| `--url-file` | owner-only file containing one short-lived signed URL for this operation (required) | string | `""` | n/a |
+| `--file` | local source file or new download path (required) | string | `""` | n/a |
+| `--sha256` | expected SHA-256 of the entire file (required) | string | `""` | n/a |
+
+### `forge-ci platform hosted-unpack`
+
+verify a received build plan, toolchain lock and source bundle before extraction
+
+```
+Require the expected plan SHA-256 from the authorized request, not from the received files. Verify and extract source into a new private destination. Does not install toolchains or run project code.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--plan` | received JSON plan receipt (required) | string | `""` | n/a |
+| `--plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
+| `--bundle` | received source tar archive (required) | string | `""` | n/a |
+| `--toolchain-lock` | received toolchain lock file (required) | string | `""` | n/a |
+| `--destination` | new private directory to hold the verified source (required) | string | `""` | n/a |
+
+### `forge-ci platform hosted-verify-binary`
+
+check the returned macOS binary against an authorized build plan
+
+```
+Without running the binary, check its Mach-O architecture, declared macOS deployment floor, and any independently expected SHA-256. Print a JSON receipt. This does not verify build provenance or sign a release.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--plan` | received JSON plan receipt (required) | string | `""` | n/a |
+| `--plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
+| `--binary` | local path of the returned Mach-O binary (required) | string | `""` | n/a |
+
+### `forge-ci platform request-runner`
+
+ask a lender for one ephemeral runner before a job the pool cannot run
+
+```
+A runner pool that shares its kernel between tenants denies user namespaces, which rootless Buildah and Podman need, and a Linux pool has no macOS machine. The first job of such a workflow runs this command on the pool; a lender starts one runner on a machine that has what the later job needs, registered to this forge for exactly one job with the labels the lender assigns that platform (for a container job those of CI_RUNNER_LABEL_CONTAINER or its _ARM64 variant), and that job waits on those labels. With --lender none, or no lender configured, nothing is requested: those runners exist already.
 
 The lender's token is read from a file or stdin, never from the runner's own credentials: those stay with the forge that issued them.
 
 EXAMPLES:
    # Ask the GitHub repository example-org/runner-lender for an arm64 runner
-   printf '%s' "$CI_RUNNER_LENDER_TOKEN" | forge-ci platform request-runner --lender github --lender-repository example-org/runner-lender --arch arm64 --token-file -
+   printf '%s' "$CI_RUNNER_LENDER_TOKEN" | forge-ci platform request-runner --lender github --lender-repository example-org/runner-lender --platform linux/arm64 --token-file -
+
+   # The same lender, for a job that runs on macOS
+   printf '%s' "$CI_RUNNER_LENDER_TOKEN" | forge-ci platform request-runner --lender github --lender-repository example-org/runner-lender --platform darwin/arm64 --token-file -
 
    # An installation with its own container runners
-   forge-ci platform request-runner --lender none --arch amd64
+   forge-ci platform request-runner --lender none --platform linux/amd64
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -2719,8 +2890,9 @@ EXAMPLES:
 | `--lender` | github, or none; unset means none: the container runners exist already | string | `""` | `$CI_RUNNER_LENDER` |
 | `--lender-repository` | github: owner/repository holding lend-runner.yml | string | `""` | `$CI_RUNNER_LENDER_REPOSITORY` |
 | `--lender-ref` | github: the branch lend-runner.yml is dispatched on | string | `"main"` | `$CI_RUNNER_LENDER_REF` |
-| `--lender-api-url` | github: the API root of an enterprise server (default: api.github.com; never the runner's $GITHUB_API_URL) | string | `""` | `$CI_RUNNER_LENDER_API_URL` |
-| `--arch` | architecture of the container job: amd64 or arm64 (required) | string | `""` | n/a |
+| `--lender-api-url` | github: the HTTPS API root of an enterprise server (default: api.github.com; never the runner's $GITHUB_API_URL) | string | `""` | `$CI_RUNNER_LENDER_API_URL` |
+| `--platform` | os/arch of the job the runner is for: linux/amd64, linux/arm64 or darwin/arm64 | string | `""` | n/a |
+| `--arch` | the job's Linux architecture, amd64 or arm64: the same as --platform linux/<arch> | string | `""` | n/a |
 | `--token-file` | the lender's token, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 
 ### `forge-ci platform resolve-ref`

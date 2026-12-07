@@ -634,6 +634,8 @@ The focused Forge CI conformance scenario runs through the same launcher:
 
 ```text
 just test-live '^TestRunnerLending_LocalLifecycle/job$'
+just test-live '^TestRunnerLending_LocalLifecycle/artifact$'
+just test-live '^TestRunnerLending_LocalLifecycle/repository-scope$'
 just test-live '^TestRunnerLending_LocalLifecycle/(idle|cancel)$'
 ```
 
@@ -657,7 +659,12 @@ listener is disabled. The job selects a unique label belonging to this scratch
 repository. This establishes native host execution only, not ARM64 or Buildah.
 
 `job` checks exactly one successful job, worker exit and automatic registration
-absence. `idle` waits two minutes before SIGINT; `cancel` sends SIGINT after
+absence. `artifact` adds the launcher's Linux runner binary through stdin (no
+host mount), uploads one fixed file from the lent job, and independently
+compares the ZIP from that exact Forgejo run byte for byte. `repository-scope`
+queues a job with the same label in a second repository and checks that it
+stays unclaimed while the worker serves its own repository. `idle` waits two
+minutes before SIGINT; `cancel` sends SIGINT after
 online proof without submitting a job. Neither tests cancellation mid-job.
 Both hold the [limitation](runners.md#unused-runner-retirement-limitation) as it
 stands: the registration stays behind, the runner's own credential cannot
@@ -666,6 +673,326 @@ retires itself unused fails the case, since the guide and the lender would
 then be out of date. Cleanup runs under the suite's separate grace period, removes the exact
 created container ID, and rechecks the exact runner ID/name before fallback
 revocation. Scratch repository cleanup uses the existing consumer lifecycle.
+
+## GitHub-hosted native build pilot
+
+This is the outbound-only alternative to runner lending. Forge CI dispatches a
+fixed conformance build over GitHub's REST API and downloads its artifact.
+GitHub never connects to Forgejo. No self-hosted runner, runner group, tunnel,
+private source, signing key or publishing credential is needed.
+
+| Target | GitHub-hosted runner | Executable |
+| --- | --- | --- |
+| `darwin/arm64` (default) | `macos-15` | Apple Silicon Mach-O |
+| `darwin/amd64` | `macos-15-intel` | Intel Mach-O |
+| `linux/amd64` | `ubuntu-latest` | x86-64 ELF |
+
+### Onboard your own lender repository
+
+Create a dedicated GitHub repository that you administer. A private, empty
+repository is enough for the smoke test. Use one lender per trust boundary,
+not one GitHub repository for every Forgejo project. Clone the lender, then:
+
+```text
+forge-ci platform hosted-init
+forge-ci platform hosted-init --repo-root /path/to/lender-checkout
+```
+
+The first command previews the exact workflow; the second installs only
+`.github/workflows/forge-ci-hosted-smoke.yml`. It needs no credentials,
+is safe to rerun on identical bytes, and never overwrites a different
+workflow. Review the file and publish it on the default branch. For an empty
+repo, this can be its first commit; in an existing repo, use a workflow PR.
+Forge CI does not create, commit to, or publish the repository for you.
+
+In GitHub's Actions tab, open **Forge CI hosted build conformance**, choose
+**Run workflow** on the default branch, and select a target from the table.
+Set `request-id` to 32 lowercase hex characters (for example, from
+`openssl rand -hex 16`) and `expected-commit` to the full commit SHA of the
+reviewed default branch (`git rev-parse HEAD` from the exact published
+checkout). On success, download `hosted-smoke-<request-id>` from that run.
+You can also check and dispatch from the CLI, using the repository's numeric
+GitHub ID (from `GET /repos/OWNER/REPO`) and an explicit GitHub credential
+file. Forge CI resolves the default-branch commit and checks the exact bundled
+workflow there. Add `--commit SHA` to require a specific branch tip.
+Actions and Contents read suffice for the check;
+dispatch needs Actions write on the lender repo.
+
+```text
+forge-ci platform hosted-dispatch --repository OWNER/REPO --repository-id ID \
+  --token-file /private/github-token --target darwin/arm64 --check-only
+```
+
+Remove `--check-only` to dispatch once and save the JSON run receipt to
+`dispatch.json`. When the run completes, use that receipt to retrieve the ZIP:
+
+```text
+forge-ci platform hosted-fetch --receipt dispatch.json \
+  --token-file /private/github-read-token --out smoke.zip > artifact-receipt.json
+```
+
+Fetch is read-only. It requires the exact successful first attempt, runner,
+and artifact from that dispatch. It verifies the ZIP and its expected smoke
+contents, then saves it without overwriting an existing file. Add `--wait 10m`
+for a bounded wait, or fetch later with the same receipt; do not dispatch
+again. This command does not verify signed provenance.
+
+### Qualification beyond the smoke test
+
+The first source-handoff step runs entirely locally. In the project checkout:
+
+```text
+forge-ci platform hosted-pack --repo-root . --commit "$(git rev-parse HEAD)" \
+  --out /private/builds/source.tar > /private/builds/source-receipt.json
+```
+
+The receipt binds the full source commit to the size and SHA-256 of the tar
+archive. The archive is private, capped at 64 MiB, and uses Git's archive
+attributes (including `export-ignore` and `export-subst`). The current packer
+refuses submodules and symlinks, never fetches missing objects, and excludes
+untracked and dirty working-tree files. Review what committed source is
+authorized to leave the lab before uploading it. This command does not upload
+anything. A future receiving workflow must validate bounds and paths again
+before extracting or building the bundle.
+
+For an approved storage service, `platform hosted-transfer` uploads or
+downloads one file with a method-scoped, short-lived signed URL read from an
+owner-only file. For example, on the receiver:
+
+```text
+forge-ci platform hosted-transfer --direction download \
+  --origin "$APPROVED_STORAGE_ORIGIN" --url-file /private/one-object.get-url \
+  --file source.tar --sha256 "$BUNDLE_SHA256"
+```
+
+Use the full file digest for each transfer. For `build-plan.json`, this is
+distinct from the digest of its canonical `plan` object used by
+`hosted-unpack`. Configure the approved origin independently of request data;
+do not place signed URLs in workflow inputs, arguments, or evidence. The
+command does not issue URLs or coordinate storage lifetime; the storage owner
+must scope each URL to one object and method and configure short expiry and
+object cleanup. No production storage backend is configured by this example.
+
+#### Plan Go and Rust macOS builds
+
+Generate a checksum-bound plan for one language and one native architecture.
+For example, after computing the source and lock digests:
+
+```text
+forge-ci platform hosted-plan --recipe go --target darwin/arm64 \
+  --commit "$SOURCE_COMMIT" --bundle-sha256 "$BUNDLE_SHA256" \
+  --toolchain-version "$GO_VERSION" --toolchain-lock-sha256 "$LOCK_SHA256" \
+  --xcode-build "$XCODE_BUILD" --macos-minimum 13.0 \
+  --binary example --go-package ./cmd/example > build-plan.json
+```
+
+For Rust, use `--recipe rust`, give the exact Rust patch version, and set
+`--binary` to the Cargo binary target; omit `--go-package` and `--cgo`.
+`darwin/amd64` selects the Intel runner for either recipe. The plan contains
+fixed arguments and typed settings, not caller-supplied shell commands.
+
+The source bundle digest identifies the exported bytes. The toolchain-lock
+digest identifies a reviewed manifest of toolchain versions, components and
+download checksums. The plan digest is SHA-256 of the compact JSON encoding of
+the `plan` object (not of the receipt file). An optional
+`--expected-binary-sha256` records an independently established expectation
+for the unsigned binary; omit it on the first build and record the actual
+digest.
+
+Once the plan, bundle and lock have been transferred, the receiver can verify
+and unpack them locally:
+
+```text
+forge-ci platform hosted-unpack --plan build-plan.json \
+  --plan-sha256 "$AUTHORIZED_PLAN_SHA256" --bundle source.tar \
+  --toolchain-lock toolchain.lock --destination /private/jobs/new-build
+```
+
+Take `AUTHORIZED_PLAN_SHA256` from the authorized request, not from the
+received files. This command regenerates the fixed recipe, verifies all three
+digests and the Git archive commit marker, and extracts only validated files
+into a new private directory. It does not install tools or run the build.
+
+On the provisioned Mac, use `platform hosted-check-toolchain` with the same
+`--plan`, `--plan-sha256`, and `--toolchain-lock`, and pass trusted absolute
+`--compiler` and `--developer-dir` paths. This checks the selected executable
+against `compiler_sha256` before running its version probe, then checks the
+native architecture, Xcode build, and macOS SDK version and build. For Go,
+the executable is `go`; for Rust use the actual `rustc`, not the rustup shim.
+The lock is a JSON object with `schema: forge-ci.hosted-toolchain.v1`, `recipe`,
+`target`, `toolchain_version`, `xcode_build`, `sdk_version`, `sdk_build`, and
+`compiler_sha256`. Hash the exact reviewed lock file to create the plan.
+
+A mutable runner image label is not a toolchain pin. These checks cover one
+executable and observed Xcode/SDK identities, not the integrity of the entire
+installed toolchain. Package/component verification is still required.
+
+On a disposable native Mac, `platform hosted-build` joins toolchain admission,
+source intake, the fixed build, and output verification. In addition to the
+plan, lock, bundle, compiler and Xcode paths, pass a fresh `--workspace` and
+an absolute, pre-staged `--dependency-cache`. Rust execution additionally
+requires `cargo_sha256` in the lock and invokes that real Cargo next to the
+checked `rustc`, not a rustup shim. Go uses the checked `go` executable.
+The build uses offline dependency settings and a fresh home; these settings
+are not a network sandbox. Run only reviewed source on a disposable machine
+without credentials. Verify the output on the oldest supported macOS version
+before claiming runtime compatibility. The separate [project workflow example]
+calls this command; it does not exercise project-specific packaging hooks.
+
+[project workflow example]: hosted-builds.md#stage-a-project-binary-for-goreleaser
+
+First qualify one Go and one Rust CLI on Apple Silicon, then repeat for Intel.
+Verify native execution and the returned binary before passing it to the
+ordinary release packager. Keep signing and publishing outside the lender.
+
+After retrieving a binary from the exact run, check it locally without
+executing it:
+
+```text
+forge-ci platform hosted-verify-binary --plan build-plan.json \
+  --plan-sha256 "$AUTHORIZED_PLAN_SHA256" --binary ./returned-binary
+```
+
+This verifies the thin Mach-O architecture, the declared macOS deployment
+floor, and the independently expected binary digest if one was supplied. It
+prints a receipt with the actual SHA-256. A declared deployment floor is not
+an execution test on that macOS version. This check does not authenticate the
+builder or replace exact-run retrieval and signed provenance verification.
+
+For native runner qualification without sending project source, install
+`examples/hosted-build/github-actions/forge-ci-hosted-macos-fixtures.yml` as a
+separate workflow. Dispatch **Forge CI native macOS fixtures** with the exact
+reviewed lender commit and `darwin/arm64` or `darwin/amd64`. Its two jobs
+build fixed dependency-free Go and Rust programs, verify stdout and Mach-O
+architecture on the Mac, and upload separate binaries, SHA-256 files and
+toolchain evidence. This does not qualify project-bundle intake or the
+runner-side toolchain lock preflight.
+
+The Go and Rust fixtures have passed on Apple Silicon and Intel, with
+read-back verification of ZIP and binary SHA-256, Mach-O architecture, and
+exact stdout. Neither run qualifies project-bundle intake or packaging.
+
+Qualify first-run onboarding with a fresh repo supplied by an operator rather
+than relying on Forge CI's test organization. Check that the installer can be
+rerun, that a different workflow isn't overwritten, and that exact-run
+artifact verification succeeds after the one authorized dispatch.
+
+The separate project workflow requires reviewed operator provisioning and an
+approved source-bundle handoff. Its live acceptance should onboard two disposable
+Forgejo projects against the same operator-selected lender, send each exact
+revision via outbound-only short-lived storage, and verify that each receives
+its own artifact for the approved recipe and runner target. No GitHub worker
+gets Forgejo credentials or access to Forgejo ingress. `hosted-init` still
+installs only the smoke workflow; project live acceptance is pending.
+
+Direct lender tokens belong to one trust boundary: repository access does not
+isolate runs or artifacts by caller. For mutually untrusted projects, use
+separate lender repositories or a broker that authorizes projects and keeps
+GitHub tokens server-side. Do not expose arbitrary workflow refs, commands, or
+an unrestricted source-fetch endpoint.
+
+### Forge CI's own live acceptance
+
+This test is optional for operators using the [Forgejo setup](hosted-builds.md).
+Install the bundled workflow on the default branch of a private lender that
+the authorized Forge Lab GitHub organization owns. In that session, run the
+following from the Forge CI checkout (the repo name does not include its owner):
+
+```text
+FORGE_CI_LIVE_GITHUB_ORG_ID=12345678 \
+FORGE_CI_LIVE_HOSTED_SMOKE_REPO=build-lender \
+FORGE_CI_LIVE_HOSTED_SMOKE_REPO_ID=123456789 \
+FORGE_CI_LIVE_HOSTED_SMOKE_COMMIT="$REVIEWED_SHA" \
+  go test -tags=live -count=1 -v -run '^TestHostedBuild_Smoke$' ./test/live/githubconsumer
+```
+
+If starting a Forge Lab GitHub session for this check, use
+`github run --fixtures none` with no seeds. The test uses the session
+credential for both operations; it needs Contents read and Actions write on
+the lender. Keep that credential on the caller. The Forgejo example uses
+separate dispatch and read-back credentials. Set `FORGE_CI_LIVE_HOSTED_SMOKE_TARGET`
+only to override the Apple Silicon default.
+
+The test checks the exact bundled workflow bytes at the reviewed commit,
+dispatches once, and verifies the exact run, first attempt, runner label,
+artifact digest, executable format and architecture, and program stdout.
+Without a GitHub context it skips; without explicit lender coordinates and a
+reviewed commit it does not dispatch. The workflow retains its artifact for
+one day. Do not retry an uncertain dispatch until you reconcile the request.
+
+Set `FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR` to a private absolute directory
+to retain the verified `artifact.zip` and `receipt.json` locally. The receipt
+records the Git commit, exact run/attempt/job/artifact IDs, archive SHA-256,
+and the SHA-256 of the `smoke` executable inside the archive. The test also
+prints both SHA-256 values. Retrieve artifacts while available from the exact
+run page or via `GET /repos/{owner}/{repo}/actions/artifacts/{artifact_id}/zip`
+with repository Actions read access. The Go pilot accepts only approved HTTPS
+artifact host suffixes and does not follow a second redirect, send the API
+credential to the signed download URL, or record that URL in evidence.
+
+These checks bind the downloaded bytes to the reviewed run as reported
+by GitHub. They are not an independent build attestation or release signature.
+For a release, protect the source and workflow refs, pin dependencies and the
+toolchain, verify signed provenance against the expected source, workflow,
+builder and artifact digest, and keep signing and publishing authority separate.
+
+The smoke workflow and artifact round trip have passed on Apple Silicon.
+That does not qualify the Forgejo matrix, the configurable Go live-test
+driver, or the smoke workflow on Intel and Ubuntu.
+
+## Self-hosted runner-lending evidence
+
+This is a separate experiment, not a prerequisite for the outbound-only pilot.
+
+Forge Lab owns disposable-worker provisioning, private HTTPS readiness, and
+the worker-side diagnostics needed to explain missing provider logs. Forge CI
+owns the lending workflow, timeout behavior, and the acceptance checks that
+correlate the provider receipts. The site operator owns network policy,
+credential scope, VM teardown, and exact-ID fallback removal of registrations
+that did not retire automatically. Missing GitHub logs do not prove an idle
+timeout; retain a worker-side witness of the timeout together with the Forgejo
+registration and cleanup evidence. After the approved workflow is published and an
+operator dispatches it against the disposable Forgejo repository, Forge CI can
+verify the GitHub half of that run. Inside an acknowledged Forge Lab GitHub
+session for `hanklankorg`, set `FORGE_CI_LIVE_GITHUB_ORG_ID` to the authorized
+organization ID and set these non-secret values:
+
+- `FORGE_CI_LIVE_LENDING_RUN_ID`: the GitHub workflow run ID from the dispatch.
+- `FORGE_CI_LIVE_LENDING_COMMIT`: the reviewed pilot workflow's full commit SHA.
+- `FORGE_CI_LIVE_LENDING_WORKER_ID`: the disposable worker's numeric GitHub Actions runner ID.
+- `FORGE_CI_LIVE_LENDING_REPO`: the private pilot repository name (`runner-lender-private-<id>`, without the owner). If omitted, the reader uses the earlier `runner-lender-pilot` repository.
+
+```text
+go test -tags=live -count=1 -v -run '^TestRunnerLending_GitHubPilot$' ./test/live/githubconsumer
+```
+
+Without a hosted context the test skips before contacting a provider. The test
+only reads the first attempt of the exact pilot run and confirms that the
+inventory gate succeeded and the Linux loan completed on the expected worker
+with every lending step successful.
+It does not dispatch, rerun or cancel anything. This is not end-to-end proof:
+record the exact Forgejo job, its artifact bytes, and exact-ID registration
+retirement independently. Worker teardown remains an operator responsibility.
+
+The private Linux pilot verified the authorized job and exact artifact bytes,
+an unrelated same-label job remaining unclaimed, and automatic retirement after
+a successful loan. Separate idle and cancellation runs verified exact-ID
+fallback removal of unused Forgejo registrations. These results do not qualify
+macOS. When the site's relay blocks a GitHub log-storage destination, retain
+the worker-side timeout witness; do not broaden egress just to obtain a log.
+
+Replay retained evidence from a successful Linux loan without contacting either
+forge:
+
+```text
+bash test/live/verify-lending-pilot.sh <evidence-dir> <github-workflow-sha> <github-run-id> <github-worker-id> <forgejo-run-id> <forgejo-runner-id>
+```
+
+Retain the GitHub attempt and job records (with each job's `run_id` and
+`run_attempt`), the Forgejo job and runner records, the artifact ZIP, and the
+cleanup confirmation.
+This command checks the retained records; it does not provision a VM, dispatch
+a workflow, or replace a new live run when the bootstrap changes.
 
 ## Prepare and run
 
