@@ -408,4 +408,5 @@ jobs:
           tar -xzf "$archive" -C cli-publish forge-ci
           ./cli-publish/forge-ci release publish-self-runtime-cli \
             --source-ref "$GITHUB_REF" --commit "$SHA" --assets-dir "$assets_dir" \
-            --allowed-repository "$FORGE_CI_PRERELEASE_REPOSITORY"
+            --allowed-repository "$FORGE_CI_PRERELEASE_REPOSITORY" \
+            --allowed-branch "$FORGE_CI_PRERELEASE_BRANCH"
