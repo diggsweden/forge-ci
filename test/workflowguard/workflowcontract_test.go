@@ -1008,7 +1008,7 @@ func TestBuildahJobImage_IsPinnedAndCarriesBuildahsHelpers(t *testing.T) {
 	}
 
 	for _, want := range []string{"    buildah \\\n", "    netavark \\\n", "    aardvark-dns \\\n", "    fuse-overlayfs \\\n", "    git \\\n", "    curl \\\n", "    jq \\\n",
-		"    uidmap;", "    libcap2-bin \\\n", `org.opencontainers.image.title="forge-ci buildah job image"`} {
+		"    uidmap \\\n", "    libcap2-bin \\\n", `org.opencontainers.image.title="forge-ci buildah job image"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("containers/buildah-job/Containerfile lacks %q", strings.TrimSpace(strings.TrimSuffix(want, "\\\n")))
 		}
