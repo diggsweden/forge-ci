@@ -40,7 +40,7 @@ stages:
 include:
   # The lint gate: the project's nanolinter.toml plan in the core flavour,
   # with the secrets floor, and its findings as a SAST report.
-  - component: $CI_SERVER_FQDN/itiquette/forge-ci/nanolinter@0.90.0
+  - component: $CI_SERVER_FQDN/itiquette/forge-ci/nanolinter@2f4e845cee96973d1082bf00a5a18689c1482148
     inputs:
       job-name: Quality checks
       forge-ci-repository: itiquette/forge-ci

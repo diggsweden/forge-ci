@@ -45,7 +45,7 @@ include:
   # The lint gate: the project's nanolinter.toml plan in the java flavour
   # (kotlin for a Kotlin build), with the secrets floor, and its findings
   # as a SAST report.
-  - component: gitlab.example.com/team/ci/forge-ci/nanolinter@0.90.0
+  - component: gitlab.example.com/team/ci/forge-ci/nanolinter@PIN_FORGE_CI_SHA
     inputs:
       job-name: Quality checks
       forge-ci-repository: team/ci/forge-ci
@@ -68,7 +68,7 @@ include:
 
   # `forge-ci build gradle run` with the project's normal build: JARs under
   # build/libs/ and the Build SBOM, kept as job artifacts.
-  - component: gitlab.example.com/team/ci/forge-ci/build-gradle@0.90.0
+  - component: gitlab.example.com/team/ci/forge-ci/build-gradle@PIN_FORGE_CI_SHA
     inputs:
       job-name: Build Gradle artifacts
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-java-25@sha256:PIN_JAVA_IMAGE_DIGEST

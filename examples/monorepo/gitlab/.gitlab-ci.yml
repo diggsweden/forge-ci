@@ -43,7 +43,7 @@ include:
   # floor. The gate runs at the repository root, where a monorepo has no
   # project manifest, so the plan lists only tree-wide checks and the core
   # flavour carries them all; see nanolinter.toml.
-  - component: gitlab.example.com/team/ci/forge-ci/nanolinter@0.90.0
+  - component: gitlab.example.com/team/ci/forge-ci/nanolinter@PIN_FORGE_CI_SHA
     inputs:
       job-name: Quality checks
       forge-ci-repository: team/ci/forge-ci

@@ -691,7 +691,8 @@ func TestRun_NamesTheForkByTheCheckoutsOrigin(t *testing.T) {
 }
 
 // A commit SHA pins that commit. A release tag on it still names the
-// release; without one, GitLab's components take the commit as version.
+// release; GitLab's components take the commit either way, the engine commit
+// the checksum-bound components require.
 func TestRun_PinsACommitSHA(t *testing.T) {
 	t.Parallel()
 
@@ -720,13 +721,8 @@ func TestRun_PinsACommitSHA(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			version := sha
-			if len(tc.tagsAt) > 0 {
-				version = "1.0.0"
-			}
-
-			if !strings.Contains(string(body), "/build-go@"+version+"\n") {
-				t.Fatalf("the component is not pinned to %s", version)
+			if !strings.Contains(string(body), "/build-go@"+sha+"\n") {
+				t.Fatalf("the component is not pinned to %s", sha)
 			}
 		})
 	}

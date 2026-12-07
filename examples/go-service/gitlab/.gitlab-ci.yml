@@ -45,7 +45,7 @@ stages:
 include:
   # The lint gate: the project's nanolinter.toml plan in the go flavour, with
   # the secrets floor, and its findings as a SAST report.
-  - component: gitlab.example.com/team/ci/forge-ci/nanolinter@0.90.0
+  - component: gitlab.example.com/team/ci/forge-ci/nanolinter@PIN_FORGE_CI_SHA
     inputs:
       job-name: Quality checks
       forge-ci-repository: team/ci/forge-ci
@@ -69,7 +69,7 @@ include:
 
   # The service binaries for both image platforms, with the Build SBOM, kept
   # as job artifacts.
-  - component: gitlab.example.com/team/ci/forge-ci/build-go@0.90.0
+  - component: gitlab.example.com/team/ci/forge-ci/build-go@PIN_FORGE_CI_SHA
     inputs:
       job-name: Build Go artifacts
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:PIN_GO_IMAGE_DIGEST

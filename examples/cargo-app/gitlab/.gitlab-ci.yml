@@ -44,7 +44,7 @@ stages:
 include:
   # The lint gate: the project's nanolinter.toml plan in the rust flavour,
   # with the secrets floor, and its findings as a SAST report.
-  - component: gitlab.example.com/team/ci/forge-ci/nanolinter@0.90.0
+  - component: gitlab.example.com/team/ci/forge-ci/nanolinter@PIN_FORGE_CI_SHA
     inputs:
       job-name: Quality checks
       forge-ci-repository: team/ci/forge-ci
@@ -74,14 +74,14 @@ include:
   # artifacts. Each include names its own job. Every platform is
   # cross-compiled, so the toolchain pin lists each one's target, for
   # example targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"].
-  - component: gitlab.example.com/team/ci/forge-ci/build-cargo@0.90.0
+  - component: gitlab.example.com/team/ci/forge-ci/build-cargo@PIN_FORGE_CI_SHA
     inputs:
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-rust-stable@sha256:PIN_RUST_IMAGE_DIGEST
       job-name: Build worker artifacts
       working-directory: worker
       artifact-name: worker
       platforms: "linux/amd64,linux/arm64"
-  - component: gitlab.example.com/team/ci/forge-ci/build-cargo@0.90.0
+  - component: gitlab.example.com/team/ci/forge-ci/build-cargo@PIN_FORGE_CI_SHA
     inputs:
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-rust-stable@sha256:PIN_RUST_IMAGE_DIGEST
       job-name: Build API service artifacts

@@ -43,7 +43,7 @@ include:
   # floor. The gate runs at the repository root, where a monorepo has no
   # project manifest, so the plan lists only tree-wide checks and the core
   # flavour carries them all; see nanolinter.toml.
-  - component: $CI_SERVER_FQDN/itiquette/forge-ci/nanolinter@0.90.0
+  - component: $CI_SERVER_FQDN/itiquette/forge-ci/nanolinter@2f4e845cee96973d1082bf00a5a18689c1482148
     inputs:
       job-name: Quality checks
       forge-ci-repository: itiquette/forge-ci

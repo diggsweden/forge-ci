@@ -45,7 +45,7 @@ include:
   # The lint gate: the project's nanolinter.toml plan in the java flavour
   # (kotlin for a Kotlin build), with the secrets floor, and its findings
   # as a SAST report.
-  - component: $CI_SERVER_FQDN/itiquette/forge-ci/nanolinter@0.90.0
+  - component: $CI_SERVER_FQDN/itiquette/forge-ci/nanolinter@2f4e845cee96973d1082bf00a5a18689c1482148
     inputs:
       job-name: Quality checks
       forge-ci-repository: itiquette/forge-ci
@@ -68,7 +68,7 @@ include:
 
   # `forge-ci build gradle run` with the project's normal build: JARs under
   # build/libs/ and the Build SBOM, kept as job artifacts.
-  - component: $CI_SERVER_FQDN/itiquette/forge-ci/build-gradle@0.90.0
+  - component: $CI_SERVER_FQDN/itiquette/forge-ci/build-gradle@2f4e845cee96973d1082bf00a5a18689c1482148
     inputs:
       job-name: Build Gradle artifacts
       runtime-image: $CI_JOB_IMAGE

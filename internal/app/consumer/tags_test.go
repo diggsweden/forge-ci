@@ -58,8 +58,8 @@ func TestRunReleaseTagSelection_PreservesExactRef(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if !strings.Contains(string(body), "@"+strings.TrimPrefix(tc.want, "v")) {
-				t.Fatal("generated Catalog component does not use the selected version")
+			if !strings.Contains(string(body), "/build-go@"+strings.Repeat("ab", 20)+"\n") {
+				t.Fatal("generated component is not pinned to the selected commit")
 			}
 		})
 	}

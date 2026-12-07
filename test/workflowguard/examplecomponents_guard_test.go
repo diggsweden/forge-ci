@@ -20,8 +20,13 @@ import (
 )
 
 // exampleComponent matches an example's include of one of this repository's
-// GitLab components, and captures the component's name.
-var exampleComponent = regexp.MustCompile(`^[^@\s]+/forge-ci/([a-z0-9-]+)@[^\s]+$`)
+// GitLab components, and captures the component's name and its ref.
+var exampleComponent = regexp.MustCompile(`^[^@\s]+/forge-ci/([a-z0-9-]+)@([^\s]+)$`)
+
+// examplePin is the one ref an example includes a component at: the engine
+// commit, which checksum-bound components require and which keeps every
+// component of one pipeline on the same engine.
+const examplePin = "PIN_FORGE_CI_SHA"
 
 type componentSpec struct {
 	Spec struct {
@@ -82,6 +87,10 @@ func TestExampleIncludes_MatchTheComponentSpecs(t *testing.T) {
 			}
 
 			includes++
+
+			if match[2] != examplePin {
+				t.Errorf("%s includes %s at %s; include every component at the engine commit, @%s", path, match[1], match[2], examplePin)
+			}
 
 			spec, known := specs[match[1]]
 			if !known {

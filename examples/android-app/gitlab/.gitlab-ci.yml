@@ -46,7 +46,7 @@ stages:
 include:
   # The lint gate: the project's nanolinter.toml plan in the kotlin flavour,
   # with the secrets floor, and its findings as a SAST report.
-  - component: gitlab.example.com/team/ci/forge-ci/nanolinter@0.90.0
+  - component: gitlab.example.com/team/ci/forge-ci/nanolinter@PIN_FORGE_CI_SHA
     inputs:
       job-name: Quality checks
       forge-ci-repository: team/ci/forge-ci
@@ -70,7 +70,7 @@ include:
   # `forge-ci build gradle-android run` for the demo flavour: the APKs and the
   # release AAB under app/build/outputs/ and the Build SBOM, kept as job
   # artifacts.
-  - component: gitlab.example.com/team/ci/forge-ci/build-gradle-android@0.90.0
+  - component: gitlab.example.com/team/ci/forge-ci/build-gradle-android@PIN_FORGE_CI_SHA
     inputs:
       job-name: Build Android artifacts
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-android-35@sha256:PIN_ANDROID_IMAGE_DIGEST
