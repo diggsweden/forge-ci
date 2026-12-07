@@ -55,14 +55,14 @@ type ArtifactBuildRequest struct {
 	Args, Env []string
 }
 
-// BuildArtifactInput selects one planned artifact, its producer output root,
-// an optional prebuilt artifact directory and the parent environment.
+// BuildArtifactInput selects one planned artifact, its producer output root
+// and the parent environment.
 type BuildArtifactInput struct {
-	Name, OutputDir, FromArtifact string
-	Environment                   []string
+	Name, OutputDir string
+	Environment     []string
 }
 
-// BuildArtifact builds (or adopts, with FromArtifact) one planned artifact at
+// BuildArtifact builds one planned artifact at
 // the pinned source and prepares its producer directory.
 func BuildArtifact(ctx context.Context, ops appversion.GenerateSnapshotOps, runner ArtifactBuildRunner, plan snapshotimage.Plan, in BuildArtifactInput) error {
 	if err := CheckSource(ctx, ops, plan.SourceSHA); err != nil {
@@ -79,13 +79,11 @@ func BuildArtifact(ctx context.Context, ops appversion.GenerateSnapshotOps, runn
 		return err
 	}
 
-	if in.FromArtifact == "" {
-		if err := runArtifactBuild(ctx, ops, runner, plan, planned, in.Environment); err != nil {
-			return err
-		}
+	if err := runArtifactBuild(ctx, ops, runner, plan, planned, in.Environment); err != nil {
+		return err
 	}
 
-	return prepareProducer(plan, planned, in.FromArtifact, output)
+	return prepareProducer(plan, planned, producerSource(planned), output)
 }
 
 // runArtifactBuild runs the build CLI for one artifact with an isolated HOME

@@ -198,7 +198,7 @@ func compareNPMPackage(planned pipeline.PlannedArtifact, body []byte) error {
 	return nil
 }
 
-func prepareProducer(plan snapshotimage.Plan, planned pipeline.PlannedArtifact, from, output string) error {
+func prepareProducer(plan snapshotimage.Plan, planned pipeline.PlannedArtifact, source, output string) error {
 	tmp, err := os.MkdirTemp("", "forge-ci-snapshot-producer-")
 	if err != nil {
 		return err
@@ -211,11 +211,6 @@ func prepareProducer(plan snapshotimage.Plan, planned pipeline.PlannedArtifact, 
 	}
 
 	defer func() { _ = root.Close() }()
-
-	source := from
-	if source == "" {
-		source = producerSource(planned)
-	}
 
 	if planned.ProjectType == projecttype.NPM {
 		source, err = extractNPMProducer(planned, source, tmp)

@@ -135,12 +135,12 @@ func TestSnapshotImage_NPMProducerSafePreparationAndGather(t *testing.T) {
 
 func TestNPMLayout_RefusesSymlinkedTargetsBeforeTheBuilder(t *testing.T) {
 	plan := npmProducerPlan(t)
-	require.NoError(t, os.Mkdir("raw", 0o700))
+	require.NoError(t, os.MkdirAll("downloads/web", 0o700))
 
 	body, err := os.ReadFile("web/package.json")
 	require.NoError(t, err)
-	tarball(t, "raw/a.tgz", string(body), "")
-	require.NoError(t, appsnapshot.BuildArtifact(t.Context(), &git{head: plan.SourceSHA}, nil, plan, appsnapshot.BuildArtifactInput{Name: "web", FromArtifact: "raw"}))
+	tarball(t, "downloads/web/a.tgz", string(body), "")
+	require.NoError(t, appsnapshot.PrepareInputs(t.Context(), &git{head: plan.SourceSHA}, plan, "downloads", ""))
 	require.NoError(t, appsnapshot.GatherContext(t.Context(), &git{head: plan.SourceSHA}, plan, "snapshot-plan.json", snapshotimage.DefaultProducerDir, "bundle"))
 
 	outside := t.TempDir()
@@ -243,7 +243,7 @@ func TestNPMProducer_RejectsMissingAmbiguousForeignAndUnsafeTarballs(t *testing.
 	for _, defect := range []string{"missing", "two tarballs", "foreign package", "traversal", "alternate root", "symlink"} {
 		t.Run(defect, func(t *testing.T) {
 			plan := npmProducerPlan(t)
-			require.NoError(t, os.Mkdir("raw", 0o700))
+			require.NoError(t, os.MkdirAll("downloads/web", 0o700))
 
 			body, err := os.ReadFile("web/package.json")
 			require.NoError(t, err)
@@ -262,22 +262,20 @@ func TestNPMProducer_RejectsMissingAmbiguousForeignAndUnsafeTarballs(t *testing.
 			}
 
 			if defect != "missing" {
-				tarball(t, "raw/a.tgz", string(body), extra)
+				tarball(t, "downloads/web/a.tgz", string(body), extra)
 			}
 
 			if defect == "two tarballs" {
-				tarball(t, "raw/b.tgz", string(body), "")
+				tarball(t, "downloads/web/b.tgz", string(body), "")
 			}
 
 			if defect == "symlink" {
-				require.NoError(t, os.Rename("raw/a.tgz", "raw/real"))
-				require.NoError(t, os.Symlink("real", "raw/a.tgz"))
+				require.NoError(t, os.Rename("downloads/web/a.tgz", "downloads/web/real"))
+				require.NoError(t, os.Symlink("real", "downloads/web/a.tgz"))
 			}
 
-			runner := &artifactRunner{}
-			err = appsnapshot.BuildArtifact(t.Context(), &git{head: plan.SourceSHA}, runner, plan, appsnapshot.BuildArtifactInput{Name: "web", FromArtifact: "raw"})
+			err = appsnapshot.PrepareInputs(t.Context(), &git{head: plan.SourceSHA}, plan, "downloads", "")
 			require.Error(t, err)
-			require.Empty(t, runner.requests)
 			require.NoDirExists(t, "_snapshot-artifacts/web")
 			require.NoFileExists(t, "outside")
 		})
@@ -288,12 +286,12 @@ func TestGather_RejectsMissingForeignAndSubstitutedProducersBeforeCheckoutWrites
 	for _, defect := range []string{"missing producer", "extra producer", "foreign source", "wrong artifact", "wrong platform", "wrong plan", "substitution", "extra file", "destination symlink"} {
 		t.Run(defect, func(t *testing.T) {
 			plan := npmProducerPlan(t)
-			require.NoError(t, os.Mkdir("raw", 0o700))
+			require.NoError(t, os.MkdirAll("downloads/web", 0o700))
 
 			body, err := os.ReadFile("web/package.json")
 			require.NoError(t, err)
-			tarball(t, "raw/a.tgz", string(body), "")
-			require.NoError(t, appsnapshot.BuildArtifact(t.Context(), &git{head: plan.SourceSHA}, nil, plan, appsnapshot.BuildArtifactInput{Name: "web", FromArtifact: "raw"}))
+			tarball(t, "downloads/web/a.tgz", string(body), "")
+			require.NoError(t, appsnapshot.PrepareInputs(t.Context(), &git{head: plan.SourceSHA}, plan, "downloads", ""))
 
 			manifestPath := "_snapshot-artifacts/web/snapshot-artifact.json"
 

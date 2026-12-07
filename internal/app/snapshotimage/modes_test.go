@@ -43,12 +43,12 @@ func nativeModeFixture(t *testing.T, kind string) (snapshotimage.Plan, string, s
 	plan, err := appsnapshot.Plan(t.Context(), &git{head: in.SourceSHA}, in)
 	require.NoError(t, err)
 	require.NoError(t, appsnapshot.WriteJSON("snapshot-plan.json", plan))
-	require.NoError(t, os.MkdirAll("raw/linux-amd64", 0o700))
-	require.NoError(t, os.WriteFile("raw/linux-amd64/renamed-linux-amd64", []byte("planned executable bytes"), 0o644))
-	require.NoError(t, os.WriteFile("raw/linux-amd64/z-data.txt", []byte("not executable"), 0o644))
+	require.NoError(t, os.MkdirAll("downloads/server/linux-amd64", 0o700))
+	require.NoError(t, os.WriteFile("downloads/server/linux-amd64/renamed-linux-amd64", []byte("planned executable bytes"), 0o644))
+	require.NoError(t, os.WriteFile("downloads/server/linux-amd64/z-data.txt", []byte("not executable"), 0o644))
 	// Model the download transport's exact normalization, not creation umask.
-	require.NoError(t, os.Chmod("raw/linux-amd64/renamed-linux-amd64", 0o644))
-	require.NoError(t, os.Chmod("raw/linux-amd64/z-data.txt", 0o644))
+	require.NoError(t, os.Chmod("downloads/server/linux-amd64/renamed-linux-amd64", 0o644))
+	require.NoError(t, os.Chmod("downloads/server/linux-amd64/z-data.txt", 0o644))
 
 	return plan, "dist/linux-amd64/renamed-linux-amd64", "dist/linux-amd64/z-data.txt"
 }
@@ -57,7 +57,7 @@ func TestNativeExecutables_SurviveRawProducerAndContextZIPTransports(t *testing.
 	for _, kind := range []string{"go", "cargo"} {
 		t.Run(kind, func(t *testing.T) {
 			plan, binary, data := nativeModeFixture(t, kind)
-			require.NoError(t, appsnapshot.BuildArtifact(t.Context(), &git{head: plan.SourceSHA}, nil, plan, appsnapshot.BuildArtifactInput{Name: "server", FromArtifact: "raw"}))
+			require.NoError(t, appsnapshot.PrepareInputs(t.Context(), &git{head: plan.SourceSHA}, plan, "downloads", ""))
 
 			var producer snapshotimage.ArtifactReceipt
 			require.NoError(t, appsnapshot.ReadJSON("_snapshot-artifacts/server/snapshot-artifact.json", &producer))
@@ -72,7 +72,7 @@ func TestNativeExecutables_SurviveRawProducerAndContextZIPTransports(t *testing.
 				}
 			}
 
-			raw, err := os.Stat("raw/linux-amd64/renamed-linux-amd64")
+			raw, err := os.Stat("downloads/server/linux-amd64/renamed-linux-amd64")
 			require.NoError(t, err)
 			require.Equal(t, fs.FileMode(0o644), raw.Mode().Perm(), "preparation must not chmod the downloaded source")
 			simulateArtifactZIP(t, snapshotimage.DefaultProducerDir)
@@ -105,9 +105,9 @@ func executableNPMPackage(t *testing.T) snapshotimage.Plan {
 	plan := npmProducerPlan(t)
 	body := []byte(`{"name":"snapshot-fixture","version":"1.2.3","bin":{"fixture":"bin/tool.js"}}`)
 	require.NoError(t, os.WriteFile("web/package.json", body, 0o600))
-	require.NoError(t, os.Mkdir("raw", 0o700))
+	require.NoError(t, os.MkdirAll("downloads/web", 0o700))
 
-	file, err := os.Create("raw/package.tgz")
+	file, err := os.Create("downloads/web/package.tgz")
 	require.NoError(t, err)
 
 	gz := gzip.NewWriter(file)
@@ -132,7 +132,7 @@ func executableNPMPackage(t *testing.T) snapshotimage.Plan {
 
 func TestNPMPackagedExecutable_SurvivesBothZIPTransports(t *testing.T) {
 	plan := executableNPMPackage(t)
-	require.NoError(t, appsnapshot.BuildArtifact(t.Context(), &git{head: plan.SourceSHA}, nil, plan, appsnapshot.BuildArtifactInput{Name: "web", FromArtifact: "raw"}))
+	require.NoError(t, appsnapshot.PrepareInputs(t.Context(), &git{head: plan.SourceSHA}, plan, "downloads", ""))
 	simulateArtifactZIP(t, snapshotimage.DefaultProducerDir)
 	require.NoError(t, appsnapshot.GatherContext(t.Context(), &git{head: plan.SourceSHA}, plan, "snapshot-plan.json", snapshotimage.DefaultProducerDir, "bundle"))
 	simulateArtifactZIP(t, "bundle")
@@ -169,7 +169,7 @@ func TestUnsafeOrMissingRecordedModes_RefuseBeforeAnyRestore(t *testing.T) {
 	for _, mode := range []string{"", "04755", "02755", "01755", "0777", "0100755", "0755 ", "0640"} {
 		t.Run(mode, func(t *testing.T) {
 			plan, binary, data := nativeModeFixture(t, "go")
-			require.NoError(t, appsnapshot.BuildArtifact(t.Context(), &git{head: plan.SourceSHA}, nil, plan, appsnapshot.BuildArtifactInput{Name: "server", FromArtifact: "raw"}))
+			require.NoError(t, appsnapshot.PrepareInputs(t.Context(), &git{head: plan.SourceSHA}, plan, "downloads", ""))
 
 			manifestPath := "_snapshot-artifacts/server/snapshot-artifact.json"
 
@@ -212,15 +212,15 @@ func TestUnsafeOrMissingRecordedModes_RefuseBeforeAnyRestore(t *testing.T) {
 
 func TestRawSpecialFilePermissions_AreRejected(t *testing.T) {
 	plan, _, _ := nativeModeFixture(t, "go")
-	require.NoError(t, os.Chmod("raw/linux-amd64/renamed-linux-amd64", os.ModeSetuid|0o755))
+	require.NoError(t, os.Chmod("downloads/server/linux-amd64/renamed-linux-amd64", os.ModeSetuid|0o755))
 
-	info, err := os.Stat("raw/linux-amd64/renamed-linux-amd64")
+	info, err := os.Stat("downloads/server/linux-amd64/renamed-linux-amd64")
 	require.NoError(t, err)
 
 	if info.Mode()&os.ModeSetuid == 0 {
 		t.Skip("filesystem strips setuid")
 	}
 
-	require.Error(t, appsnapshot.BuildArtifact(t.Context(), &git{head: plan.SourceSHA}, nil, plan, appsnapshot.BuildArtifactInput{Name: "server", FromArtifact: "raw"}))
+	require.Error(t, appsnapshot.PrepareInputs(t.Context(), &git{head: plan.SourceSHA}, plan, "downloads", ""))
 	require.NoDirExists(t, "_snapshot-artifacts/server")
 }
