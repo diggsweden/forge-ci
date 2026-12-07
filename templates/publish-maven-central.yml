@@ -29,7 +29,7 @@
 #
 # Consume (pin a released version):
 #   include:
-#     - component: $CI_SERVER_FQDN/diggsweden/forge-ci/publish-maven-central@0.90.0
+#     - component: $CI_SERVER_FQDN/diggsweden/forge-ci/publish-maven-central@PIN_FORGE_CI_SHA
 #       inputs:
 #         runtime-image: ghcr.io/diggsweden/forge-ci-runtime-java-25@sha256:PIN_DIGEST
 #         release-sha: <full-prepared-release-sha>

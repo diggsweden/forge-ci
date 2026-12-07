@@ -13,7 +13,7 @@
 #
 # Consume (pin a released version):
 #   include:
-#     - component: $CI_SERVER_FQDN/diggsweden/forge-ci/build-cargo@0.90.0
+#     - component: $CI_SERVER_FQDN/diggsweden/forge-ci/build-cargo@PIN_FORGE_CI_SHA
 #       inputs:
 #         runtime-image: ghcr.io/diggsweden/forge-ci-runtime-rust-stable@sha256:PIN_DIGEST
 #         version: "$CI_COMMIT_TAG"

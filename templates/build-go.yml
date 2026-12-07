@@ -14,7 +14,7 @@
 #
 # Consume (pin a released version):
 #   include:
-#     - component: $CI_SERVER_FQDN/diggsweden/forge-ci/build-go@0.90.0
+#     - component: $CI_SERVER_FQDN/diggsweden/forge-ci/build-go@PIN_FORGE_CI_SHA
 #       inputs:
 #         runtime-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:PIN_DIGEST
 #         version: "$CI_COMMIT_TAG"

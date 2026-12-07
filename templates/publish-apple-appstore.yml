@@ -29,7 +29,7 @@
 #
 # Consume (pin a released version):
 #   include:
-#     - component: $CI_SERVER_FQDN/diggsweden/forge-ci/publish-apple-appstore@0.90.0
+#     - component: $CI_SERVER_FQDN/diggsweden/forge-ci/publish-apple-appstore@PIN_FORGE_CI_SHA
 #       inputs:
 #         platform: ios
 #         runner-tags-darwin-arm64: [saas-macos-medium-m1]

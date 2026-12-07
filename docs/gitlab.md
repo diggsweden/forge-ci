@@ -126,7 +126,7 @@ another. By hand, the steps are these.
        - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
    include:
-     - component: gitlab.example.com/team/ci/forge-ci/nanolinter@0.90.0
+     - component: gitlab.example.com/team/ci/forge-ci/nanolinter@PIN_FORGE_CI_SHA
        inputs:
          forge-ci-repository: team/ci/forge-ci
          server-url: https://gitlab.example.com
@@ -481,7 +481,7 @@ MegaLinter instead, include it in its place:
 
 ```yaml
 include:
-  - component: gitlab.example.com/team/ci/forge-ci/megalinter@0.90.0
+  - component: gitlab.example.com/team/ci/forge-ci/megalinter@PIN_FORGE_CI_SHA
     inputs:
       forge-ci-repository: team/ci/forge-ci
       server-url: https://gitlab.example.com
@@ -901,7 +901,7 @@ include:
     rules:
       - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   # The gates, with the administrator's settings written out.
-  - component: gitlab.example.com/team/ci/forge-ci/nanolinter@0.90.0
+  - component: gitlab.example.com/team/ci/forge-ci/nanolinter@PIN_FORGE_CI_SHA
     inputs:
       forge-ci-repository: team/ci/forge-ci
       server-url: https://gitlab.example.com

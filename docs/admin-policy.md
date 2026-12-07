@@ -84,7 +84,7 @@ through a script in the consumer's repository:
 
 ```yaml
 include:
-  - component: gitlab.example.com/team/ci/forge-ci/nanolinter@0.90.0
+  - component: gitlab.example.com/team/ci/forge-ci/nanolinter@PIN_FORGE_CI_SHA
     inputs:
       forge-ci-repository: team/ci/forge-ci
       server-url: https://gitlab.example.com

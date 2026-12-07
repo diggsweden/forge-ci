@@ -26,7 +26,7 @@
 #
 # Consume (pin a released version):
 #   include:
-#     - component: $CI_SERVER_FQDN/diggsweden/forge-ci/nanolinter@0.90.0
+#     - component: $CI_SERVER_FQDN/diggsweden/forge-ci/nanolinter@PIN_FORGE_CI_SHA
 #       inputs:
 #         forge-ci-repository: diggsweden/forge-ci
 #         server-url: https://gitlab.example.com
