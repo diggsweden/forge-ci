@@ -28,6 +28,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/name"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 
+	"github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
 )
@@ -38,7 +39,6 @@ const (
 )
 
 var reuseCommit = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
-var reuseImageID = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
 // Only preparation data belongs here. Neither the target account nor the
 // contract generation is a reuse key: dispatch must admit its own target.
@@ -100,7 +100,7 @@ func (p PrepareLive) reuseInputs(ctx context.Context) (reuseInputs, error) {
 		id, platform, ok := strings.Cut(out, " ")
 
 		id = "sha256:" + strings.TrimPrefix(id, "sha256:")
-		if err != nil || !ok || !reuseImageID.MatchString(id) || platform != inputs.Platform {
+		if err != nil || !ok || !container.ValidDigest(id) || platform != inputs.Platform {
 			return reuseInputs{}, fmt.Errorf("cannot pin the local %s job image on %s: %w", flavor, inputs.Platform, errs.ErrValidation)
 		}
 
