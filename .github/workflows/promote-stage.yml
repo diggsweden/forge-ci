@@ -102,10 +102,6 @@ on:
         description: "Administrator-pinned forge-ci base runtime image@sha256 digest the promotion runs in (forge-ci and cosign baked in). The resolver refuses anything else before the job container starts."
         required: true
         type: string
-      forge-ci-sha:
-        description: "Full engine commit (40 hex) the workflow ref names; a tag or branch is refused"
-        required: true
-        type: string
     secrets:
       registry-password:
         description: "External registry token (required when use-ci-token=false)."
@@ -132,7 +128,6 @@ jobs:
       registry-password: ${{ secrets['registry-password'] }}
       stage-registry-password: ${{ secrets['stage-registry-password'] }}
     with:
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
       runtime-image: ${{ inputs['runtime-image'] }}
       checkpoint-artifact: ${{ inputs['checkpoint-artifact'] }}

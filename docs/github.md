@@ -68,7 +68,6 @@ base-languages:
     actions: read
     packages: write
   with:
-    forge-ci-sha: PIN_FORGE_CI_SHA
     runtime-image: ghcr.io/OWNER/forge-ci-runtime-base@sha256:REVIEWED_DIGEST
     runtime-image-full: ghcr.io/OWNER/forge-ci-runtime@sha256:REVIEWED_DIGEST
     canonical-artifact-id: ${{ needs.canonical-cli.outputs.artifact-id }}
@@ -153,7 +152,7 @@ lint job alone does not establish that your project tests passed.
 
 | Requirement | Value |
 |---|---|
-| Forge | **github.com.** The release workflows pin `actions/upload-artifact@v7`, which GitHub Enterprise Server does not support, so `release-orchestrator.yml` stops with exit 78 in its first preflight there. The CLI's own release API commands work on GHES. |
+| Forge | **github.com.** Every workflow reads the repository and the commit that serve it from GitHub's `job.workflow_repository` and `job.workflow_sha`, which GitHub Enterprise Server does not have, so there each stops with exit 78 in its first job. The release workflows also pin `actions/upload-artifact@v7`, which GitHub Enterprise Server does not support. The CLI's own release API commands work on GHES. |
 | Runners | GitHub-hosted by default: `ubuntu-26.04`, `ubuntu-26.04-arm` for the arm64 leg of an image build, `macos-26` for Xcode and Swift jobs. The orchestrators take `runs-on`, `build-runs-on-linux-amd64`, `build-runs-on-linux-arm64` and `runs-on-darwin-arm64` to choose others; signing, promotion and publication jobs stay on GitHub-hosted runners, except the signed Xcode build, which needs the image of its Xcode version and which `enforce-signer-runs-on-darwin-arm64` restricts. See [GitHub runners](runners.md#github-runners). |
 | Runtime images | Readable from `ghcr.io`, or mirrored and selected with the `runtime-image*` inputs. See [Images and the engine binary](#images-and-the-engine-binary). |
 | Caller permissions | The `permissions:` each orchestrator declares; see the [permission matrix](reference.md#permission-requirements-matrix). |
@@ -199,8 +198,8 @@ By hand:
 3. **Pin the references.** Replace the examples' `PIN_FORGE_CI_SHA` and
    `v0.90.0` with the commit and tag of the release you install (the commit
    is `git rev-parse vX.Y.Z^{commit}`, not the tag object):
-   `forge-ci init` does this for you. The `uses: ...@<commit>` ref,
-   `forge-ci-sha` (the same full commit), the `runtime-image` and
+   `forge-ci init` does this for you. The `uses: ...@<commit>` ref, the
+   one pin of the engine, the `runtime-image` and
    `canonical-builder-image` digests and any other `runtime-image*` override
    move together; see
    [Advanced Pinning Recipe](runtime-images.md#advanced-pinning-recipe).
@@ -260,10 +259,9 @@ carries a description. The orchestrator inputs most callers set:
 | `promote-staging-environment`, `promote-release-environment`, `promote-release-*` | release | The GitHub Environments that gate the promotion ladder, and an optional separate release registry. |
 | `enforce-lint`, `enforce-vulnerabilities`, `enforce-application-tests`, `enforce-reproducible-builds` | PR, release, snapshot | [Check enforcement](admin-policy.md), default `false`, forwarded to every gate. Checks run and report findings; explicit `true` makes recognized findings block. Organisation-mandated values belong in its ruleset-required workflow. No workflow reads them from `vars` or the environment. |
 | `enforce-restricted-profile` | PR | [Check enforcement](admin-policy.md#restricted-job-profiles), default `false`: workflow steps and Containerfiles an OpenShift restricted job profile refuses, found by the quality stage's Restricted job profile job whatever the lint engine, are warnings; `true` makes them block. It is binding when the organization ruleset's required workflow passes `true`. |
-| `forge-ci-sha` | all | Required: the full engine commit whose recorded build every plain-runner job of the PR, snapshot and release routes runs. The snapshot and release routes build it in the run; the PR route takes it from `runtime-image` unless `forge-ci-source` says `build`. The macOS lanes build the engine from a checkout of the same commit. |
 | `runtime-image*` | all | The runtime image of each toolchain family. `runtime-image` is required on every orchestrator and admitted only as an `@sha256:` digest; it is the control-plane, release-notes, SARIF-upload and cosign signing container. |
 | `canonical-builder-image` | all | The Go runtime image digest the canonical CLI is built in. Required on the release and snapshot routes, and on the PR route with `forge-ci-source: build`. |
-| `forge-ci-source` | PR | Where the jobs get Forge CI: `image`, the default, takes the CLI the pinned `runtime-image` carries; `build` compiles it in the run from `forge-ci-sha`. Either runs only when it matches the checksum that commit records. Use `build` to try a commit no runtime image has been published for. |
+| `forge-ci-source` | PR | Where the jobs get Forge CI: `image`, the default, takes the CLI the pinned `runtime-image` carries; `build` compiles it in the run from the commit of the `uses:` line. Either runs only when it matches the checksum that commit records. Use `build` to try a commit no runtime image has been published for. |
 | `runs-on`, `runs-on-darwin-arm64` | PR, release, snapshot | JSON arrays of runner labels for the ordinary jobs, default `["ubuntu-26.04"]`, and the Xcode builds, signed or not, and the Swift jobs, default `["macos-26"]`; a signed Android build stays on a hosted runner. See [GitHub runners](runners.md#github-runners). |
 | `enforce-signer-runs-on-darwin-arm64` | release, snapshot | Administrator setting: a JSON array of the runner labels the signed Xcode build may run on, default `[]`, which lets the caller choose. With a list, a `runs-on-darwin-arm64` that names any other label is refused before the build starts. Set it in the entry point the consumer cannot change. See [GitHub runners](runners.md#github-runners). |
 | `xcode-version` | release, snapshot | The Xcode version of the Xcode builds, for a caller that keeps it outside the repository: `xcode-version: ${{ vars.XCODE_VERSION }}` follows a repository variable without a commit. Empty uses `config.xcode-version` of the declaration, which stays required and is the version a build falls back to. |
@@ -280,7 +278,6 @@ repository; each falls back to the default below.
 
 | Variable | Default | Used for |
 |---|---|---|
-| `FORGE_CI_REPOSITORY` | the repository serving the called workflow (`job.workflow_repository`) | the engine checkouts and images every job trusts, release URLs and trusted signing identities. GitHub Enterprise Server has no such context, so there it is required |
 | `RELEASE_PLATFORMS` | what the configuration declares | narrows the platforms the release's images are built for; an undeclared, duplicated or malformed entry fails before anything is built |
 | `CI_IMAGE_BUILDER` | `buildah` | the Linux container and snapshot image builder, `buildah` or `kaniko`; the image leaves' `image-builder` input takes precedence |
 | `CI_IMAGE_BUILDER_JOB_IMAGE` | unset | the digest-pinned kaniko job image, required with kaniko; the `image-builder-job-image` input takes precedence |
@@ -335,7 +332,7 @@ the one full commit the orchestrator runs at, or that names another forge,
 a third-party action not pinned to a full 40-hex commit or in a job that
 holds a secret other than the job token and `DEPENDENCY_*` (a pinned one in
 a job without such a secret is allowed), a job or service image that is
-neither pinned by digest nor one `${{ vars.NAME }}`, and a `forge-ci-sha` or trust input
+neither pinned by digest nor one `${{ vars.NAME }}`, and a trust input
 (`signer-image`, `cosign-public-key-sha256`, `transparency-log`,
 `enforce-*`) that is not written out. A job of a release workflow that
 holds any secret but the job token and `DEPENDENCY_*` credentials may run
@@ -346,7 +343,7 @@ same check locally:
 
 ```bash
 forge-ci validate isolation --workflows-dir .github/workflows \
-  --single-pin-subject diggsweden/forge-ci
+  --single-pin-subject diggsweden/forge-ci --single-pin-input ''
 ```
 
 The check reads secret names: a key you store under another name is not
@@ -356,25 +353,26 @@ recognized as one.
 
 Containerized jobs run in the runtime images, which carry the `forge-ci`
 binary and the toolchain of one family (base, full, Java, Node, Rust, Go,
-Android; Android is linux/amd64 only). Every orchestrator requires
-`forge-ci-sha` as the full engine commit and `runtime-image` as an
-`@sha256:` digest; the release and snapshot routes require
+Android; Android is linux/amd64 only). Every workflow runs the engine at the
+full commit its `uses:` line pins, as GitHub records it
+(`job.workflow_sha`), from the repository that serves it
+(`job.workflow_repository`); no input or variable names another. Every
+orchestrator requires `runtime-image` as an `@sha256:` digest; the release and snapshot routes require
 `canonical-builder-image` the same way. `runtime-image-full` and the
 family images (`-java`, `-node`, `-go`, `-rust`, `-android`) are digests too:
 pass the ones your artifacts use, and a native release always needs
 `runtime-image-full`. A workflow refuses a tag or an empty image it needs
 before its job starts, and none picks an image for its caller. Keep the
-workflow ref, `forge-ci-sha` and the image digests on one release; the
+workflow ref and the image digests on one release; the
 [Advanced Pinning Recipe](runtime-images.md#advanced-pinning-recipe) shows how
-to read them. A leaf workflow called on its own takes the same
-`forge-ci-sha` and one `runtime-image` digest.
+to read them. A leaf workflow called on its own takes one `runtime-image` digest.
 
 On the release and snapshot routes the first job builds the CLI from
-`forge-ci-sha` in the builder image. Linux jobs on a plain runner, and
+that commit in the builder image. Linux jobs on a plain runner, and
 the planning jobs, receive that exact build and check it before they run it.
 A pull request skips the build: its jobs take the CLI out of the pinned
 `runtime-image` and run it only when it matches the checksum
-`forge-ci-sha` records, so the image and the commit must come from the
+that commit records, so the image and the commit must come from the
 same release; `forge-ci-source: build` brings the build back. Other container
 jobs, such as the product builds, use the CLI baked into their image, and
 macOS jobs build it from a checkout of the same commit. No workflow downloads
@@ -706,9 +704,6 @@ jobs:
     # snapshot passes its signing secrets by name under `secrets:`.
     with:
       branch: ${{ github.ref_name }}
-      # The full commit the workflow ref above names; the snapshot route runs
-      # the CLI built in this run from exactly this commit.
-      forge-ci-sha: PIN_FORGE_CI_SHA # v0.90.0
       # Pinned by digest and admitted before any job runs; fill in
       # the digests of the release you call (docs/runtime-images.md).
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:PIN_BASE_IMAGE_DIGEST # v0.90.0 digest
@@ -816,9 +811,9 @@ A fork of this repository on GitHub serves the workflows to its own consumers.
 1. **Fork or copy** the repository. Consumers pin your fork's commits or tags
    in `uses:`.
 2. **Set the repository variables** below in the repository that runs the
-   workflows, where they differ from the defaults. `FORGE_CI_REPOSITORY`
-   already defaults to the repository the called workflow comes from, so the
-   fork's workflows install the fork's engine.
+   workflows, where they differ from the defaults. The workflows take the
+   engine from the repository that serves them, so the fork's workflows
+   install the fork's engine.
 3. **Publish runtime images** from the fork with Self Runtime Container on
    the pre-release branch, and have consumers override the `runtime-image*`
    inputs: released defaults still name `ghcr.io/diggsweden`.
@@ -841,10 +836,9 @@ Release, reads these variables as well:
 
 `vars` resolve in the calling repository. A consumer that calls a fork's
 workflows runs that fork's bootstrap scripts and binary, and trusts signatures
-made by its identity; setting `FORGE_CI_REPOSITORY` overrides that choice.
-A vendored copy called as `uses: ./.github/workflows/...` is served by the
-consumer's own repository, so set `FORGE_CI_REPOSITORY` to the repository whose
-engine and signer it should trust.
+made by its identity; no variable or input names another. A vendored copy
+called as `uses: ./.github/workflows/...` is served by the consumer's own
+repository, which is then the engine and signer it trusts.
 
 A fork that publishes the rolling pre-release CLI provisions its release once.
 Self Runtime Container replaces the assets of an existing `v0.90.0-pre`
@@ -871,13 +865,14 @@ maintainer side.
 | Symptom | Cause and fix |
 |---|---|
 | Release stops in its first preflight with exit 78 | A configuration the forge cannot serve: GitHub Enterprise Server, or a capability the forge lacks. Exit 78 is never worth retrying; see the [capability matrix](providers.md#capability-matrix). |
+| A run fails before any job starts with `Invalid input, forge-ci-sha is not defined` | The GitHub layer no longer takes `forge-ci-sha`: the `uses:` line alone pins the engine. Delete the input from every call; `forge-ci doctor` names each call that still passes it. |
 | `RELEASE_TOKEN` refused in preflight | A classic PAT, or a fine-grained token without access to the repository. See [RELEASE_TOKEN](reference.md#release_token). |
 | Request tag refused | Unsigned or lightweight tag, a signer outside the allowlist, or a prerelease suffix under the default `release-policy: stable`. Trusted `stable-prerelease` policy admits signed beta/RC requests; see [release policy](workflows.md#stable-and-prerelease-policy) and [Release Authorisation](verification.md#release-authorisation). |
 | Findings missing from Code Scanning | No `CODE_SCANNING_TOKEN` passed, or `upload-sarif: false`. The gate itself still ran. |
 | A build succeeds but nothing is published | See [Configuration troubleshooting](artifacts-reference.md#configuration-troubleshooting). |
 | A release failed after the final tag was pushed | Re-run forward; see [Failed Release Recovery](failed-release-recovery.md). |
-| A run stops in `canonical-cli` or before it | `forge-ci-sha` is not a full 40-hex commit, or `runtime-image` / `canonical-builder-image` is a tag rather than an `@sha256:` digest; see [Advanced Pinning Recipe](runtime-images.md#advanced-pinning-recipe). |
-| A pull request job stops with "the runtime image does not carry the Forge CI build that commit … records" | `runtime-image` and `forge-ci-sha` name different releases. Pin the image of the same release, or set `forge-ci-source: build` and pass `canonical-builder-image`. |
+| A run stops in `canonical-cli` or before it | `runtime-image` / `canonical-builder-image` is a tag rather than an `@sha256:` digest; see [Advanced Pinning Recipe](runtime-images.md#advanced-pinning-recipe). |
+| A pull request job stops with "the runtime image does not carry the Forge CI build that commit … records" | `runtime-image` and the `uses:` commit name different releases. Pin the image of the same release, or set `forge-ci-source: build` and pass `canonical-builder-image`. |
 
 `forge-ci doctor` in a job prints the detected forge, its capabilities and what
 to do where it degrades.

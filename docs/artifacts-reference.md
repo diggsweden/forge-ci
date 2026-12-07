@@ -1059,7 +1059,6 @@ containers:
     # canonical-cli-bootstrap.yml runs in this same workflow; see publishing.md
     canonical-delivery-json: >-
       {"artifact-id":"${{ needs.canonical-cli.outputs.artifact-id }}","artifact-name":"${{ needs.canonical-cli.outputs.artifact-name }}","producer-run-id":"${{ needs.canonical-cli.outputs.producer-run-id }}","producer-run-attempt":"${{ needs.canonical-cli.outputs.producer-run-attempt }}","engine-repository":"${{ needs.canonical-cli.outputs.engine-repository }}","engine-commit":"${{ needs.canonical-cli.outputs.engine-commit }}","result":"${{ needs.canonical-cli.result }}"}
-    forge-ci-sha: <full-engine-commit>
     artifact-types: cargo
     build-args: |
       RUST_VERSION=1.94
@@ -1286,9 +1285,6 @@ jobs:
     uses: diggsweden/forge-ci/.github/workflows/release-orchestrator.yml@PIN_FORGE_CI_SHA # v0.90.0
     with:
       branch: main
-      # The full commit the workflow ref above names; every plain-runner job
-      # runs the CLI built in this run from exactly this commit.
-      forge-ci-sha: PIN_FORGE_CI_SHA # v0.90.0
       # Pinned by digest and admitted before any job runs; fill in
       # the digests of the release you call (runtime-images.md).
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:PIN_BASE_IMAGE_DIGEST # v0.90.0 digest
@@ -1608,9 +1604,6 @@ jobs:
       RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
     with:
       branch: main
-      # The full commit the workflow ref above names; every plain-runner job
-      # runs the CLI built in this run from exactly this commit.
-      forge-ci-sha: PIN_FORGE_CI_SHA # v0.90.0
       # Pinned by digest and admitted before any job runs; fill in
       # the digests of the release you call (runtime-images.md).
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:PIN_BASE_IMAGE_DIGEST # v0.90.0 digest

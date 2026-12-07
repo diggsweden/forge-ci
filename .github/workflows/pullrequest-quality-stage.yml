@@ -55,10 +55,6 @@ on:
         required: false
         default: '["macos-26"]'
         type: string
-      forge-ci-sha:
-        description: "Full approved engine commit the canonical CLI of this run was built from; the lint jobs receive that build"
-        required: true
-        type: string
       # Canonical delivery of the same run, forwarded to the lint jobs that
       # run on the runner.
       canonical-artifact-id: {type: string, required: false, default: ""}
@@ -69,7 +65,7 @@ on:
       canonical-producer-engine-commit: {type: string, required: false, default: ""}
       canonical-producer-result: {type: string, required: false, default: ""}
       forge-ci-source:
-        description: "Where the jobs of this run get Forge CI: image, the CLI the pinned runtime image carries, or build, the CLI the run compiles from forge-ci-sha. Either runs only when it matches the checksum that commit records."
+        description: "Where the jobs of this run get Forge CI: image, the CLI the pinned runtime image carries, or build, the CLI the run compiles from the engine commit the uses: line pins. Either runs only when it matches the checksum that commit records."
         required: false
         default: build
         type: string
@@ -89,7 +85,6 @@ jobs:
     uses: ./.github/workflows/resolve-forge-ci-bootstrap.yml
     with:
       job-name: "Setup: check quality stage pins"
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
   nanolinter:
@@ -111,9 +106,6 @@ jobs:
       nanolinter-image: ${{ fromJson(inputs['pr-plan-json']).policy.nanolinter_image }}
       required-lints: ${{ inputs['required-lints'] }}
       disable-checks: ${{ inputs['disable-checks'] }}
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
-      # Resolved once, by this stage's first job.
-      forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
       runtime-image: ${{ inputs['runtime-image'] }}
       canonical-artifact-id: ${{ inputs['canonical-artifact-id'] }}
       canonical-artifact-name: ${{ inputs['canonical-artifact-name'] }}
@@ -136,9 +128,6 @@ jobs:
     with:
       runs-on: ${{ inputs['runs-on'] }}
       megalinter-image: ${{ inputs['megalinter-image'] }}
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
-      # Resolved once, by this stage's first job.
-      forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
       runtime-image: ${{ inputs['runtime-image'] }}
       canonical-artifact-id: ${{ inputs['canonical-artifact-id'] }}
       canonical-artifact-name: ${{ inputs['canonical-artifact-name'] }}
@@ -159,7 +148,6 @@ jobs:
       runs-on: ${{ inputs['runs-on'] }}
       runs-on-darwin-arm64: ${{ inputs['runs-on-darwin-arm64'] }}
       enforce-lint: ${{ inputs['enforce-lint'] }}
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       enable-swiftformat: ${{ fromJson(inputs['pr-plan-json']).policy.swift_format }}
       enable-swiftlint: ${{ fromJson(inputs['pr-plan-json']).policy.swift_lint }}
       runtime-image: ${{ inputs['runtime-image'] }}
@@ -183,7 +171,7 @@ jobs:
         shell: /bin/bash --noprofile --norc -peuo pipefail {0}
         env:
           ENGINE_REPOSITORY: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          ENGINE_COMMIT: ${{ inputs['forge-ci-sha'] }}
+          ENGINE_COMMIT: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           ENGINE_ORIGIN: ${{ github.server_url }}/${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           RUNTIME_IMAGE: ${{ inputs['runtime-image'] }}
           PRODUCER_ARTIFACT_ID: ${{ inputs['canonical-artifact-id'] }}
@@ -200,11 +188,11 @@ jobs:
           # The CLI of the pinned runtime image has no producer in this run.
           [[ "$FORGE_CI_SOURCE" == image || "$FORGE_CI_SOURCE" == build ]] || fail "expected forge-ci-source image or build, got $FORGE_CI_SOURCE; pass the value the plan job reports"
           [[ "$FORGE_CI_SOURCE" == image ]] || [[ "$CANONICAL_PRODUCER_RESULT" == success && "$PRODUCER_RUN_ID" == "$GITHUB_RUN_ID" && "$PRODUCER_RUN_ATTEMPT" == "$GITHUB_RUN_ATTEMPT" ]] || fail "expected a successful canonical CLI build from run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT, got result $CANONICAL_PRODUCER_RESULT from run $PRODUCER_RUN_ID attempt $PRODUCER_RUN_ATTEMPT; fix the Setup: build Forge CI job, or see docs/failed-release-recovery.md before a re-run"
-          [[ "$ENGINE_REPOSITORY" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ && "$ENGINE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "expected the engine as owner/name at a 40-hex commit, got $ENGINE_REPOSITORY at $ENGINE_COMMIT; set forge-ci-sha to the full commit your workflow ref names"
-          [[ "$FORGE_CI_SOURCE" == image ]] || [[ "$PRODUCER_ENGINE_REPOSITORY" == "$ENGINE_REPOSITORY" && "$PRODUCER_ENGINE_COMMIT" == "$ENGINE_COMMIT" ]] || fail "expected the canonical CLI built from $ENGINE_REPOSITORY at $ENGINE_COMMIT, got $PRODUCER_ENGINE_REPOSITORY at $PRODUCER_ENGINE_COMMIT; pin forge-ci-sha and the workflow ref to the same commit"
+          [[ "$ENGINE_REPOSITORY" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ && "$ENGINE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "expected the engine as owner/name at a 40-hex commit, got $ENGINE_REPOSITORY at $ENGINE_COMMIT; pass the resolver's outputs unchanged"
+          [[ "$FORGE_CI_SOURCE" == image ]] || [[ "$PRODUCER_ENGINE_REPOSITORY" == "$ENGINE_REPOSITORY" && "$PRODUCER_ENGINE_COMMIT" == "$ENGINE_COMMIT" ]] || fail "expected the canonical CLI built from $ENGINE_REPOSITORY at $ENGINE_COMMIT, got $PRODUCER_ENGINE_REPOSITORY at $PRODUCER_ENGINE_COMMIT; build the CLI in this run from the commit the uses: line pins"
           [[ "$FORGE_CI_SOURCE" == image ]] || [[ "$PRODUCER_ARTIFACT_ID" =~ ^[1-9][0-9]*$ && "$PRODUCER_ARTIFACT_NAME" == "forge-ci-canonical-linux-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ENGINE_COMMIT" ]] || fail "expected canonical CLI artifact forge-ci-canonical-linux-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ENGINE_COMMIT with a positive id, got $PRODUCER_ARTIFACT_NAME with id $PRODUCER_ARTIFACT_ID; do not edit the delivery outputs, see docs/failed-release-recovery.md before a re-run"
           [[ "$RUNTIME_IMAGE" =~ ^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$ ]] || fail "expected the runtime image pinned as image@sha256:<64 hex>, got $RUNTIME_IMAGE; pin it by digest in the calling workflow"
-          [[ "$GITHUB_SERVER_URL" =~ ^https://[^/?#@[:space:]]+$ && "$ENGINE_ORIGIN" == "$GITHUB_SERVER_URL/$ENGINE_REPOSITORY" ]] || fail "expected the engine served from $GITHUB_SERVER_URL/$ENGINE_REPOSITORY, got $ENGINE_ORIGIN; set FORGE_CI_REPOSITORY to the repository on this server that serves forge-ci"
+          [[ "$GITHUB_SERVER_URL" =~ ^https://[^/?#@[:space:]]+$ && "$ENGINE_ORIGIN" == "$GITHUB_SERVER_URL/$ENGINE_REPOSITORY" ]] || fail "expected the engine served from $GITHUB_SERVER_URL/$ENGINE_REPOSITORY, got $ENGINE_ORIGIN; run the GitHub layer on github.com"
           for variable in ENGINE_REPOSITORY ENGINE_COMMIT ENGINE_ORIGIN RUNTIME_IMAGE PRODUCER_ARTIFACT_ID PRODUCER_ARTIFACT_NAME PRODUCER_RUN_ID PRODUCER_RUN_ATTEMPT PRODUCER_ENGINE_REPOSITORY PRODUCER_ENGINE_COMMIT CANONICAL_PRODUCER_RESULT FORGE_CI_SOURCE; do
             printf '%s=%s\n' "$variable" "${!variable}" >>"$GITHUB_ENV"
           done
@@ -251,7 +239,7 @@ jobs:
         shell: /bin/bash --noprofile --norc -peuo pipefail {0}
         env:
           ENGINE_REPOSITORY: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          ENGINE_COMMIT: ${{ inputs['forge-ci-sha'] }}
+          ENGINE_COMMIT: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           ENGINE_ORIGIN: ${{ github.server_url }}/${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           RUNTIME_IMAGE: ${{ inputs['runtime-image'] }}
           PRODUCER_ARTIFACT_ID: ${{ inputs['canonical-artifact-id'] }}
@@ -268,11 +256,11 @@ jobs:
           # The CLI of the pinned runtime image has no producer in this run.
           [[ "$FORGE_CI_SOURCE" == image || "$FORGE_CI_SOURCE" == build ]] || fail "expected forge-ci-source image or build, got $FORGE_CI_SOURCE; pass the value the plan job reports"
           [[ "$FORGE_CI_SOURCE" == image ]] || [[ "$CANONICAL_PRODUCER_RESULT" == success && "$PRODUCER_RUN_ID" == "$GITHUB_RUN_ID" && "$PRODUCER_RUN_ATTEMPT" == "$GITHUB_RUN_ATTEMPT" ]] || fail "expected a successful canonical CLI build from run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT, got result $CANONICAL_PRODUCER_RESULT from run $PRODUCER_RUN_ID attempt $PRODUCER_RUN_ATTEMPT; fix the Setup: build Forge CI job, or see docs/failed-release-recovery.md before a re-run"
-          [[ "$ENGINE_REPOSITORY" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ && "$ENGINE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "expected the engine as owner/name at a 40-hex commit, got $ENGINE_REPOSITORY at $ENGINE_COMMIT; set forge-ci-sha to the full commit your workflow ref names"
-          [[ "$FORGE_CI_SOURCE" == image ]] || [[ "$PRODUCER_ENGINE_REPOSITORY" == "$ENGINE_REPOSITORY" && "$PRODUCER_ENGINE_COMMIT" == "$ENGINE_COMMIT" ]] || fail "expected the canonical CLI built from $ENGINE_REPOSITORY at $ENGINE_COMMIT, got $PRODUCER_ENGINE_REPOSITORY at $PRODUCER_ENGINE_COMMIT; pin forge-ci-sha and the workflow ref to the same commit"
+          [[ "$ENGINE_REPOSITORY" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ && "$ENGINE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "expected the engine as owner/name at a 40-hex commit, got $ENGINE_REPOSITORY at $ENGINE_COMMIT; pass the resolver's outputs unchanged"
+          [[ "$FORGE_CI_SOURCE" == image ]] || [[ "$PRODUCER_ENGINE_REPOSITORY" == "$ENGINE_REPOSITORY" && "$PRODUCER_ENGINE_COMMIT" == "$ENGINE_COMMIT" ]] || fail "expected the canonical CLI built from $ENGINE_REPOSITORY at $ENGINE_COMMIT, got $PRODUCER_ENGINE_REPOSITORY at $PRODUCER_ENGINE_COMMIT; build the CLI in this run from the commit the uses: line pins"
           [[ "$FORGE_CI_SOURCE" == image ]] || [[ "$PRODUCER_ARTIFACT_ID" =~ ^[1-9][0-9]*$ && "$PRODUCER_ARTIFACT_NAME" == "forge-ci-canonical-linux-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ENGINE_COMMIT" ]] || fail "expected canonical CLI artifact forge-ci-canonical-linux-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ENGINE_COMMIT with a positive id, got $PRODUCER_ARTIFACT_NAME with id $PRODUCER_ARTIFACT_ID; do not edit the delivery outputs, see docs/failed-release-recovery.md before a re-run"
           [[ "$RUNTIME_IMAGE" =~ ^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$ ]] || fail "expected the runtime image pinned as image@sha256:<64 hex>, got $RUNTIME_IMAGE; pin it by digest in the calling workflow"
-          [[ "$GITHUB_SERVER_URL" =~ ^https://[^/?#@[:space:]]+$ && "$ENGINE_ORIGIN" == "$GITHUB_SERVER_URL/$ENGINE_REPOSITORY" ]] || fail "expected the engine served from $GITHUB_SERVER_URL/$ENGINE_REPOSITORY, got $ENGINE_ORIGIN; set FORGE_CI_REPOSITORY to the repository on this server that serves forge-ci"
+          [[ "$GITHUB_SERVER_URL" =~ ^https://[^/?#@[:space:]]+$ && "$ENGINE_ORIGIN" == "$GITHUB_SERVER_URL/$ENGINE_REPOSITORY" ]] || fail "expected the engine served from $GITHUB_SERVER_URL/$ENGINE_REPOSITORY, got $ENGINE_ORIGIN; run the GitHub layer on github.com"
           for variable in ENGINE_REPOSITORY ENGINE_COMMIT ENGINE_ORIGIN RUNTIME_IMAGE PRODUCER_ARTIFACT_ID PRODUCER_ARTIFACT_NAME PRODUCER_RUN_ID PRODUCER_RUN_ATTEMPT PRODUCER_ENGINE_REPOSITORY PRODUCER_ENGINE_COMMIT CANONICAL_PRODUCER_RESULT FORGE_CI_SOURCE; do
             printf '%s=%s\n' "$variable" "${!variable}" >>"$GITHUB_ENV"
           done

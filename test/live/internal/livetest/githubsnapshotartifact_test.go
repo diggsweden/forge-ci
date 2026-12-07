@@ -99,7 +99,6 @@ func TestGitHub_SnapshotArtifactFirst(t *testing.T) {
 	}
 
 	trial.RemoveSnapshotPackageAfter(repo, repoID)
-	trial.SetVariable(repo, "FORGE_CI_REPOSITORY", trial.org+"/"+engineRepo)
 	dir := trial.tempDir("snapshot-artifact")
 	snapshotWriteFiles(t, dir, snapshotCanaryFiles(false))
 
@@ -126,7 +125,6 @@ jobs:
     uses: ENGINE_REPOSITORY/.github/workflows/snapshot-images.yml@ENGINE_SHA
     with:
       branch: feature/artifact-source
-      forge-ci-sha: ENGINE_SHA
       runtime-image: BASE_IMAGE
       runtime-image-full: FULL_IMAGE
       runtime-image-go: GO_IMAGE

@@ -3128,8 +3128,8 @@ What it does, in order:
    the consumer's `HEAD`, with `.github/workflows` replaced by its fixtures
    (`test/live/github/workflows` or `tests/live/github/workflows`, or
    `fixtures=<dir>`, naming the root above `workflows/`). Rendering pins every
-   `diggsweden/forge-ci` reusable workflow to the engine at its commit, `forge-ci-sha` to
-   `v0.90.0-pre`, and `ghcr.io/diggsweden/forge-ci-runtime*` images to the
+   `diggsweden/forge-ci` reusable workflow to the engine at its commit, which also names
+   the engine every job runs, and `ghcr.io/diggsweden/forge-ci-runtime*` images to the
    organization's `sha-<commit>` tag; a workflow that still calls another engine
    is refused. Only an image a fixture names can be rewritten, so a fixture
    that calls an orchestrator passes `runtime-image` and the image of each
@@ -3967,8 +3967,9 @@ regression test.
 - Pass required CLI values through their declared flags or environment
   variables, and run the real workflow step through the real CLI where you
   can. A list of flag names cannot catch a stray positional argument.
-- Forward `forge-ci-sha` through every reusable workflow, so a
-  branch or fork test uses the engine the outer workflow selected.
+- Take the engine commit from the workflow's own pin (`job.workflow_sha` on
+  GitHub, `forge-ci-sha` on Forgejo) in every reusable workflow, so a branch
+  or fork test uses the engine the outer workflow selected.
 - GitLab dotenv outputs use upper-case keys (`IMAGE=`, `DIGEST=`). Test
   hand-off scripts with bytes from the real provider output.
 - A job that calls a reusable workflow caps the permissions of every job

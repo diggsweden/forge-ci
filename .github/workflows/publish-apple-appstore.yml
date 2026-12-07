@@ -68,11 +68,6 @@ on:
         required: false
         default: false
         type: boolean
-      # === SYSTEM ===
-      forge-ci-sha:
-        description: "Full approved engine commit; the macOS job builds forge-ci from the engine checkout at it (canonical delivery serves Linux only). The release route passes its own."
-        required: true
-        type: string
     # All `required: false`: a caller passes by name only what it uses.
     secrets:
       APP_STORE_CONNECT_API_KEY_ID:
@@ -94,7 +89,6 @@ jobs:
     uses: ./.github/workflows/resolve-forge-ci-bootstrap.yml
     with:
       job-name: "Check: App Store pins"
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
   publish:
     needs: [resolve-bootstrap]
     name: "Publish: App Store"
@@ -118,13 +112,13 @@ jobs:
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          ref: ${{ inputs['forge-ci-sha'] }}
+          ref: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           path: _forge_ci_engine
           persist-credentials: false
       - name: Build forge-ci for macOS from the approved engine
         uses: ./_forge_ci_engine/.github/actions/build-darwin-cli
         with:
-          engine-commit: ${{ inputs['forge-ci-sha'] }}
+          engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
 
       # Defense-in-depth: refuse PR-context triggers — App Store Connect
       # credentials in env this job uses must never run with PR-HEAD code.

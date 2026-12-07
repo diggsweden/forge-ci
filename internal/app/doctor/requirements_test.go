@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -421,24 +422,31 @@ func TestSetup_SkipsUnrelatedCallsButReportsUnknownReleasePaths(t *testing.T) {
 	}
 }
 
-func TestSetupGitHubRuntimeOverride_InvalidatesMatchedContract(t *testing.T) {
+// TestSetupGitHub_ReportsAStaleEngineCommitInput: the GitHub layer takes its
+// engine commit from the uses: pin alone, so a call that still passes
+// forge-ci-sha, whatever its value, is one GitHub refuses.
+func TestSetupGitHub_ReportsAStaleEngineCommitInput(t *testing.T) {
 	t.Parallel()
 
-	for _, override := range []string{setupCommit, "v0.93.0", "${{ vars.ENGINE }}", ""} {
-		t.Run(override, func(t *testing.T) {
+	for name, with := range map[string]string{
+		"no input":     "",
+		"pinned input": "    with:\n      forge-ci-sha: '" + setupCommit + "'\n",
+		"tag input":    "    with:\n      forge-ci-sha: v0.93.0\n",
+	} {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			root := t.TempDir()
-			body := "jobs:\n  release:\n    uses: owner/engine/.github/workflows/release-orchestrator.yml@" + setupCommit + "\n    with:\n      forge-ci-sha: '" + override + "'\n"
-			setupFile(t, root, ".github/workflows/release.yml", body)
+			setupFile(t, root, ".github/workflows/release.yml", "jobs:\n  release:\n    uses: owner/engine/.github/workflows/release-orchestrator.yml@"+setupCommit+"\n"+with)
 
 			report := doctor.Requirements(root, "owner/engine", setupCommit)
 			if len(report.Calls) != 1 {
 				t.Fatal("call not recognized")
 			}
 
-			wantUnverified := override != setupCommit
-			if strings.Contains(report.Calls[0].Contract, "override unverified") != wantUnverified {
-				t.Fatalf("wrong override confidence: %+v", report)
+			stale := with != ""
+			if strings.Contains(report.Calls[0].Contract, "stale forge-ci-sha") != stale ||
+				slices.ContainsFunc(report.Unknowns, func(u string) bool { return strings.Contains(u, "forge-ci-sha") }) != stale {
+				t.Fatalf("stale input reported = %v, want %v: %+v", !stale, stale, report)
 			}
 		})
 	}
@@ -459,7 +467,7 @@ func TestDoctor_SetupGitHubContainerBuildSecretEnvelope(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			root := t.TempDir()
-			setupFile(t, root, ".github/workflows/release.yml", "jobs:\n  release:\n    uses: owner/engine/.github/workflows/release-orchestrator.yml@"+setupCommit+"\n    with:\n      forge-ci-sha: "+setupCommit+"\n    secrets:\n      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}\n      RELEASE_SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY }}\n"+tc.mapping)
+			setupFile(t, root, ".github/workflows/release.yml", "jobs:\n  release:\n    uses: owner/engine/.github/workflows/release-orchestrator.yml@"+setupCommit+"\n    secrets:\n      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}\n      RELEASE_SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY }}\n"+tc.mapping)
 			setupFile(t, root, ".forge-ci/artifacts.yml", "artifacts:\n  - name: app\n    project-type: meta\nsign:\n  method: sigstore\ngit-signing:\n  method: ssh\n"+tc.containers)
 
 			report := doctor.Requirements(root, "owner/engine", setupCommit)

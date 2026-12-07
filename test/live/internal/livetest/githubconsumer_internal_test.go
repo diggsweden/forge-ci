@@ -312,7 +312,6 @@ const fixturePullRequest = `jobs:
   pr-checks:
     uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@v0.90.0
     with:
-      forge-ci-sha: v0.90.0
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base:v0.90.0
       canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27:v0.90.0
       runtime-image-go: "ghcr.io/diggsweden/forge-ci-runtime-go-1.27:v0.90.0"
@@ -323,7 +322,7 @@ const fixturePullRequest = `jobs:
 `
 
 // The fixture's pins are the published engine's; rendered, every one names
-// the engine under test: its workflows and binary at the commit, and the
+// the engine under test: its workflows at the commit, and the
 // runtime images built for the commit, in lowercase GHCR, by digest where
 // the engine resolved one.
 func TestRenderGitHubConsumer_PinsTheEngineUnderTest(t *testing.T) {
@@ -336,7 +335,6 @@ func TestRenderGitHubConsumer_PinsTheEngineUnderTest(t *testing.T) {
 
 	for _, want := range []string{
 		"uses: Example-Org/fc-forge-ci/.github/workflows/pullrequest-orchestrator.yml@" + trialEngine.Commit,
-		"forge-ci-sha: " + trialEngine.Commit,
 		"runtime-image: ghcr.io/example-org/forge-ci-runtime-base@sha256:" + strings.Repeat("b", 64),
 		"canonical-builder-image: ghcr.io/example-org/forge-ci-runtime-go-1.27@sha256:" + strings.Repeat("c", 64),
 		`"ghcr.io/example-org/forge-ci-runtime-go-1.27@sha256:` + strings.Repeat("c", 64) + `"`,
@@ -350,6 +348,17 @@ func TestRenderGitHubConsumer_PinsTheEngineUnderTest(t *testing.T) {
 
 	if strings.Contains(got, "diggsweden") {
 		t.Errorf("rendered fixture still names diggsweden:\n%s", got)
+	}
+}
+
+// A fixture that still passes forge-ci-sha is refused, as GitHub refuses a
+// call with an input the called workflow does not declare.
+func TestRenderGitHubConsumer_RefusesAStaleEngineCommitInput(t *testing.T) {
+	t.Parallel()
+
+	stale := strings.Replace(fixturePullRequest, "    with:\n", "    with:\n      forge-ci-sha: v0.90.0\n", 1)
+	if _, _, err := RenderGitHubConsumer("pullrequest-workflow.yml", stale, trialEngine, nil); !errors.Is(err, errs.ErrValidation) {
+		t.Errorf("a fixture passing forge-ci-sha: got %v, want a validation error", err)
 	}
 }
 
@@ -388,7 +397,6 @@ func TestRenderGitHubConsumer_CargoLintImageOverride(t *testing.T) {
   pr-checks:
     uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@v0.90.0
     with:
-      forge-ci-sha: v0.90.0
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base:v0.90.0
       canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27:v0.90.0
       project-type: cargo
@@ -825,7 +833,6 @@ func TestRenderGitHubConsumer_ReleaseCallPinsTheEngineCommitAndDigests(t *testin
 		"  release:",
 		"    uses: diggsweden/forge-ci/.github/workflows/release-orchestrator.yml@PIN_FORGE_CI_SHA # v0.90.0",
 		"    with:",
-		"      forge-ci-sha: PIN_FORGE_CI_SHA # v0.90.0",
 		"      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:" + strings.Repeat("0", 64) + " # FIXME",
 		"      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:" + strings.Repeat("0", 64),
 		"      runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime:v0.90.0",
@@ -839,7 +846,6 @@ func TestRenderGitHubConsumer_ReleaseCallPinsTheEngineCommitAndDigests(t *testin
 
 	for _, want := range []string{
 		"uses: Example-Org/fc-forge-ci/.github/workflows/release-orchestrator.yml@" + engine.Commit + " # v0.90.0",
-		"forge-ci-sha: " + engine.Commit + "\n",
 		"runtime-image: ghcr.io/example-org/forge-ci-runtime-base@sha256:" + strings.Repeat("b", 64) + " # FIXME",
 		"canonical-builder-image: ghcr.io/example-org/forge-ci-runtime-go-1.27@sha256:" + strings.Repeat("c", 64),
 		"runtime-image-full: ghcr.io/example-org/forge-ci-runtime@sha256:" + strings.Repeat("d", 64),

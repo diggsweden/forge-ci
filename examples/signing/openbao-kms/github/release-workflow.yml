@@ -33,9 +33,6 @@ jobs:
       MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
     with:
       branch: main
-      # The full commit the workflow ref above names. Every plain-runner job
-      # runs the CLI built in this run from exactly this commit.
-      forge-ci-sha: PIN_FORGE_CI_SHA # v0.90.0
       # Every runtime image is pinned by digest: the workflow that runs it
       # refuses anything else before its job starts. Fill in
       # the digests of the release you call; see

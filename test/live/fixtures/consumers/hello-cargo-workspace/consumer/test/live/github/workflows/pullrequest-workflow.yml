@@ -30,7 +30,6 @@ jobs:
       actions: read
       contents: read
     with:
-      forge-ci-sha: v0.90.0
       project-type: cargo
       lint-engine: nanolinter
       nanolinter-image: codefloe.com/itiquette/nanolinter:rust@sha256:0000000000000000000000000000000000000000000000000000000000000000

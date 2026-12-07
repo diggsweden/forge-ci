@@ -94,10 +94,6 @@ on:
         description: "forge-ci runtime image carrying Node., pinned by digest (image@sha256:<64 hex>); the resolver refuses anything else before the job container starts."
         required: true
         type: string
-      forge-ci-sha:
-        description: "Full engine commit (40 hex) the workflow ref names; a tag or branch is refused"
-        required: true
-        type: string
       egress-policy:
         description: "Egress policy for the Harden Runner step. Default `audit` (visibility-only). Promote to `block` for strict posture — pair with `egress-allowed-endpoints` covering at minimum: github.com:443, api.github.com:443, objects.githubusercontent.com:443, *.actions.githubusercontent.com:443, plus the registry host this caller publishes to (e.g. npm.pkg.github.com:443, registry.npmjs.org:443, or a private registry)."
         required: false
@@ -135,7 +131,6 @@ jobs:
     uses: ./.github/workflows/resolve-forge-ci-bootstrap.yml
     with:
       job-name: "Check: npm snapshot pins"
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
   build-and-publish:

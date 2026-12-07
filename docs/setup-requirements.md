@@ -28,9 +28,10 @@ see [publishing](publishing.md) and
 The rules come from the CLI you run. When the CLI's own commit matches the
 workflow's pin, the report calls them revision-matched; otherwise they are
 reference guidance, marked unverified, and you check the pinned release's
-documentation. On GitHub `forge-ci-sha` must equal the orchestrator
-pin too, and on Forgejo `forge-ci-sha` must equal the workflow pin;
-otherwise the contract is marked unverified.
+documentation. On Forgejo `forge-ci-sha` must equal the workflow pin,
+otherwise the contract is marked unverified; on GitHub a call that still
+passes `forge-ci-sha`, which the layer no longer declares, is reported as
+stale.
 
 GitHub container `build-secrets` need the caller's
 `FORGE_CI_BUILD_SECRETS_JSON` mapping; the report lists the name, never the

@@ -71,10 +71,6 @@ on:
         required: false
         default: '["macos-26"]'
         type: string
-      forge-ci-sha:
-        description: "Full approved engine commit; the macOS jobs build forge-ci from the engine checkout at it (canonical delivery serves Linux only)"
-        required: true
-        type: string
       runtime-image:
         description: "forge-ci runtime image used by the Linux summary job, pinned by digest (image@sha256:<64 hex>); the resolver refuses anything else."
         required: true
@@ -87,7 +83,6 @@ jobs:
       contents: read
     uses: ./.github/workflows/resolve-forge-ci-bootstrap.yml
     with:
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
   swift-format-lint:
@@ -110,13 +105,13 @@ jobs:
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          ref: ${{ inputs['forge-ci-sha'] }}
+          ref: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           path: _forge_ci_engine
           persist-credentials: false
       - name: Build forge-ci for macOS from the approved engine
         uses: ./_forge_ci_engine/.github/actions/build-darwin-cli
         with:
-          engine-commit: ${{ inputs['forge-ci-sha'] }}
+          engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
       - name: Install swift-format
         env:
           SWIFT_FORMAT_VERSION: ${{ inputs['swift-format-version'] }}
@@ -153,13 +148,13 @@ jobs:
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          ref: ${{ inputs['forge-ci-sha'] }}
+          ref: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           path: _forge_ci_engine
           persist-credentials: false
       - name: Build forge-ci for macOS from the approved engine
         uses: ./_forge_ci_engine/.github/actions/build-darwin-cli
         with:
-          engine-commit: ${{ inputs['forge-ci-sha'] }}
+          engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
       - name: Install SwiftLint
         run: |
           brew install swiftlint

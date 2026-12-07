@@ -202,7 +202,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 		require.Equal(t, "${{ needs.canonical-cli.result }}", root.Jobs[caller].With["canonical-producer-result"])
 	}
 
-	for _, input := range []string{"runtime-image", "canonical-builder-image", "forge-ci-sha"} {
+	for _, input := range []string{"runtime-image", "canonical-builder-image"} {
 		spec, _ := root.On.Call.Inputs[input].(map[string]any)
 		require.Equal(t, true, spec["required"], "%s is an administrator pin the route admits, not a resolved default", input)
 	}
@@ -214,7 +214,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 	require.Equal(t, "${{ needs.canonical-cli.result }}", snapshot.Jobs["execute-snapshot-images"].With["canonical-producer-result"])
 	require.Equal(t, "${{ needs.canonical-cli.outputs.artifact-id }}", snapshot.Jobs["execute-snapshot-images"].With["canonical-artifact-id"])
 
-	for _, input := range []string{"runtime-image", "canonical-builder-image", "forge-ci-sha"} {
+	for _, input := range []string{"runtime-image", "canonical-builder-image"} {
 		spec, _ := snapshot.On.Call.Inputs[input].(map[string]any)
 		require.Equal(t, true, spec["required"], "snapshot route: %s is an administrator pin", input)
 	}
@@ -226,7 +226,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 	require.Equal(t, "${{ needs.canonical-cli.result }}", pr.Jobs["execute-quality-stage"].With["canonical-producer-result"])
 	require.Equal(t, "${{ needs.canonical-cli.outputs.artifact-id }}", pr.Jobs["execute-quality-stage"].With["canonical-artifact-id"])
 
-	for _, input := range []string{"runtime-image", "forge-ci-sha"} {
+	for _, input := range []string{"runtime-image"} {
 		spec, _ := pr.On.Call.Inputs[input].(map[string]any)
 		require.Equal(t, true, spec["required"], "pull-request route: %s is an administrator pin", input)
 	}
@@ -271,19 +271,17 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 		require.Equal(t, "${{ env.FORGE_CI_SOURCE }}", consume.With["source"])
 	}
 
-	// The stage resolves the engine repository once and hands it to the
-	// lint workflows, which run on the runner and have no setup job.
+	// The lint workflows run on the runner and are callable on their own, so
+	// each resolves the engine from its own pin; no caller names it.
 	stage := readCanonicalConsumerWorkflow(t, "pullrequest-quality-stage.yml")
 
 	for _, lint := range []string{"nanolinter", "megalinter"} {
-		require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", stage.Jobs[lint].With["forge-ci-repository"])
+		require.NotContains(t, stage.Jobs[lint].With, "forge-ci-repository")
 
 		callee := readCanonicalConsumerWorkflow(t, "lint-"+lint+".yml")
-		require.NotContains(t, callee.Jobs, "resolve-bootstrap")
-		require.Equal(t, "${{ inputs['forge-ci-repository'] }}", callee.Jobs[lint+"-lint"].Steps[gateIndex(t, callee.Jobs[lint+"-lint"].Steps)].Env["ENGINE_REPOSITORY"])
-
-		spec, _ := callee.On.Call.Inputs["forge-ci-repository"].(map[string]any)
-		require.Equal(t, true, spec["required"])
+		require.Contains(t, callee.Jobs, "resolve-bootstrap")
+		require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", callee.Jobs[lint+"-lint"].Steps[gateIndex(t, callee.Jobs[lint+"-lint"].Steps)].Env["ENGINE_REPOSITORY"])
+		require.NotContains(t, callee.On.Call.Inputs, "forge-ci-repository")
 	}
 
 	builder, _ := pr.On.Call.Inputs["canonical-builder-image"].(map[string]any)

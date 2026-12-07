@@ -54,10 +54,12 @@ func (report *RequirementsReport) inspect(root, repo, commit, forge, file string
 	var requirements []release.SetupRequirement
 
 	if forge == setupGitHub {
-		if setupScalar(yamlChild(inputs, "forge-ci-sha")) != revision {
-			call.Contract = "reference guidance from this CLI; runtime engine override unverified"
+		// The GitHub layer reads its engine commit from the uses: pin; GitHub
+		// refuses a call that still passes the input it no longer declares.
+		if yamlChild(inputs, "forge-ci-sha") != nil {
+			call.Contract = "reference guidance from this CLI; the call passes a stale forge-ci-sha input"
 
-			report.unknown(where + ": forge-ci-sha is absent or names another engine than this CLI's revision; its contract is not verified")
+			report.unknown(where + ": forge-ci-sha is no longer an input of the GitHub layer and GitHub refuses the call; delete it, the uses: pin alone names the engine")
 		}
 
 		requirements = report.githubRequirements(root, inputs, &call)

@@ -16,7 +16,6 @@ jobs:
       actions: read
       contents: read
     with:
-      forge-ci-sha: v0.90.0
       project-type: xcode-ios
       lint-engine: nanolinter
       # The Swift checks run as jobs of their own on macOS; Nanolinter

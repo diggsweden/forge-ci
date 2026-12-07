@@ -41,10 +41,6 @@ func minimalPreparationWorkflow(t *testing.T, engine, commit string, multi bool)
 		with = "      authorized-source-sha: ${{ github.sha }}\n      prepare-stage-plan-json: '" + string(planJSON) + "'\n"
 	}
 
-	// The scratch engine has no stable release. Bootstrap from the same immutable
-	// snapshot as the called workflows, including their checksum-pinned CLI install.
-	with += "      forge-ci-sha: " + commit + "\n"
-
 	workflow := `name: Minimal version preparation
 on:
   push:
@@ -103,8 +99,8 @@ func TestMinimalPreparationWorkflow_PinsBootstrapToEngineSnapshot(t *testing.T) 
 				t.Fatalf("consumer must call the immutable fixture engine snapshot: %s", call.Uses)
 			}
 
-			if ref := call.With["forge-ci-sha"]; ref != commit {
-				t.Errorf("bootstrap ref = %q, want fixture engine commit %s; an empty ref selects a stable release absent from the scratch engine", ref, commit)
+			if _, stale := call.With["forge-ci-sha"]; stale {
+				t.Error("the call passes forge-ci-sha, which the GitHub layer no longer declares")
 			}
 
 			if call.With["runtime-image"] != minimalNodeImage {

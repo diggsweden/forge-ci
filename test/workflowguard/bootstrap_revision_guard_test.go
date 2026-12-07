@@ -45,42 +45,52 @@ func readBootstrapWorkflow(t *testing.T, path string) bootstrapWorkflow {
 // on GitHub Enterprise Server.
 const resolvedForgeCIRepository = "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}"
 
-func TestBootstrapResolver_RefusesAnUnknownRepository(t *testing.T) {
+// TestBootstrapResolver_TakesTheEngineFromTheWorkflowPin: the repository and
+// the commit are the ones GitHub records for the resolver's own file, which
+// the caller's uses: line pins, never an input or a variable. GitHub
+// Enterprise Server records neither, and the GitHub layer stops there.
+func TestBootstrapResolver_TakesTheEngineFromTheWorkflowPin(t *testing.T) {
 	t.Parallel()
 	workflow := readBootstrapWorkflow(t, filepath.Join(reporoot.Path(t), ".github", "workflows", "resolve-forge-ci-bootstrap.yml"))
 
 	steps := workflow.Jobs["resolve"].Steps
 	require.NotEmpty(t, steps)
-	require.Equal(t, "repository", steps[0].ID, "the repository is admitted before anything reads it")
-	require.Equal(t, "${{ vars.FORGE_CI_REPOSITORY || job.workflow_repository }}", steps[0].Env["REPOSITORY"])
-	require.Equal(t, "${{ job.workflow_repository }}", steps[0].Env["SERVING_REPOSITORY"])
+	require.Equal(t, "engine", steps[0].ID, "the engine is resolved before anything reads it")
+	require.Equal(t, map[string]string{
+		"REPOSITORY":        "${{ job.workflow_repository }}",
+		"COMMIT":            "${{ job.workflow_sha }}",
+		"PULL_REQUEST_HEAD": "${{ github.event.pull_request.head.sha }}",
+	}, steps[0].Env)
 
-	for _, step := range steps[1:] {
-		for _, value := range []string{step.With["repository"], step.Env["REPOSITORY"]} {
-			if value != "" {
-				require.Equal(t, "${{ steps.repository.outputs.repository }}", value)
-			}
-		}
-	}
+	commit := strings.Repeat("a", 40)
 
-	for _, tc := range []struct{ repository, say string }{
-		{"", "Set the FORGE_CI_REPOSITORY variable"},
-		{"noslash", "must be owner/name"},
-		{"owner/../name", "must be owner/name"},
-		{"owner/name/extra", "must be owner/name"},
-		{"examplescope/forge-ci", ""},
+	for _, tc := range []struct {
+		name, repository, commit, say string
+		status                        int
+	}{
+		{"enterprise server", "", "", "needs github.com", 78},
+		{"no commit", "examplescope/forge-ci", "", "needs github.com", 78},
+		{"no repository", "", commit, "needs github.com", 78},
+		{"no slash", "noslash", commit, "must be owner/name", 1},
+		{"dot segment", "owner/../name", commit, "must be owner/name", 1},
+		{"extra segment", "owner/name/extra", commit, "must be owner/name", 1},
+		{"release tag", "examplescope/forge-ci", "v0.90.0", "full engine commit", 1},
+		{"short commit", "examplescope/forge-ci", commit[:12], "full engine commit", 1},
+		{"sha-256 object id", "examplescope/forge-ci", strings.Repeat("a", 64), "full engine commit", 1},
+		{"pinned", "examplescope/forge-ci", commit, "", 0},
 	} {
-		t.Run(tc.repository, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
 			output := filepath.Join(t.TempDir(), "outputs")
 			cmd := exec.CommandContext(t.Context(), testBash(t), "--noprofile", "--norc", "-c", steps[0].Run)
-			cmd.Env = []string{"PATH=/usr/bin:/bin", "REPOSITORY=" + tc.repository, "GITHUB_OUTPUT=" + output}
+			cmd.Env = []string{"PATH=/usr/bin:/bin", "REPOSITORY=" + tc.repository, "COMMIT=" + tc.commit, "GITHUB_OUTPUT=" + output}
 
 			out, err := cmd.CombinedOutput()
 			if tc.say != "" {
 				require.Error(t, err, "%s", out)
 				require.Contains(t, string(out), tc.say)
+				require.Equal(t, tc.status, cmd.ProcessState.ExitCode())
 
 				_, statErr := os.Stat(output)
 				require.True(t, os.IsNotExist(statErr))
@@ -91,12 +101,54 @@ func TestBootstrapResolver_RefusesAnUnknownRepository(t *testing.T) {
 			require.NoError(t, err, "%s", out)
 			body, err := os.ReadFile(output)
 			require.NoError(t, err)
-			require.Equal(t, "repository="+tc.repository+"\nserving=\n", string(body))
+			require.Equal(t, "repository="+tc.repository+"\ncommit="+tc.commit+"\n", string(body))
 		})
 	}
 }
 
-func TestOnlyTheResolver_ReadsTheWorkflowRepository(t *testing.T) {
+// TestBootstrapResolver_TakesThePullRequestHeadOnlyForItsOwnMergeRun: a
+// repository's own pull_request run calls the layer by ./ path, and GitHub
+// records the synthetic merge commit as the workflow's commit. The engine is
+// the head, whose tree records the engine checksums. Every other run keeps
+// the commit GitHub records: another repository's, a pull_request_target
+// run's, or a call pinned to a commit other than the run's.
+func TestBootstrapResolver_TakesThePullRequestHeadOnlyForItsOwnMergeRun(t *testing.T) {
+	t.Parallel()
+	workflow := readBootstrapWorkflow(t, filepath.Join(reporoot.Path(t), ".github", "workflows", "resolve-forge-ci-bootstrap.yml"))
+	script := workflow.Jobs["resolve"].Steps[0].Run
+
+	merge, head, pin := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40)
+
+	for _, tc := range []struct {
+		name, event, repository, run, commit, want string
+	}{
+		{"own pull request", "pull_request", "examplescope/forge-ci", "examplescope/forge-ci", merge, head},
+		{"consumer pull request", "pull_request", "examplescope/forge-ci", "team/app", pin, pin},
+		{"own call pinned elsewhere", "pull_request", "examplescope/forge-ci", "examplescope/forge-ci", pin, pin},
+		{"pull_request_target", "pull_request_target", "examplescope/forge-ci", "examplescope/forge-ci", merge, merge},
+		{"push", "push", "examplescope/forge-ci", "examplescope/forge-ci", merge, merge},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			output := filepath.Join(t.TempDir(), "outputs")
+			cmd := exec.CommandContext(t.Context(), testBash(t), "--noprofile", "--norc", "-c", script)
+			cmd.Env = []string{
+				"PATH=/usr/bin:/bin", "GITHUB_OUTPUT=" + output,
+				"REPOSITORY=" + tc.repository, "COMMIT=" + tc.commit, "PULL_REQUEST_HEAD=" + head,
+				"GITHUB_EVENT_NAME=" + tc.event, "GITHUB_REPOSITORY=" + tc.run, "GITHUB_SHA=" + merge,
+			}
+
+			out, err := cmd.CombinedOutput()
+			require.NoError(t, err, "%s", out)
+			body, err := os.ReadFile(output)
+			require.NoError(t, err)
+			require.Equal(t, "repository="+tc.repository+"\ncommit="+tc.want+"\n", string(body))
+		})
+	}
+}
+
+func TestOnlyTheResolver_ReadsTheWorkflowPin(t *testing.T) {
 	t.Parallel()
 
 	root := reporoot.Path(t)
@@ -111,54 +163,48 @@ func TestOnlyTheResolver_ReadsTheWorkflowRepository(t *testing.T) {
 				return err
 			}
 
-			// The resolver reads it twice: as the default repository, and
-			// as the serving repository no variable can name.
 			want := 0
 			if filepath.Base(path) == "resolve-forge-ci-bootstrap.yml" {
-				want = 2
+				want = 1
 			}
 
-			require.Equal(t, want, strings.Count(string(body), "job.workflow_repository"),
-				"%s reads job.workflow_repository, which is empty on GitHub Enterprise Server; take needs.resolve-bootstrap.outputs.forge-ci-repository instead", path)
+			for _, context := range []string{"job.workflow_repository", "job.workflow_sha"} {
+				require.Equal(t, want, strings.Count(string(body), context+" }}"),
+					"%s reads %s; take the resolver's outputs (needs.resolve-bootstrap.outputs.*) instead", path, context)
+			}
 
 			return nil
 		}))
 	}
 }
 
-// TestBootstrapResolver_AdmitsOnlyACommitAndDigests runs the resolver's
-// admission: the engine is named by its full commit, never a tag, a branch or
-// the latest release, and every image line is a digest, or empty where the
-// caller marked it as run only when its plan asks for it.
-func TestBootstrapResolver_AdmitsOnlyACommitAndDigests(t *testing.T) {
+// TestBootstrapResolver_AdmitsOnlyDigests runs the resolver's image
+// admission: every image line is a digest, or empty where the caller marked
+// it as run only when its plan asks for it.
+func TestBootstrapResolver_AdmitsOnlyDigests(t *testing.T) {
 	t.Parallel()
 	workflow := readBootstrapWorkflow(t, filepath.Join(reporoot.Path(t), ".github", "workflows", "resolve-forge-ci-bootstrap.yml"))
 	script := bootstrapSelectionScript(t, workflow, "admit")
 
-	commit := strings.Repeat("a", 40)
 	base := "ghcr.io/diggsweden/forge-ci-runtime-base@sha256:" + strings.Repeat("b", 64)
 
 	for _, tc := range []struct {
-		name, commit, images, say string
+		name, images, say string
 	}{
-		{"commit and digest", commit, "runtime-image=" + base + "\n", ""},
-		{"no images", commit, "", ""},
-		{"optional family left out", commit, "runtime-image=" + base + "\nruntime-image-go?=\n", ""},
-		{"optional family by digest", commit, "runtime-image-go?=" + base + "\n", ""},
-		{"release tag", "v0.90.0", "", "full engine commit"},
-		{"branch", "main", "", "full engine commit"},
-		{"empty commit", "", "", "full engine commit"},
-		{"sha-256 object id", strings.Repeat("a", 64), "", "full engine commit"},
-		{"tagged image", commit, "runtime-image=ghcr.io/diggsweden/forge-ci-runtime-base:v0.90.0\n", "runtime-image must be a runtime image pinned by digest"},
-		{"empty required image", commit, "runtime-image-full=\n", "runtime-image-full must be a runtime image pinned by digest"},
-		{"tagged optional image", commit, "runtime-image-java?=ghcr.io/x/forge-ci-runtime-java-25:sha-abcdef0\n", "runtime-image-java must be"},
-		{"not a line", commit, "ghcr.io/x@sha256:" + strings.Repeat("c", 64) + "\n", "is not input=reference"},
+		{"digest", "runtime-image=" + base + "\n", ""},
+		{"no images", "", ""},
+		{"optional family left out", "runtime-image=" + base + "\nruntime-image-go?=\n", ""},
+		{"optional family by digest", "runtime-image-go?=" + base + "\n", ""},
+		{"tagged image", "runtime-image=ghcr.io/diggsweden/forge-ci-runtime-base:v0.90.0\n", "runtime-image must be a runtime image pinned by digest"},
+		{"empty required image", "runtime-image-full=\n", "runtime-image-full must be a runtime image pinned by digest"},
+		{"tagged optional image", "runtime-image-java?=ghcr.io/x/forge-ci-runtime-java-25:sha-abcdef0\n", "runtime-image-java must be"},
+		{"not a line", "ghcr.io/x@sha256:" + strings.Repeat("c", 64) + "\n", "is not input=reference"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
 			cmd := exec.CommandContext(t.Context(), testBash(t), "--noprofile", "--norc", "-c", script)
-			cmd.Env = []string{"PATH=/usr/bin:/bin", "ENGINE_COMMIT=" + tc.commit, "IMAGES=" + tc.images}
+			cmd.Env = []string{"PATH=/usr/bin:/bin", "IMAGES=" + tc.images}
 
 			out, err := cmd.CombinedOutput()
 			if tc.say == "" {
@@ -173,12 +219,25 @@ func TestBootstrapResolver_AdmitsOnlyACommitAndDigests(t *testing.T) {
 	}
 }
 
-func TestPRQuality_ForwardsTheSelectedBinaryToEveryLinter(t *testing.T) {
+// TestPRQuality_LintersResolveTheirOwnEngine: a lint workflow is callable on
+// its own, so it resolves the engine from its own pin rather than taking a
+// repository or a commit from its caller.
+func TestPRQuality_LintersResolveTheirOwnEngine(t *testing.T) {
 	t.Parallel()
 
-	workflow := readBootstrapWorkflow(t, filepath.Join(reporoot.Path(t), ".github", "workflows", "pullrequest-quality-stage.yml"))
+	root := reporoot.Path(t)
+	workflow := readBootstrapWorkflow(t, filepath.Join(root, ".github", "workflows", "pullrequest-quality-stage.yml"))
+
 	for _, job := range []string{"nanolinter", "megalinter", "swift"} {
-		require.Equal(t, engineCommitInput, workflow.Jobs[job].With["forge-ci-sha"], job)
+		for _, input := range []string{binaryRefInput, "forge-ci-repository"} {
+			_, passed := workflow.Jobs[job].With[input]
+			require.False(t, passed, "%s passes %s", job, input)
+		}
+	}
+
+	for _, name := range []string{"lint-nanolinter.yml", "lint-megalinter.yml", "lint-swift.yml"} {
+		_, resolves := readBootstrapWorkflow(t, filepath.Join(root, ".github", "workflows", name)).Jobs["resolve-bootstrap"]
+		require.True(t, resolves, "%s has no resolve-bootstrap job", name)
 	}
 }
 
@@ -196,9 +255,9 @@ func bootstrapSelectionScript(t *testing.T, workflow bootstrapWorkflow, id strin
 	return ""
 }
 
-// engineCommitInput is how a workflow names its engine: the caller's full
-// commit, admitted by the resolver, never an output relayed from a job.
-const engineCommitInput = "${{ inputs['forge-ci-sha'] }}"
+// resolvedEngineCommit is how a workflow names its engine: the commit its
+// own uses: pin resolves to, as the resolver read it from GitHub.
+const resolvedEngineCommit = "${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}"
 
 type reusableWorkflow struct {
 	On struct {
@@ -252,37 +311,23 @@ func TestRuntimeImageDefaults_ResolveTheServingRepository(t *testing.T) {
 	}
 }
 
-// TestLocalCalls_ForwardTheEngineCommit makes every workflow hand its own
-// engine commit to each local reusable workflow that takes one, so one run
-// names one engine revision. The value is the caller's input, which the
-// resolver admits as a full commit; nothing relays or re-resolves it.
-func TestLocalCalls_ForwardTheEngineCommit(t *testing.T) {
+// TestLayer_TakesNoEngineCommitInput keeps one pin per call: no workflow of
+// the GitHub layer declares an engine commit input or passes one to a local
+// workflow, so the commit a run executes is always the one its uses: line
+// names.
+func TestLayer_TakesNoEngineCommitInput(t *testing.T) {
 	t.Parallel()
 
 	workflows := readReusableWorkflows(t)
-	calls := 0
+	require.NotEmpty(t, workflows)
 
 	for name, workflow := range workflows {
-		if _, own := workflow.On.WorkflowCall.Inputs[binaryRefInput]; !own {
-			continue // An entry workflow (Self Pull Request, Self Release) names its commit from its event.
-		}
+		_, declared := workflow.On.WorkflowCall.Inputs[binaryRefInput]
+		require.Falsef(t, declared, "%s declares %s", name, binaryRefInput)
 
 		for jobName, job := range workflow.Jobs {
-			callee, local := strings.CutPrefix(job.Uses, "./.github/workflows/")
-			if !local {
-				continue
-			}
-
-			if _, takes := workflows[callee].On.WorkflowCall.Inputs[binaryRefInput]; !takes {
-				continue
-			}
-
-			calls++
-
-			require.Equalf(t, engineCommitInput, job.With[binaryRefInput],
-				"%s/%s calls %s without its own %s", name, jobName, callee, binaryRefInput)
+			_, passed := job.With[binaryRefInput]
+			require.Falsef(t, passed, "%s/%s passes %s", name, jobName, binaryRefInput)
 		}
 	}
-
-	require.Positive(t, calls)
 }

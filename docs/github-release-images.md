@@ -10,8 +10,8 @@ reports are independent of optional public SPDX/CycloneDX output.
 ## Direct image API
 
 `publish-container.yml` requires the full `release-sha`, original `source-ref`
-and `source-ref-type` (`branch` or `tag`), exact `image-repository`, approved
-`forge-ci-sha`, digest-pinned runtime images and `canonical-delivery-json`.
+and `source-ref-type` (`branch` or `tag`), exact `image-repository`, digest-pinned runtime images and
+`canonical-delivery-json`; the engine commit is the one its `uses:` line pins.
 Canonical delivery carries the original successful producer's artifact ID/name,
 run ID/attempt and engine repository/commit. It is verified before the CLI runs.
 

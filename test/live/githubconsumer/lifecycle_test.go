@@ -110,7 +110,6 @@ func runLifecycle(t *testing.T, trial *livetest.GitHubTrial, engine livetest.Git
 	// staged as every forge's lifecycle stages it.
 	trial = trial.WithFile(livetest.ServiceSnapshotDeclarationFile, livetest.ServiceSnapshotOverlay(t, root))
 	tree := trial.PushConsumer(repo, root, fixtures, engine, signing.overrides)
-	trial.SetVariable(repo, "FORGE_CI_REPOSITORY", engine.Owner+"/"+engine.Repository)
 	trial.SetVariable(repo, "RELEASE_PLATFORMS", settings.Platforms)
 	trial.SetImageBuilder(repo, settings)
 

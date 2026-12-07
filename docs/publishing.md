@@ -755,7 +755,6 @@ jobs:
       release-sha: ${{ github.sha }}
       source-ref: ${{ github.ref_name }}
       source-ref-type: ${{ github.ref_type }}
-      forge-ci-sha: <full-engine-commit>
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:<digest>
       runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime@sha256:<digest>
       canonical-delivery-json: >-

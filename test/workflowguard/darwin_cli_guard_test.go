@@ -28,15 +28,9 @@ func TestMacOSLanes_BuildTheEngineFromItsApprovedCheckout(t *testing.T) {
 
 	for _, path := range paths {
 		var workflow struct {
-			On struct {
-				Call struct {
-					Inputs map[string]struct {
-						Required bool `yaml:"required"`
-					} `yaml:"inputs"`
-				} `yaml:"workflow_call"`
-			} `yaml:"on"`
 			Jobs map[string]struct {
-				RunsOn string `yaml:"runs-on"`
+				RunsOn string    `yaml:"runs-on"`
+				Needs  yaml.Node `yaml:"needs"`
 				Steps  []struct {
 					Name string            `yaml:"name"`
 					Uses string            `yaml:"uses"`
@@ -54,7 +48,7 @@ func TestMacOSLanes_BuildTheEngineFromItsApprovedCheckout(t *testing.T) {
 
 			lanes++
 
-			require.True(t, workflow.On.Call.Inputs["forge-ci-sha"].Required, "%s: a macOS lane takes the full engine commit", path)
+			require.Contains(t, needsList(&job.Needs), "resolve-bootstrap", "%s/%s: a macOS lane takes the engine commit the resolver read", path, jobName)
 
 			built := false
 
@@ -120,6 +114,6 @@ func TestMacOSLanes_BuildTheEngineFromItsApprovedCheckout(t *testing.T) {
 	require.Contains(t, build.Run, `>>"$GITHUB_PATH"`)
 }
 
-// approvedEngineCommit is the raw forge-ci-sha input, which the
-// resolver admits only as a full commit before a macOS job starts.
-const approvedEngineCommit = "${{ inputs['forge-ci-sha'] }}"
+// approvedEngineCommit is the commit the resolver read from the workflow's
+// own pin and admitted as a full commit before a macOS job starts.
+const approvedEngineCommit = resolvedEngineCommit

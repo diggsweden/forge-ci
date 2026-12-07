@@ -11,9 +11,10 @@ binary baked into that image instead; see
 
 `canonical-cli-bootstrap.yml` is a reusable workflow with read-only
 permissions and no signing or publishing credential. Each orchestrator calls
-it once with four pinned inputs: the engine repository, the full engine
-commit (`forge-ci-sha`), a Go builder image and a receiver image, both
-by `@sha256:` digest. It has three jobs:
+it once with four pinned inputs: the engine repository and the full engine
+commit, both as the orchestrator's first job read them from GitHub for its
+`uses:` line, a Go builder image and a receiver image, both by `@sha256:`
+digest. It has three jobs:
 
 1. `canonical-admit` checks the input formats before any image starts.
 2. `canonical-build` checks out only the engine commit, without credentials,

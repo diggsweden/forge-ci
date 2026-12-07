@@ -84,7 +84,8 @@ func TestReleaseOrchestrator_ChecksTheCallersIsolation(t *testing.T) {
 	require.Contains(t, check.Run, `--single-pin-subject "$ENGINE_REPOSITORY"`)
 	require.Contains(t, check.Run, "--contract-root _forge_ci_bootstrap")
 	// Only the forge's own record of the repository serving the workflow
-	// skips the check: FORGE_CI_REPOSITORY, which ENGINE_REPOSITORY may come
-	// from, is the caller's variable, and naming the caller there skipped it.
-	require.Equal(t, "${{ github.repository != needs.resolve-bootstrap.outputs.serving-repository }}", check.If)
+	// skips the check; no value the caller sets can name the caller there.
+	require.Equal(t, "${{ github.repository != needs.resolve-bootstrap.outputs.forge-ci-repository }}", check.If)
+	// The GitHub layer takes its commit from the uses: pin alone.
+	require.Contains(t, check.Run, "--single-pin-input ''")
 }

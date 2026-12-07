@@ -77,10 +77,6 @@ on:
         description: "forge-ci runtime image carrying JDK + Maven., pinned by digest (image@sha256:<64 hex>); the resolver refuses anything else before the job container starts."
         required: true
         type: string
-      forge-ci-sha:
-        description: "Full engine commit (40 hex) the workflow ref names; a tag or branch is refused"
-        required: true
-        type: string
     # All secrets are declared `required: false`, so a caller passes by
     # name only the ones it uses. The declarations
     # exist for discoverability (downstream adopters can see what
@@ -114,7 +110,6 @@ jobs:
     uses: ./.github/workflows/resolve-forge-ci-bootstrap.yml
     with:
       job-name: "Check: Maven Central pins"
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
   publish-maven-central:

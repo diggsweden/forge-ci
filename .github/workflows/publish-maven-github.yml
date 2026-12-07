@@ -82,10 +82,6 @@ on:
         description: "forge-ci runtime image the publication runs in: the Java image (JDK, Maven and Gradle baked in) for maven, gradle and gradle-android, the Node image for npm. The caller selects it by package type, pinned by digest; the resolver refuses anything else before the job container starts."
         required: true
         type: string
-      forge-ci-sha:
-        description: "Full engine commit (40 hex) the workflow ref names; a tag or branch is refused"
-        required: true
-        type: string
 permissions:
   contents: read
 jobs:
@@ -98,7 +94,6 @@ jobs:
     uses: ./.github/workflows/resolve-forge-ci-bootstrap.yml
     with:
       job-name: "Check: GitHub Packages pins"
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
   publish-maven-github:

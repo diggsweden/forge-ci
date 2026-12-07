@@ -84,10 +84,6 @@ on:
         required: false
         default: '["ubuntu-26.04"]'
         type: string
-      forge-ci-sha:
-        description: "Full engine commit (40 hex) the workflow ref names; a tag or branch is refused"
-        required: true
-        type: string
 permissions:
   contents: read
 jobs:
@@ -98,7 +94,6 @@ jobs:
     uses: ./.github/workflows/resolve-forge-ci-bootstrap.yml
     with:
       job-name: ${{ inputs['pin-check-name'] }}
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
   generate-changelog:

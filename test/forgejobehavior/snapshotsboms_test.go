@@ -146,16 +146,17 @@ func TestPackagePublisher_RunsInTheToolchainImageOfItsPackageType(t *testing.T) 
 	}
 
 	resolver := workflow.Jobs["resolve-bootstrap"]
-	if resolver.Uses != "./.github/workflows/resolve-forge-ci-bootstrap.yml" || resolver.With["forge-ci-sha"] != "${{ inputs['forge-ci-sha'] }}" {
-		t.Fatalf("bootstrap must freeze the caller's selected engine revision: %+v", resolver)
+	if resolver.Uses != "./.github/workflows/resolve-forge-ci-bootstrap.yml" {
+		t.Fatalf("bootstrap must admit the stage's engine revision and images: %+v", resolver)
 	}
 
 	if !slices.Contains(publisher.Needs, "resolve-bootstrap") {
-		t.Fatal("package publisher must wait for the frozen bootstrap revision")
+		t.Fatal("package publisher must wait for the stage's bootstrap")
 	}
 
-	if publisher.With["forge-ci-sha"] != "${{ inputs['forge-ci-sha'] }}" {
-		t.Fatal("package publisher admits its runtime image itself, so it takes the caller's engine commit")
+	// The publisher resolves the same engine from its own uses: pin.
+	if _, passed := publisher.With["forge-ci-sha"]; passed {
+		t.Fatal("package publisher takes no engine commit input; its uses: pin names the engine")
 	}
 
 	want := "${{ matrix.artifact.project_type == 'npm' && inputs['runtime-image-node'] || matrix.artifact.project_type != 'npm' && inputs['runtime-image-java'] || '' }}"

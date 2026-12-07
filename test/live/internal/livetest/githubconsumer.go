@@ -85,16 +85,16 @@ func (engine GitHubEngine) KeylessIdentityRegexp() string {
 
 var (
 	githubWorkflowUse = regexp.MustCompile(`(uses:[ \t]*['"]?)[A-Za-z0-9_.-]+/forge-ci(/\.github/workflows/[^@\s'"]+)@[^\s'"#]+`)
-	githubBinaryRef   = regexp.MustCompile(`(?m)^([ \t]*forge-ci-sha:[ \t]*).*$`)
+	githubStaleCommit = regexp.MustCompile(`(?m)^[ \t]*forge-ci-sha:`)
 	githubRuntimeRef  = regexp.MustCompile(`ghcr\.io/[A-Za-z0-9_.-]+/(forge-ci-runtime[a-z0-9.-]*)(?::[A-Za-z0-9._-]+|@sha256:[0-9a-f]{64})`)
 	githubLeftover    = regexp.MustCompile(`uses:[ \t]*['"]?([^\s'"#]+/\.github/workflows/[^\s'"#]+)`)
 )
 
 // RenderGitHubConsumer puts the engine where a fixture names the published
-// one: its reusable workflows at the commit, the binary (the full engine
-// commit: every route runs the canonical CLI built from it, or the engine
-// baked into its images), and the runtime images Self Runtime Container
-// built for the commit, by digest where the engine knows one.
+// one: its reusable workflows at the commit, which is also the commit every
+// route runs the canonical CLI of, and the runtime images Self Runtime
+// Container built for the commit, by digest where the engine knows one. A
+// fixture that still passes forge-ci-sha is refused, as GitHub refuses it.
 // Overrides are further `input: value` lines the caller sets, such as a
 // mirrored nanolinter image. Each replaces the line wherever this workflow
 // writes it; the inputs it replaced are returned, so the caller can refuse a
@@ -114,8 +114,11 @@ func RenderGitHubConsumer(name, text string, engine GitHubEngine, overrides map[
 		return "", nil, err
 	}
 
+	if githubStaleCommit.MatchString(text) {
+		return "", nil, fmt.Errorf("%s passes forge-ci-sha, which the GitHub layer no longer declares; delete it, the uses: pin names the engine: %w", name, errs.ErrValidation)
+	}
+
 	rendered := githubWorkflowUse.ReplaceAllString(text, "${1}"+engine.Owner+"/"+engine.Repository+"${2}@"+engine.Commit)
-	rendered = githubBinaryRef.ReplaceAllString(rendered, "${1}"+engine.Commit)
 
 	var unresolved []string
 

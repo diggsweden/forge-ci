@@ -241,7 +241,6 @@ func minimalPreparation(t *testing.T, trial *GitHubTrial, engine, commit string,
 	}
 
 	repo := minimalRepository(t, trial, name)
-	trial.SetVariable(repo, "FORGE_CI_REPOSITORY", engine)
 	dir := trial.tempDir(name)
 	keyDir := trial.tempDir(name + "-ssh")
 	private, public := SSHKey(t, keyDir)

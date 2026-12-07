@@ -101,10 +101,6 @@ on:
         description: "forge-ci runtime image., pinned by digest (image@sha256:<64 hex>); the resolver refuses anything else before the job container starts. (publish-google-play only needs base — the upload action is a JS action that doesn't need Android tooling.)"
         required: true
         type: string
-      forge-ci-sha:
-        description: "Full engine commit (40 hex) the workflow ref names; a tag or branch is refused"
-        required: true
-        type: string
     # All `required: false`: a caller passes by name only what it uses.
     secrets:
       GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:
@@ -120,7 +116,6 @@ jobs:
     uses: ./.github/workflows/resolve-forge-ci-bootstrap.yml
     with:
       job-name: "Check: Google Play pins"
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
   publish:

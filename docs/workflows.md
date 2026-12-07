@@ -44,7 +44,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 
 | Forge | Old name | New name |
 | --- | --- | --- |
-| GitHub | `forge-ci-binary-ref` | `forge-ci-sha` |
+| GitHub | `forge-ci-binary-ref`, then `forge-ci-sha` | none: delete it, the `uses:` line pins the engine |
 | GitHub | `container-image-repository` | `image-repository` |
 | GitHub | `container-registry-user` | `registry-user` |
 | GitHub | `promote-release-registry-username` | `registry-user` |

@@ -38,7 +38,6 @@ jobs:
       actions: read
       contents: read
     with:
-      forge-ci-sha: v0.90.0
       project-type: npm
       lint-engine: nanolinter
       # The trial names a mirror of the javascript-typescript flavour here.

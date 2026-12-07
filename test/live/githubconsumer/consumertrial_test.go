@@ -399,7 +399,6 @@ func runTrial(t *testing.T, trial *livetest.GitHubTrial, engine livetest.GitHubE
 	}
 
 	tree := trial.PushConsumer(repo, root, fixtures, engine, signing.overrides)
-	trial.SetVariable(repo, "FORGE_CI_REPOSITORY", engine.Owner+"/"+engine.Repository)
 	trial.SetVariable(repo, "RELEASE_PLATFORMS", settings.Platforms)
 	trial.SetImageBuilder(repo, settings)
 

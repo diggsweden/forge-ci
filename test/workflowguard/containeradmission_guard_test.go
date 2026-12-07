@@ -37,10 +37,7 @@ var (
 type admissionWorkflow struct {
 	On struct {
 		WorkflowCall *struct {
-			Inputs map[string]struct {
-				Required bool `yaml:"required"`
-				Default  any  `yaml:"default"`
-			} `yaml:"inputs"`
+			Inputs map[string]yaml.Node `yaml:"inputs"`
 		} `yaml:"workflow_call"`
 	} `yaml:"on"`
 	Jobs map[string]struct {
@@ -81,8 +78,8 @@ func TestEveryContainerImage_IsAdmittedByTheResolver(t *testing.T) {
 
 		require.NotContains(t, string(body), "needs.resolve-bootstrap.outputs['runtime-image",
 			"%s falls back to a resolved image; the caller passes its digest", name)
-		require.NotContains(t, string(body), "outputs.forge-ci-sha",
-			"%s relays the engine commit; read inputs['forge-ci-sha'], which the resolver admitted", name)
+		require.NotContains(t, string(body), "inputs['forge-ci-sha']",
+			"%s reads the engine commit from an input; read %s, which GitHub records for the uses: pin", name, resolvedEngineCommit)
 
 		var workflow admissionWorkflow
 		require.NoError(t, yaml.Unmarshal(body, &workflow), name)
@@ -138,11 +135,8 @@ func TestEveryContainerImage_IsAdmittedByTheResolver(t *testing.T) {
 			}
 		}
 
-		if len(lines) > 0 {
-			spec := workflow.On.WorkflowCall.Inputs[binaryRefInput]
-			require.Truef(t, spec.Required, "%s: %s must be required", name, binaryRefInput)
-			require.Nilf(t, spec.Default, "%s: %s must have no default", name, binaryRefInput)
-		}
+		_, declared := workflow.On.WorkflowCall.Inputs[binaryRefInput]
+		require.Falsef(t, declared, "%s declares %s; the engine commit is the one its uses: pin resolves to", name, binaryRefInput)
 	}
 
 	require.Greater(t, admitted, 40, "the admission guard found too few container images; did the layout change?")
@@ -162,7 +156,8 @@ func resolverImageLines(t *testing.T, name string, workflow admissionWorkflow) m
 	}
 
 	require.Equalf(t, "./.github/workflows/resolve-forge-ci-bootstrap.yml", resolver.Uses, "%s: resolve-bootstrap", name)
-	require.Equalf(t, engineCommitInput, resolver.With[binaryRefInput], "%s: resolve-bootstrap", name)
+	_, passed := resolver.With[binaryRefInput]
+	require.Falsef(t, passed, "%s: resolve-bootstrap takes no %s", name, binaryRefInput)
 
 	for line := range strings.SplitSeq(strings.TrimSpace(resolver.With["images"]), "\n") {
 		if line == "" {

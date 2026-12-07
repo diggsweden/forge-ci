@@ -54,8 +54,8 @@ released or not, and pins that commit. For pre-release workflow evaluation,
 follow [Branch Testing](runtime-images.md#branch-testing) with the reviewed
 pre-release images, rather than substituting a moving ref into production.
 
-The GitHub workflows build the engine from the full 40-character commit in
-`forge-ci-sha`; [Engine delivery](engine-delivery.md) describes how.
+The GitHub workflows build the engine from the full 40-character commit their
+`uses:` line pins; [Engine delivery](engine-delivery.md) describes how.
 
 ## Prerequisites - Linux
 

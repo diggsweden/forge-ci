@@ -82,10 +82,6 @@ on:
         required: false
         default: '["ubuntu-26.04"]'
         type: string
-      forge-ci-sha:
-        description: "Full engine commit (40 hex) the workflow ref names; a tag or branch is refused"
-        required: true
-        type: string
 permissions:
   contents: read
 jobs:
@@ -96,7 +92,6 @@ jobs:
     uses: ./.github/workflows/resolve-forge-ci-bootstrap.yml
     with:
       job-name: "Check: Cargo build pins"
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
   build-cargo:
@@ -151,7 +146,7 @@ jobs:
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          ref: ${{ inputs['forge-ci-sha'] }}
+          ref: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           path: .forge-ci-contract-engine
           sparse-checkout: .engine
           persist-credentials: false

@@ -181,10 +181,6 @@ on:
         required: false
         default: '["ubuntu-26.04-arm"]'
         type: string
-      forge-ci-sha:
-        description: "Full approved engine commit (40 hex). The canonical CLI every hosted and container control-plane job runs is built from exactly this commit; publish lanes still pin their own callees to it."
-        required: true
-        type: string
       runtime-image:
         description: "Administrator-pinned forge-ci base runtime image@sha256 digest for control-plane and canonical receive jobs. Tags are refused by canonical admission."
         required: true
@@ -404,7 +400,6 @@ jobs:
     uses: ./.github/workflows/resolve-forge-ci-bootstrap.yml
     with:
       job-name: "Check: release pins"
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
   # ===== Stage 0: Configuration And Policy =====
@@ -419,7 +414,7 @@ jobs:
     uses: ./.github/workflows/canonical-cli-bootstrap.yml
     with:
       engine-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-      engine-commit: ${{ inputs['forge-ci-sha'] }}
+      engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
       runtime-image: ${{ inputs['canonical-builder-image'] }}
       receive-runtime-image: ${{ inputs['runtime-image'] }}
   parse-config:
@@ -464,7 +459,7 @@ jobs:
         shell: /bin/bash --noprofile --norc -peuo pipefail {0}
         env:
           ENGINE_REPOSITORY: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          ENGINE_COMMIT: ${{ inputs['forge-ci-sha'] }}
+          ENGINE_COMMIT: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           ENGINE_ORIGIN: ${{ github.server_url }}/${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           RUNTIME_IMAGE: ${{ inputs['runtime-image'] }}
           PRODUCER_ARTIFACT_ID: ${{ needs.canonical-cli.outputs.artifact-id }}
@@ -478,11 +473,11 @@ jobs:
           fail() { printf 'ERROR: %s\n' "$1" >&2; exit 1; }
           [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || fail "expected GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT to be positive integers, got $GITHUB_RUN_ID and $GITHUB_RUN_ATTEMPT; run this job on GitHub Actions"
           [[ "$CANONICAL_PRODUCER_RESULT" == success && "$PRODUCER_RUN_ID" == "$GITHUB_RUN_ID" && "$PRODUCER_RUN_ATTEMPT" == "$GITHUB_RUN_ATTEMPT" ]] || fail "expected a successful canonical CLI build from run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT, got result $CANONICAL_PRODUCER_RESULT from run $PRODUCER_RUN_ID attempt $PRODUCER_RUN_ATTEMPT; fix the Setup: build Forge CI job, or see docs/failed-release-recovery.md before a re-run"
-          [[ "$ENGINE_REPOSITORY" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ && "$ENGINE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "expected the engine as owner/name at a 40-hex commit, got $ENGINE_REPOSITORY at $ENGINE_COMMIT; set forge-ci-sha to the full commit your workflow ref names"
-          [[ "$PRODUCER_ENGINE_REPOSITORY" == "$ENGINE_REPOSITORY" && "$PRODUCER_ENGINE_COMMIT" == "$ENGINE_COMMIT" ]] || fail "expected the canonical CLI built from $ENGINE_REPOSITORY at $ENGINE_COMMIT, got $PRODUCER_ENGINE_REPOSITORY at $PRODUCER_ENGINE_COMMIT; pin forge-ci-sha and the workflow ref to the same commit"
+          [[ "$ENGINE_REPOSITORY" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ && "$ENGINE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "expected the engine as owner/name at a 40-hex commit, got $ENGINE_REPOSITORY at $ENGINE_COMMIT; pass the resolver's outputs unchanged"
+          [[ "$PRODUCER_ENGINE_REPOSITORY" == "$ENGINE_REPOSITORY" && "$PRODUCER_ENGINE_COMMIT" == "$ENGINE_COMMIT" ]] || fail "expected the canonical CLI built from $ENGINE_REPOSITORY at $ENGINE_COMMIT, got $PRODUCER_ENGINE_REPOSITORY at $PRODUCER_ENGINE_COMMIT; build the CLI in this run from the commit the uses: line pins"
           [[ "$PRODUCER_ARTIFACT_ID" =~ ^[1-9][0-9]*$ && "$PRODUCER_ARTIFACT_NAME" == "forge-ci-canonical-linux-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ENGINE_COMMIT" ]] || fail "expected canonical CLI artifact forge-ci-canonical-linux-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ENGINE_COMMIT with a positive id, got $PRODUCER_ARTIFACT_NAME with id $PRODUCER_ARTIFACT_ID; do not edit the delivery outputs, see docs/failed-release-recovery.md before a re-run"
           [[ "$RUNTIME_IMAGE" =~ ^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$ ]] || fail "expected the runtime image pinned as image@sha256:<64 hex>, got $RUNTIME_IMAGE; pin it by digest in the calling workflow"
-          [[ "$GITHUB_SERVER_URL" =~ ^https://[^/?#@[:space:]]+$ && "$ENGINE_ORIGIN" == "$GITHUB_SERVER_URL/$ENGINE_REPOSITORY" ]] || fail "expected the engine served from $GITHUB_SERVER_URL/$ENGINE_REPOSITORY, got $ENGINE_ORIGIN; set FORGE_CI_REPOSITORY to the repository on this server that serves forge-ci"
+          [[ "$GITHUB_SERVER_URL" =~ ^https://[^/?#@[:space:]]+$ && "$ENGINE_ORIGIN" == "$GITHUB_SERVER_URL/$ENGINE_REPOSITORY" ]] || fail "expected the engine served from $GITHUB_SERVER_URL/$ENGINE_REPOSITORY, got $ENGINE_ORIGIN; run the GitHub layer on github.com"
           for variable in ENGINE_REPOSITORY ENGINE_COMMIT ENGINE_ORIGIN RUNTIME_IMAGE PRODUCER_ARTIFACT_ID PRODUCER_ARTIFACT_NAME PRODUCER_RUN_ID PRODUCER_RUN_ATTEMPT PRODUCER_ENGINE_REPOSITORY PRODUCER_ENGINE_COMMIT CANONICAL_PRODUCER_RESULT; do
             printf '%s=%s\n' "$variable" "${!variable}" >>"$GITHUB_ENV"
           done
@@ -531,14 +526,14 @@ jobs:
       # the declarations the caller's inputs are checked against. The
       # engine's own release (self-release.yml) calls this workflow by path
       # at the commit it releases: its workflows are the engine itself. The
-      # skip reads the repository GitHub says serves this workflow, never
-      # FORGE_CI_REPOSITORY, a variable the caller sets; where the context is
-      # missing (GitHub Enterprise Server) the check runs.
+      # skip reads the repository GitHub says serves this workflow, never a
+      # value the caller sets. The GitHub layer's workflows take their commit
+      # from their uses: pin alone, so no input repeats it.
       - name: Check release isolation of the caller's workflows
-        if: ${{ github.repository != needs.resolve-bootstrap.outputs.serving-repository }}
+        if: ${{ github.repository != needs.resolve-bootstrap.outputs.forge-ci-repository }}
         run: |
           forge-ci validate isolation --workflows-dir .github/workflows \
-            --single-pin-subject "$ENGINE_REPOSITORY" --contract-root _forge_ci_bootstrap
+            --single-pin-subject "$ENGINE_REPOSITORY" --single-pin-input '' --contract-root _forge_ci_bootstrap
       - name: Derive release tag from request ref
         id: relctx
         # release-request/vX.Y.Z → vX.Y.Z (the final release tag). The CLI
@@ -619,7 +614,6 @@ jobs:
     with:
       enforce-reproducible-builds: ${{ inputs['enforce-reproducible-builds'] }}
       release-policy: ${{ inputs['release-policy'] }}
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       config-plan-json: ${{ needs.parse-config.outputs.config-plan-json }}
       has-cargo-publish-target: ${{ fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.cargo_container_first.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.cargo.runs }}
       publish-stage-plan-json: ${{ needs.parse-config.outputs.publish-stage-plan-json }}
@@ -669,7 +663,6 @@ jobs:
       authorized-source-sha: ${{ github.sha }}
       existing-release-sha: ${{ needs.validate-prerequisites.outputs.existing-release-sha }}
       prepare-stage-plan-json: ${{ needs.parse-config.outputs.prepare-stage-plan-json }}
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       # git_signing.method comes from artifacts.yml via the parsed config plan;
       # defaults to gpg, so repos that never set git-signing are unchanged.
       git-signing-method: ${{ fromJson(needs.parse-config.outputs.config-plan-json).git_signing.method }}
@@ -752,7 +745,6 @@ jobs:
       release-sha: ${{ needs.execute-prepare-stage.outputs.release-sha }}
       source-date-epoch: ${{ needs.execute-prepare-stage.outputs.source-date-epoch }}
       build-stage-plan-json: ${{ needs.parse-config.outputs.build-stage-plan-json }}
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       runtime-image: ${{ inputs['runtime-image'] }}
       runtime-image-java: ${{ inputs['runtime-image-java'] }}
       runtime-image-node: ${{ inputs['runtime-image-node'] }}
@@ -801,7 +793,6 @@ jobs:
       release-sha: ${{ needs.execute-prepare-stage.outputs.release-sha }}
       source-date-epoch: ${{ needs.execute-prepare-stage.outputs.source-date-epoch }}
       publish-stage-plan-json: ${{ needs.parse-config.outputs.publish-stage-plan-json }}
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       canonical-artifact-id: ${{ needs.canonical-cli.outputs.artifact-id }}
       canonical-artifact-name: ${{ needs.canonical-cli.outputs.artifact-name }}
       canonical-producer-run-id: ${{ needs.canonical-cli.outputs.producer-run-id }}
@@ -837,7 +828,6 @@ jobs:
       RELEASE_COSIGN_PRIVATE_KEY: ${{ secrets.RELEASE_COSIGN_PRIVATE_KEY }}
       RELEASE_COSIGN_PASSPHRASE: ${{ secrets.RELEASE_COSIGN_PASSPHRASE }}
     with:
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       canonical-delivery-json: &release-canonical-delivery >-
         {"artifact-id":${{ toJSON(needs.canonical-cli.outputs.artifact-id) }},"artifact-name":${{ toJSON(needs.canonical-cli.outputs.artifact-name) }},"producer-run-id":${{ toJSON(needs.canonical-cli.outputs.producer-run-id) }},"producer-run-attempt":${{ toJSON(needs.canonical-cli.outputs.producer-run-attempt) }},"engine-repository":${{ toJSON(needs.canonical-cli.outputs.engine-repository) }},"engine-commit":${{ toJSON(needs.canonical-cli.outputs.engine-commit) }},"result":${{ toJSON(needs.canonical-cli.result) }}}
       runtime-image: ${{ inputs['runtime-image'] }}
@@ -871,7 +861,6 @@ jobs:
       packages: write
     uses: ./.github/workflows/release-images-promote.yml
     with:
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
       canonical-delivery-json: *release-canonical-delivery
       runtime-image: ${{ inputs['runtime-image'] }}
       checkpoint-artifact: ${{ needs.sign-images.outputs.artifact-name }}
@@ -944,7 +933,6 @@ jobs:
       cosign-public-key: ${{ inputs['cosign-public-key'] }}
       cosign-public-key-sha256: ${{ inputs['cosign-public-key-sha256'] }}
       release-asset-retention: ${{ inputs['release-asset-retention'] }}
-      forge-ci-sha: ${{ inputs['forge-ci-sha'] }}
   # ===== Stage 6: Summary =====
   release-summary:
     name: "Summary: release"
