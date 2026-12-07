@@ -18,6 +18,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	trivyadapter "github.com/diggsweden/forge-ci/internal/adapters/trivy"
+	"github.com/diggsweden/forge-ci/internal/domain/security"
+
 	"github.com/google/go-containerregistry/pkg/registry"
 	"github.com/google/go-containerregistry/pkg/v1/empty"
 	"github.com/google/go-containerregistry/pkg/v1/layout"
@@ -189,7 +192,7 @@ func TestSnapshotImage_PublicationCompleteNativeSetAndScanBarrier(t *testing.T) 
 				require.NoError(t, os.WriteFile(metadata, body, 0o600))
 			}
 			// Convert nil concrete pointers to nil interfaces for dependency checks.
-			var scannerOps appcontainer.ImageEvidenceTrivy
+			var scannerOps security.ImageScanner
 			if scan != nil {
 				scannerOps = scan
 			}
@@ -292,4 +295,8 @@ func TestSnapshotScansEveryImageAndReceipt_BindsServedIndex(t *testing.T) {
 	for _, arch := range []string{"amd64", "arm64"} {
 		require.FileExists(t, filepath.Join(in.EvidenceDir, "app", "linux-"+arch, "sbom.cyclonedx.json"))
 	}
+}
+
+func (f *scanner) ScanImage(ctx context.Context, out, stderr io.Writer, request security.ImageScanRequest) (security.TrivyDatabases, error) {
+	return trivyadapter.ImageRunner(f.RunInherit).ScanImage(ctx, out, stderr, request)
 }

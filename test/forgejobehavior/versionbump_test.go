@@ -168,7 +168,7 @@ func uploadVersionPatch(t *testing.T, env []string, family, projectType string) 
 
 	got := box.run(workflowStep(t, "prepare-release.yml", "version", "Bump the family's project versions").Run, append(env,
 		"PATH="+filepath.Join(box.root, "tools")+":"+os.Getenv("PATH"), "GITHUB_ACTIONS=true", "FORGEJO_ACTIONS=true",
-		"PROJECT_TYPE="+projectType, "RELEASE_TAG=v0.2.0")...)
+		"PROJECT_TYPE="+projectType, "RELEASE_TAG=v0.2.0", "CARGO_LOCK_OFFLINE=false")...)
 	require.Equal(t, 0, got.status, got.stderr)
 
 	outputs := map[string]string{}

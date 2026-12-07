@@ -29,11 +29,12 @@ import (
 
 // BumpPlanInput drives BumpPlan.
 type BumpPlanInput struct {
-	PlanJSON      string
-	Version       string
-	ChangelogFile string
-	MavenCLIOpts  []string
-	XcconfigFile  string
+	PlanJSON         string
+	Version          string
+	ChangelogFile    string
+	MavenCLIOpts     []string
+	CargoLockOffline bool
+	XcconfigFile     string
 	// Patches select prepared native-tool bumps instead of running those
 	// tools: one per key-free job, applied together.
 	Patches       []PreparedPatch
@@ -615,7 +616,7 @@ func preflightBumpPlan(ops BumpOps, items []pipeline.PlannedArtifact, in BumpPla
 		}
 
 		bump, err := normalizeBumpTarget(BumpInput{ProjectType: artifact.ProjectType, Library: artifact.BuildType == config.BuildTypeLibrary, Version: in.Version, WorkingDir: dir,
-			GradleVersionFile: gradleVersionFile, XcconfigFile: in.XcconfigFile, MavenCLIOpts: in.MavenCLIOpts})
+			GradleVersionFile: gradleVersionFile, XcconfigFile: in.XcconfigFile, MavenCLIOpts: in.MavenCLIOpts, CargoLockOffline: in.CargoLockOffline})
 		if err != nil {
 			return nil, fmt.Errorf("preflight artifact %q: %w", artifact.Name, err)
 		}

@@ -55,6 +55,10 @@ on:
       cosign-public-key-sha256: {type: string, required: true}
       transparency-log: {type: string, default: none}
       enforce-vulnerabilities: {type: boolean, default: false}
+      trivy-db-repository: {type: string, default: ''}
+      trivy-java-db-repository: {type: string, default: ''}
+      trivy-cache-dir: {type: string, default: ''}
+      trivy-db-max-age: {type: string, default: ''}
     secrets:
       RELEASE_REGISTRY_TOKEN:
         description: Publication authority for image-repository, never passed to builders.
@@ -366,6 +370,10 @@ jobs:
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
           RELEASE_SHA: ${{ inputs['release-sha'] }}
           ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
+          TRIVY_VULN_MIRROR: ${{ inputs['trivy-db-repository'] }}
+          TRIVY_JAVA_MIRROR: ${{ inputs['trivy-java-db-repository'] }}
+          TRIVY_STAGED_CACHE: ${{ inputs['trivy-cache-dir'] }}
+          TRIVY_STAGED_MAX_AGE: ${{ inputs['trivy-db-max-age'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
           REGISTRY_USER: ${{ inputs['registry-user'] }}
         run: |
@@ -392,6 +400,12 @@ jobs:
             --layout-source "amd64=$GITHUB_WORKSPACE/layouts-amd64" --layout-source "arm64=$GITHUB_WORKSPACE/layouts-arm64" \
             --output-dir "$GITHUB_WORKSPACE/payload" \
             --enforce-vulnerabilities="$ADMIN_VULNERABILITIES" --auth-file "$auth_file" "${parent[@]}")
+          if [[ -n "$TRIVY_VULN_MIRROR" || -n "$TRIVY_JAVA_MIRROR" ]]; then
+            publish_args+=(--trivy-db-repository "$TRIVY_VULN_MIRROR" --trivy-java-db-repository "$TRIVY_JAVA_MIRROR")
+          fi
+          if [[ -n "$TRIVY_STAGED_CACHE" || -n "$TRIVY_STAGED_MAX_AGE" ]]; then
+            publish_args+=(--trivy-cache-dir "$TRIVY_STAGED_CACHE" --trivy-db-max-age "$TRIVY_STAGED_MAX_AGE")
+          fi
           if [[ "$stage" == child-base ]]; then
             forge-ci container base-images child-base publish "${publish_args[@]}"
           else

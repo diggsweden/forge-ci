@@ -62,6 +62,10 @@ on:
       registry-read-username:
         type: string
         default: ''
+      trivy-db-repository: {type: string, default: ''}
+      trivy-java-db-repository: {type: string, default: ''}
+      trivy-cache-dir: {type: string, default: ''}
+      trivy-db-max-age: {type: string, default: ''}
       enforce-vulnerabilities:
         type: boolean
         default: false
@@ -513,6 +517,10 @@ jobs:
           RELEASE_TAG: ${{ inputs['release-tag'] }}
           RELEASE_SHA: ${{ inputs['release-sha'] }}
           ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
+          TRIVY_VULN_MIRROR: ${{ inputs['trivy-db-repository'] }}
+          TRIVY_JAVA_MIRROR: ${{ inputs['trivy-java-db-repository'] }}
+          TRIVY_STAGED_CACHE: ${{ inputs['trivy-cache-dir'] }}
+          TRIVY_STAGED_MAX_AGE: ${{ inputs['trivy-db-max-age'] }}
         run: |
           set -euo pipefail
           auth=$(mktemp "$RUNNER_TEMP/image-publish-auth.XXXXXXXX")
@@ -523,7 +531,10 @@ jobs:
           for arch in amd64 arm64; do
             if [ -d "layouts-$arch" ]; then sources+=(--layout-source "$arch=layouts-$arch"); fi
           done
+          source "$GITHUB_WORKSPACE/_forge_ci_bootstrap/.forgejo/bin/trivy-db.sh"
+          trivy_db_args db_args
           forge-ci container release-images publish --plan plan/plan.json \
+            "${db_args[@]}" \
             --enforce-vulnerabilities="$ADMIN_VULNERABILITIES" \
             --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             --auth-file "$auth" "${sources[@]}" --output-dir dist --prepublication-sboms --split-ledgers
@@ -596,12 +607,20 @@ jobs:
           RELEASE_TAG: ${{ inputs['release-tag'] }}
           RELEASE_SHA: ${{ inputs['release-sha'] }}
           ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
+          TRIVY_VULN_MIRROR: ${{ inputs['trivy-db-repository'] }}
+          TRIVY_JAVA_MIRROR: ${{ inputs['trivy-java-db-repository'] }}
+          TRIVY_STAGED_CACHE: ${{ inputs['trivy-cache-dir'] }}
+          TRIVY_STAGED_MAX_AGE: ${{ inputs['trivy-db-max-age'] }}
         run: |
+          set -euo pipefail
+          source "$GITHUB_WORKSPACE/_forge_ci_bootstrap/.forgejo/bin/trivy-db.sh"
+          trivy_db_args db_args
           sources=()
           for arch in amd64 arm64; do
             if [ -d "layouts-$arch" ]; then sources+=(--layout-source "$arch=layouts-$arch"); fi
           done
           forge-ci container release-images publish --validate-only --plan plan/plan.json \
+            "${db_args[@]}" \
             --enforce-vulnerabilities="$ADMIN_VULNERABILITIES" \
             --image-repository "$IMAGE_REPOSITORY" --release-tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             "${sources[@]}" --output-dir dist --prepublication-sboms

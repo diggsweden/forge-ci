@@ -12,6 +12,10 @@
 spec:
   component: [sha, reference]
   inputs:
+    cargo-lock-offline:
+      description: Refresh Cargo.lock from staged dependencies without an online retry.
+      type: boolean
+      default: false
     release-policy:
       description: Accepted release versions; classification comes from the signed tag.
       default: stable
@@ -141,6 +145,10 @@ spec:
     changelog-creator:
       default: git-cliff
       options: [git-chglog, git-cliff]
+    changelog-renderer-base-url:
+      description: Internal HTTPS base URL for pinned renderer archives; empty uses the public release source.
+      default: ''
+      regex: '^$|^https://[a-zA-Z0-9._-]+(:[0-9]+)?(/[a-zA-Z0-9._/-]*)?$'
     changelog-config:
       description: Consumer config used by the selected changelog renderer.
       default: .forge-ci/gitcliff/keepachangelog.toml
@@ -192,6 +200,18 @@ spec:
       default: false
       description: >-
         Enforcement setting, applied by the forge-ci of the checks and build jobs: false reports vulnerability findings without failing.
+    trivy-db-repository:
+      default: ''
+      regex: '^[a-zA-Z0-9._:/@-]*$'
+    trivy-java-db-repository:
+      default: ''
+      regex: '^[a-zA-Z0-9._:/@-]*$'
+    trivy-cache-dir:
+      default: ''
+      regex: '^$|^/[a-zA-Z0-9._/-]*$'
+    trivy-db-max-age:
+      default: ''
+      regex: '^[0-9a-z.]*$'
     enforce-application-tests:
       type: boolean
       default: false
@@ -379,6 +399,7 @@ release:
         file: /templates/release-jobs.yml
         inputs:
           release-policy: $[[ inputs.release-policy ]]
+          cargo-lock-offline: $[[ inputs.cargo-lock-offline ]]
           engine-sha: $[[ component.sha ]]
           engine-reference: $[[ component.reference ]]
           forge-ci-repository: $[[ inputs.forge-ci-repository ]]
@@ -416,6 +437,7 @@ release:
           export-files: $[[ inputs.export-files ]]
           export: $[[ inputs.export ]]
           changelog-creator: $[[ inputs.changelog-creator ]]
+          changelog-renderer-base-url: $[[ inputs.changelog-renderer-base-url ]]
           changelog-config: $[[ inputs.changelog-config ]]
           commit-body-config: $[[ inputs.commit-body-config ]]
           sign-distro-packages: $[[ inputs.sign-distro-packages ]]
@@ -427,6 +449,10 @@ release:
           release-branch: $[[ inputs.release-branch ]]
           enforce-lint: $[[ inputs.enforce-lint ]]
           enforce-vulnerabilities: $[[ inputs.enforce-vulnerabilities ]]
+          trivy-db-repository: $[[ inputs.trivy-db-repository ]]
+          trivy-java-db-repository: $[[ inputs.trivy-java-db-repository ]]
+          trivy-cache-dir: $[[ inputs.trivy-cache-dir ]]
+          trivy-db-max-age: $[[ inputs.trivy-db-max-age ]]
           enforce-application-tests: $[[ inputs.enforce-application-tests ]]
           enforce-reproducible-builds: $[[ inputs.enforce-reproducible-builds ]]
       # The plan's family jobs, each extending its hidden job of release-jobs.yml.

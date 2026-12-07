@@ -126,6 +126,33 @@ func ordinaryPool(endpoint labcontract.Endpoint) (labcontract.RunnerPool, error)
 	return pool, nil
 }
 
+// ExclusiveRunnerLabel admits an explicitly requested route without falling
+// back to the ordinary runner. Exclusivity is routing, not network isolation.
+func ExclusiveRunnerLabel(tb TB, target Target, label string) string {
+	tb.Helper()
+	requireAcceptedTarget(tb, target)
+	if err := checkExclusiveRunnerLabel(target.endpoint, label); err != nil {
+		tb.Fatalf("livetest: %v", err)
+	}
+	return label
+}
+
+func checkExclusiveRunnerLabel(endpoint labcontract.Endpoint, label string) error {
+	matches := 0
+	valid := false
+	for _, pool := range endpoint.Runners {
+		if !slices.Contains(pool.Tags, label) {
+			continue
+		}
+		matches++
+		valid = pool.Exclusive && pool.Role == labcontract.RoleRestricted && len(pool.Tags) == 1
+	}
+	if matches != 1 || !valid {
+		return fmt.Errorf("endpoint %q must publish %q as the sole label of exactly one exclusive restricted runner pool: %w", endpoint.Name, label, errs.ErrValidation)
+	}
+	return nil
+}
+
 // privilegedPool is the privileged pool a job of this tier reaches when it
 // nests containers, and false when the endpoint publishes none. A role may
 // have several privileged pools on a platform, so it is looked up by key: on

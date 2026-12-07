@@ -36,6 +36,7 @@ var Pages = []string{
 	"runtime-images",
 	"multiarch-images",
 	"private-dependencies",
+	"restricted-egress",
 	"runners",
 	"providers",
 	"workflows",
@@ -56,6 +57,7 @@ var Pages = []string{
 //go:embed providers.md workflows.md components.md flows.md admin-policy.md
 //go:embed failed-release-recovery.md threat-model.md cli-reference.md
 //go:embed github-release-images.md reading-a-release-run.md
+//go:embed restricted-egress.md
 var files embed.FS
 
 // Page returns one embedded page by name, with or without the .md suffix.

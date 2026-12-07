@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 
+	trivyadapter "github.com/diggsweden/forge-ci/internal/adapters/trivy"
+
 	appsecurity "github.com/diggsweden/forge-ci/internal/app/security"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/output"
@@ -336,4 +338,8 @@ func assertSiblingReport(t *testing.T, fsys *testfs.Real, blocked, diagnostics s
 	if err := json.Unmarshal(fsys.ReadFile("report.sarif"), &sarif); err != nil || len(sarif.Runs) != 1 || len(sarif.Runs[0].Results) != 2 {
 		t.Errorf("SARIF = %+v (err %v), want both findings", sarif, err)
 	}
+}
+
+func (f *scanRecorder) ScanImage(ctx context.Context, out, stderr io.Writer, request domainsecurity.ImageScanRequest) (domainsecurity.TrivyDatabases, error) {
+	return trivyadapter.ImageRunner(f.RunInherit).ScanImage(ctx, out, stderr, request)
 }

@@ -7,6 +7,10 @@ on:
     inputs:
       artifacts-config: {type: string, default: .forge-ci/artifacts.yml}
       image-repository: {type: string, required: true}
+      trivy-db-repository: {type: string, default: ''}
+      trivy-java-db-repository: {type: string, default: ''}
+      trivy-cache-dir: {type: string, default: ''}
+      trivy-db-max-age: {type: string, default: ''}
       enforce-vulnerabilities:
         description: "Enforcement setting: false reports vulnerability findings without failing; the scans still run. Set it only in the administrator's entry point, since whoever writes this call can pass it; it is the administrator's only where that file is. See docs/admin-policy.md."
         type: boolean
@@ -326,6 +330,10 @@ jobs:
       build-runs-on-linux-amd64: ${{ inputs['build-runs-on-linux-amd64'] }}
       build-runs-on-linux-arm64: ${{ inputs['build-runs-on-linux-arm64'] }}
       enforce-vulnerabilities: ${{ inputs['enforce-vulnerabilities'] }}
+      trivy-db-repository: ${{ inputs['trivy-db-repository'] }}
+      trivy-java-db-repository: ${{ inputs['trivy-java-db-repository'] }}
+      trivy-cache-dir: ${{ inputs['trivy-cache-dir'] }}
+      trivy-db-max-age: ${{ inputs['trivy-db-max-age'] }}
       release-tag: ${{ inputs['release-tag'] }}
       release-sha: ${{ inputs['release-sha'] }}
       artifacts-config: ${{ inputs['artifacts-config'] }}

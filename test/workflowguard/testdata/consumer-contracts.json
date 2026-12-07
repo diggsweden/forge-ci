@@ -336,6 +336,11 @@
         "type": "",
         "default": "git-cliff"
       },
+      "changelog-renderer-base-url": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
       "commit-body-config": {
         "required": false,
         "type": "",
@@ -991,6 +996,26 @@
         "required": false,
         "type": "string",
         "default": "none"
+      },
+      "trivy-cache-dir": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-db-max-age": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-db-repository": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-java-db-repository": {
+        "required": false,
+        "type": "string",
+        "default": ""
       }
     },
     "secrets": [],
@@ -1071,6 +1096,26 @@
       "runs-on": {
         "required": true,
         "type": "string"
+      },
+      "trivy-cache-dir": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-db-max-age": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-db-repository": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-java-db-repository": {
+        "required": false,
+        "type": "string",
+        "default": ""
       }
     },
     "secrets": [],
@@ -1153,6 +1198,11 @@
         "required": true,
         "type": "string"
       },
+      "cargo-lock-offline": {
+        "required": false,
+        "type": "boolean",
+        "default": false
+      },
       "changelog-config": {
         "required": false,
         "type": "string",
@@ -1162,6 +1212,11 @@
         "required": false,
         "type": "string",
         "default": "git-cliff"
+      },
+      "changelog-renderer-base-url": {
+        "required": false,
+        "type": "string",
+        "default": ""
       },
       "commit-body-config": {
         "required": false,
@@ -1407,6 +1462,11 @@
         "type": "string",
         "default": ""
       },
+      "publish-image": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
       "registry-user": {
         "required": false,
         "type": "string",
@@ -1428,6 +1488,26 @@
       "runs-on": {
         "required": true,
         "type": "string"
+      },
+      "trivy-cache-dir": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-db-max-age": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-db-repository": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-java-db-repository": {
+        "required": false,
+        "type": "string",
+        "default": ""
       }
     },
     "secrets": [],
@@ -1805,6 +1885,26 @@
       "runs-on": {
         "required": true,
         "type": "string"
+      },
+      "trivy-cache-dir": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-db-max-age": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-db-repository": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-java-db-repository": {
+        "required": false,
+        "type": "string",
+        "default": ""
       }
     },
     "secrets": [],
@@ -2031,6 +2131,11 @@
         "required": true,
         "type": "string"
       },
+      "cargo-lock-offline": {
+        "required": false,
+        "type": "boolean",
+        "default": false
+      },
       "cargo-test-selections-json": {
         "required": false,
         "type": "string",
@@ -2199,6 +2304,26 @@
         "default": ""
       },
       "runtime-image-rust": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-cache-dir": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-db-max-age": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-db-repository": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-java-db-repository": {
         "required": false,
         "type": "string",
         "default": ""
@@ -3323,6 +3448,11 @@
         "type": "",
         "default": ""
       },
+      "cargo-lock-offline": {
+        "required": false,
+        "type": "boolean",
+        "default": false
+      },
       "changelog-config": {
         "required": true,
         "type": ""
@@ -3330,6 +3460,11 @@
       "changelog-creator": {
         "required": true,
         "type": ""
+      },
+      "changelog-renderer-base-url": {
+        "required": false,
+        "type": "",
+        "default": ""
       },
       "checks": {
         "required": true,
@@ -3506,6 +3641,26 @@
       "transparency-log": {
         "required": true,
         "type": ""
+      },
+      "trivy-cache-dir": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "trivy-db-max-age": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "trivy-db-repository": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "trivy-java-db-repository": {
+        "required": false,
+        "type": "",
+        "default": ""
       }
     },
     "secrets": [],
@@ -3554,6 +3709,11 @@
         "type": "",
         "default": ""
       },
+      "cargo-lock-offline": {
+        "required": false,
+        "type": "boolean",
+        "default": false
+      },
       "changelog-config": {
         "required": false,
         "type": "",
@@ -3563,6 +3723,11 @@
         "required": false,
         "type": "",
         "default": "git-cliff"
+      },
+      "changelog-renderer-base-url": {
+        "required": false,
+        "type": "",
+        "default": ""
       },
       "checks": {
         "required": true,
@@ -3741,6 +3906,26 @@
         "required": false,
         "type": "",
         "default": "none"
+      },
+      "trivy-cache-dir": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "trivy-db-max-age": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "trivy-db-repository": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "trivy-java-db-repository": {
+        "required": false,
+        "type": "",
+        "default": ""
       }
     },
     "secrets": [],
@@ -3797,6 +3982,26 @@
       "server-url": {
         "required": true,
         "type": ""
+      },
+      "trivy-cache-dir": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "trivy-db-max-age": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "trivy-db-repository": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "trivy-java-db-repository": {
+        "required": false,
+        "type": "",
+        "default": ""
       }
     },
     "secrets": [],
@@ -3906,6 +4111,26 @@
       "server-url": {
         "required": true,
         "type": ""
+      },
+      "trivy-cache-dir": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "trivy-db-max-age": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "trivy-db-repository": {
+        "required": false,
+        "type": "",
+        "default": ""
+      },
+      "trivy-java-db-repository": {
+        "required": false,
+        "type": "",
+        "default": ""
       }
     },
     "secrets": [],

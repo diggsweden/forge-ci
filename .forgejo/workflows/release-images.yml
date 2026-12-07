@@ -49,6 +49,10 @@ on:
         description: JSON array of trusted runner labels; all labels must match (for example '["ci-builder"]'). The jobs that build no image run there.
         type: string
         required: true
+      publish-image:
+        description: Digest-pinned job image for trusted image publication, with the pinned Trivy and Syft binaries on PATH. Empty uses the selected runner's default image.
+        type: string
+        default: ''
       build-runs-on-linux-amd64:
         description: >-
           JSON array of runner labels for the linux/amd64 image builds: a runner that permits them. Required when a container builds linux/amd64; no other input stands in for it.
@@ -137,6 +141,22 @@ on:
         description: Enforcement setting; false lets publication report image vulnerability findings without failing. Every image is still scanned. Set it only in the administrator's entry point, since whoever writes this call can pass it; it is the administrator's only where that file is. See docs/admin-policy.md.
         type: boolean
         default: false
+      trivy-db-repository:
+        description: Internal vulnerability DB OCI reference; set with trivy-java-db-repository.
+        type: string
+        default: ''
+      trivy-java-db-repository:
+        description: Internal Java DB OCI reference; set with trivy-db-repository.
+        type: string
+        default: ''
+      trivy-cache-dir:
+        description: Absolute path to staged databases in the scan job; set with trivy-db-max-age instead of mirror inputs.
+        type: string
+        default: ''
+      trivy-db-max-age:
+        description: Maximum age of both staged databases, such as 48h; set with trivy-cache-dir.
+        type: string
+        default: ''
     outputs:
       ledger-json:
         description: Checked published-image ledger; consumers retain their own release policy.
@@ -157,6 +177,7 @@ jobs:
       helpers_repository: ${{ steps.validate.outputs.helpers_repository }}
       builder: ${{ steps.validate.outputs.builder }}
       builder_job_image: ${{ steps.validate.outputs.builder_job_image }}
+      publish_image: ${{ steps.validate.outputs.publish_image }}
     steps:
       - name: Validate trust coordinates
         id: validate
@@ -170,6 +191,7 @@ jobs:
           # The image builder is the calling organization's, read the same way.
           BUILDER_INPUT: ${{ vars.CI_IMAGE_BUILDER }}
           BUILDER_JOB_IMAGE_INPUT: ${{ vars.CI_IMAGE_BUILDER_JOB_IMAGE }}
+          PUBLISH_IMAGE_INPUT: ${{ inputs['publish-image'] }}
           ARTIFACT_NAME_INPUT: ${{ inputs['artifact-name'] }}
         run: |
           set -euo pipefail
@@ -229,14 +251,21 @@ jobs:
               exit 1
               ;;
           esac
-          if [[ -n "${builder_job_image}" && ! "${builder_job_image}" =~ ^[a-z0-9]+([.-][a-z0-9]+)*(:[0-9]+)?/([a-z0-9]+(([._]|__|-+)[a-z0-9]+)*/)*[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?@sha256:[0-9a-f]{64}$ ]]; then
-            echo 'ERROR: CI_IMAGE_BUILDER_JOB_IMAGE must be pinned by digest (<repository>@sha256:<64 hex>)' >&2
-            exit 1
-          fi
+          pinned_image='^[a-z0-9]+([.-][a-z0-9]+)*(:[0-9]+)?/([a-z0-9]+(([._]|__|-+)[a-z0-9]+)*/)*[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?@sha256:[0-9a-f]{64}$'
+          publish_image=${PUBLISH_IMAGE_INPUT:-}
+          for setting in CI_IMAGE_BUILDER_JOB_IMAGE publish-image; do
+            image=${builder_job_image}
+            if [ "${setting}" = publish-image ]; then image=${publish_image}; fi
+            if [[ -n "${image}" && ! "${image}" =~ ${pinned_image} ]]; then
+              echo "ERROR: ${setting} must be pinned by digest (<repository>@sha256:<64 hex>)" >&2
+              exit 1
+            fi
+          done
           {
             printf 'helpers_repository=%s\n' "${repository}"
             printf 'builder=%s\n' "${builder}"
             printf 'builder_job_image=%s\n' "${builder_job_image}"
+            if [ -n "${publish_image}" ]; then printf 'publish_image=%s\n' "${publish_image}"; fi
           } >>"${FORGEJO_OUTPUT}"
 
   plan:
@@ -662,6 +691,7 @@ jobs:
     needs: [coordinates, plan, build]
     if: ${{ needs.coordinates.result == 'success' && needs.plan.result == 'success' && needs.build.result == 'success' }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    container: ${{ format('{0}', needs.coordinates.outputs.publish_image) }}
     timeout-minutes: 45
     outputs:
       ledger_json: ${{ steps.publish.outputs.ledger-json }}
@@ -790,6 +820,10 @@ jobs:
           RELEASE_SHA: ${{ inputs['release-sha'] }}
           RELEASE_TAG: ${{ inputs['release-tag'] }}
           RELEASE_IMAGES_ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
+          TRIVY_VULN_MIRROR: ${{ inputs['trivy-db-repository'] }}
+          TRIVY_JAVA_MIRROR: ${{ inputs['trivy-java-db-repository'] }}
+          TRIVY_STAGED_CACHE: ${{ inputs['trivy-cache-dir'] }}
+          TRIVY_STAGED_MAX_AGE: ${{ inputs['trivy-db-max-age'] }}
           REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
           # The plan decided the user: the owner on this forge's registry.
           REGISTRY_USER: ${{ needs.plan.outputs['registry-user'] }}
@@ -809,8 +843,11 @@ jobs:
           unset registry_token
           workspace="${GITHUB_WORKSPACE:?}"
           out="${workspace}/image-artifacts/${IMAGE_ARTIFACT_NAMESPACE:?}"
+          source "${HELPERS_DIR:?}/.forgejo/bin/trivy-db.sh"
+          trivy_db_args db_args
           cd "${workspace}/source"
           run_forge_ci container release-images publish \
+            "${db_args[@]}" \
             --enforce-vulnerabilities="${RELEASE_IMAGES_ADMIN_VULNERABILITIES:?}" \
             --plan "${workspace}/plan/plan.json" \
             --image-repository "${IMAGE_REPOSITORY:?}" \

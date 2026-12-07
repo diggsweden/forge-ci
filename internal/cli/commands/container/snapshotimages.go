@@ -13,17 +13,17 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/urfave/cli/v3"
+
 	gitadapter "github.com/diggsweden/forge-ci/internal/adapters/git"
 	"github.com/diggsweden/forge-ci/internal/adapters/ociregistry"
 	"github.com/diggsweden/forge-ci/internal/adapters/syft"
-	"github.com/diggsweden/forge-ci/internal/adapters/trivy"
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	appsnapshot "github.com/diggsweden/forge-ci/internal/app/snapshotimage"
 	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
 	"github.com/diggsweden/forge-ci/internal/domain/snapshotimage"
-	"github.com/urfave/cli/v3"
 )
 
 func snapshotImagesGroup() *cli.Command {
@@ -223,7 +223,7 @@ func snapshotImagesBuildCmd() *cli.Command {
 }
 
 func snapshotImagesPublishCmd() *cli.Command {
-	return &cli.Command{Name: subCmdPublish, Usage: "verify and scan the complete planned platform set before upload; write one bound receipt", Flags: append(append(snapshotPlanFlags(true), signerImageSourceFlags()...), regflags.Username(), regflags.PasswordFile(), &cli.StringFlag{Name: flagOutput, Required: true}, &cli.StringFlag{Name: "evidence-dir", Value: "snapshot-evidence", Usage: "retained scan and CycloneDX reports"}), Action: func(ctx context.Context, cmd *cli.Command) error {
+	return &cli.Command{Name: subCmdPublish, Usage: "verify and scan the complete planned platform set before upload; write one bound receipt", Flags: append(append(append(snapshotPlanFlags(true), signerImageSourceFlags()...), commonflags.TrivyDBFlags()...), regflags.Username(), regflags.PasswordFile(), &cli.StringFlag{Name: flagOutput, Required: true}, &cli.StringFlag{Name: "evidence-dir", Value: "snapshot-evidence", Usage: "retained scan and CycloneDX reports"}), Action: func(ctx context.Context, cmd *cli.Command) error {
 		if err := snapshotOutputDistinct(cmd.String(flagOutput), cmd.String(flagPlan), cmd.String(flagAuthFile), cmd.String(regflags.FlagPasswordFile)); err != nil {
 			return err
 		}
@@ -238,9 +238,13 @@ func snapshotImagesPublishCmd() *cli.Command {
 			return err
 		}
 
+		scanner, err := imageScanner(cmd)
+		if err != nil {
+			return err
+		}
 		return snapshotImageAuth(cmd, im, func(authFile string) error {
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
-				r, err := appsnapshot.Publish(ctx, ociregistry.WithAuthFile(authFile), trivy.New(), syft.New(), dep.OutputSink, dep.SummarySink, os.Stderr, deps.Annotator(cmd), p, appsnapshot.PublishInput{Name: im.Name, MetadataDir: cmd.String(flagMetadataDir), AuthFile: authFile, ServerURL: cmd.String(flagServerURL), Repository: cmd.String(flagRepository), EvidenceDir: cmd.String("evidence-dir")})
+				r, err := appsnapshot.Publish(ctx, ociregistry.WithAuthFile(authFile), scanner, syft.New(), dep.OutputSink, dep.SummarySink, os.Stderr, deps.Annotator(cmd), p, appsnapshot.PublishInput{Name: im.Name, MetadataDir: cmd.String(flagMetadataDir), AuthFile: authFile, ServerURL: cmd.String(flagServerURL), Repository: cmd.String(flagRepository), EvidenceDir: cmd.String("evidence-dir")})
 				if err != nil {
 					return err
 				}

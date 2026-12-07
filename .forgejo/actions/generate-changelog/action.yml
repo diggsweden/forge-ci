@@ -16,6 +16,9 @@ inputs:
   repository-url:
     description: Canonical HTTPS web URL used for generated changelog links.
     required: true
+  changelog-renderer-base-url:
+    description: Internal HTTPS base URL for pinned renderer archives; empty uses the public release source.
+    default: ''
   forgejo-ref-name:
     description: Immutable release request tag, for example release-request/v1.2.3.
     required: true
@@ -46,6 +49,7 @@ runs:
       shell: bash
       env:
         CHANGELOG_CREATOR: ${{ inputs.changelog-creator }}
+        CHANGELOG_RENDERER_MIRROR: ${{ inputs.changelog-renderer-base-url }}
       run: |
         set -euo pipefail
         unset GITHUB_TOKEN GH_TOKEN FORGEJO_TOKEN GITEA_TOKEN SSH_SIGNING_KEY
@@ -74,6 +78,7 @@ runs:
           --version "${version}" \
           --linux-x64-sha256 "${linux_x64_sha256}" \
           --linux-arm64-sha256 "${linux_arm64_sha256}" \
+          --base-url "${CHANGELOG_RENDERER_MIRROR:-}" \
           --path-file "${FORGEJO_PATH:?}"
 
     - name: Generate changelog without SSH key

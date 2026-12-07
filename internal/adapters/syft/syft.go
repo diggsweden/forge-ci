@@ -86,8 +86,8 @@ func (a *Adapter) RunInherit(ctx context.Context, stdout, stderr io.Writer, args
 // run starts syft isolated the way the trivy adapter is: SYFT_* variables
 // and the .syft.yaml of the caller's directory (the checkout) could exclude
 // paths or catalogers from an SBOM the engine signs, so syft gets only
-// safeexec.GateToolEnv, an explicit empty configuration file instead of the
-// discovered ones, and a private empty working directory.
+// safeexec.GateToolEnv, an explicit engine-owned configuration file instead
+// of the discovered ones, and a private working directory.
 func (a *Adapter) run(ctx context.Context, stdout, stderr io.Writer, args []string) error {
 	dir, err := os.MkdirTemp("", "forge-ci-syft-*")
 	if err != nil {
@@ -97,7 +97,8 @@ func (a *Adapter) run(ctx context.Context, stdout, stderr io.Writer, args []stri
 	defer func() { _ = os.RemoveAll(dir) }()
 
 	config := filepath.Join(dir, "syft.yaml")
-	if err := os.WriteFile(config, []byte("{}\n"), 0o600); err != nil {
+	// Forge CI pins the tool; its startup update check does not belong in an SBOM run.
+	if err := os.WriteFile(config, []byte("check-for-app-update: false\n"), 0o600); err != nil {
 		return fmt.Errorf("write syft configuration: %w", err)
 	}
 

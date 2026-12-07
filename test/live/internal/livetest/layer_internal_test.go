@@ -47,6 +47,13 @@ func layerFixtureFacts() []string {
 		"RENDER_RELEASE_GIT_HOST_KEY_FINGERPRINT", "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
 		"RENDER_BASE_REPOSITORY", "forgejo.compose.forgelab:8443/forgeci/fci-layer-registry-smoke-base",
 		"RENDER_IMAGE_REPOSITORY", "forgejo.compose.forgelab:8443/forgeci/fci-layer-consumer-release",
+		"RENDER_IMAGE_PLAN_PUBLISH_IMAGE", `""`,
+		"RENDER_IMAGE_PLAN_SIGN", "false",
+		"RENDER_IMAGE_PLAN_SIGNER", `""`,
+		"RENDER_TRIVY_VULN_DB", `""`,
+		"RENDER_TRIVY_JAVA_DB", `""`,
+		"RENDER_TRIVY_CACHE_DIR", `""`,
+		"RENDER_TRIVY_MAX_AGE", `""`,
 		"RENDER_PLATFORM", "linux/amd64",
 		"RENDER_LINT_JOB_IMAGE", "forgejo.compose.forgelab:8443/forgeci/fci-layer-lint@sha256:" + unrunDigest,
 	}

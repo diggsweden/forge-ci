@@ -618,8 +618,8 @@ func TestPrepareRelease_InstallsThePinnedRenderer(t *testing.T) {
 	selected := action.step(t, "Install changelog renderer")
 	script := action.script(t, "Install changelog renderer")
 
-	if len(selected.Env) != 1 || selected.Env["CHANGELOG_CREATOR"] != "${{ inputs.changelog-creator }}" {
-		t.Fatalf("the install step binds %v, want the backend input alone", selected.Env)
+	if len(selected.Env) != 2 || selected.Env["CHANGELOG_CREATOR"] != "${{ inputs.changelog-creator }}" || selected.Env["CHANGELOG_RENDERER_MIRROR"] != "${{ inputs.changelog-renderer-base-url }}" {
+		t.Fatalf("the install step binds %v, want only the backend and mirror inputs", selected.Env)
 	}
 
 	for _, name := range []string{"gh-rate-limit-token", "git-chglog-version", "git-cliff-version"} {
@@ -643,15 +643,16 @@ func TestPrepareRelease_InstallsThePinnedRenderer(t *testing.T) {
 			box := newSandbox(t, "generate-changelog")
 			box.write(rendererPins, string(reporoot.ReadFile(t, rendererPins)), 0o600)
 
-			got := box.run(script, "CHANGELOG_CREATOR="+backend, "FORGEJO_PATH=/runner/path",
-				"GITHUB_TOKEN=token-DO-NOT-FORWARD", "SSH_SIGNING_KEY=key-DO-NOT-FORWARD")
-
-			want := []string{
-				"toolchain", "install-changelog-renderer", "--changelog-creator", backend, "--version", version,
-				"--linux-x64-sha256", x64, "--linux-arm64-sha256", arm64, "--path-file", "/runner/path",
-			}
-			if got.status != 0 || !slices.Equal(box.argv(), want) {
-				t.Fatalf("status %d argv %q, want %q; stderr %s", got.status, box.argv(), want, got.stderr)
+			for _, mirror := range []string{"", "https://tools.example/changelog"} {
+				got := box.run(script, "CHANGELOG_CREATOR="+backend, "FORGEJO_PATH=/runner/path", "CHANGELOG_RENDERER_MIRROR="+mirror,
+					"GITHUB_TOKEN=token-DO-NOT-FORWARD", "SSH_SIGNING_KEY=key-DO-NOT-FORWARD")
+				want := []string{
+					"toolchain", "install-changelog-renderer", "--changelog-creator", backend, "--version", version,
+					"--linux-x64-sha256", x64, "--linux-arm64-sha256", arm64, "--base-url", mirror, "--path-file", "/runner/path",
+				}
+				if got.status != 0 || !slices.Equal(box.argv(), want) {
+					t.Fatalf("status %d argv %q, want %q; stderr %s", got.status, box.argv(), want, got.stderr)
+				}
 			}
 		})
 	}

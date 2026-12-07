@@ -13,6 +13,7 @@ import (
 
 	appenforcement "github.com/diggsweden/forge-ci/internal/app/enforcement"
 	"github.com/diggsweden/forge-ci/internal/app/gitlabpipeline"
+	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cliio"
 	"github.com/diggsweden/forge-ci/internal/domain/enforcement"
 	"github.com/diggsweden/forge-ci/internal/domain/snapshotimage"
@@ -22,7 +23,7 @@ func gitlabSnapshotPipelineCmd() *cli.Command {
 	names := []string{"plan", flagOutput, "project", "engine-sha", "server-url", "registry", "pipeline-id", "context-job", "job-image", "build-image", "image-builder", "builder-job-image", flagRuntimeImageGo, flagRuntimeImageJava, flagRuntimeImageNode, flagRuntimeImageRust}
 	tagNames := []string{"runner-tags", "amd64-tags", flagARM64Tags}
 
-	flags := make([]cli.Flag, 0, len(names)+len(tagNames))
+	flags := commonflags.TrivyDBFlags()
 	for _, name := range names {
 		flags = append(flags, &cli.StringFlag{Name: name})
 	}
@@ -61,6 +62,10 @@ func gitlabSnapshotPipelineCmd() *cli.Command {
 			}
 
 			in := gitlabpipeline.SnapshotPipelineOptions{Project: cmd.String("project"), Pin: cmd.String("engine-sha"), Server: cmd.String("server-url"), Registry: cmd.String("registry"), Pipeline: cmd.String("pipeline-id"), Context: cmd.String("context-job"), JobImage: cmd.String("job-image"), BuildImage: cmd.String("build-image"), Builder: cmd.String("image-builder"), BuilderImage: cmd.String("builder-job-image"), ApplicationTests: tests, Vulnerabilities: vulnerabilities, Images: gitlabpipeline.RuntimeImages{Go: cmd.String(flagRuntimeImageGo), Java: cmd.String(flagRuntimeImageJava), Node: cmd.String(flagRuntimeImageNode), Rust: cmd.String(flagRuntimeImageRust)}}
+			in.TrivyDB, err = commonflags.TrivyDBSources(cmd)
+			if err != nil {
+				return err
+			}
 			for name, dest := range map[string]*[]string{"runner-tags": &in.Tags, "amd64-tags": &in.AMD64Tags, flagARM64Tags: &in.ARM64Tags} {
 				if err := json.Unmarshal([]byte(cmd.String(name)), dest); err != nil {
 					return fmt.Errorf("%s: %w", name, err)

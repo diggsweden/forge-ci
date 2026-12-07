@@ -33,6 +33,7 @@ Solve a specific task.
 - [Publishing](publishing.md) - Configure Maven Central, Gradle libraries, GitHub Packages, containers, App Store Connect, and Google Play.
 - [Private dependencies](private-dependencies.md) - Opt into scoped dependency-read credentials for npm, Maven and Gradle.
 - [Runtime Images](runtime-images.md) - Override runtime images for reproducibility, mirroring, or branch testing.
+- [Restricted Egress](restricted-egress.md) - Configure internal scanner sources and test restricted release jobs.
 - [Verification](verification.md) - Verify release assets, checksums, signatures, attestations, and SBOMs.
 - [Administrator check enforcement](admin-policy.md) - Admin-owned lint, vulnerability, application-test and reproducible-build enforcement, set at run time per forge, reporting and consumer boundaries.
 - [SBOM](sbom.md) - Configure SBOM layers and understand release/snapshot defaults.

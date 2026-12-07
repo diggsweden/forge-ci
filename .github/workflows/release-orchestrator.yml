@@ -79,6 +79,14 @@ on:
         default: ".forge-ci/artifacts.yml"
         type: string
       # === SHARED CONFIGURATION ===
+      trivy-db-repository: {type: string, default: ''}
+      trivy-java-db-repository: {type: string, default: ''}
+      trivy-cache-dir: {type: string, default: ''}
+      trivy-db-max-age: {type: string, default: ''}
+      cargo-lock-offline:
+        description: Refresh Cargo.lock from staged dependencies without an online retry.
+        type: boolean
+        default: false
       release-policy:
         description: "Accepted signed request versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N. Classification comes from the version tag."
         required: false
@@ -665,6 +673,7 @@ jobs:
       canonical-producer-engine-commit: ${{ needs.canonical-cli.outputs.engine-commit }}
       canonical-producer-result: ${{ needs.canonical-cli.result }}
       release-policy: ${{ inputs['release-policy'] }}
+      cargo-lock-offline: ${{ inputs['cargo-lock-offline'] }}
       branch: ${{ inputs.branch }}
       authorized-source-sha: ${{ github.sha }}
       existing-release-sha: ${{ needs.validate-prerequisites.outputs.existing-release-sha }}
@@ -795,6 +804,10 @@ jobs:
       build-runs-on-linux-amd64: ${{ inputs['build-runs-on-linux-amd64'] }}
       build-runs-on-linux-arm64: ${{ inputs['build-runs-on-linux-arm64'] }}
       enforce-vulnerabilities: ${{ inputs['enforce-vulnerabilities'] }}
+      trivy-db-repository: ${{ inputs['trivy-db-repository'] }}
+      trivy-java-db-repository: ${{ inputs['trivy-java-db-repository'] }}
+      trivy-cache-dir: ${{ inputs['trivy-cache-dir'] }}
+      trivy-db-max-age: ${{ inputs['trivy-db-max-age'] }}
       release-policy: ${{ inputs['release-policy'] }}
       branch: ${{ needs.execute-prepare-stage.outputs.release-sha }}
       release-tag: ${{ needs.parse-config.outputs.release-tag }}

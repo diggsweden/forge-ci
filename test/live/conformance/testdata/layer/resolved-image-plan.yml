@@ -48,8 +48,42 @@ jobs:
       image-repository: RENDER_IMAGE_REPOSITORY
       image-plan-json: ${{ needs.policy.outputs.image-plan }}
       artifact-name: resolved-release-review
+      publish-image: RENDER_IMAGE_PLAN_PUBLISH_IMAGE
+      enforce-vulnerabilities: true
+      trivy-db-repository: RENDER_TRIVY_VULN_DB
+      trivy-java-db-repository: RENDER_TRIVY_JAVA_DB
+      trivy-cache-dir: RENDER_TRIVY_CACHE_DIR
+      trivy-db-max-age: RENDER_TRIVY_MAX_AGE
     secrets:
       RELEASE_REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
+  sign:
+    needs: images
+    if: ${{ 'RENDER_IMAGE_PLAN_SIGN' == 'true' }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
+    container: RENDER_IMAGE_PLAN_SIGNER
+    timeout-minutes: 5
+    steps:
+      - uses: https://FORGE_HOST/OWNER/forge-ci/.forgejo/actions/setup-forge-ci@PIN_FORGE_CI_SHA
+        with:
+          expected-sha256: RENDER_FORGE_CI_SHA256
+      - name: Fetch the published candidate ledger and SBOMs
+        run: forge-ci artifact download --name resolved-release-review --dir dist
+      - name: Sign the published digest without public transparency services
+        env:
+          FORGE_CI_COSIGN_TRANSPARENCY: none
+          COSIGN_KEY: ${{ secrets.RELEASE_COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.RELEASE_COSIGN_PASSPHRASE }}
+          REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
+          REGISTRY_USER: ${{ vars.RELEASE_REGISTRY_USER }}
+          SERVER_URL: ${{ forgejo.server_url }}
+          SOURCE_REPOSITORY: ${{ forgejo.repository }}
+        run: |
+          set -euo pipefail
+          forge-ci container release-images sign --dist-dir dist --tag v0.0.1 \
+            --server-url "$SERVER_URL" --repository "$SOURCE_REPOSITORY" \
+            --expected-image-repository "$IMAGE_REPOSITORY" \
+            --method kms --key env://COSIGN_KEY \
+            --enable-slsa=false --enable-analyzed-container-sbom=false
   check:
     needs: images
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}

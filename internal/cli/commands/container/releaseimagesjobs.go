@@ -20,9 +20,9 @@ import (
 	"github.com/diggsweden/forge-ci/internal/adapters/kaniko"
 	"github.com/diggsweden/forge-ci/internal/adapters/ociregistry"
 	"github.com/diggsweden/forge-ci/internal/adapters/syft"
-	"github.com/diggsweden/forge-ci/internal/adapters/trivy"
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
+	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
 	"github.com/diggsweden/forge-ci/internal/cliio"
@@ -346,7 +346,7 @@ It uses the same complete-set scan/admission barrier and digest readback.
 
 EXAMPLE:
    forge-ci container release-images publish --plan plan.json --image-repository registry.example.com/group/app --release-tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --layout-source amd64=layouts-amd64 --layout-source arm64=layouts-arm64 --output-dir images --auth-file auth.json`,
-		Flags: append(releaseImagesJobFlags(),
+		Flags: append(append(releaseImagesJobFlags(), commonflags.TrivyDBFlags()...),
 			ledgerAuthFileFlag("registry auth file that may push to --image-repository"),
 			&cli.StringSliceFlag{Name: flagLayoutSource, Usage: "native job artifact root as amd64=PATH or arm64=PATH, one per built architecture (repeatable); admitted and read in place, not copied"},
 			&cli.StringFlag{Name: flagOutputDir, Required: true, Usage: "directory for release-images.json and the scan evidence; must not exist yet"},
@@ -378,8 +378,11 @@ EXAMPLE:
 				return err
 			}
 
+			scanner, err := imageScanner(cmd)
+			if err != nil {
+				return err
+			}
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
-				scanner := trivy.New()
 
 				registry := ociregistry.NewAnonymous()
 				if !cmd.Bool("validate-only") {

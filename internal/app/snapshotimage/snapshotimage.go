@@ -18,6 +18,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/diggsweden/forge-ci/internal/domain/security"
+
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	appsecurity "github.com/diggsweden/forge-ci/internal/app/security"
 	appversion "github.com/diggsweden/forge-ci/internal/app/version"
@@ -321,7 +323,7 @@ type PublishInput struct {
 
 // Publish verifies the entire native platform set, then records configured
 // evidence from those exact bytes before PublishAndAssemble uploads anything.
-func Publish(ctx context.Context, registry appcontainer.StagedSignerRegistry, scanner appsecurity.TrivyOps, syft appcontainer.ImageEvidenceSyft, sink ci.OutputSink, summary ci.SummarySink, out io.Writer, annot output.Annotator, plan snapshotimage.Plan, in PublishInput) (snapshotimage.Receipt, error) {
+func Publish(ctx context.Context, registry appcontainer.StagedSignerRegistry, scanner security.ImageScanner, syft appcontainer.ImageEvidenceSyft, sink ci.OutputSink, summary ci.SummarySink, out io.Writer, annot output.Annotator, plan snapshotimage.Plan, in PublishInput) (snapshotimage.Receipt, error) {
 	im, err := plan.Image(in.Name)
 	if err != nil {
 		return snapshotimage.Receipt{}, err

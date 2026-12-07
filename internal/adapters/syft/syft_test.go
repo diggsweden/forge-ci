@@ -96,13 +96,13 @@ func TestAdapter_GenerateResolvesOnlyPathSources(t *testing.T) {
 func TestAdapter_IsolatesEnvironmentAndDirectory(t *testing.T) {
 	mock := mockbinary.New(t)
 	mock.Add("syft", `
-for name in SYFT_EXCLUDE SYFT_CONFIG SYFT_CATALOGERS COSIGN_KEY GITHUB_TOKEN UNRELATED; do
+for name in SYFT_EXCLUDE SYFT_CONFIG SYFT_CATALOGERS SYFT_CHECK_FOR_APP_UPDATE COSIGN_KEY GITHUB_TOKEN UNRELATED; do
   if printenv "$name" >/dev/null; then echo "leaked $name" >&2; exit 42; fi
 done
 [ "${HTTPS_PROXY:-}" = http://proxy.example:3128 ] || exit 43
 [ "${DOCKER_CONFIG:-}" = /run/docker ] || exit 44
 [ "$(ls -A)" = syft.yaml ] || { echo "found $(ls -A)" >&2; exit 45; }
-[ "$(cat syft.yaml)" = '{}' ] || exit 46
+[ "$(cat syft.yaml)" = 'check-for-app-update: false' ] || exit 46
 printf 'ok\n' >&2
 `)
 
@@ -112,6 +112,7 @@ printf 'ok\n' >&2
 	t.Setenv("SYFT_EXCLUDE", "./vendor/**")
 	t.Setenv("SYFT_CONFIG", ".syft.yaml")
 	t.Setenv("SYFT_CATALOGERS", "none")
+	t.Setenv("SYFT_CHECK_FOR_APP_UPDATE", "true")
 	t.Setenv("COSIGN_KEY", "secret")
 	t.Setenv("GITHUB_TOKEN", "forge-job-token")
 	t.Setenv("UNRELATED", "value")

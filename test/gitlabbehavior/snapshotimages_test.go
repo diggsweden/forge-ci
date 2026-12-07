@@ -37,6 +37,7 @@ func generateSnapshot(t *testing.T, plan string, extra ...string) (map[string]an
 	cmd.Env = append([]string{
 		"PATH=" + os.Getenv("PATH"), "HOME=" + dir,
 		"OWNER_CLI_BINARY=" + os.Args[0],
+		"SNAPSHOT_HELPERS=" + reporoot.Path(t),
 		"CI_PIPELINE_ID=42", "RC_SERVER_URL=https://gitlab.invalid", "RC_REGISTRY=registry.gitlab.invalid", "SNAPSHOT_LAYER_PROJECT=org/engine", "SNAPSHOT_ENGINE_SHA=" + strings.Repeat("a", 40),
 		"SNAPSHOT_JOB_IMAGE=registry.example/tools@sha256:" + strings.Repeat("b", 64),
 		"SNAPSHOT_BUILD_IMAGE=registry.example/build@sha256:" + strings.Repeat("c", 64),
@@ -112,6 +113,58 @@ func TestSnapshotNativeChildPipeline_HasWholeBuildBarrierAndBoundContext(t *test
 	// The child's jobs take the administrator's settings as typed inputs.
 	if inputs := include["inputs"].(map[string]any); inputs["enforce-application-tests"] != false || inputs["enforce-vulnerabilities"] != true {
 		t.Fatalf("the child does not get the administrator settings: %#v", inputs)
+	}
+}
+
+func TestSnapshotChildCarriesTrivySource(t *testing.T) {
+	const plan = `{"builds":[],"images":[]}`
+	for _, tc := range []struct {
+		name string
+		env  []string
+		want map[string]string
+	}{
+		{name: "connected"},
+		{name: "mirror", env: []string{"TRIVY_VULN_MIRROR=registry.example/db:2", "TRIVY_JAVA_MIRROR=registry.example/java:1"},
+			want: map[string]string{"trivy-db-repository": "registry.example/db:2", "trivy-java-db-repository": "registry.example/java:1"}},
+		{name: "staged", env: []string{"TRIVY_STAGED_CACHE=/runner/trivy", "TRIVY_STAGED_MAX_AGE=48h"},
+			want: map[string]string{"trivy-cache-dir": "/runner/trivy", "trivy-db-max-age": "48h0m0s"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			jobs, output, err := generateSnapshot(t, plan, tc.env...)
+			if err != nil {
+				t.Fatalf("generate: %v\n%s", err, output)
+			}
+			inputs := jobs["include"].([]any)[0].(map[string]any)["inputs"].(map[string]any)
+			for _, key := range []string{"trivy-db-repository", "trivy-java-db-repository", "trivy-cache-dir", "trivy-db-max-age"} {
+				if want, set := tc.want[key]; !set && inputs[key] != nil || set && inputs[key] != want {
+					t.Errorf("unexpected child input %s: %v", key, inputs[key])
+				}
+			}
+		})
+	}
+	if _, output, err := generateSnapshot(t, plan, "TRIVY_VULN_MIRROR=registry.example/db:2"); err == nil || !strings.Contains(output, "supply both --trivy-db-repository") {
+		t.Fatalf("partial mirror must fail: %v\n%s", err, output)
+	}
+}
+
+func TestSnapshotPublishReceivesTrivySource(t *testing.T) {
+	root := reporoot.Path(t)
+	program := `set -euo pipefail
+SNAPSHOT_HELPERS=$1
+source "$1/.forgejo/bin/snapshot-images.sh"
+source "$1/.gitlab/bin/snapshot-images.sh"
+snapshot_gitlab_checkout() { :; }
+snapshot_evidence_tools() { :; }
+snapshot_engine() { printf '%s\n' "$@"; }
+SNAPSHOT_REGISTRY_USER=user SNAPSHOT_REGISTRY_PASSWORD=fixture
+SNAPSHOT_SERVER=https://forge.example SNAPSHOT_REPOSITORY=team/project
+TRIVY_STAGED_CACHE=/runner/trivy TRIVY_STAGED_MAX_AGE=48h
+snapshot_gitlab_publish app
+`
+	cmd := exec.CommandContext(t.Context(), componentBash(t), "--noprofile", "--norc", "-c", program, "snapshot", root)
+	cmd.Dir = t.TempDir()
+	if output, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(output), "\n--trivy-cache-dir\n/runner/trivy\n--trivy-db-max-age\n48h\n") {
+		t.Fatalf("publisher did not forward staged cache: %v\n%s", err, output)
 	}
 }
 
@@ -221,7 +274,7 @@ func TestSnapshotEvidenceUsesPinnedImageSyftOrVerifiedInstaller(t *testing.T) {
 
 			for name, script := range map[string]string{
 				"install-trivy.sh": "install_trivy() { echo trivy; }\n",
-				"install-syft.sh":  "syft_is_pinned_binary() { test \"$installed\" = pinned; }\ninstall_syft() { echo 'install syft'; }\n",
+				"install-syft.sh":  "install_syft() { if [ \"$installed\" != pinned ]; then echo 'install syft'; fi; }\n",
 			} {
 				if err := os.WriteFile(filepath.Join(bootstrap, name), []byte(script), 0o600); err != nil {
 					t.Fatal(err)
@@ -256,7 +309,10 @@ func TestSyftPinRejectsAnUnverifiedExecutableWithoutRunningIt(t *testing.T) {
 source "$1"
 export PATH="$2:$PATH" SYFT_EXECUTION_MARKER="$2/ran"
 uname() { case "$1" in -s) echo Linux ;; -m) echo x86_64 ;; esac; }
-if syft_is_pinned_binary; then exit 1; fi
+CI_TEMP_DIR=$2
+ci_download_verified() { printf '%s\n' "$1" >"$CI_TEMP_DIR/download-attempt"; return 1; }
+if install_syft; then exit 1; fi
+test -s "$2/download-attempt"
 test ! -e "$SYFT_EXECUTION_MARKER"`
 
 	command := exec.CommandContext(t.Context(), "bash", "-c", program, "syft-pin", installer, dir)

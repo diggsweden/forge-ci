@@ -841,6 +841,10 @@ scan/gate every child layout of the stage and publish unsigned canonical evidenc
 | `--server-url` | forge server URL the source labels name | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--repository` | owner/repo the source labels name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
+| `--trivy-db-repository` | replace public vulnerability DB sources with a single OCI tag or digest; requires --trivy-java-db-repository | string | `""` | n/a |
+| `--trivy-java-db-repository` | replace public Java DB sources with a single OCI tag or digest; requires --trivy-db-repository | string | `""` | n/a |
+| `--trivy-cache-dir` | absolute directory of operator-staged Trivy databases; skips network DB updates and requires --trivy-db-max-age | string | `""` | n/a |
+| `--trivy-db-max-age` | maximum age of both staged Trivy databases, such as 48h; requires --trivy-cache-dir | duration | `0s` | n/a |
 | `--auth-file` | staging registry auth file; never signing/publication credentials | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--layout-source` | native job artifact root as amd64=PATH or arm64=PATH, one per built architecture (repeatable), as release-images publish takes them; admitted and read without copying | string | `""` | n/a |
 | `--output-dir` | new canonical payload directory with an existing parent (required) | string | `""` | n/a |
@@ -1080,6 +1084,10 @@ Output is a new workspace containing dist/base-images.json and premade-sboms/. T
 | `--server-url` | forge server URL the source labels name | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--repository` | owner/repo the source labels name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
+| `--trivy-db-repository` | replace public vulnerability DB sources with a single OCI tag or digest; requires --trivy-java-db-repository | string | `""` | n/a |
+| `--trivy-java-db-repository` | replace public Java DB sources with a single OCI tag or digest; requires --trivy-db-repository | string | `""` | n/a |
+| `--trivy-cache-dir` | absolute directory of operator-staged Trivy databases; skips network DB updates and requires --trivy-db-max-age | string | `""` | n/a |
+| `--trivy-db-max-age` | maximum age of both staged Trivy databases, such as 48h; requires --trivy-cache-dir | duration | `0s` | n/a |
 | `--auth-file` | staging registry auth file; never signing/publication credentials | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--layout-source` | native job artifact root as amd64=PATH or arm64=PATH, one per built architecture (repeatable), as release-images publish takes them; admitted and read without copying | string | `""` | n/a |
 | `--output-dir` | new canonical payload directory with an existing parent (required) | string | `""` | n/a |
@@ -1240,6 +1248,10 @@ EXAMPLES:
 | `--image-builder` | image builder type: buildah (default; rootless, needs user namespaces) or kaniko (for a pool that denies them; runs as root in the job image CI_IMAGE_BUILDER_JOB_IMAGE names, builds to a layout, exports a stage's files in local mode, no load mode, no build secrets). Set CI_IMAGE_BUILDER on the repository to select it. | string | `"buildah"` | `$CI_IMAGE_BUILDER` |
 | `--kaniko-executor` | path of the kaniko executor (default /kaniko/executor) | string | `""` | `$KANIKO_EXECUTOR` |
 | `--kaniko-bootstrap-runtime-dir` | explicit absolute kaniko-bootstrap tool directory, disjoint from context/layout; requires its executor and verified forge-ci; not read from ambient KANIKO_DIR | string | `""` | n/a |
+| `--trivy-db-repository` | replace public vulnerability DB sources with a single OCI tag or digest; requires --trivy-java-db-repository | string | `""` | n/a |
+| `--trivy-java-db-repository` | replace public Java DB sources with a single OCI tag or digest; requires --trivy-db-repository | string | `""` | n/a |
+| `--trivy-cache-dir` | absolute directory of operator-staged Trivy databases; skips network DB updates and requires --trivy-db-max-age | string | `""` | n/a |
+| `--trivy-db-max-age` | maximum age of both staged Trivy databases, such as 48h; requires --trivy-cache-dir | duration | `0s` | n/a |
 
 ### `forge-ci container builder-identity`
 
@@ -1762,6 +1774,10 @@ EXAMPLE:
 | `--server-url` | forge server URL the source labels name | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--repository` | owner/repo the source labels name | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
+| `--trivy-db-repository` | replace public vulnerability DB sources with a single OCI tag or digest; requires --trivy-java-db-repository | string | `""` | n/a |
+| `--trivy-java-db-repository` | replace public Java DB sources with a single OCI tag or digest; requires --trivy-db-repository | string | `""` | n/a |
+| `--trivy-cache-dir` | absolute directory of operator-staged Trivy databases; skips network DB updates and requires --trivy-db-max-age | string | `""` | n/a |
+| `--trivy-db-max-age` | maximum age of both staged Trivy databases, such as 48h; requires --trivy-cache-dir | duration | `0s` | n/a |
 | `--auth-file` | registry auth file that may push to --image-repository | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--layout-source` | native job artifact root as amd64=PATH or arm64=PATH, one per built architecture (repeatable); admitted and read in place, not copied | string | `""` | n/a |
 | `--output-dir` | directory for release-images.json and the scan evidence; must not exist yet (required) | string | `""` | n/a |
@@ -2099,6 +2115,10 @@ verify and scan the complete planned platform set before upload; write one bound
 | `--source-sha` | expected full source commit | string | `""` | `$SOURCE_SHA` |
 | `--server-url` | source forge URL | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--repository` | source owner/repository | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
+| `--trivy-db-repository` | replace public vulnerability DB sources with a single OCI tag or digest; requires --trivy-java-db-repository | string | `""` | n/a |
+| `--trivy-java-db-repository` | replace public Java DB sources with a single OCI tag or digest; requires --trivy-db-repository | string | `""` | n/a |
+| `--trivy-cache-dir` | absolute directory of operator-staged Trivy databases; skips network DB updates and requires --trivy-db-max-age | string | `""` | n/a |
+| `--trivy-db-max-age` | maximum age of both staged Trivy databases, such as 48h; requires --trivy-cache-dir | duration | `0s` | n/a |
 | `--registry-username` | registry username; the password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
 | `--output` | Sets output. (required) | string | `""` | n/a |
@@ -2516,6 +2536,10 @@ render a native GitLab snapshot child pipeline from its frozen image plan
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
+| `--trivy-db-repository` | replace public vulnerability DB sources with a single OCI tag or digest; requires --trivy-java-db-repository | string | `""` | n/a |
+| `--trivy-java-db-repository` | replace public Java DB sources with a single OCI tag or digest; requires --trivy-db-repository | string | `""` | n/a |
+| `--trivy-cache-dir` | absolute directory of operator-staged Trivy databases; skips network DB updates and requires --trivy-db-max-age | string | `""` | n/a |
+| `--trivy-db-max-age` | maximum age of both staged Trivy databases, such as 48h; requires --trivy-cache-dir | duration | `0s` | n/a |
 | `--plan` | Sets plan. | string | `""` | n/a |
 | `--output` | Sets output. | string | `""` | n/a |
 | `--project` | Sets project. | string | `""` | n/a |
@@ -5622,6 +5646,7 @@ EXAMPLES:
 | `--gradle-version-file` | path to the gradle.properties file holding the version key (gradle only) | string | `""` | `$GRADLE_VERSION_FILE` |
 | `--xcode-version-file` | path to the xcconfig file holding MARKETING_VERSION (xcode-ios only) | string | `""` | `$XCODE_VERSION_FILE` |
 | `--maven-cli-opts` | extra args forwarded to mvn (whitespace-separated, e.g. "-B -ntp") | string | `""` | `$MAVEN_CLI_OPTS` |
+| `--cargo-lock-offline` | refresh an existing Cargo.lock using staged dependencies only; fail rather than retry online | bool | `false` | n/a |
 
 ### `forge-ci version bump-plan`
 
@@ -5639,6 +5664,7 @@ apply every artifact mutation in a prepare-stage plan to one working tree
 | `--changelog-file` | full changelog copied into each planned artifact directory | string | `"CHANGELOG.md"` | `$CHANGELOG_FILE` |
 | `--xcode-version-file` | xcconfig file holding MARKETING_VERSION | string | `""` | `$XCODE_VERSION_FILE` |
 | `--maven-cli-opts` | extra args forwarded to mvn | string | `""` | `$MAVEN_CLI_OPTS` |
+| `--cargo-lock-offline` | refresh an existing Cargo.lock using staged dependencies only; fail rather than retry online | bool | `false` | n/a |
 | `--project-type` | run the native tools of this project type alone (maven, npm or cargo), for a key-free job with one toolchain; repeatable, and not with --patch | string | `""` | n/a |
 
 ### `forge-ci version commit-changelog-release`

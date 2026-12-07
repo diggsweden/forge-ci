@@ -59,6 +59,9 @@ downloads the pinned changelog renderer archive. Checksum-bound jobs and the
 lint components' SAST conversion fetch the engine binary from the instance's
 own package registry.
 
+For restricted runners, use the `release` and `snapshot-images` component
+inputs or the CLI flags in the [restricted-egress guide](restricted-egress.md).
+
 ## Getting started
 
 First get a green merge-request gate; then configure release publishing.

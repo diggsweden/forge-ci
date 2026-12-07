@@ -39,7 +39,7 @@ var keylessSignTemplate string
 // is created. GitLab deliberately leaves these jobs untagged.
 func InRunnerProbeLabel(tb TB, target Target) string {
 	tb.Helper()
-	requireAccepted(tb, target)
+	requireAcceptedTarget(tb, target)
 
 	if target.Forge == provider.ForgeGitLab {
 		return ""

@@ -198,6 +198,8 @@ func newSandbox(t *testing.T, action string) *sandbox {
 
 	box.write(".engine/bin/lib-forge-ci.sh", fakeResolver, 0o600)
 	box.write(".engine/bin/forge-ci", fakeEngine, 0o700)
+	const trivyDBHelper = ".forgejo/bin/trivy-db.sh"
+	box.write(trivyDBHelper, string(reporoot.ReadFile(t, trivyDBHelper)), 0o600)
 
 	return box
 }

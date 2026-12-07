@@ -755,6 +755,19 @@ func TestBump_Cargo_OfflineFailureFallsBackToOnline(t *testing.T) {
 	}
 }
 
+func TestBump_Cargo_OfflineOnlyDoesNotRetry(t *testing.T) {
+	t.Parallel()
+	fsys := testfs.NewReal(t)
+	fsys.WriteFile("Cargo.toml", []byte("[package]\nname = \"x\"\nversion = \"0.0.1\"\n"))
+	fsys.WriteFile("Cargo.lock", []byte("# stub"))
+	ops := &fakeCargoOps{avail: true, failOne: true}
+	err := appversion.Bump(t.Context(), appversion.BumpOps{Cargo: ops}, io.Discard, io.Discard, output.Annotator{}, appversion.BumpInput{
+		ProjectType: projecttype.Cargo, Version: "1.0.0", WorkingDir: fsys.Root, CargoLockOffline: true,
+	})
+	require.ErrorContains(t, err, "refresh Cargo.lock offline (no network retry)")
+	require.Equal(t, [][]string{{"update", "--workspace", "--offline"}}, ops.calls)
+}
+
 func TestBump_Cargo_MissingManifestIsMissingInput(t *testing.T) {
 	t.Parallel()
 	fsys := testfs.NewReal(t)

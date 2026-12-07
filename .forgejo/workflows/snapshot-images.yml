@@ -80,6 +80,22 @@ on:
         description: Enforcement setting; false lets publication report image vulnerability findings without failing. Every image is still scanned. Set it only in the administrator's entry point, since whoever writes this call can pass it; it is the administrator's only where that file is. See docs/admin-policy.md.
         type: boolean
         default: false
+      trivy-db-repository:
+        description: Internal vulnerability DB OCI reference; set with trivy-java-db-repository.
+        type: string
+        default: ''
+      trivy-java-db-repository:
+        description: Internal Java DB OCI reference; set with trivy-db-repository.
+        type: string
+        default: ''
+      trivy-cache-dir:
+        description: Absolute path to staged databases in the scan job; set with trivy-db-max-age instead of mirror inputs.
+        type: string
+        default: ''
+      trivy-db-max-age:
+        description: Maximum age of both staged databases, such as 48h; set with trivy-cache-dir.
+        type: string
+        default: ''
     outputs:
       source-sha:
         value: ${{ jobs.plan.outputs.source-sha }}
@@ -626,6 +642,7 @@ jobs:
           export CI_TEMP_DIR="${RUNNER_TEMP:?}"
           snapshot_evidence_tools "${IMAGE_NAME}"
       - name: Publish verified snapshot and receipt
+        id: publish
         shell: bash
         env:
           # The settings snapshot_engine passes to every engine call.
@@ -634,12 +651,18 @@ jobs:
           IMAGE_NAME: ${{ matrix.name }}
           SNAPSHOT_REGISTRY_USER: ${{ inputs['registry-user'] }}
           SNAPSHOT_REGISTRY_PASSWORD: ${{ secrets.SNAPSHOT_REGISTRY_PASSWORD }}
+          TRIVY_VULN_MIRROR: ${{ inputs['trivy-db-repository'] }}
+          TRIVY_JAVA_MIRROR: ${{ inputs['trivy-java-db-repository'] }}
+          TRIVY_STAGED_CACHE: ${{ inputs['trivy-cache-dir'] }}
+          TRIVY_STAGED_MAX_AGE: ${{ inputs['trivy-db-max-age'] }}
         run: |
           set -euo pipefail
           source "${SNAPSHOT_HELPERS}/.engine/bin/lib-forge-ci.sh"
           source "${SNAPSHOT_HELPERS}/.forgejo/bin/snapshot-images.sh"
-          snapshot_publish "${IMAGE_NAME}" snapshot-layouts
-      - name: Retain receipt and evidence
+          source "${SNAPSHOT_HELPERS}/.forgejo/bin/trivy-db.sh"
+          trivy_db_args db_args
+          snapshot_publish "${IMAGE_NAME}" snapshot-layouts "${db_args[@]}"
+      - name: Retain receipt
         shell: bash
         env:
           IMAGE_NAME: ${{ matrix.name }}
@@ -647,6 +670,14 @@ jobs:
           set -euo pipefail
           source "${SNAPSHOT_HELPERS}/.engine/bin/lib-forge-ci.sh"
           run_forge_ci artifact upload --name "${SNAPSHOT_NAMESPACE}-receipt-${IMAGE_NAME}" --file "snapshot-receipts/${IMAGE_NAME}.json" --if-no-files error
+      - name: Retain scan evidence
+        if: ${{ !cancelled() && (steps.publish.outcome == 'success' || steps.publish.outcome == 'failure') }}
+        shell: bash
+        env:
+          IMAGE_NAME: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          source "${SNAPSHOT_HELPERS}/.engine/bin/lib-forge-ci.sh"
           run_forge_ci artifact upload --name "${SNAPSHOT_NAMESPACE}-evidence-${IMAGE_NAME}" --dir "snapshot-evidence/${IMAGE_NAME}" --if-no-files ignore
   collect:
     name: "Summary: snapshot images"

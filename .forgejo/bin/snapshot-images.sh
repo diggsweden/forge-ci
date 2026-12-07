@@ -218,22 +218,20 @@ snapshot_evidence_tools() {
   if [ "${sbom}" = true ]; then
     # shellcheck source=scripts/bootstrap/install-syft.sh
     source "${SNAPSHOT_HELPERS:?}/scripts/bootstrap/install-syft.sh"
-    # Reuse the image's Syft only if its bytes match the verified release.
-    if ! syft_is_pinned_binary; then
-      install_syft
-    fi
+    install_syft
   fi
 }
 
 snapshot_publish() {
   local name=$1 layouts=$2 password=${SNAPSHOT_REGISTRY_PASSWORD:?snapshot publisher requires a registry password}
+  shift 2
   mkdir -p snapshot-receipts
   # Password is stdin, not argv or a plan member. The engine isolates auth.
   printf '%s' "${password}" | snapshot_engine container snapshot-images publish \
     --plan snapshot-plan.json --name "${name}" --metadata-dir "${layouts}" \
     --registry-username "${SNAPSHOT_REGISTRY_USER:?}" --registry-password-file - \
     --server-url "${SNAPSHOT_SERVER}" --repository "${SNAPSHOT_REPOSITORY}" \
-    --output "snapshot-receipts/${name}.json" --evidence-dir "snapshot-evidence/${name}"
+    --output "snapshot-receipts/${name}.json" --evidence-dir "snapshot-evidence/${name}" "$@"
 }
 
 snapshot_collect() {

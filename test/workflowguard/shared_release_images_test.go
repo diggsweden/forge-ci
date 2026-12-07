@@ -309,6 +309,11 @@ func TestSharedBuildOnlyScansWithoutPublicationAuthority(t *testing.T) {
 			scans++
 
 			require.Contains(t, step.Run, "--validate-only")
+			require.Contains(t, step.Run, `"${db_args[@]}"`)
+			require.Equal(t, "${{ inputs['trivy-db-repository'] }}", step.Env["TRIVY_VULN_MIRROR"])
+			require.Equal(t, "${{ inputs['trivy-java-db-repository'] }}", step.Env["TRIVY_JAVA_MIRROR"])
+			require.Equal(t, "${{ inputs['trivy-cache-dir'] }}", step.Env["TRIVY_STAGED_CACHE"])
+			require.Equal(t, "${{ inputs['trivy-db-max-age'] }}", step.Env["TRIVY_STAGED_MAX_AGE"])
 			require.NotContains(t, step.Run, "--auth-file")
 		}
 	}

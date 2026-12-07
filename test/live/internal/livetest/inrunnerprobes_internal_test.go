@@ -23,6 +23,21 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+func TestInRunnerProbeLabelAllowsReadOnlyPreflight(t *testing.T) {
+	t.Setenv(livePreflightEnv, "1")
+	target := Target{Forge: provider.ForgeGitLab, accepted: true}
+	returned := false
+	t.Run("lookup", func(t *testing.T) {
+		if got := InRunnerProbeLabel(t, target); got != "" {
+			t.Fatalf("GitLab probe label = %q; want an untagged job", got)
+		}
+		returned = true
+	})
+	if !returned {
+		t.Fatal("read-only probe routing did not return during preflight")
+	}
+}
+
 func probeTarget(t *testing.T, forge provider.ForgeAPI) Target {
 	t.Helper()
 
@@ -318,6 +333,16 @@ set -eu
 [ "${rc_actions_id_token_request_url+x}" != x ] || exit 100
 [ "${rc_actions_id_token_request_token+x}" != x ] || exit 101
 [ "${FORGE_CI_COSIGN_TRANSPARENCY:-}" = none ] || exit 102
+[ "$1" = release ] && [ "$2" = sign ] || exit 103
+exact_file=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --file) shift; [ "${1:-}" = dist/artifact.tgz ] || exit 104; exact_file=1 ;;
+    --release-artifacts-dir|--release-artifacts-dir=*) exit 105 ;;
+  esac
+  shift
+done
+[ "$exact_file" -eq 1 ] || exit 106
 : > exact-product-environment
 : > dist/artifact.bundle
 printf '%s\n' 'product invocation complete'

@@ -32,6 +32,24 @@ type TrivyDatabases struct {
 	Java          *TrivyDB `json:"JavaDB"`
 }
 
+// CheckFresh requires both staged databases and checks their upstream update
+// times, not when someone copied the files into the cache.
+func (dbs TrivyDatabases) CheckFresh(now time.Time, maxAge time.Duration) error {
+	for _, entry := range []struct {
+		name string
+		db   *TrivyDB
+	}{{"vulnerability", dbs.Vulnerability}, {"Java", dbs.Java}} {
+		if entry.db == nil || entry.db.Version <= 0 || entry.db.UpdatedAt.IsZero() {
+			return fmt.Errorf("cache-only Trivy requires the %s database and its metadata: %w", entry.name, errs.ErrPrerequisite)
+		}
+		age := now.Sub(entry.db.UpdatedAt)
+		if age < 0 || age > maxAge {
+			return fmt.Errorf("cached Trivy %s database has an update time outside the allowed age %s (%s): %w", entry.name, maxAge, entry.db, errs.ErrPrerequisite)
+		}
+	}
+	return nil
+}
+
 // ParseTrivyDatabases reads the databases from `trivy version --format json`.
 // The vulnerability database is required: a scan verdict that cannot name the
 // database it used is not evidence.

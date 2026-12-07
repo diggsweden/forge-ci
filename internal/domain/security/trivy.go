@@ -12,9 +12,12 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
 
@@ -27,7 +30,51 @@ const (
 	DefaultTrivyGitLabContainerFile = "gl-container-scanning-report.json"
 )
 
-// TrivyDBSourceArgs names where Trivy fetches its vulnerability and Java
+// TrivyDBOptions is the trusted entry point for choosing scanner DB sources.
+type TrivyDBOptions struct {
+	Vulnerability, Java string
+	CacheDir            string
+	MaxAge              time.Duration
+}
+
+// TrivyDBSources is the admitted configuration; zero keeps public defaults.
+type TrivyDBSources struct {
+	vulnerability, java string
+	cacheDir            string
+	maxAge              time.Duration
+}
+
+func NewTrivyDBSources(options TrivyDBOptions) (TrivyDBSources, error) {
+	vulnerability, java := options.Vulnerability, options.Java
+	if options.CacheDir != "" || options.MaxAge != 0 {
+		if !filepath.IsAbs(options.CacheDir) || options.MaxAge <= 0 || vulnerability != "" || java != "" {
+			return TrivyDBSources{}, fmt.Errorf("cache-only Trivy requires an absolute --trivy-cache-dir and positive --trivy-db-max-age, without mirror repositories: %w", errs.ErrUsage)
+		}
+		return TrivyDBSources{cacheDir: options.CacheDir, maxAge: options.MaxAge}, nil
+	}
+	if vulnerability == "" && java == "" {
+		return TrivyDBSources{}, nil
+	}
+	valid := func(ref string) bool {
+		return container.ValidTaggedRef(ref) || container.ValidDigestPinnedRef(ref)
+	}
+	if !valid(vulnerability) || !valid(java) {
+		return TrivyDBSources{}, fmt.Errorf("supply both --trivy-db-repository and --trivy-java-db-repository as single fully qualified OCI tags or digests: %w", errs.ErrUsage)
+	}
+	return TrivyDBSources{vulnerability: vulnerability, java: java}, nil
+}
+
+// LocalCache returns the directory and freshness limit for cache-only mode.
+func (sources TrivyDBSources) LocalCache() (string, time.Duration) {
+	return sources.cacheDir, sources.maxAge
+}
+
+// Mirrors returns the validated DB references, or two empty strings outside mirror mode.
+func (sources TrivyDBSources) Mirrors() (string, string) {
+	return sources.vulnerability, sources.java
+}
+
+// ImageArgs names where Trivy fetches its vulnerability and Java
 // databases: the vendor's own registry, ghcr.io, first. Trivy's default
 // puts the mirror.gcr.io pull-through cache first, and the cache has
 // answered a layer with 404. Trivy v0.76 moves on to the next repository
@@ -41,7 +88,17 @@ const (
 // The pull sends the job's registry login for ghcr.io, if it has one
 // (DOCKER_CONFIG and REGISTRY_AUTH_FILE are kept), so a stale or
 // under-scoped one fails it.
-func TrivyDBSourceArgs() []string {
+func (sources TrivyDBSources) ImageArgs() []string {
+	if sources.cacheDir != "" {
+		return []string{"--skip-db-update", "--skip-java-db-update", "--offline-scan", "--disable-telemetry"}
+	}
+	if sources.vulnerability != "" {
+		return []string{
+			"--db-repository", sources.vulnerability,
+			"--java-db-repository", sources.java,
+			"--offline-scan", "--disable-telemetry",
+		}
+	}
 	return []string{
 		"--db-repository", "ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2",
 		"--java-db-repository", "ghcr.io/aquasecurity/trivy-java-db:1,mirror.gcr.io/aquasec/trivy-java-db:1",

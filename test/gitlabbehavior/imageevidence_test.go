@@ -24,6 +24,8 @@ func TestNativeImageEvidenceWired_BeforeDigest(t *testing.T) {
 	end := strings.Index(text[start:], "\n}\n")
 	publish := text[start : start+end]
 	require.Contains(t, publish, "--prepublication-sboms")
+	require.Contains(t, publish, "trivy_db_args db_args")
+	require.Contains(t, publish, `"${db_args[@]}"`)
 	// The index SBOM names each inventory by file name and checksum: the
 	// inventories are in the SBOM bundle, so no download address is given.
 	require.NotContains(t, publish, "--sbom-url-prefix")

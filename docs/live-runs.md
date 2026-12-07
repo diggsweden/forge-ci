@@ -572,7 +572,9 @@ export FORGE_CI_LIVE_IMAGE_PLAN_JOB_IMAGE="$(just test-live-image kaniko-job /ab
 just test-live '^TestForgejoLayer_ResolvedImagePlan$'
 ```
 
-Use a current version-6 `forgeci` lab contract (`LAB_TARGETS_FILE` when needed).
+Use a fresh disposable lab contract for the account that owns the staged
+builder image (`LAB_TARGETS_FILE` when needed). The image's source label must
+name that account's consumer-trial scratch layer on the selected forge.
 The existing layer checksum and committed-`.forgejo/` guards apply; an isolated
 committed snapshot is suitable for testing changes before their real commit.
 The image publisher uses the same consumer-trial scratch layer coordinate as
@@ -592,6 +594,38 @@ separate reusable lab prerequisite.
 
 This focused case proves that shared build/scan/publication path, not a full
 Nanolinter flavor build, signed-base reuse, or product runtime smoke checks.
+
+For a restricted runner, set `FORGE_CI_LIVE_IMAGE_PLAN_TRIVY_VULN_DB` and
+`FORGE_CI_LIVE_IMAGE_PLAN_TRIVY_JAVA_DB`, or set
+`FORGE_CI_LIVE_IMAGE_PLAN_TRIVY_CACHE_DIR` and
+`FORGE_CI_LIVE_IMAGE_PLAN_TRIVY_MAX_AGE` (for example `48h`). The scenario
+passes these as trusted workflow inputs and records them in its verdict.
+Set `FORGE_CI_LIVE_IMAGE_PLAN_PUBLISH_IMAGE` to use a separately staged,
+digest-pinned publisher image on the lab registry.
+The fixture enforces its vulnerability gate. It does not mount a cache or
+enforce or prove egress denial. Stage the inputs on the runner and verify
+the network boundary separately.
+
+If the contract advertises a dedicated pool, set
+`FORGE_CI_LIVE_IMAGE_PLAN_RUNNER_LABEL` to its sole label. The fixture refuses
+an unknown, shared, or non-exclusive label rather than falling back to the
+ordinary runner. An exclusive label is not evidence of network isolation.
+When the signed smoke uses mirror or staged-cache inputs, it requires both
+this explicit runner label and `FORGE_CI_LIVE_IMAGE_PLAN_PUBLISH_IMAGE`.
+
+A preflight with the image pins and no Trivy settings only checks admission
+with the connected defaults. Before an isolated dispatch, repeat preflight
+with the actual mirror pair or cache settings and verify access from the
+selected runner. A host registry read-back alone does not establish that the
+runner or the node's image-pull path can reach the same registry.
+
+For the same one-image smoke plus signature read-back, use
+`^TestForgejoLayer_ResolvedImagePlanSigned$` and supply
+`FORGE_CI_LIVE_SIGNER_IMAGE` with the admitted signer image. Only the signing
+job receives the throwaway key. It uses the release-image signing command
+with no public transparency log; the test host verifies the exact digest
+from the internal registry. This does not promote a final tag or publish a
+product release.
 
 ## Local runner-lending lifecycle
 

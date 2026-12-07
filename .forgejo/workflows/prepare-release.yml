@@ -92,6 +92,10 @@ on:
         type: string
         required: false
         default: git-cliff
+      changelog-renderer-base-url:
+        description: Internal HTTPS base URL for pinned renderer archives; empty uses the public release source.
+        type: string
+        default: ''
       verify-release-request-signature:
         description: Verify the human release-request tag with the configured SSH allowed-signers file. Set "false" only until that file is committed; `forge-ci doctor` warns while it is.
         type: string
@@ -145,6 +149,10 @@ on:
         type: string
         required: false
         default: ''
+      cargo-lock-offline:
+        description: Refresh Cargo.lock from staged dependencies only; fail rather than retry online.
+        type: boolean
+        default: false
     outputs:
       release-tag:
         description: Final stable release tag (vX.Y.Z) derived from the request tag.
@@ -602,6 +610,7 @@ jobs:
           changelog-config: ${{ inputs['changelog-config'] }}
           commit-body-config: ${{ inputs['commit-body-config'] }}
           changelog-creator: ${{ inputs['changelog-creator'] }}
+          changelog-renderer-base-url: ${{ inputs['changelog-renderer-base-url'] }}
           repository-url: ${{ forgejo.server_url }}/${{ forgejo.repository }}
           forgejo-ref-name: ${{ forgejo.ref_name }}
           release-branch: ${{ needs.coordinates.outputs.release_branch }}
@@ -765,6 +774,7 @@ jobs:
           ARTIFACTS_CONFIG: ${{ needs.coordinates.outputs.artifacts_config }}
           PROJECT_TYPE: ${{ matrix['project-type'] }}
           RELEASE_TAG: ${{ steps.guard.outputs.release-tag }}
+          CARGO_LOCK_OFFLINE: ${{ inputs['cargo-lock-offline'] }}
         run: |
           set -euo pipefail
           work=$(mktemp -d "${RUNNER_TEMP:?}/release-version-plan.XXXXXX")
@@ -777,6 +787,7 @@ jobs:
           printf 'handoff=%s\n' "${handoff}" >>"${FORGEJO_OUTPUT}"
           run_forge_ci version bump-plan --plan-json "$(cat -- "${work}/prepare-plan.json")" \
             --version "${RELEASE_TAG#v}" --release-policy "${RELEASE_POLICY:-stable}" --project-type "${PROJECT_TYPE:?}" \
+            --cargo-lock-offline="${CARGO_LOCK_OFFLINE:?}" \
             --maven-cli-opts '--batch-mode --no-transfer-progress --errors --fail-at-end -Dstyle.color=always' \
             --patch-output "${handoff}/version-bump.patch"
 

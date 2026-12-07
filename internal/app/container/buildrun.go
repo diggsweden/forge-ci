@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/diggsweden/forge-ci/internal/domain/security"
+
 	appenforcement "github.com/diggsweden/forge-ci/internal/app/enforcement"
 	appsecurity "github.com/diggsweden/forge-ci/internal/app/security"
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
@@ -38,7 +40,7 @@ type BuildAndScanInput struct {
 func BuildAndScan(
 	ctx context.Context,
 	builder imageBuilder,
-	trivy appsecurity.TrivyOps,
+	trivy security.ImageScanner,
 	out, stderr io.Writer,
 	annot output.Annotator,
 	in BuildAndScanInput,

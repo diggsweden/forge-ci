@@ -9,13 +9,15 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/diggsweden/forge-ci/internal/domain/security"
+
 	appsecurity "github.com/diggsweden/forge-ci/internal/app/security"
 	"github.com/diggsweden/forge-ci/internal/domain/output"
 )
 
 // thresholdGate scans each native layout at the plan's blocking threshold.
 // The administrator's enforcement policy still decides whether findings block.
-func thresholdGate(scanner appsecurity.TrivyOps, annot output.Annotator) func(context.Context, string, string, string) error {
+func thresholdGate(scanner security.ImageScanner, annot output.Annotator) func(context.Context, string, string, string) error {
 	return func(ctx context.Context, layout, platform, severity string) error {
 		reports, err := os.MkdirTemp("", "forge-ci-image-gate-")
 		if err != nil {
