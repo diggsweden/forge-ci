@@ -36,7 +36,7 @@ func TestValidateRestrictedProfile_ReportsOrBlocks(t *testing.T) {
 	for _, enforced := range []bool{false, true} {
 		ctx := appenforcement.WithAdmin(t.Context(), enforcement.Admin{enforcement.RestrictedProfile: strconv.FormatBool(enforced)})
 
-		err := validatecmd.New().Run(ctx, []string{"validate", "restricted-profile", "--workspace", workspace})
+		err := validatecmd.New().Run(ctx, []string{"validate", "restricted-profile", "--root", workspace})
 		if errors.Is(err, errs.ErrValidation) != enforced || (!enforced && err != nil) {
 			t.Fatalf("enforced=%t: %v", enforced, err)
 		}

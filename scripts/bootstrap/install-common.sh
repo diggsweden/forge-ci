@@ -227,7 +227,7 @@ ci_unpack_binary() {
   case "$asset" in
   *.tar.gz) mkdir "$unpacked" && tar -xzf "$download" -C "$unpacked" ;;
   *.zip) mkdir "$unpacked" && unzip -q "$download" -d "$unpacked" ;;
-  *.tar.xz) run_forge_ci platform extract-archive --archive "$download" --destination "$unpacked" ;;
+  *.tar.xz) run_forge_ci platform extract-archive --archive "$download" --output-dir "$unpacked" ;;
   *)
     printf 'ERROR: %s is neither a .tar.gz, .zip nor .tar.xz\n' "$asset" >&2
     false

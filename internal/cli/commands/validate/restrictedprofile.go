@@ -30,12 +30,12 @@ world-writable paths and paths owned by a group other than 0.
 enforce-restricted-profile decides whether they fail the command; every
 finding is listed first; unresolved runner routing is advisory.`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "workspace", Value: ".", Usage: "the checkout whose workflow files and Containerfiles the check reads"},
+			&cli.StringFlag{Name: "root", Value: ".", Usage: "repository root whose workflow files and Containerfiles the check reads"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				return appvalidate.RestrictedProfile(ctx, os.Stdout, deps.Annotator(cmd), appvalidate.RestrictedProfileInput{
-					Workspace: cmd.String("workspace"), Forge: deps.Runner(cmd),
+					Workspace: cmd.String("root"), Forge: deps.Runner(cmd),
 					PublishResult: func(result string) error { return d.OutputSink.Set(ctx, "restricted-profile-result", result) },
 				})
 			})

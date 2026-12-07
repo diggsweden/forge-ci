@@ -868,7 +868,7 @@ rc_public_key() {
   printf '%s\n' "${key%$'\n'}" >"${RC_WORK}/cosign.pub"
   printf '%s\n' "${RC_PUBLIC_KEY_SHA256:?}" >"${RC_WORK}/cosign.pub.sha256"
   rc_engine platform stage-public-key --source "${RC_WORK}/cosign.pub" \
-    --digest-file "${RC_WORK}/cosign.pub.sha256" --workspace "${RC_WORK}" --destination trusted.pub
+    --digest-file "${RC_WORK}/cosign.pub.sha256" --workspace "${RC_WORK}" --output trusted.pub
 }
 
 # rc_release_file_signing asks the engine how the checkout's declaration

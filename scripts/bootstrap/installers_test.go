@@ -329,7 +329,7 @@ func checkPinnedInstaller(t *testing.T, tc pinnedInstallerCase, mode installerMo
 	// here. The engine's own tests cover the .tar.xz extraction, this
 	// stand-in the script's call to it.
 	if tc.tool == "cargo-cyclonedx" {
-		command = `run_forge_ci() { test "$1 $2 $3 $5" = 'platform extract-archive --archive --destination' && mkdir -p "$6" && tar -xzf "$4" -C "$6" --strip-components=1; }; ` + command
+		command = `run_forge_ci() { test "$1 $2 $3 $5" = 'platform extract-archive --archive --output-dir' && mkdir -p "$6" && tar -xzf "$4" -C "$6" --strip-components=1; }; ` + command
 	}
 
 	failDownload := ""

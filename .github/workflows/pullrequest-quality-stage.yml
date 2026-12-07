@@ -222,7 +222,7 @@ jobs:
         id: profile
         env:
           ADMIN_RESTRICTED_PROFILE: ${{ inputs['enforce-restricted-profile'] }}
-        run: forge-ci validate restricted-profile --enforce-restricted-profile="$ADMIN_RESTRICTED_PROFILE" --workspace src
+        run: forge-ci validate restricted-profile --enforce-restricted-profile="$ADMIN_RESTRICTED_PROFILE" --root src
   summarize-quality-stage:
     name: PR check results
     needs: [resolve-bootstrap, nanolinter, megalinter, swift, restricted-profile]

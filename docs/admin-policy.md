@@ -404,7 +404,7 @@ privileges and container engines at runtime whatever this check says.
 record; `true` makes it a merge gate only where the forge requires the
 administrator's job.
 
-A `--workspace` that cannot be opened fails the command.
+A `--root` that cannot be opened fails the command.
 
 | Rule | Finding | Where |
 |---|---|---|

@@ -29,13 +29,13 @@ func runtimeImagesVerifyCLICmd() *cli.Command {
 		Name: "verify-cli", Usage: "verify downloaded or baked CLI bytes against the source checksum without executing them",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagArch, Required: true, Usage: "amd64 or arm64"},
-			&cli.StringFlag{Name: "workspace", Value: ".", Usage: "source checkout containing .engine/bin checksum recordings"},
+			&cli.StringFlag{Name: "root", Value: ".", Usage: "repository root containing .engine/bin checksum recordings"},
 			&cli.StringFlag{Name: flagFile, Usage: "downloaded CLI file (exclusive with image-ref)"},
 			&cli.StringFlag{Name: flagImageRef, Usage: "digest-pinned retained runtime image (exclusive with file)"},
 			regflags.AuthFile(regflags.AuthFileOpts{Usage: "registry auth file for reading --image-ref"}),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			return appcontainer.VerifyRuntimeCLI(ctx, ociregistry.WithAuthFile(cmd.String(flagAuthFile)), cmd.String("workspace"), cmd.String(flagArch), cmd.String(flagFile), cmd.String(flagImageRef))
+			return appcontainer.VerifyRuntimeCLI(ctx, ociregistry.WithAuthFile(cmd.String(flagAuthFile)), cmd.String("root"), cmd.String(flagArch), cmd.String(flagFile), cmd.String(flagImageRef))
 		},
 	}
 }

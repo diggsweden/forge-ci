@@ -212,7 +212,7 @@ func RestrictedProfile(ctx context.Context, out io.Writer, annot output.Annotato
 func restrictedProfile(out io.Writer, annot output.Annotator, in RestrictedProfileInput, policy enforcement.Policy) error {
 	root, err := os.OpenRoot(in.Workspace)
 	if err != nil {
-		return fmt.Errorf("the restricted-profile check cannot open the workspace, set it with --workspace: %w", err)
+		return fmt.Errorf("the restricted-profile check cannot open the workspace, set it with --root: %w", err)
 	}
 	defer func() { _ = root.Close() }()
 

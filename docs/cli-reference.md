@@ -1931,7 +1931,7 @@ verify downloaded or baked CLI bytes against the source checksum without executi
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--arch` | amd64 or arm64 (required) | string | `""` | n/a |
-| `--workspace` | source checkout containing .engine/bin checksum recordings | string | `"."` | n/a |
+| `--root` | repository root containing .engine/bin checksum recordings | string | `"."` | n/a |
 | `--file` | downloaded CLI file (exclusive with image-ref) | string | `""` | n/a |
 | `--image-ref` | digest-pinned retained runtime image (exclusive with file) | string | `""` | n/a |
 | `--auth-file` | registry auth file for reading --image-ref | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
@@ -2835,13 +2835,13 @@ oversized archives are refused, and nothing reaches the directory until every
 entry is checked. Verify the archive's checksum first.
 
 EXAMPLE:
-   forge-ci platform extract-archive --archive tool.tar.xz --destination bin/tool
+   forge-ci platform extract-archive --archive tool.tar.xz --output-dir bin/tool
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--archive` | the .tar.gz, .tgz or .tar.xz to unpack (required) | string | `""` | n/a |
-| `--destination` | directory the entries are written to (required) | string | `""` | n/a |
+| `--output-dir` | directory the entries are written to (required) | string | `""` | n/a |
 
 ### `forge-ci platform request-runner`
 
@@ -2893,14 +2893,14 @@ copy a reviewed public key into the workspace at its recorded digest
 
 ```
 EXAMPLE:
-   forge-ci platform stage-public-key --source keys/cosign.pub      --digest-file keys/cosign.pub.sha256 --destination .trust/cosign.pub
+   forge-ci platform stage-public-key --source keys/cosign.pub      --digest-file keys/cosign.pub.sha256 --output .trust/cosign.pub
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--source` | reviewed public key file, read without following a symlink (required) | string | `""` | n/a |
 | `--digest-file` | sha256sum-format sidecar recording the source key's digest (required) | string | `""` | n/a |
-| `--destination` | workspace-relative path to write the key to (required) | string | `""` | n/a |
+| `--output` | workspace-relative path to write the key to (required) | string | `""` | n/a |
 | `--workspace` | workspace root the destination is confined to (default: the working directory) | string | `""` | `$CI_WORKSPACE`, `$FORGEJO_WORKSPACE`, `$GITHUB_WORKSPACE` |
 | `--output-key` | key written to the platform output sink | string | `"sha256"` | `$OUTPUT_KEY` |
 
@@ -5426,7 +5426,7 @@ finding is listed first; unresolved runner routing is advisory.
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--workspace` | the checkout whose workflow files and Containerfiles the check reads | string | `"."` | n/a |
+| `--root` | repository root whose workflow files and Containerfiles the check reads | string | `"."` | n/a |
 
 ### `forge-ci validate signing-key`
 
