@@ -53,9 +53,13 @@ func (a *Adapter) BuildSignerImage(ctx context.Context, req container.SignerImag
 		args = append(args, "--target", req.Target)
 	}
 
+	if req.SourceDateEpoch != "" {
+		args = append(args, "--timestamp", req.SourceDateEpoch)
+	}
+
 	args = append(args, "--tag", req.LocalImage, "--file", req.Containerfile)
 	args = append(args, ignoreFileArgs(req.Containerfile)...)
 	args = append(args, req.Context)
 
-	return a.retryUnreached(ctx, out, func() error { return a.run(ctx, out, args...) })
+	return a.runBuild(ctx, out, nil, req.SourceDateEpoch, args...)
 }

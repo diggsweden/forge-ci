@@ -734,7 +734,7 @@ into its store, kaniko reads it from its base-image cache.
 | `--cache-repo` | optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers | string | `""` | n/a |
 | `--arch` | architecture to build, the host's own: amd64 or arm64 (required) | string | `""` | n/a |
 | `--source-dir` | release checkout the plan's Containerfile and context paths are relative to | string | `"."` | n/a |
-| `--created` | org.opencontainers.image.created value: the release commit's time, so the label names the source, not the build (required) | string | `""` | n/a |
+| `--created` | RFC3339 creation time for the image label and backend timestamp policy (required) | string | `""` | n/a |
 | `--metadata-dir` | directory the staged <name>-arch-<arch> layouts are written under, relative to and inside the working directory; keep it outside the build context by running from above the checkout with --source-dir (required) | string | `""` | n/a |
 | `--binaries-dir` | release asset root for declared binary paths; must not overlap metadata-dir | string | `"binaries"` | n/a |
 | `--inputs-dir` | secret-free prepared inputs root, with a <name>-arch-<arch> fetch-inputs directory for every build with registry inputs; the others build unprepared | string | `""` | n/a |
@@ -1386,7 +1386,7 @@ EXAMPLE:
 | `--cache-repo` | optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers | string | `""` | n/a |
 | `--arch` | architecture to build, the host's own: amd64 or arm64 (required) | string | `""` | n/a |
 | `--source-dir` | release checkout the plan's Containerfile and context paths are relative to | string | `"."` | n/a |
-| `--created` | org.opencontainers.image.created value: the release commit's time, so the label names the source, not the build (required) | string | `""` | n/a |
+| `--created` | RFC3339 creation time for the image label and backend timestamp policy (required) | string | `""` | n/a |
 | `--metadata-dir` | directory the staged <name>-arch-<arch> layouts are written under, relative to and inside the working directory; keep it outside the build context by running from above the checkout with --source-dir (required) | string | `""` | n/a |
 | `--binaries-dir` | release asset root for declared binary paths; must not overlap metadata-dir | string | `"binaries"` | n/a |
 | `--inputs-dir` | secret-free prepared inputs root, with a <name>-arch-<arch> fetch-inputs directory for every build with registry inputs; the others build unprepared | string | `""` | n/a |

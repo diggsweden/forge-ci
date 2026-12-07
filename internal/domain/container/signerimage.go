@@ -6,17 +6,18 @@ package container
 // SignerImageBuildToolRequest is the buildah-level request for one
 // architecture build of a two-phase multi-arch image.
 type SignerImageBuildToolRequest struct {
-	AuthFile      string
-	CacheRepo     string // read-only layer cache; publication builds never export it
-	Platform      string
-	SourceURL     string
-	Revision      string
-	LocalImage    string
-	Containerfile string
-	Context       string
-	Title         string   // org.opencontainers.image.title label; empty omits the label
-	Target        string   // multi-stage target stage; empty builds the final stage
-	BuildArgs     []string // KEY=VALUE build arguments
-	Labels        []string // key=value labels beside the source, revision and title
-	Secrets       []string // id=NAME,src=PATH secret mounts for the build's RUN steps alone
+	AuthFile        string
+	CacheRepo       string // read-only layer cache; publication builds never export it
+	Platform        string
+	SourceURL       string
+	Revision        string
+	SourceDateEpoch string // validated Unix seconds for builders with explicit timestamp support
+	LocalImage      string
+	Containerfile   string
+	Context         string
+	Title           string   // org.opencontainers.image.title label; empty omits the label
+	Target          string   // multi-stage target stage; empty builds the final stage
+	BuildArgs       []string // KEY=VALUE build arguments
+	Labels          []string // key=value labels beside the source, revision and title
+	Secrets         []string // id=NAME,src=PATH secret mounts for the build's RUN steps alone
 }

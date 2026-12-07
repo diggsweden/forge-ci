@@ -13,6 +13,26 @@ import (
 	"github.com/diggsweden/forge-ci/internal/testutil/mockbinary"
 )
 
+func TestBuildSignerImage_UsesExplicitEpoch(t *testing.T) {
+	t.Setenv("SOURCE_DATE_EPOCH", "1800000000")
+	m := mockbinary.New(t)
+	m.Add("buildah", `printf 'ARGV %s\nEPOCH %s\n' "$*" "${SOURCE_DATE_EPOCH-<unset>}" >&2`)
+
+	var log strings.Builder
+
+	err := (&buildah.Adapter{Bin: m.Path("buildah")}).BuildSignerImage(t.Context(), container.SignerImageBuildToolRequest{
+		Platform: "linux/amd64", LocalImage: "localhost/image:amd64", Containerfile: "Containerfile",
+		Context: ".", SourceDateEpoch: "1700000000",
+	}, &log)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := log.String(); !strings.Contains(got, "--timestamp 1700000000") || !strings.Contains(got, "EPOCH <unset>") {
+		t.Fatalf("expected the explicit epoch alone, got:\n%s", got)
+	}
+}
+
 // TestBuildSignerImage_ArgvShape covers the signer-image build, which had
 // no coverage. The provenance labels are the point: they are what ties a
 // published image back to the commit it was built from.

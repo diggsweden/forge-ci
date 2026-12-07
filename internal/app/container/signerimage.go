@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -66,6 +67,7 @@ type SignerImageBuildArchInput struct {
 	// it: that is what refuses a build whose steps would run emulated.
 	HostArch         string
 	SourceSHA        string
+	Created          string // optional RFC3339 creation time for the staged build
 	ServerURL        string
 	Repository       string
 	RepositorySuffix string // appended to lower(repository) to form the image repo (e.g. "-signer")
@@ -236,6 +238,11 @@ type SignerImageMetadata struct {
 // StageSignerImageArch retains the architecture layout and metadata for a job
 // depending on the complete architecture matrix. It performs no registry writes.
 func StageSignerImageArch(ctx context.Context, tool SignerImageTool, inspector LayoutInspector, out io.Writer, in SignerImageBuildArchInput) (*SignerImageArchMetadata, error) {
+	epoch, err := imageCreationEpoch(in.Created)
+	if err != nil {
+		return nil, err
+	}
+
 	if inspector == nil {
 		return nil, fmt.Errorf("staging requires a local layout inspector: %w", errs.ErrUsage)
 	}
@@ -272,19 +279,20 @@ func StageSignerImageArch(ctx context.Context, tool SignerImageTool, inspector L
 	}
 
 	if err = tool.BuildSignerImage(ctx, domaincontainer.SignerImageBuildToolRequest{
-		AuthFile:      in.AuthFile,
-		CacheRepo:     in.CacheRepo,
-		Platform:      derived.Platform,
-		SourceURL:     derived.SourceURL,
-		Revision:      in.SourceSHA,
-		LocalImage:    derived.LocalImage,
-		Containerfile: derived.Containerfile,
-		Context:       derived.Context,
-		Title:         in.Title,
-		Target:        in.Target,
-		BuildArgs:     in.BuildArgs,
-		Labels:        in.Labels,
-		Secrets:       in.Secrets,
+		AuthFile:        in.AuthFile,
+		CacheRepo:       in.CacheRepo,
+		Platform:        derived.Platform,
+		SourceURL:       derived.SourceURL,
+		Revision:        in.SourceSHA,
+		SourceDateEpoch: epoch,
+		LocalImage:      derived.LocalImage,
+		Containerfile:   derived.Containerfile,
+		Context:         derived.Context,
+		Title:           in.Title,
+		Target:          in.Target,
+		BuildArgs:       in.BuildArgs,
+		Labels:          in.Labels,
+		Secrets:         in.Secrets,
 	}, out); err != nil {
 		return nil, err
 	}
@@ -991,4 +999,17 @@ func defaultSignerString(value, fallback string) string {
 	}
 
 	return value
+}
+
+func imageCreationEpoch(value string) (string, error) {
+	if value == "" {
+		return "", nil
+	}
+
+	created, err := time.Parse(time.RFC3339, value)
+	if err != nil || created.Unix() < 0 || created.Nanosecond() != 0 {
+		return "", fmt.Errorf("image creation time must be RFC3339 in whole seconds at or after the Unix epoch: %w", errs.ErrUsage)
+	}
+
+	return strconv.FormatInt(created.Unix(), 10), nil
 }
