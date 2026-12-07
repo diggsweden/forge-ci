@@ -158,10 +158,8 @@ jobs:
       - name: Validate trust coordinates
         id: validate
         env:
-          # The caller names the repository the layer's files are fetched from:
-          # the input, or a variable. In a called workflow `vars` reads the
-          # CALLING repository and its organization. There is no third source:
-          # a default could only name one organization's repository.
+          # The required input names the repository the layer's files are
+          # fetched from; a default could only name one organization's.
           HELPERS_REPOSITORY_INPUT: ${{ inputs['forge-ci-repository'] }}
           SERVER_URL: ${{ forgejo.server_url }}
           # The image builder is the calling organization's, read the same way.

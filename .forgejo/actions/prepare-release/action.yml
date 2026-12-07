@@ -12,9 +12,6 @@ inputs:
   bot-email:
     description: Git author email for the release bump commit. No default; the engine refuses an empty one.
     required: true
-  forgejo-repo:
-    description: Consumer repository in owner/name form.
-    required: true
   forgejo-ref-name:
     description: Release request tag name, for example release-request/v1.2.3.
     required: true
@@ -150,7 +147,6 @@ runs:
         RELEASE_GIT_URL: ${{ inputs.release-git-url }}
         RELEASE_GIT_HOST_KEY_FINGERPRINT: ${{ inputs.release-git-host-key-fingerprint }}
         FORGEJO_REF_NAME: ${{ steps.derive-release-context.outputs.release-tag }}
-        FORGEJO_REPO: ${{ inputs.forgejo-repo }}
         SIGNING_EXECUTABLE: ${{ steps.prepare-signing.outputs.signing-executable }}
         TARGET_BRANCH: ${{ inputs.release-branch }}
         INCLUDE_PATHS_FILE: ${{ inputs.include-paths-file }}
@@ -177,7 +173,6 @@ runs:
         "${SIGNING_EXECUTABLE:?}" version commit-changelog-release \
           --tag "${FORGEJO_REF_NAME}" \
           --branch "${TARGET_BRANCH:?}" \
-          --repository "${FORGEJO_REPO}" \
           "${git_url[@]}" \
           "${include[@]}"
 

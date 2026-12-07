@@ -172,7 +172,6 @@ func TestPrepareReleaseSigningKey_Boundary(t *testing.T) {
 		"RELEASE_GIT_URL":                  "${{ inputs.release-git-url }}",
 		"RELEASE_GIT_HOST_KEY_FINGERPRINT": "${{ inputs.release-git-host-key-fingerprint }}",
 		"FORGEJO_REF_NAME":                 "${{ steps.derive-release-context.outputs.release-tag }}",
-		"FORGEJO_REPO":                     "${{ inputs.forgejo-repo }}",
 		"SIGNING_EXECUTABLE":               "${{ steps.prepare-signing.outputs.signing-executable }}",
 		"TARGET_BRANCH":                    "${{ inputs.release-branch }}",
 		"INCLUDE_PATHS_FILE":               "${{ inputs.include-paths-file }}",
@@ -185,7 +184,7 @@ func TestPrepareReleaseSigningKey_Boundary(t *testing.T) {
 	signEnv := func(s *sandbox, executable, status string) []string {
 		return []string{
 			"SIGNING_EXECUTABLE=" + executable, "FAKE_SIGNER_STATUS=" + status, "SSH_SIGNING_KEY=" + key,
-			"FORGEJO_REF_NAME=v1.2.3", "FORGEJO_REPO=owner/repo", "TARGET_BRANCH=stable", "RELEASE_GIT_URL=ssh://git@forgejo.invalid/owner/repo.git",
+			"FORGEJO_REF_NAME=v1.2.3", "TARGET_BRANCH=stable", "RELEASE_GIT_URL=ssh://git@forgejo.invalid/owner/repo.git",
 			"RELEASE_GIT_HOST_KEY_FINGERPRINT=SHA256:fixture", "GIT_USER_NAME=Fixture Bot", "GIT_USER_EMAIL=bot@invalid.example",
 			"BASH_ENV=" + s.write("bash-env", ":\n", 0o600), "ENV=/dev/null",
 			"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.hooksPath", "GIT_CONFIG_VALUE_0=/hooks", "GIT_CONFIG_GLOBAL=/dev/null",
@@ -203,7 +202,7 @@ exit "${FAKE_SIGNER_STATUS:-0}"
 		box := newSandbox(t, "prepare-release")
 		got := box.run(loadAction(t, "prepare-release").script(t, sign), signEnv(box, box.write(".engine/bin/signer", signer, 0o700), "0")...)
 
-		want := []string{"version", "commit-changelog-release", "--tag", "v1.2.3", "--branch", "stable", "--repository", "owner/repo",
+		want := []string{"version", "commit-changelog-release", "--tag", "v1.2.3", "--branch", "stable",
 			"--git-url", "ssh://git@forgejo.invalid/owner/repo.git"}
 		if got.status != 0 || !slices.Equal(box.argv(), want) {
 			t.Fatalf("status %d argv %q; stderr %s", got.status, box.argv(), got.stderr)
@@ -678,10 +677,10 @@ func TestPrepareReleaseSigning_PassesTheVersionBumpPaths(t *testing.T) {
 		box := newSandbox(t, "prepare-release")
 		signer := box.write(".engine/bin/signer", "#!/usr/bin/env bash\nprintf '%s\\0' \"$@\" >\"${FAKE_ARGV_LOG:?}\"\n", 0o700)
 		got := box.run(loadAction(t, "prepare-release").script(t, "Sign changelog commit and create release tag"),
-			"SIGNING_EXECUTABLE="+signer, "SSH_SIGNING_KEY=fixture-key", "FORGEJO_REF_NAME=v1.2.3", "FORGEJO_REPO=owner/repo",
+			"SIGNING_EXECUTABLE="+signer, "SSH_SIGNING_KEY=fixture-key", "FORGEJO_REF_NAME=v1.2.3",
 			"TARGET_BRANCH=main", "RELEASE_GIT_URL=ssh://git@forgejo.invalid/owner/repo.git", "INCLUDE_PATHS_FILE="+paths)
 
-		want := []string{"version", "commit-changelog-release", "--tag", "v1.2.3", "--branch", "main", "--repository", "owner/repo",
+		want := []string{"version", "commit-changelog-release", "--tag", "v1.2.3", "--branch", "main",
 			"--git-url", "ssh://git@forgejo.invalid/owner/repo.git"}
 		if paths != "" {
 			want = append(want, "--include-paths-file", paths)
@@ -701,10 +700,10 @@ func TestPrepareReleaseSigning_LeavesAnEmptyGitURLToTheEngine(t *testing.T) {
 	box := newSandbox(t, "prepare-release")
 	signer := box.write(".engine/bin/signer", "#!/usr/bin/env bash\nprintf '%s\\0' \"$@\" >\"${FAKE_ARGV_LOG:?}\"\n", 0o700)
 	got := box.run(loadAction(t, "prepare-release").script(t, "Sign changelog commit and create release tag"),
-		"SIGNING_EXECUTABLE="+signer, "SSH_SIGNING_KEY=fixture-key", "FORGEJO_REF_NAME=v1.2.3", "FORGEJO_REPO=owner/repo",
+		"SIGNING_EXECUTABLE="+signer, "SSH_SIGNING_KEY=fixture-key", "FORGEJO_REF_NAME=v1.2.3",
 		"TARGET_BRANCH=main", "RELEASE_GIT_URL=")
 
-	want := []string{"version", "commit-changelog-release", "--tag", "v1.2.3", "--branch", "main", "--repository", "owner/repo"}
+	want := []string{"version", "commit-changelog-release", "--tag", "v1.2.3", "--branch", "main"}
 	if got.status != 0 || !slices.Equal(box.argv(), want) {
 		t.Fatalf("status %d argv %q; stderr %s", got.status, box.argv(), got.stderr)
 	}

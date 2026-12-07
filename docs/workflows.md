@@ -66,6 +66,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | GitHub | secret `registry-password` of `release-snapshot-orchestrator.yml` and `publish-snapshot-npm.yml`, the npm token | `npm-token` |
 | GitHub | secret `container-registry-password` of `release-snapshot-orchestrator.yml`, and the OCI secret `registry-password` of `snapshot-images.yml` and the `release-images-*.yml` helpers | `image-registry-password`; an old caller's `registry-password` is refused as an unknown secret, so an npm token never reaches the image registry |
 | Forgejo | variable `FORGE_CI_REPOSITORY` | the `forge-ci-repository` input, now required |
+| Forgejo | `forgejo-repo` of the `prepare-release` action | none: delete it; the engine reads the run's own repository |
 | GitHub | `project-type` of `pullrequest-orchestrator.yml` | none: delete it; `nanolinter-image` names the flavour |
 | GitHub | `project-type` of `release-snapshot-orchestrator.yml` (also the `--project-type` flag of `plan snapshot-release`) | none: delete it; the plan reads it from `artifacts.yml` |
 | GitHub | `publish-container.yml`, `promote-stage.yml` (and `container release-images direct-plan`) | none: call `release-orchestrator.yml`, which builds, signs and promotes the images |

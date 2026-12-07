@@ -1740,7 +1740,7 @@ It checks the release settings itself before it pushes anything:
     with:
       # ...
       # The values the release-images call below takes, as JSON.
-      release-images-with: >-
+      release-images-with: |-
         {"image-repository": "ghcr.io/OWNER/APP",
         "registry-username": "OWNER",
         "runs-on": ${{ toJSON(vars.CI_RUNNER_LABEL) }},
@@ -2175,7 +2175,7 @@ packages a retention rule would delete, and deletes them only when the caller
 passes `dry-run: false`; the default, `true`, previews.
 [`examples/forgejo/package-retention.yml`](../examples/forgejo/package-retention.yml)
 is a preview caller and owns the schedule. The workflow takes `runs-on`,
-`forge-ci-sha` (the commit of its `uses:` line) with the optional
+`forge-ci-sha` (the commit of its `uses:` line), the required
 `forge-ci-repository`, the digest-pinned `signer-image`, `registry-username`, the `RELEASE_REGISTRY_TOKEN` secret, and the packages: either
 `repository`, one `ghcr.io/owner/name`, or `packages-json` listing the
 consumer pins to protect, which the example reads from the
