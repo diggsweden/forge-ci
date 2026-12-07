@@ -109,7 +109,7 @@ func signSources(planScope, key string, envNames ...string) cli.ValueSourceChain
 }
 
 // signMethodFlags returns the per-invocation signing-method flag set
-// shared by `release sign` and `release sbom-bundle --sign`. Three
+// shared by `release sign` and `release sbom-bundle --sign-artifacts`. Three
 // methods exist (see docs/verification.md#signing-methods):
 //
 //   - gpg (default): long-lived OpenPGP key from --private-key-file or
@@ -572,7 +572,7 @@ func sbomBundleCmd() *cli.Command {
 			Usage:    "release version baked into the bundle filename",
 		},
 		&cli.BoolFlag{
-			Name:    "sign",
+			Name:    "sign-artifacts",
 			Sources: cli.EnvVars("SIGN_ARTIFACTS"),
 			Usage:   "additionally sign the resulting bundle using the method selected by --method",
 		},
@@ -586,14 +586,14 @@ func sbomBundleCmd() *cli.Command {
 
 	return &cli.Command{
 		Name:  "sbom-bundle",
-		Usage: "bundle all SBOM layers into <project>-<version>-sboms.tar.gz; optionally sign via --sign + --method",
+		Usage: "bundle all SBOM layers into <project>-<version>-sboms.tar.gz; optionally sign via --sign-artifacts + --method",
 		Description: `EXAMPLE:
    forge-ci release sbom-bundle --project-name app --version 1.2.3 --sbom-dir sboms`,
 		Flags: flags,
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			var signer apprelease.Signer
 
-			if cmd.Bool("sign") {
+			if cmd.Bool("sign-artifacts") {
 				// The GPG branch applies the swap policy before it
 				// reads the key (buildGPGSigner).
 				built, err := buildSigner(ctx, cmd, os.Stderr)
@@ -608,7 +608,7 @@ func sbomBundleCmd() *cli.Command {
 				ProjectName:   cmd.String(flagProjectName),
 				Version:       cmd.String(flagVersion),
 				SBOMDir:       cmd.String(flagSBOMDir),
-				SignArtifacts: cmd.Bool("sign"),
+				SignArtifacts: cmd.Bool("sign-artifacts"),
 				AssemblyFile:  cmd.String(flagAssembly),
 			}, os.Stderr)
 

@@ -213,7 +213,7 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           REF: ${{ github.ref }}
-          TARGET_BRANCH: ${{ inputs.branch }}
+          BRANCH: ${{ inputs.branch }}
           RELEASE_POLICY: ${{ inputs['release-policy'] }}
           REPOSITORY: ${{ github.repository }}
           REQUIRE_ALLOWLISTED_SIGNER: ${{ inputs['require-allowlisted-signer'] }}

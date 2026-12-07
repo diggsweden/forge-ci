@@ -220,9 +220,9 @@ func Hint(token string) string {
 		return "your Forge CI fork's signer image and Cosign key digest; its operator records them as signer-image and " +
 			"cosign-public-key-sha256 in " + DefaultsFile + " so that forge-ci init fills them"
 	case token == "PIN_DIGEST":
-		return "the lint image's digest: forge-ci container manifest digest --anonymous --ref <image>:<tag>, then write @sha256:<digest>"
+		return "the lint image's digest: forge-ci container manifest digest --anonymous --image-ref <image>:<tag>, then write @sha256:<digest>"
 	case strings.HasPrefix(token, "PIN_"):
-		return "the image's digest: forge-ci container manifest digest --anonymous --ref <image>:<tag>, then write @sha256:<digest>"
+		return "the image's digest: forge-ci container manifest digest --anonymous --image-ref <image>:<tag>, then write @sha256:<digest>"
 	case strings.HasPrefix(token, "FIXME-release-bot"):
 		return "the release bot's email; it must be the principal of the bot key's line in .forge-ci/allowed_signers " +
 			"(forge-ci setup signer --principal <email> --public-key <bot key>.pub)"

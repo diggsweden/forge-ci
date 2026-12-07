@@ -384,7 +384,7 @@ EXAMPLE:
 | `--prefix` | optional prefix prepended to every artifact name | string | `""` | `$ARTIFACT_NAME_PREFIX` |
 | `--repository-name` | repository basename used in the default name | string | `""` | `$REPOSITORY_NAME` |
 | `--flavor` | Android product flavor | string | `""` | `$PRODUCT_FLAVOR` |
-| `--name-override` | explicit artifact-name override | string | `""` | `$ARTIFACT_NAME` |
+| `--artifact-name` | explicit artifact name, replacing the derived one | string | `""` | `$ARTIFACT_NAME` |
 | `--enable-signing` | decode the keystore and sign the release build | bool | `false` | `$ENABLE_SIGNING` |
 | `--keystore-base64-file` | file with the base64-encoded release keystore ("-" stdin; defaults to $ANDROID_KEYSTORE_BASE64; required when --enable-signing) | string | `""` | n/a |
 | `--secrets-base64-file` | file with the base64-encoded secrets.properties ("-" stdin; defaults to $SECRETS_PROPERTIES_BASE64; optional) | string | `""` | n/a |
@@ -581,12 +581,12 @@ expand an `sboms` enum value to a layer list (json or comma)
 
 ```
 EXAMPLE:
-   forge-ci config expand-sboms --value all --as comma --exclude analyzed-container
+   forge-ci config expand-sboms --sboms all --as comma --exclude analyzed-container
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--value` | sboms enum value to expand (e.g. "all", "build,source") (required) | string | `""` | `$SBOMS` |
+| `--sboms` | sboms enum value to expand (e.g. "all", "build,source") (required) | string | `""` | `$SBOMS` |
 | `--as` | layer-list shape: json \| comma | string | `"json"` | n/a |
 | `--exclude` | drop one or more layers from the expansion | string | `""` | n/a |
 
@@ -637,13 +637,13 @@ EXAMPLES:
    forge-ci config validate
 
    # Validate a specific file / via env var (workflow shape)
-   forge-ci config validate --artifacts-file path/to/artifacts.yml
+   forge-ci config validate --file path/to/artifacts.yml
    ARTIFACTS_CONFIG=artifacts.yml forge-ci config validate
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--artifacts-file` | path to the artifacts.yml file to validate (defaults to the conventional .forge-ci/artifacts.yml) | string | `".forge-ci/artifacts.yml"` | `$ARTIFACTS_CONFIG` |
+| `--file` | path to the artifacts.yml file to validate (defaults to the conventional .forge-ci/artifacts.yml) | string | `".forge-ci/artifacts.yml"` | `$ARTIFACTS_CONFIG` |
 
 ## `forge-ci container`
 
@@ -1335,7 +1335,7 @@ digest and tag container manifests
 print the registry-served raw manifest digest and optionally verify a digestfile
 
 ```
-Fetches the raw manifest for --ref, computes its sha256 digest,
+Fetches the raw manifest for --image-ref, computes its sha256 digest,
 optionally verifies a Buildah --digestfile value against it, emits digest/ref
 outputs, and prints the verified digest to stdout. This works for single image
 manifests and multi-platform indexes alike.
@@ -1343,7 +1343,7 @@ manifests and multi-platform indexes alike.
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--ref` | registry image ref whose raw manifest digest should be computed (required) | string | `""` | `$IMAGE_REF`, `$MANIFEST_REF` |
+| `--image-ref` | registry image ref whose raw manifest digest should be computed (required) | string | `""` | `$IMAGE_REF`, `$MANIFEST_REF` |
 | `--digest-file` | optional Buildah digestfile to verify against the registry digest; a named file that cannot be read or holds no digest fails the command | string | `""` | `$MANIFEST_DIGEST_FILE` |
 | `--auth-file` | registry auth file for registry digest verification | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 | `--anonymous` | read without credentials; do not consult auth-file, ambient logins or credential helpers | bool | `false` | n/a |
@@ -2592,7 +2592,7 @@ refused. A --provider local run, as above, has no runners and passes none.
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--release-publisher` | platform that publishes the release (github-cli, gitlab-cli, …) | string | `""` | `$RELEASE_PUBLISHER` |
 | `--release-require-allowlisted-signer` | require the tag signer to be allowlisted in .forge-ci/allowed_signers (SSH) or .forge-ci/allowed_gpg_keys.asc (GPG) | bool | `false` | `$RELEASE_REQUIRE_ALLOWLISTED_SIGNER` |
-| `--release-draft` | create the GitHub Release as a draft | bool | `false` | `$RELEASE_DRAFT` |
+| `--draft` | create the GitHub Release as a draft | bool | `false` | `$RELEASE_DRAFT` |
 | `--release-sboms` | sboms enum gating which CISA layers the release attaches | string | `"all"` | `$RELEASE_SBOMS` |
 | `--release-sign-artifacts` | sign release artifacts with the release GPG key | bool | `true` | `$RELEASE_SIGN_ARTIFACTS` |
 | `--changelog-creator` | changelog renderer: git-cliff, the only one the GitHub release runs, or empty for no changelog | string | `""` | `$CHANGELOG_CREATOR` |
@@ -3009,7 +3009,7 @@ Selects only explicit Android libraries declaring forge-packages. SDK producers 
 | `--file` | release artifacts declaration | string | `".forge-ci/artifacts.yml"` | n/a |
 | `--manifest` | release file manifest, required for publication | string | `""` | n/a |
 | `--dist-dir` | release dist directory | string | `"dist"` | n/a |
-| `--version` | exact immutable release version | string | `""` | `$RELEASE_VERSION` |
+| `--version` | exact immutable release version | string | `""` | n/a |
 | `--admit` | validate without a registry or credential | bool | `false` | n/a |
 | `--list` | print planned publication artifact names only | bool | `false` | n/a |
 | `--list-files` | validate exported repositories and print their release asset paths for declaration; requires --version | bool | `false` | n/a |
@@ -3268,7 +3268,7 @@ publish one packed npm tarball to an explicit registry under a version-specific 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--working-dir` | directory containing exactly one packed .tgz | string | `"."` | `$WORKING_DIRECTORY` |
-| `--registry` | destination npm registry URL (required) | string | `""` | `$NPM_REGISTRY` |
+| `--npm-registry` | destination npm registry URL (required) | string | `""` | `$NPM_REGISTRY` |
 | `--npm-tag` | required release-{version}, release.{version}, release-<packed-version> or release.<packed-version> | string | `""` | `$NPM_TAG` |
 | `--token-file` | registry token file; defaults to $NODE_AUTH_TOKEN | string | `""` | n/a |
 
@@ -3305,7 +3305,7 @@ EXAMPLE:
 | `--working-dir` | directory containing package.json (used when --name is omitted) | string | `"."` | `$WORKING_DIRECTORY` |
 | `--name` | package name (defaults to the value in package.json) | string | `""` | `$NPM_PACKAGE_NAME` |
 | `--version` | package version to check against the registry | string | `""` | `$VERSION` |
-| `--registry` | npm registry to query | string | `""` | `$NPM_REGISTRY` |
+| `--npm-registry` | npm registry to query | string | `""` | `$NPM_REGISTRY` |
 
 #### `forge-ci publish npm write-npmrc`
 
@@ -3313,12 +3313,12 @@ compose a .npmrc with registry + scope, emitting the literal ${NODE_AUTH_TOKEN} 
 
 ```
 EXAMPLE:
-   forge-ci publish npm write-npmrc --registry https://registry.npmjs.org --scope @examplescope --output .npmrc
+   forge-ci publish npm write-npmrc --npm-registry https://registry.npmjs.org --scope @examplescope --output .npmrc
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--registry` | npm registry URL written into the .npmrc (required) | string | `""` | `$REGISTRY`, `$NPM_REGISTRY` |
+| `--npm-registry` | npm registry URL written into the .npmrc (required) | string | `""` | `$NPM_REGISTRY` |
 | `--scope` | package scope (e.g. @examplescope) routed to the registry | string | `""` | `$SCOPE`, `$PACKAGE_SCOPE` |
 | `--output` | destination path; '-' writes to stdout (default: stdout) | string | `""` | `$NPMRC_OUTPUT` |
 
@@ -3346,7 +3346,7 @@ EXAMPLE:
 | `--attach-artifacts` | comma/newline-separated workspace-relative extra release asset globs | string | `""` | `$ATTACH_ARTIFACTS` |
 | `--project-name` | project slug used for computed release asset names (required) | string | `""` | `$PROJECT_NAME` |
 | `--version` | release version used for computed release asset names (required) | string | `""` | `$VERSION` |
-| `--output` | assembly manifest path | string | `".forge-ci/release-assembly.json"` | `$RELEASE_ASSEMBLY` |
+| `--assembly` | assembly manifest path to write | string | `".forge-ci/release-assembly.json"` | `$RELEASE_ASSEMBLY` |
 | `--release-files-dir` | staging directory for final release files | string | `"release-files"` | `$RELEASE_FILES_DIR` |
 | `--release-artifacts-dir` | downloaded release artifact directory | string | `""` | `$RELEASE_ARTIFACTS_DIR` |
 | `--sbom-dir` | downloaded analyzed-container SBOM directory | string | `""` | `$SBOM_DIR` |
@@ -3364,17 +3364,17 @@ also be fed from the $FORGE_CI_PLAN plan file under the
 "release assemble-dist" scope (flag > plan > env > default).
 
 EXAMPLE:
-   forge-ci release assemble-dist --artifact-names build-a --path dist/
+   forge-ci release assemble-dist --artifact-names build-a --dist-dir dist/
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--artifact-transfer-plan-json` | optional typed artifact-transfer plan JSON; mutually exclusive with --artifact-names | string | `""` | `$ARTIFACT_TRANSFER_PLAN_JSON` |
-| `--artifact-names` | newline-separated current-run artifact names to download into --path | string | `""` | `$ARTIFACT_NAMES` |
-| `--path` | directory to assemble and digest | string | `"dist/"` | `$DIST_DIR` |
+| `--artifact-names` | newline-separated current-run artifact names to download into --dist-dir | string | `""` | `$ARTIFACT_NAMES` |
+| `--dist-dir` | directory to assemble and digest | string | `"dist/"` | `$DIST_DIR` |
 | `--ledger-files` | newline-separated ledger files or directories to merge after artifact download | string | `""` | `$LEDGER_FILES` |
 | `--ledger-expected-count` | when greater than zero, require the merged release image ledger to contain exactly this many entries | int | `0` | `$LEDGER_EXPECTED_COUNT` |
-| `--release-images-path` | merged release image ledger path (default: <path>/release-images.json) | string | `""` | `$RELEASE_IMAGES_PATH` |
+| `--ledger` | merged release image ledger path (default: <dist-dir>/release-images.json) | string | `""` | `$RELEASE_IMAGES_PATH` |
 | `--prune-dirs` | whether to remove top-level directories before digesting: true\|false | string | `"false"` | `$PRUNE_DIRS` |
 | `--run-id` | run the artifact belongs to (default: current run) | string | `""` | `$CI_RUN_ID`, `$FORGEJO_RUN_ID`, `$GITHUB_RUN_ID` |
 | `--repository` | owner/repo the run belongs to (default: current repo) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
@@ -3715,7 +3715,7 @@ import a GPG private key, optionally cache the passphrase, optionally configure 
 ```
 EXAMPLE:
    # Key + passphrase from files (or stdin via "-"); defaults to $GPG_PRIVATE_KEY / $GPG_PASSPHRASE
-   forge-ci release gpg import --private-key-file key.asc --git-user-signingkey --git-commit-gpgsign
+   forge-ci release gpg import --private-key-file key.asc --git-user-signingkey --git-commit-sign
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -3723,7 +3723,7 @@ EXAMPLE:
 | `--private-key-file` | path to a file containing the armored GPG private key (use "-" for stdin; defaults to $GPG_PRIVATE_KEY) | string | `""` | n/a |
 | `--passphrase-file` | path to a file containing the GPG passphrase (use "-" for stdin; defaults to $GPG_PASSPHRASE) | string | `""` | n/a |
 | `--git-user-signingkey` | write user.signingkey/name/email from the imported key | bool | `false` | `$GIT_USER_SIGNINGKEY` |
-| `--git-commit-gpgsign` | additionally write commit.gpgsign=true | bool | `false` | `$GIT_COMMIT_GPGSIGN` |
+| `--git-commit-sign` | additionally write commit.gpgsign=true | bool | `false` | `$GIT_COMMIT_GPGSIGN` |
 | `--git-config-global` | use --global on the git config writes (env $FORGE_CI_GIT_CONFIG_GLOBAL — NOT git's reserved $GIT_CONFIG_GLOBAL, which is a path) | bool | `false` | `$FORGE_CI_GIT_CONFIG_GLOBAL` |
 
 #### `forge-ci release gpg sign-packages`
@@ -3772,12 +3772,12 @@ optionally prunes top-level directories, computes the canonical release dist
 digest, writes digest=<sha256> to the CI output sink, and logs the digest.
 
 EXAMPLE:
-   forge-ci release prepare-dist --path dist/ --prune-dirs false
+   forge-ci release prepare-dist --dist-dir dist/ --prune-dirs false
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--path` | directory to prepare for upload | string | `"dist/"` | `$DIST_DIR`, `$UPLOAD_DIST_PATH` |
+| `--dist-dir` | directory to prepare for upload | string | `"dist/"` | `$DIST_DIR`, `$UPLOAD_DIST_PATH` |
 | `--prune-dirs` | whether to remove top-level directories before digesting: true\|false | string | `"false"` | `$PRUNE_DIRS`, `$UPLOAD_DIST_PRUNE` |
 
 ### `forge-ci release provenance`
@@ -3941,7 +3941,7 @@ EXAMPLE:
 
 ### `forge-ci release sbom-bundle`
 
-bundle all SBOM layers into &lt;project&gt;-&lt;version&gt;-sboms.tar.gz; optionally sign via --sign + --method
+bundle all SBOM layers into &lt;project&gt;-&lt;version&gt;-sboms.tar.gz; optionally sign via --sign-artifacts + --method
 
 ```
 EXAMPLE:
@@ -3952,7 +3952,7 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--project-name` | project slug used as the bundle filename prefix (required) | string | `""` | `$PROJECT_NAME` |
 | `--version` | release version baked into the bundle filename (required) | string | `""` | `$VERSION` |
-| `--sign` | additionally sign the resulting bundle using the method selected by --method | bool | `false` | `$SIGN_ARTIFACTS` |
+| `--sign-artifacts` | additionally sign the resulting bundle using the method selected by --method | bool | `false` | `$SIGN_ARTIFACTS` |
 | `--sbom-dir` | directory holding the SBOM layers to bundle | string | `""` | `$SBOM_DIR` |
 | `--assembly` | release assembly manifest whose SBOM inputs should be bundled | string | `""` | `$RELEASE_ASSEMBLY` |
 | `--method` | signing backend: gpg (default; key from --private-key-file or $GPG_PRIVATE_KEY), sigstore (keyless cosign + OIDC), or kms (cosign + --key) | string | `"gpg"` | `$SIGN_METHOD` |
@@ -4438,7 +4438,7 @@ Which SBOM verb do I want?
    assemble   PRODUCE a CISA layer set. One verb, three modes by flag/env:
               (default)        single project — harvest-or-generate the build BOM
                                + syft-scan artifacts/containers (--layers all).
-              --plan JSON      per-artifact matrix over a config plan (CI).
+              --config-plan-json JSON  per-artifact matrix over a config plan (CI).
               --image-name …   multi-artifact analyzed-container SBOM (CI).
    build      GENERATE just the build-layer bom.json with the native tool
               (go/cargo) — the toolchain-runner generate tier `sbom assemble` harvests.
@@ -4491,7 +4491,7 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 | `--name` | project slug used as the SBOM filename prefix | string | `""` | n/a |
 | `--working-dir` | directory syft scans | string | `"."` | n/a |
 | `--container-image` | container image to analyze (required for the analyzed-container layer) | string | `""` | n/a |
-| `--plan` | typed config-plan JSON: assemble one layer set per artifact in the plan (from "config parse-artifacts") | string | `""` | `$CONFIG_PLAN_JSON` |
+| `--config-plan-json` | typed config-plan JSON: assemble one layer set per artifact in the plan (from "config parse-artifacts") | string | `""` | `$CONFIG_PLAN_JSON` |
 | `--acquisition-dir` | plan mode: use only this fresh producer tree for build BOMs, artifact scans, and generated outputs; requires --version | string | `""` | `$ACQUISITION_DIR` |
 | `--sboms` | plan mode: sboms enum ("all", "build,source", …) selecting which layers to produce per artifact | string | `"all"` | `$SBOMS` |
 | `--artifacts-config` | container-first mode: the release's artifacts.yml; writes the build SBOM of each container-first artifact of --project-type it plans one for | string | `""` | n/a |
@@ -4523,14 +4523,14 @@ Runs the ecosystem's native CycloneDX tool — cyclonedx-gomod (go) or
    a runner that has the toolchain, generates it inline itself).
 
 EXAMPLE:
-   forge-ci sbom build --project-type go --name myapp --working-dir .
+   forge-ci sbom build --project-type go --artifact-name myapp --working-dir .
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--project-type` | ecosystem: "go" or "cargo" (lockfile-read; maven/gradle/npm emit the BOM during the build) (required) | string | `""` | `$PROJECT_TYPE` |
 | `--working-dir` | directory containing the project manifest/lockfile | string | `"."` | `$WORKING_DIRECTORY` |
-| `--name` | artifact name used in the SBOM output path (defaults to $ARTIFACT_NAME, then $BINARY_NAME) | string | `""` | `$ARTIFACT_NAME`, `$BINARY_NAME` |
+| `--artifact-name` | artifact name used in the SBOM output path | string | `""` | `$ARTIFACT_NAME` |
 
 ### `forge-ci sbom index`
 
@@ -5307,14 +5307,14 @@ EXAMPLE:
 | `--tag` | tag being released (e.g. v1.2.3) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 | `--ref-type` | trigger ref type ("tag" required for releases) | string | `""` | `$REF_TYPE`, `$FORGEJO_REF_TYPE`, `$GITHUB_REF_TYPE` |
 | `--ref` | fully-qualified ref (refs/tags/X) for prefix verification | string | `""` | `$REF`, `$FORGEJO_REF`, `$GITHUB_REF` |
-| `--target-branch` | branch the tag commit must be reachable from | string | `""` | `$TARGET_BRANCH`, `$BRANCH` |
+| `--branch` | branch the tag commit must be reachable from | string | `""` | `$BRANCH` |
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--repository` | "owner/repo" on GitHub; "group/project[/sub]" on GitLab | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--require-allowlisted-signer` | require the tag signer to be allowlisted in .forge-ci/allowed_signers (SSH) or .forge-ci/allowed_gpg_keys.asc (GPG) | bool | `false` | `$REQUIRE_ALLOWLISTED_SIGNER` |
 | `--sign-artifacts` | release-artifact signing is enabled | bool | `false` | `$SIGN_ARTIFACTS` |
 | `--requires-gpg-signing` | artifact signing and/or git-object signing uses GPG (enables public-key check) | bool | `false` | `$REQUIRES_GPG_SIGNING` |
 | `--has-maven-central-target` | the plan targets Maven Central (enables credential check) | bool | `false` | `$HAS_MAVEN_CENTRAL_TARGET` |
-| `--has-maven-central-signing-key` | the workflow has the private signing key needed by Maven Central (presence only; no key value) | bool | `false` | `$HAS_RELEASE_GPG_PRIVATE_KEY` |
+| `--has-release-gpg-private-key` | the workflow has the private signing key needed by Maven Central (presence only; no key value) | bool | `false` | `$HAS_RELEASE_GPG_PRIVATE_KEY` |
 | `--has-cargo-target` | the plan targets crates.io (enables Cargo prerequisites check) | bool | `false` | `$HAS_CARGO_TARGET` |
 | `--checks-file` | write the checks' outcomes as JSON here for 'report status prerequisites', instead of a summary table of their own | string | `""` | `$PREREQUISITE_CHECKS_FILE` |
 | `--has-jvm-target` | the plan includes a Maven/Gradle/Gradle-Android artifact (enables JVM reproducibility check) | bool | `false` | `$HAS_JVM_TARGET` |
@@ -5402,7 +5402,7 @@ EXAMPLE:
 | `--tag` | final release tag permitted by release-policy (required) | string | `""` | `$TAG_NAME`, `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 | `--allowed-signers-file` | OpenSSH allowed_signers file for release-request SSH signatures (required unless --skip-signature) | string | `""` | `$RELEASE_REQUEST_ALLOWED_SIGNERS` |
 | `--remote` | git remote queried for request/final tags | string | `"origin"` | n/a |
-| `--expected-commit` | commit the request tag and the checkout must both be at, bound by the caller from the trusted event context | string | `""` | `$RELEASE_REQUEST_SHA` |
+| `--expected-commit` | commit the request tag and the checkout must both be at, bound by the caller from the trusted event context | string | `""` | n/a |
 | `--token-file` | token for private repository fetches, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 | `--skip-signature` | adopt-time escape hatch: run every check except the SSH signature; a production release must not set it | bool | `false` | n/a |
 
@@ -5615,7 +5615,7 @@ EXAMPLE:
 | `--tag` | final release tag to create under release-policy (required) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME` |
 | `--repository` | repository in namespace/project form, including GitLab subgroups (required) | string | `""` | `$REPOSITORY`, `$CI_REPO`, `$CI_PROJECT_PATH`, `$FORGEJO_REPOSITORY`, `$FORGEJO_REPO`, `$GITHUB_REPOSITORY` |
 | `--branch` | branch to push the signed changelog commit to | string | `"main"` | n/a |
-| `--changelog` | pre-generated changelog file to commit | string | `"CHANGELOG.md"` | `$CHANGELOG_FILE` |
+| `--changelog-file` | pre-generated changelog file to commit | string | `"CHANGELOG.md"` | `$CHANGELOG_FILE` |
 | `--commit-message-file` | pre-generated commit message file used with git commit -F | string | `"commit-msg.txt"` | `$COMMIT_MESSAGE_FILE` |
 | `--include-paths-file` | file naming further repository-relative files to commit beside the changelog, one per line (apply-bump --paths-file) | string | `""` | n/a |
 | `--commit-body-path` | rendered commit body removed after the release commit | string | `"commit-body.txt"` | `$COMMIT_BODY_PATH` |
@@ -5733,7 +5733,7 @@ EXAMPLE:
 | `--changelog-config` | renderer config for CHANGELOG.md (required) | string | `""` | `$CHANGELOG_CONFIG` |
 | `--commit-body-config` | renderer config for the release bump commit body (required) | string | `""` | `$COMMIT_BODY_CONFIG` |
 | `--commit-trailers` | commit trailers appended after [skip ci] | string | `""` | `$COMMIT_TRAILERS` |
-| `--changelog-path` | output changelog path | string | `"CHANGELOG.md"` | `$CHANGELOG_FILE` |
+| `--changelog-file` | output changelog path | string | `"CHANGELOG.md"` | `$CHANGELOG_FILE` |
 | `--commit-body-path` | output commit body path | string | `"commit-body.txt"` | `$COMMIT_BODY_PATH` |
 | `--commit-message-file` | output commit message path | string | `"commit-msg.txt"` | `$COMMIT_MESSAGE_FILE` |
 | `--remote` | git remote to query | string | `"origin"` | `$RELEASE_REMOTE` |

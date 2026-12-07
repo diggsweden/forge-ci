@@ -56,7 +56,7 @@ func TestPlanWrite_CreatesAndMergesScopes(t *testing.T) {
 	require.NoError(t, runPlanWrite(t,
 		"--plan-file", path,
 		"--scope", "release assemble-dist",
-		"--set", "path=dist/"))
+		"--set", "dist-dir=dist/"))
 
 	// A second write to an existing scope merges instead of replacing.
 	require.NoError(t, runPlanWrite(t,
@@ -68,7 +68,7 @@ func TestPlanWrite_CreatesAndMergesScopes(t *testing.T) {
 	require.Equal(t, ".", plan["container build"]["context"])
 	require.Equal(t, "linux/amd64", plan["container build"]["platform"])
 	require.Equal(t, "oci", plan["container build"]["mode"])
-	require.Equal(t, "dist/", plan["release assemble-dist"]["path"])
+	require.Equal(t, "dist/", plan["release assemble-dist"]["dist-dir"])
 }
 
 // A value may hold commas. publish-container.yml records the scan's
@@ -94,7 +94,7 @@ func TestPlanWrite_KeepsCommasInAValue(t *testing.T) {
 // without it still merges, and still refuses a file it cannot read as a plan.
 func TestPlanWrite_NewStartsFromAnEmptyPlan(t *testing.T) {
 	for name, left := range map[string]string{
-		"another scope's values": `{"release assemble-dist":{"path":"stale/"}}`,
+		"another scope's values": `{"release assemble-dist":{"dist-dir":"stale/"}}`,
 		"a file that is no plan": "not json",
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -108,7 +108,7 @@ func TestPlanWrite_NewStartsFromAnEmptyPlan(t *testing.T) {
 			require.Equal(t, map[string]map[string]any{"container build": {"context": "."}}, readPlan(t, path))
 
 			// The next write of the same job adds to it.
-			require.NoError(t, runPlanWrite(t, "--plan-file", path, "--scope", "release assemble-dist", "--set", "path=dist/"))
+			require.NoError(t, runPlanWrite(t, "--plan-file", path, "--scope", "release assemble-dist", "--set", "dist-dir=dist/"))
 			require.Len(t, readPlan(t, path), 2)
 		})
 	}

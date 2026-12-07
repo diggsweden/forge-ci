@@ -31,9 +31,8 @@ const (
 	// three verbs that take it, so the declaration and its readers cannot drift.
 	flagVersion = "version"
 
-	// defaultChangelogFile is the default value three changelog flags share.
-	// They are spelled differently (--changelog-file, --changelog-path,
-	// --changelog) but they all default to the same file.
+	// defaultChangelogFile is the default of the --changelog-file flag the
+	// three changelog verbs share.
 	defaultChangelogFile = "CHANGELOG.md"
 )
 
@@ -72,7 +71,7 @@ func bumpPlanCmd() *cli.Command {
 			&cli.StringFlag{Name: "paths-file", Usage: "with --patch, file the paths the bump wrote besides CHANGELOG.md are written to, one per line, for commit-changelog-release --include-paths-file"},
 			&cli.StringFlag{Name: "release-policy", Value: "stable", Sources: cli.EnvVars("RELEASE_POLICY"), Usage: "accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N"},
 			&cli.StringFlag{Name: flagVersion, Required: true, Sources: cli.EnvVars("VERSION"), Usage: "release version without a leading v"},
-			&cli.StringFlag{Name: "changelog-file", Value: defaultChangelogFile, Sources: cli.EnvVars("CHANGELOG_FILE"), Usage: "full changelog copied into each planned artifact directory"},
+			&cli.StringFlag{Name: flagChangelogFile, Value: defaultChangelogFile, Sources: cli.EnvVars("CHANGELOG_FILE"), Usage: "full changelog copied into each planned artifact directory"},
 			&cli.StringFlag{Name: "xcode-version-file", Sources: cli.EnvVars("XCODE_VERSION_FILE"), Usage: "xcconfig file holding MARKETING_VERSION"},
 			&cli.StringFlag{Name: "maven-cli-opts", Sources: cli.EnvVars("MAVEN_CLI_OPTS"), Usage: "extra args forwarded to mvn"},
 			&cli.StringSliceFlag{Name: "project-type", Usage: "run the native tools of this project type alone (maven, npm or cargo), for a key-free job with one toolchain; repeatable, and not with --patch"},
@@ -82,7 +81,7 @@ func bumpPlanCmd() *cli.Command {
 				in := appversion.BumpPlanInput{
 					PlanJSON:      cmd.String("plan-json"),
 					Version:       cmd.String(flagVersion),
-					ChangelogFile: cmd.String("changelog-file"),
+					ChangelogFile: cmd.String(flagChangelogFile),
 					XcconfigFile:  cmd.String("xcode-version-file"),
 					PathsFile:     cmd.String("paths-file"),
 					PatchOutput:   cmd.String("patch-output"),

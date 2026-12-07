@@ -52,9 +52,9 @@ func TestForgejoBehavior_AssembleReleaseDist(t *testing.T) {
 	assembleArgv := func(imagesPath string) []string {
 		return []string{
 			"FORGE_CI_PROVIDER=forgejo", "release", "assemble-dist",
-			"--artifact-transfer-plan-json", "plan-v", "--artifact-names", "names-v", "--path", "dist-v/",
+			"--artifact-transfer-plan-json", "plan-v", "--artifact-names", "names-v", "--dist-dir", "dist-v/",
 			"--ledger-files", "ledgers-v", "--ledger-expected-count", "3",
-			"--release-images-path", imagesPath, "--prune-dirs", "prune-v",
+			"--ledger", imagesPath, "--prune-dirs", "prune-v",
 		}
 	}
 	uploadArgv := []string{

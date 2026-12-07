@@ -1142,7 +1142,7 @@ must be trusted for the argument exposure described in [Build Metadata](#build-m
 
 ### In-process OpenPGP signer
 
-`release sign` and `release sbom-bundle --sign` use an in-process OpenPGP signer (`internal/adapters/openpgp/signer.go`, backed by `github.com/ProtonMail/go-crypto`). The private key:
+`release sign` and `release sbom-bundle --sign-artifacts` use an in-process OpenPGP signer (`internal/adapters/openpgp/signer.go`, backed by `github.com/ProtonMail/go-crypto`). The private key:
 
 - Lives only in heap memory for the lifetime of the signing process.
 - Is never written to disk by forge-ci.
@@ -1288,7 +1288,7 @@ What this design does NOT defend against:
 
 ### Swap policy
 
-`release sign` and `release sbom-bundle --sign` check whether the process's
+`release sign` and `release sbom-bundle --sign-artifacts` check whether the process's
 memory can be swapped out. The check reads `/proc/swaps`; if any
 line beyond the header is present, swap is active on the host. `/proc/swaps`
 is host-wide, so a job container sees the host's swap even when the container

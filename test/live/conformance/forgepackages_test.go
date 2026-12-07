@@ -182,7 +182,7 @@ set -eu
 ` + auth + `
 consumer="$(mktemp -d)"
 trap 'rm -rf "$consumer"' EXIT
-run_product publish npm write-npmrc --registry "$registry" --output "$consumer/.npmrc"
+run_product publish npm write-npmrc --npm-registry "$registry" --output "$consumer/.npmrc"
 (
   cd "$consumer"
   printf '%s\n' '{"name":"registry-consumer","version":"1.0.0","private":true}' > package.json
@@ -347,7 +347,7 @@ run_product() {
     return 1
   fi
   test "$1 $2 $3" = 'publish npm write-npmrc'
-  test "$4" = --registry
+  test "$4" = --npm-registry
   test "$5" = "$EXPECTED_REGISTRY"
   test "$6" = --output
   : > "$7"

@@ -474,7 +474,7 @@ rc_build_handoff() {
   if [ -n "${RC_ARTIFACTS_CONFIG?}" ]; then artifacts_config=(--artifacts-config "${RC_ARTIFACTS_CONFIG}"); fi
   rc_engine release files validate --unsigned "${artifacts_config[@]}" --manifest dist/release-files.json --dist-dir dist
   rc_admit_android_maven dist || return
-  rc_engine release prepare-dist --path dist --prune-dirs false
+  rc_engine release prepare-dist --dist-dir dist --prune-dirs false
   local handoff="${CI_PROJECT_DIR}/_release-build"
   rc_new_handoff "${handoff}" || return
   cp -R -- dist "${handoff}/dist"
@@ -812,7 +812,7 @@ rc_images_publish() {
   rm -f -- "${auth_file}"
   rc_collect_release_images "${images}" || return
   rc_bundle_release_image_sboms "${images}" || return
-  rc_engine release prepare-dist --path "${DIST_DIR}" --prune-dirs false
+  rc_engine release prepare-dist --dist-dir "${DIST_DIR}" --prune-dirs false
   local handoff="${CI_PROJECT_DIR}/_release-images"
   rc_new_handoff "${handoff}" || return
   cp -R -- "${DIST_DIR}" "${handoff}/dist"

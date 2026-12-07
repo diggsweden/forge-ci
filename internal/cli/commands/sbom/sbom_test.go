@@ -72,7 +72,7 @@ done
 	fsys.Chdir()
 
 	cmd := sbomcmd.New()
-	if err := cmd.Run(context.Background(), []string{"sbom", "build", "--project-type", "go", "--name", "myapp"}); err != nil {
+	if err := cmd.Run(context.Background(), []string{"sbom", "build", "--project-type", "go", "--artifact-name", "myapp"}); err != nil {
 		t.Fatal(err)
 	}
 

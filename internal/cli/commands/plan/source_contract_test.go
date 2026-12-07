@@ -19,7 +19,7 @@ import (
 
 func TestPlanWrite_RejectsActualUnwiredFlagsBeforeWriting(t *testing.T) {
 	for _, tc := range []struct{ scope, key string }{
-		{"config expand-sboms", "value"},
+		{"config expand-sboms", "sboms"},
 		{"config expand-sboms", "as"},
 		{"config expand-sboms", "exclude"},
 		{"container build", "image-builder"},

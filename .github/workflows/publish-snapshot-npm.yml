@@ -190,7 +190,7 @@ jobs:
       # Validates the registry URL (must be http/https) and scope name format.
       - name: Configure npm registry
         env:
-          REGISTRY: ${{ inputs.registry }}
+          NPM_REGISTRY: ${{ inputs.registry }}
           SCOPE: ${{ inputs['package-scope'] }}
         run: forge-ci publish npm write-npmrc --output ~/.npmrc
       - name: Read package metadata

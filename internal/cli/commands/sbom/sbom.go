@@ -7,7 +7,7 @@
 //
 //   - assemble — the one assembly verb, three modes by flag/env: single-project
 //     (harvest-or-generate the build BOM + syft-scan artifacts/containers),
-//     --plan (one layer set per artifact in a config plan), and container
+//     --config-plan-json (one layer set per artifact in a config plan), and container
 //     (--image-name/--image-digest for a multi-artifact analyzed-container SBOM)
 //   - build    — the build-layer GENERATE tier: run the ecosystem's native
 //     CycloneDX tool (go/cargo) to emit the build bom.json on a toolchain runner
@@ -31,7 +31,7 @@ func New() *cli.Command {
    assemble   PRODUCE a CISA layer set. One verb, three modes by flag/env:
               (default)        single project — harvest-or-generate the build BOM
                                + syft-scan artifacts/containers (--layers all).
-              --plan JSON      per-artifact matrix over a config plan (CI).
+              --config-plan-json JSON  per-artifact matrix over a config plan (CI).
               --image-name …   multi-artifact analyzed-container SBOM (CI).
    build      GENERATE just the build-layer bom.json with the native tool
               (go/cargo) — the toolchain-runner generate tier ` + "`sbom assemble`" + ` harvests.

@@ -18,7 +18,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/pathsafe"
 )
 
-// GenerateArtifactsInput drives `sbom assemble --plan`.
+// GenerateArtifactsInput drives `sbom assemble --config-plan-json`.
 type GenerateArtifactsInput struct {
 	ConfigPlanJSON string
 	SBOMs          string

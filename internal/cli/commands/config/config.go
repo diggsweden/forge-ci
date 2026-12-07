@@ -93,10 +93,10 @@ func expandSBOMsCmd() *cli.Command {
 		Name:  "expand-sboms",
 		Usage: "expand an `sboms` enum value to a layer list (json or comma)",
 		Description: `EXAMPLE:
-   forge-ci config expand-sboms --value all --as comma --exclude analyzed-container`,
+   forge-ci config expand-sboms --sboms all --as comma --exclude analyzed-container`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{
-				Name:     "value",
+				Name:     "sboms",
 				Required: true,
 				Sources:  cli.EnvVars("SBOMS"),
 				Usage:    "sboms enum value to expand (e.g. \"all\", \"build,source\")",
@@ -121,7 +121,7 @@ func expandSBOMsCmd() *cli.Command {
 				// or captured. Per clig.dev the value goes to stdout;
 				// progress/errors go to stderr.
 				return appconfig.ExpandSBOMs(ctx, os.Stdout, appconfig.ExpandSBOMsInput{
-					Value:   cmd.String("value"),
+					Value:   cmd.String("sboms"),
 					Format:  format,
 					Exclude: cmd.StringSlice("exclude"),
 					Output:  outFormat,
@@ -141,18 +141,18 @@ func validateCmd() *cli.Command {
    forge-ci config validate
 
    # Validate a specific file / via env var (workflow shape)
-   forge-ci config validate --artifacts-file path/to/artifacts.yml
+   forge-ci config validate --file path/to/artifacts.yml
    ARTIFACTS_CONFIG=artifacts.yml forge-ci config validate`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{
-				Name:    "artifacts-file",
+				Name:    "file",
 				Value:   ".forge-ci/artifacts.yml",
 				Sources: cli.EnvVars("ARTIFACTS_CONFIG"),
 				Usage:   "path to the artifacts.yml file to validate (defaults to the conventional .forge-ci/artifacts.yml)",
 			},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
-			path := cmd.String("artifacts-file")
+			path := cmd.String("file")
 			if err := appconfig.Validate(path, os.Stderr); err != nil {
 				return err
 			}

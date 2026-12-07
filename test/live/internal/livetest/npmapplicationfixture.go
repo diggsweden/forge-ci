@@ -179,7 +179,7 @@ const npmApplicationStableConsumers = `  installed-oracle:
           rm -rf verification
           name=$(node --input-type=module -e 'import fs from "node:fs"; console.log(JSON.parse(fs.readFileSync("package-metadata.json")).name)')
           version=$(node --input-type=module -e 'import fs from "node:fs"; console.log(JSON.parse(fs.readFileSync("package-metadata.json")).version)')
-          forge-ci publish npm validate-version --name "$name" --version "$version" --registry "$NPM_REGISTRY"
+          forge-ci publish npm validate-version --name "$name" --version "$version" --npm-registry "$NPM_REGISTRY"
   publish-package:
     needs: [prepare, sign-and-publish, verify-package]
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}

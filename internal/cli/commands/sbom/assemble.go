@@ -75,7 +75,7 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 			&cli.StringFlag{Name: flagWorkingDir, Value: ".", Usage: "directory syft scans"},
 			&cli.StringFlag{Name: "container-image", Usage: "container image to analyze (required for the analyzed-container layer)"},
 			// Plan mode (per-artifact matrix; was `sbom generate artifacts`).
-			&cli.StringFlag{Name: "plan", Sources: cli.EnvVars("CONFIG_PLAN_JSON"), Usage: "typed config-plan JSON: assemble one layer set per artifact in the plan (from \"config parse-artifacts\")"},
+			&cli.StringFlag{Name: "config-plan-json", Sources: cli.EnvVars("CONFIG_PLAN_JSON"), Usage: "typed config-plan JSON: assemble one layer set per artifact in the plan (from \"config parse-artifacts\")"},
 			&cli.StringFlag{Name: "acquisition-dir", Sources: cli.EnvVars("ACQUISITION_DIR"), Usage: "plan mode: use only this fresh producer tree for build BOMs, artifact scans, and generated outputs; requires --version"},
 			&cli.StringFlag{Name: "sboms", Value: "all", Sources: cli.EnvVars("SBOMS"), Usage: "plan mode: sboms enum (\"all\", \"build,source\", …) selecting which layers to produce per artifact"},
 			// Container-first mode: the build SBOMs forge-ci writes itself.
@@ -121,7 +121,7 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 
 // runAssembleMode dispatches the assemble mode by the flags/env present, in
 // precedence order: --artifacts-config → the container-first build SBOMs;
-// --plan → per-artifact matrix; --image-name/-digest →
+// --config-plan-json → per-artifact matrix; --image-name/-digest →
 // multi-artifact container; otherwise → single-project assembly.
 func runAssembleMode(ctx context.Context, cmd *cli.Command) error {
 	// This verb can hold a signing key for --sign; syft runs with only the
@@ -143,9 +143,9 @@ func runAssembleMode(ctx context.Context, cmd *cli.Command) error {
 		})
 
 		return err
-	case cmd.String("plan") != "":
+	case cmd.String("config-plan-json") != "":
 		return appsbom.GenerateArtifacts(ctx, scanner, maven.New(), git.New(), os.Stderr, os.Stderr, appsbom.GenerateArtifactsInput{
-			ConfigPlanJSON: cmd.String("plan"),
+			ConfigPlanJSON: cmd.String("config-plan-json"),
 			SBOMs:          cmd.String("sboms"),
 			Version:        cmd.String("version"),
 			WorkingDir:     cmd.String(flagWorkingDir),

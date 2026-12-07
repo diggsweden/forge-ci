@@ -33,16 +33,16 @@ func buildCmd() *cli.Command {
    a runner that has the toolchain, generates it inline itself).
 
 EXAMPLE:
-   forge-ci sbom build --project-type go --name myapp --working-dir .`,
+   forge-ci sbom build --project-type go --artifact-name myapp --working-dir .`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "project-type", Required: true, Sources: cli.EnvVars("PROJECT_TYPE"), Usage: "ecosystem: \"go\" or \"cargo\" (lockfile-read; maven/gradle/npm emit the BOM during the build)"},
 			&cli.StringFlag{Name: flagWorkingDir, Value: ".", Sources: cli.EnvVars("WORKING_DIRECTORY"), Usage: "directory containing the project manifest/lockfile"},
-			&cli.StringFlag{Name: "name", Sources: cli.EnvVars("ARTIFACT_NAME", "BINARY_NAME"), Usage: "artifact name used in the SBOM output path (defaults to $ARTIFACT_NAME, then $BINARY_NAME)"},
+			&cli.StringFlag{Name: "artifact-name", Sources: cli.EnvVars("ARTIFACT_NAME"), Usage: "artifact name used in the SBOM output path"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			projectType := projecttype.Type(cmd.String("project-type"))
 
-			err := buildSBOMGenerator{}.GenerateBuildSBOM(ctx, projectType, cmd.String(flagWorkingDir), cmd.String("name"), os.Stderr)
+			err := buildSBOMGenerator{}.GenerateBuildSBOM(ctx, projectType, cmd.String(flagWorkingDir), cmd.String("artifact-name"), os.Stderr)
 			if errors.Is(err, errs.ErrUnsupported) {
 				return fmt.Errorf("project-type %q has no standalone build-SBOM generator — its build BOM is a byproduct of `build %s run`: %w", projectType, projectType, errs.ErrUsage)
 			}

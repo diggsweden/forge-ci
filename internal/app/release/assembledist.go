@@ -132,14 +132,14 @@ func assembleDistPaths(workspace distWorkspace, in AssembleDistInput) (string, s
 		return "", "", err
 	}
 
-	if err := validateSafeRelativePath(releaseImagesPath, "release-images-path"); err != nil {
+	if err := validateSafeRelativePath(releaseImagesPath, "ledger"); err != nil {
 		return "", "", err
 	}
 
 	// The ledger is a file the release publishes. "-" would send it to stdout
 	// and report success with nothing on disk.
 	if releaseImagesPath == cliio.StdSentinel {
-		return "", "", fmt.Errorf("release-images-path must be a file path, not %q: %w", cliio.StdSentinel, errs.ErrUsage)
+		return "", "", fmt.Errorf("ledger must be a file path, not %q: %w", cliio.StdSentinel, errs.ErrUsage)
 	}
 
 	return path, releaseImagesPath, nil

@@ -223,7 +223,7 @@ jobs:
         id: artifact-sbom-layers
         env:
           SBOMS: ${{ inputs.sboms }}
-        run: forge-ci config expand-sboms --as comma --exclude analyzed-container --value "$SBOMS"
+        run: forge-ci config expand-sboms --as comma --exclude analyzed-container --sboms "$SBOMS"
       - name: Generate CISA-layer SBOMs (snapshot)
         if: ${{ steps.artifact-sbom-layers.outputs.has-layers == 'true' }}
         env:

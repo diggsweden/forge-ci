@@ -114,8 +114,7 @@ jobs:
         if: ${{ inputs['enable-build-sbom'] }}
         env:
           WORKING_DIRECTORY: ${{ inputs['working-directory'] }}
-          ARTIFACT_NAME: ${{ inputs['artifact-name'] }}
-          BINARY_NAME: ${{ steps.metadata.outputs.binary-name }}
+          ARTIFACT_NAME: ${{ inputs['artifact-name'] || steps.metadata.outputs.binary-name }}
         run: forge-ci sbom build --project-type go
       - name: Upload Go SBOM
         if: steps.sbom.outcome == 'success'

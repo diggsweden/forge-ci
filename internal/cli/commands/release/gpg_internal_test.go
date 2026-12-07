@@ -249,7 +249,7 @@ func TestGPGSigning_AppliesSwapProtectionBeforeReadingTheKey(t *testing.T) {
 
 	for _, command := range []string{
 		"sign --method gpg --file app.tgz",
-		"sbom-bundle --sign --method gpg --project-name app --version 1.2.3 --sbom-dir .",
+		"sbom-bundle --sign-artifacts --method gpg --project-name app --version 1.2.3 --sbom-dir .",
 	} {
 		args := append(append([]string{New().Name}, strings.Fields(command)...), "--private-key-file", missing)
 

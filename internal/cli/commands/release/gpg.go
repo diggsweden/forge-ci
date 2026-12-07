@@ -56,7 +56,7 @@ func gpgImportCommand(importKey func(context.Context, *cli.Command, apprelease.G
 		Usage: "import a GPG private key, optionally cache the passphrase, optionally configure git signing",
 		Description: `EXAMPLE:
    # Key + passphrase from files (or stdin via "-"); defaults to $GPG_PRIVATE_KEY / $GPG_PASSPHRASE
-   forge-ci release gpg import --private-key-file key.asc --git-user-signingkey --git-commit-gpgsign`,
+   forge-ci release gpg import --private-key-file key.asc --git-user-signingkey --git-commit-sign`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:  flagPrivateKeyFile,
@@ -68,7 +68,7 @@ func gpgImportCommand(importKey func(context.Context, *cli.Command, apprelease.G
 			},
 			&cli.BoolFlag{Name: "git-user-signingkey", Sources: cli.EnvVars("GIT_USER_SIGNINGKEY"),
 				Usage: "write user.signingkey/name/email from the imported key"},
-			&cli.BoolFlag{Name: "git-commit-gpgsign", Sources: cli.EnvVars("GIT_COMMIT_GPGSIGN"),
+			&cli.BoolFlag{Name: "git-commit-sign", Sources: cli.EnvVars("GIT_COMMIT_GPGSIGN"),
 				Usage: "additionally write commit.gpgsign=true"},
 			&cli.BoolFlag{Name: "git-config-global", Sources: cli.EnvVars("FORGE_CI_GIT_CONFIG_GLOBAL"),
 				Usage: "use --global on the git config writes (env $FORGE_CI_GIT_CONFIG_GLOBAL — NOT git's reserved $GIT_CONFIG_GLOBAL, which is a path)"},
@@ -96,7 +96,7 @@ func gpgImportCommand(importKey func(context.Context, *cli.Command, apprelease.G
 				PrivateKey:        privateKey,
 				Passphrase:        passphrase,
 				GitUserSigningKey: cmd.Bool("git-user-signingkey"),
-				GitCommitGPGSign:  cmd.Bool("git-commit-gpgsign"),
+				GitCommitGPGSign:  cmd.Bool("git-commit-sign"),
 				GitConfigGlobal:   cmd.Bool("git-config-global"),
 			})
 		},

@@ -56,18 +56,18 @@ func TestCommandEnvironment_UsesCanonicalNames(t *testing.T) {
 	// Check the actual stage bindings: finding one reader of a canonical name
 	// would not catch another stage accidentally dropping its env source.
 	for site, canonical := range map[string]string{
-		"forge-ci container login --registry-username":          "REGISTRY_USER",
-		"forge-ci container ledger validate --ledger":           "RELEASE_IMAGES_PATH",
-		"forge-ci container release-images sign --ledger":       "RELEASE_IMAGES_PATH",
-		"forge-ci release assemble-dist --release-images-path":  "RELEASE_IMAGES_PATH",
-		"forge-ci version bump-plan --changelog-file":           "CHANGELOG_FILE",
-		"forge-ci version render-changelog --changelog-path":    "CHANGELOG_FILE",
-		"forge-ci version commit-changelog-release --changelog": "CHANGELOG_FILE",
-		"forge-ci validate changelog --changelog-file":  "CHANGELOG_FILE",
-		"forge-ci toolchain cache-discriminator --tools":        "TOOLSET_TOOLS",
-		"forge-ci toolchain install-mise-tools --tools":         "TOOLSET_TOOLS",
-		"forge-ci toolchain setup-go-env --tools":               "TOOLSET_TOOLS",
-		"forge-ci toolchain validate-mise-install --tools":      "TOOLSET_TOOLS",
+		"forge-ci container login --registry-username":               "REGISTRY_USER",
+		"forge-ci container ledger validate --ledger":                "RELEASE_IMAGES_PATH",
+		"forge-ci container release-images sign --ledger":            "RELEASE_IMAGES_PATH",
+		"forge-ci release assemble-dist --ledger":                    "RELEASE_IMAGES_PATH",
+		"forge-ci version bump-plan --changelog-file":                "CHANGELOG_FILE",
+		"forge-ci version render-changelog --changelog-file":         "CHANGELOG_FILE",
+		"forge-ci version commit-changelog-release --changelog-file": "CHANGELOG_FILE",
+		"forge-ci validate changelog --changelog-file":               "CHANGELOG_FILE",
+		"forge-ci toolchain cache-discriminator --tools":             "TOOLSET_TOOLS",
+		"forge-ci toolchain install-mise-tools --tools":              "TOOLSET_TOOLS",
+		"forge-ci toolchain setup-go-env --tools":                    "TOOLSET_TOOLS",
+		"forge-ci toolchain validate-mise-install --tools":           "TOOLSET_TOOLS",
 	} {
 		if !slices.Equal(bindings[site], []string{canonical}) {
 			t.Errorf("%s reads %v; want only %s", site, bindings[site], canonical)

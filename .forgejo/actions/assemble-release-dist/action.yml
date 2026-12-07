@@ -70,10 +70,10 @@ runs:
         FORGE_CI_PROVIDER=forgejo run_forge_ci release assemble-dist \
           --artifact-transfer-plan-json "${ARTIFACT_TRANSFER_PLAN_JSON}" \
           --artifact-names "${ARTIFACT_NAMES}" \
-          --path "${DIST_DIR}" \
+          --dist-dir "${DIST_DIR}" \
           --ledger-files "${LEDGER_FILES}" \
           --ledger-expected-count "${LEDGER_EXPECTED_COUNT}" \
-          --release-images-path "${RELEASE_IMAGES_PATH}" \
+          --ledger "${RELEASE_IMAGES_PATH}" \
           --prune-dirs "${PRUNE_DIRS}"
 
     - name: Upload artifact

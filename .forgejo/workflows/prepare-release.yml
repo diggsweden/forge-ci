@@ -555,7 +555,7 @@ jobs:
           # No consumer checkout or signing secret exists in this step.
           # shellcheck source=/dev/null
           source ./.forge-ci-helpers/.engine/bin/lib-forge-ci.sh
-          run_forge_ci container manifest digest --ref "${SIGNER_IMAGE}" \
+          run_forge_ci container manifest digest --image-ref "${SIGNER_IMAGE}" \
             --anonymous --retry-attempts 1 >/dev/null
           echo "Signer image manifest is available anonymously."
 

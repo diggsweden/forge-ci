@@ -16,7 +16,7 @@ case "${FORGE_CI_BUILD_FAMILY:-}" in
 android)
   forge-ci build gradle-android run --library --build-module lib \
     --build-types release --include-aab=false --enable-signing=false --include-date-stamp=false \
-    --name-override hello-android-library --sbom-tool-version 3.5.1
+    --artifact-name hello-android-library --sbom-tool-version 3.5.1
   mkdir -p dist
   cp -- lib/build/outputs/aar/lib-release.aar "dist/hello-android-library-${RELEASE_VERSION}.aar"
   cp -- build/reports/cyclonedx/bom.json "dist/hello-android-library-${RELEASE_VERSION}.cdx.json"

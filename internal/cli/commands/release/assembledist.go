@@ -35,14 +35,14 @@ also be fed from the $FORGE_CI_PLAN plan file under the
 "release assemble-dist" scope (flag > plan > env > default).
 
 EXAMPLE:
-   forge-ci release assemble-dist --artifact-names build-a --path dist/`,
+   forge-ci release assemble-dist --artifact-names build-a --dist-dir dist/`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagArtifactTransferPlanJSON, Sources: planfile.Vars(planScopeAssembleDist, flagArtifactTransferPlanJSON, "ARTIFACT_TRANSFER_PLAN_JSON"), Usage: "optional typed artifact-transfer plan JSON; mutually exclusive with --artifact-names"},
-			&cli.StringFlag{Name: "artifact-names", Sources: planfile.Vars(planScopeAssembleDist, "artifact-names", "ARTIFACT_NAMES"), Usage: "newline-separated current-run artifact names to download into --path"},
-			&cli.StringFlag{Name: flagPath, Value: defaultDistPath, Sources: planfile.Vars(planScopeAssembleDist, flagPath, "DIST_DIR"), Usage: "directory to assemble and digest"},
+			&cli.StringFlag{Name: "artifact-names", Sources: planfile.Vars(planScopeAssembleDist, "artifact-names", "ARTIFACT_NAMES"), Usage: "newline-separated current-run artifact names to download into --dist-dir"},
+			&cli.StringFlag{Name: flagDistDir, Value: defaultDistPath, Sources: planfile.Vars(planScopeAssembleDist, flagDistDir, "DIST_DIR"), Usage: "directory to assemble and digest"},
 			&cli.StringFlag{Name: "ledger-files", Sources: planfile.Vars(planScopeAssembleDist, "ledger-files", "LEDGER_FILES"), Usage: "newline-separated ledger files or directories to merge after artifact download"},
 			&cli.IntFlag{Name: "ledger-expected-count", Sources: planfile.Vars(planScopeAssembleDist, "ledger-expected-count", "LEDGER_EXPECTED_COUNT"), Usage: "when greater than zero, require the merged release image ledger to contain exactly this many entries"},
-			&cli.StringFlag{Name: "release-images-path", Sources: planfile.Vars(planScopeAssembleDist, "release-images-path", "RELEASE_IMAGES_PATH"), Usage: "merged release image ledger path (default: <path>/release-images.json)"},
+			&cli.StringFlag{Name: "ledger", Sources: planfile.Vars(planScopeAssembleDist, "ledger", "RELEASE_IMAGES_PATH"), Usage: "merged release image ledger path (default: <dist-dir>/release-images.json)"},
 			&cli.StringFlag{Name: "prune-dirs", Value: "false", Sources: planfile.Vars(planScopeAssembleDist, "prune-dirs", "PRUNE_DIRS"), Usage: "whether to remove top-level directories before digesting: true|false"}, //nolint:goconst // generic bool literal, not a shared identifier.
 			&cli.StringFlag{Name: "run-id", Sources: planfile.Chain(planScopeAssembleDist, "run-id", cienv.RunID()), Usage: "run the artifact belongs to (default: current run)"},
 			&cli.StringFlag{Name: "repository", Sources: planfile.Chain(planScopeAssembleDist, "repository", cienv.Repository()), Usage: "owner/repo the run belongs to (default: current repo)"},
@@ -62,10 +62,10 @@ EXAMPLE:
 				_, err = apprelease.AssembleDist(ctx, dl, osfs.New(), dep.OutputSink, os.Stderr, apprelease.AssembleDistInput{
 					ArtifactNames:            cmd.String("artifact-names"),
 					ArtifactTransferPlanJSON: cmd.String(flagArtifactTransferPlanJSON),
-					Path:                     cmd.String(flagPath),
+					Path:                     cmd.String(flagDistDir),
 					LedgerFiles:              cmd.String("ledger-files"),
 					LedgerExpectedCount:      cmd.Int("ledger-expected-count"),
-					ReleaseImagesPath:        cmd.String("release-images-path"),
+					ReleaseImagesPath:        cmd.String("ledger"),
 					PruneDirs:                pruneDirs,
 					RunID:                    cmd.String("run-id"),
 					Repository:               cmd.String("repository"),

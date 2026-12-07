@@ -56,7 +56,7 @@ Still to fill in before running
   .github/workflows/release-workflow.yml:54  FIXME-release-bot
 
 How to fill them
-  PIN_DIGEST           the lint image's digest: forge-ci container manifest digest --anonymous --ref <image>:<tag>, then write @sha256:<digest>
+  PIN_DIGEST           the lint image's digest: forge-ci container manifest digest --anonymous --image-ref <image>:<tag>, then write @sha256:<digest>
   FIXME                a value only you know; the comment above the line says which (bot-name: the release bot's display name)
   FIXME-release-bot    the release bot's email; it must be the principal of the bot key's line in .forge-ci/allowed_signers (forge-ci setup signer --principal <email> --public-key <bot key>.pub)
 forge-ci doctor fails until they are filled; values only the release workflow reads warn until then.

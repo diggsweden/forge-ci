@@ -36,7 +36,7 @@ func forgePackagesAndroidReleaseCmd() *cli.Command {
 			&cli.StringFlag{Name: flagArtifactsFile, Value: defaultArtifactsFile, Usage: "release artifacts declaration"},
 			&cli.StringFlag{Name: flagManifest, Usage: "release file manifest, required for publication"},
 			&cli.StringFlag{Name: flagDistDir, Value: "dist", Usage: "release dist directory"},
-			&cli.StringFlag{Name: flagVersion, Sources: cli.EnvVars("RELEASE_VERSION"), Usage: "exact immutable release version"},
+			&cli.StringFlag{Name: flagVersion, Usage: "exact immutable release version"},
 			&cli.BoolFlag{Name: flagAdmit, Usage: "validate without a registry or credential"},
 			&cli.BoolFlag{Name: "list", Usage: "print planned publication artifact names only"},
 			&cli.BoolFlag{Name: "list-files", Usage: "validate exported repositories and print their release asset paths for declaration; requires --version"},

@@ -30,7 +30,7 @@ func TestPlanScopedVerbs_ResolveFromPlan(t *testing.T) {
 		flag  string // representative flag fed from the plan
 	}{
 		{scope: "container build", flag: "context"},
-		{scope: "release assemble-dist", flag: "path"},
+		{scope: "release assemble-dist", flag: "dist-dir"},
 		{scope: "release sign", flag: "checksums-file"},
 		// method comes from the shared signMethodFlags set.
 		{scope: "release sign", flag: "method"},

@@ -6,7 +6,7 @@
 #
 # Generates a CycloneDX Build SBOM for a Rust project or workspace using
 # cargo-cyclonedx, and uploads it as `cargo-build-sbom` by default.
-# Workspaces get one bom.json per crate; forge-ci sbom assemble --plan
+# Workspaces get one bom.json per crate; forge-ci sbom assemble --config-plan-json
 # picks the aggregate (root crate) BOM, the one with the smallest path depth,
 # when consolidating.
 #

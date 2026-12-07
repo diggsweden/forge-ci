@@ -66,7 +66,7 @@ func TestForgejoBehavior_PrepareSignerImageAvailability(t *testing.T) {
 				return
 			}
 
-			want := []string{"container", "manifest", "digest", "--ref", image, "--anonymous", "--retry-attempts", "1"}
+			want := []string{"container", "manifest", "digest", "--image-ref", image, "--anonymous", "--retry-attempts", "1"}
 			if argv := box.argv(); !slices.Equal(argv, want) {
 				t.Fatalf("argv = %v, want %v", argv, want)
 			}

@@ -48,7 +48,7 @@ func npmDeployCmd() *cli.Command {
 		Usage: "publish one packed npm tarball to an explicit registry under a version-specific tag",
 		Flags: []cli.Flag{
 			commonflags.WorkingDir("directory containing exactly one packed .tgz"),
-			&cli.StringFlag{Name: flagRegistry, Required: true, Sources: cli.EnvVars("NPM_REGISTRY"), Usage: "destination npm registry URL"},
+			&cli.StringFlag{Name: flagNPMRegistry, Required: true, Sources: cli.EnvVars("NPM_REGISTRY"), Usage: "destination npm registry URL"},
 			&cli.StringFlag{Name: flagNPMTag, Sources: cli.EnvVars("NPM_TAG"), Usage: "required release-{version}, release.{version}, release-<packed-version> or release.<packed-version>"},
 			&cli.StringFlag{Name: "token-file", Usage: "registry token file; defaults to $NODE_AUTH_TOKEN"},
 		},
@@ -57,7 +57,7 @@ func npmDeployCmd() *cli.Command {
 				return err
 			}
 
-			if err := apppublish.WriteNPMRC(apppublish.NPMRCInput{Registry: cmd.String("registry"), Output: io.Discard}); err != nil {
+			if err := apppublish.WriteNPMRC(apppublish.NPMRCInput{Registry: cmd.String(flagNPMRegistry), Output: io.Discard}); err != nil {
 				return err
 			}
 
@@ -70,7 +70,7 @@ func npmDeployCmd() *cli.Command {
 				return errs.CredentialRequired(errs.Credential{What: "npm registry token", Flag: "token-file", Env: "NODE_AUTH_TOKEN"})
 			}
 
-			return apppublish.ForgePackagesNPMPublish(ctx, npm.New(), explicitNPMRegistry{provider.ForgeNPMRegistry{Registry: cmd.String("registry"), Token: token}}, os.Stderr, os.Stderr, apppublish.ForgePackagesNPMPublishInput{WorkingDir: cmd.String("working-dir"), Tag: cmd.String("npm-tag")})
+			return apppublish.ForgePackagesNPMPublish(ctx, npm.New(), explicitNPMRegistry{provider.ForgeNPMRegistry{Registry: cmd.String(flagNPMRegistry), Token: token}}, os.Stderr, os.Stderr, apppublish.ForgePackagesNPMPublishInput{WorkingDir: cmd.String("working-dir"), Tag: cmd.String("npm-tag")})
 		},
 	}
 }
@@ -105,9 +105,9 @@ func npmWriteNPMRCCmd() *cli.Command {
 		Name:  "write-npmrc",
 		Usage: "compose a .npmrc with registry + scope, emitting the literal ${NODE_AUTH_TOKEN} placeholder",
 		Description: `EXAMPLE:
-   forge-ci publish npm write-npmrc --registry https://registry.npmjs.org --scope @examplescope --output .npmrc`,
+   forge-ci publish npm write-npmrc --npm-registry https://registry.npmjs.org --scope @examplescope --output .npmrc`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagRegistry, Required: true, Sources: cli.EnvVars("REGISTRY", "NPM_REGISTRY"), Usage: "npm registry URL written into the .npmrc"},
+			&cli.StringFlag{Name: flagNPMRegistry, Required: true, Sources: cli.EnvVars("NPM_REGISTRY"), Usage: "npm registry URL written into the .npmrc"},
 			&cli.StringFlag{Name: "scope", Sources: cli.EnvVars("SCOPE", "PACKAGE_SCOPE"), Usage: "package scope (e.g. @examplescope) routed to the registry"},
 			&cli.StringFlag{Name: "output", Sources: cli.EnvVars("NPMRC_OUTPUT"), Usage: "destination path; '-' writes to stdout (default: stdout)"},
 		},
@@ -125,7 +125,7 @@ func npmWriteNPMRCCmd() *cli.Command {
 			defer func() { _ = w.Close() }()
 
 			return apppublish.WriteNPMRC(apppublish.NPMRCInput{
-				Registry: cmd.String("registry"),
+				Registry: cmd.String(flagNPMRegistry),
 				Scope:    cmd.String("scope"),
 				Output:   w,
 			})
@@ -143,7 +143,7 @@ func npmValidateVersionCmd() *cli.Command {
 			commonflags.WorkingDir("directory containing package.json (used when --name is omitted)"),
 			&cli.StringFlag{Name: "name", Sources: cli.EnvVars("NPM_PACKAGE_NAME"), Usage: "package name (defaults to the value in package.json)"},
 			&cli.StringFlag{Name: flagVersion, Sources: cli.EnvVars("VERSION"), Usage: "package version to check against the registry"},
-			&cli.StringFlag{Name: "registry", Sources: cli.EnvVars("NPM_REGISTRY"), Usage: "npm registry to query"},
+			&cli.StringFlag{Name: flagNPMRegistry, Sources: cli.EnvVars("NPM_REGISTRY"), Usage: "npm registry to query"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
@@ -153,7 +153,7 @@ func npmValidateVersionCmd() *cli.Command {
 					Dir:      cmd.String("working-dir"),
 					Name:     cmd.String("name"),
 					Version:  cmd.String("version"),
-					Registry: cmd.String("registry"),
+					Registry: cmd.String(flagNPMRegistry),
 				})
 			})
 		},

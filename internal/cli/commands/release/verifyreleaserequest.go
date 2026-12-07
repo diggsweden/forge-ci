@@ -34,7 +34,7 @@ func verifyRequestCmd() *cli.Command {
 			&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.Tag(), Usage: "final release tag permitted by release-policy"},
 			&cli.StringFlag{Name: "allowed-signers-file", Sources: cli.EnvVars("RELEASE_REQUEST_ALLOWED_SIGNERS"), Usage: "OpenSSH allowed_signers file for release-request SSH signatures (required unless --skip-signature)"},
 			&cli.StringFlag{Name: "remote", Value: "origin", Usage: "git remote queried for request/final tags"},
-			&cli.StringFlag{Name: "expected-commit", Sources: cli.EnvVars("RELEASE_REQUEST_SHA"), Usage: "commit the request tag and the checkout must both be at, bound by the caller from the trusted event context"},
+			&cli.StringFlag{Name: "expected-commit", Usage: "commit the request tag and the checkout must both be at, bound by the caller from the trusted event context"},
 			clitoken.FileFlag("token for private repository fetches"),
 			&cli.BoolFlag{Name: "skip-signature", Usage: "adopt-time escape hatch: run every check except the SSH signature; a production release must not set it"},
 		},

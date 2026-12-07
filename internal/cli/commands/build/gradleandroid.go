@@ -60,7 +60,7 @@ EXAMPLE:
 			&cli.StringFlag{Name: "prefix", Sources: cli.EnvVars("ARTIFACT_NAME_PREFIX"), Usage: "optional prefix prepended to every artifact name"},
 			&cli.StringFlag{Name: flagRepositoryName, Sources: cli.EnvVars("REPOSITORY_NAME"), Usage: "repository basename used in the default name"},
 			&cli.StringFlag{Name: flagFlavor, Sources: cli.EnvVars("PRODUCT_FLAVOR"), Usage: "Android product flavor"},
-			&cli.StringFlag{Name: "name-override", Sources: cli.EnvVars("ARTIFACT_NAME"), Usage: "explicit artifact-name override"},
+			&cli.StringFlag{Name: flagArtifactName, Sources: cli.EnvVars("ARTIFACT_NAME"), Usage: "explicit artifact name, replacing the derived one"},
 			&cli.BoolFlag{Name: "enable-signing", Sources: cli.EnvVars("ENABLE_SIGNING"), Usage: "decode the keystore and sign the release build"},
 			&cli.StringFlag{Name: "keystore-base64-file", Usage: "file with the base64-encoded release keystore (\"-\" stdin; defaults to $ANDROID_KEYSTORE_BASE64; required when --enable-signing)"},
 			&cli.StringFlag{Name: "secrets-base64-file", Usage: "file with the base64-encoded secrets.properties (\"-\" stdin; defaults to $SECRETS_PROPERTIES_BASE64; optional)"},
@@ -93,7 +93,7 @@ EXAMPLE:
 				return appbuild.AndroidReleaseBuild(ctx, d.OutputSink, d.SummarySink, buildOps, deps.Annotator(cmd), os.Stderr, os.Stderr, appbuild.AndroidReleaseBuildInput{
 					Library:                 cmd.Bool("library"),
 					Dir:                     cmd.String(flagWorkingDir),
-					ArtifactName:            cmd.String("name-override"),
+					ArtifactName:            cmd.String(flagArtifactName),
 					SkipTests:               cmd.Bool(flagSkipTests),
 					EnableBuildSBOM:         cmd.Bool(flagBuildSBOM),
 					TempDir:                 cmd.String(flagTempDir),

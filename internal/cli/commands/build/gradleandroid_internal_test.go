@@ -52,7 +52,7 @@ printf '%s\n' "$*" >> invocations
 	}
 
 	t.Setenv("ANDROID_HOME", "/fixture/sdk")
-	require.NoError(t, gradleAndroidCmd().Run(t.Context(), []string{"gradle-android", "run", "--library", "--build-module", "lib", "--name-override", "fixture", "--sbom-tool-version", "3.2.1"}))
+	require.NoError(t, gradleAndroidCmd().Run(t.Context(), []string{"gradle-android", "run", "--library", "--build-module", "lib", "--artifact-name", "fixture", "--sbom-tool-version", "3.2.1"}))
 
 	body, err := os.ReadFile(fsys.Path("invocations"))
 	require.NoError(t, err)
@@ -139,9 +139,9 @@ func TestGradleAndroidRun_BindsSigningEnvironmentAndBlobSources(t *testing.T) {
 						args = append(args, "--working-dir", "selected/.", "--temp-dir", fsys.Path("scratch"), "--enable-signing", "--build-sbom", "--sbom-tool-version", "3.2.1",
 							"--include-date-stamp=false", "--repository-name", "mobile", "--prefix", "agency", "--flavor", "demoFree", "--build-module", "widget", "--skip-tests=false")
 						if source == "file" {
-							args = append(args, "--name-override", "", "--tasks-override", "", "--build-types", "debug,release", "--include-aab")
+							args = append(args, "--artifact-name", "", "--tasks-override", "", "--build-types", "debug,release", "--include-aab")
 						} else {
-							args = append(args, "--name-override", "cli-release", "--tasks-override", " assembleChosen\t:widget:bundleChosen ", "--build-types", "ignored-invalid", "--include-aab=false")
+							args = append(args, "--artifact-name", "cli-release", "--tasks-override", " assembleChosen\t:widget:bundleChosen ", "--build-types", "ignored-invalid", "--include-aab=false")
 							wantArgs = []string{"assembleChosen", ":widget:bundleChosen", "-x", "widget:test"}
 						}
 
@@ -439,7 +439,7 @@ func TestGradleAndroidRun_DisabledOptionsSources(t *testing.T) {
 				t.Setenv(key, value)
 			}
 
-			args := []string{"run", "--enable-signing=false", "--build-sbom=false", "--skip-tests=false", "--include-aab=false", "--include-date-stamp=false", "--build-types", "release", "--name-override", "unsigned"}
+			args := []string{"run", "--enable-signing=false", "--build-sbom=false", "--skip-tests=false", "--include-aab=false", "--include-date-stamp=false", "--build-types", "release", "--artifact-name", "unsigned"}
 			wantArgs := []string{"app:test", "assembleRelease", "-x", "app:test"}
 
 			if source != "flags" {

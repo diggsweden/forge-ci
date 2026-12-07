@@ -13,6 +13,7 @@ const (
 	flagBranch        = "branch"
 	flagRepositoryURL = "repository-url"
 	flagProjectType   = "project-type"
+	flagChangelogFile = "changelog-file"
 	// defaultCommitMessageFile is the shared default for --commit-message-file.
 	defaultCommitMessageFile = "commit-msg.txt"
 	// defaultCommitBodyFile is the shared default for --commit-body-path.

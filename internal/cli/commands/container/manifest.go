@@ -48,12 +48,12 @@ func manifestDigestCmd() *cli.Command {
 	return &cli.Command{
 		Name:  flagDigest,
 		Usage: "print the registry-served raw manifest digest and optionally verify a digestfile",
-		Description: `Fetches the raw manifest for --ref, computes its sha256 digest,
+		Description: `Fetches the raw manifest for --image-ref, computes its sha256 digest,
 optionally verifies a Buildah --digestfile value against it, emits digest/ref
 outputs, and prints the verified digest to stdout. This works for single image
 manifests and multi-platform indexes alike.`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagRef, Required: true, Sources: cli.EnvVars("IMAGE_REF", "MANIFEST_REF"), Usage: "registry image ref whose raw manifest digest should be computed"},
+			&cli.StringFlag{Name: flagImageRef, Required: true, Sources: cli.EnvVars("IMAGE_REF", "MANIFEST_REF"), Usage: "registry image ref whose raw manifest digest should be computed"},
 			&cli.StringFlag{Name: "digest-file", Sources: cli.EnvVars("MANIFEST_DIGEST_FILE"), Usage: "optional Buildah digestfile to verify against the registry digest; a named file that cannot be read or holds no digest fails the command"},
 			regflags.AuthFile(regflags.AuthFileOpts{Usage: "registry auth file for registry digest verification"}),
 			&cli.BoolFlag{Name: flagAnonymous, Usage: "read without credentials; do not consult auth-file, ambient logins or credential helpers"},
@@ -68,7 +68,7 @@ manifests and multi-platform indexes alike.`,
 				}
 
 				result, err := appcontainer.ResolvePushedManifestDigest(ctx, registry, dep.OutputSink, os.Stderr, appcontainer.PushedManifestDigestInput{
-					Ref:           cmd.String(flagRef),
+					Ref:           cmd.String(flagImageRef),
 					DigestFile:    cmd.String("digest-file"),
 					RetryAttempts: cmd.Int(flagRetryAttempts),
 					RetryDelay:    time.Duration(cmd.Int(flagRetryDelaySeconds)) * time.Second,

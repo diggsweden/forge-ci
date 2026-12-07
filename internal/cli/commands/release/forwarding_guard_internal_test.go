@@ -42,7 +42,7 @@ func TestGPGImportCommand_ForwardsResolvedPassphraseWithoutOutput(t *testing.T) 
 
 			command.Writer = &out
 			command.ErrWriter = &out
-			args := []string{"import", "--git-user-signingkey", "--git-commit-gpgsign", "--git-config-global"}
+			args := []string{"import", "--git-user-signingkey", "--git-commit-sign", "--git-config-global"}
 
 			want := "env-secret-fixture"
 			if fromFile {
