@@ -37,12 +37,10 @@ func appStorePrepareCredentialsCmd() *cli.Command {
 		Name:  "prepare-credentials",
 		Usage: "decode the App Store Connect API private key to private_keys/AuthKey_<KEY_ID>.p8 (mode 0600)",
 		Description: `EXAMPLE:
-   # Key ID from $APP_STORE_CONNECT_API_KEY_ID; base64 key from env or --private-key-file
+   # Key ID from $APP_STORE_CONNECT_API_KEY_ID; base64 key from
+   # $APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64
    forge-ci publish appstore prepare-credentials`,
-		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "private-key-file", Usage: "path to a file containing the base64 App Store Connect API private key (use \"-\" for stdin; defaults to $APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64)"},
-		},
-		Action: func(ctx context.Context, cmd *cli.Command) error {
+		Action: func(ctx context.Context, _ *cli.Command) error {
 			keyID, err := secret.Resolve("", keyIDEnv)
 			if err != nil {
 				return err
@@ -52,13 +50,13 @@ func appStorePrepareCredentialsCmd() *cli.Command {
 				return errs.CredentialRequired(errs.Credential{What: "App Store Connect API key ID", Env: keyIDEnv})
 			}
 
-			b64, err := secret.Resolve(cmd.String("private-key-file"), b64Env)
+			b64, err := secret.Resolve("", b64Env)
 			if err != nil {
 				return err
 			}
 
 			if b64 == "" {
-				return errs.CredentialRequired(errs.Credential{What: "App Store Connect API private key", Flag: "private-key-file", Env: b64Env})
+				return errs.CredentialRequired(errs.Credential{What: "App Store Connect API private key", Env: b64Env})
 			}
 
 			return apppublish.PrepareAppStoreCredentials(ctx, os.Stderr, apppublish.AppStorePrepareCredentialsInput{

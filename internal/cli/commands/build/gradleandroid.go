@@ -62,8 +62,6 @@ EXAMPLE:
 			&cli.StringFlag{Name: flagFlavor, Sources: cli.EnvVars("PRODUCT_FLAVOR"), Usage: "Android product flavor"},
 			&cli.StringFlag{Name: flagArtifactName, Sources: cli.EnvVars("ARTIFACT_NAME"), Usage: "explicit artifact name, replacing the derived one"},
 			&cli.BoolFlag{Name: "enable-signing", Sources: cli.EnvVars("ENABLE_SIGNING"), Usage: "decode the keystore and sign the release build"},
-			&cli.StringFlag{Name: "keystore-base64-file", Usage: "file with the base64-encoded release keystore (\"-\" stdin; defaults to $ANDROID_KEYSTORE_BASE64; required when --enable-signing)"},
-			&cli.StringFlag{Name: "secrets-base64-file", Usage: "file with the base64-encoded secrets.properties (\"-\" stdin; defaults to $SECRETS_PROPERTIES_BASE64; optional)"},
 			&cli.StringFlag{Name: "tasks-override", Sources: cli.EnvVars("GRADLE_TASKS_OVERRIDE"), Usage: "explicit task list override; bypasses the build-type heuristics"},
 			&cli.StringFlag{Name: "build-types", Value: "debug,release", Sources: cli.EnvVars("BUILD_TYPES"), Usage: "comma-separated Android build types to assemble"},
 			&cli.BoolFlag{Name: "include-aab", Value: true, Sources: cli.EnvVars("INCLUDE_AAB"), Usage: "also emit bundleRelease (produces an AAB)"},
@@ -79,12 +77,12 @@ EXAMPLE:
 				buildOps = &gradle.Adapter{Env: safeexec.EnvWithout(buildEnvironment(), "ANDROID_KEYSTORE_BASE64", "ANDROID_KEYSTORE_PATH", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD", "SECRETS_PROPERTIES_BASE64")}
 			}
 
-			keystoreBase64, err := secret.Resolve(cmd.String("keystore-base64-file"), "ANDROID_KEYSTORE_BASE64")
+			keystoreBase64, err := secret.Resolve("", "ANDROID_KEYSTORE_BASE64")
 			if err != nil {
 				return err
 			}
 
-			secretsBase64, err := secret.Resolve(cmd.String("secrets-base64-file"), "SECRETS_PROPERTIES_BASE64")
+			secretsBase64, err := secret.Resolve("", "SECRETS_PROPERTIES_BASE64")
 			if err != nil {
 				return err
 			}

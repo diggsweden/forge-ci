@@ -202,32 +202,6 @@ func TestWithEphemeralGNUPGHome_CleansUpAfterAFailedCallback(t *testing.T) {
 	}
 }
 
-// The GPG key and its passphrase are two inputs and stdin can supply one. The
-// refusal comes from the flags, before either is read: the test's stdin is not
-// a pipe, so a read would fail with a different error.
-func TestGPGKeyAndPassphrase_RefusedWhenBothReadStdin(t *testing.T) {
-	both := []string{"--private-key-file", "-", "--passphrase-file", "-"}
-
-	for _, command := range []string{
-		"gpg import",
-		"gpg sign-packages --fingerprint 0123456789ABCDEF0123456789ABCDEF01234567",
-		"sign --method gpg --file app.tgz",
-	} {
-		t.Run(command, func(t *testing.T) {
-			t.Chdir(t.TempDir())
-
-			if err := os.WriteFile("app.tgz", []byte("fixture"), 0o600); err != nil {
-				t.Fatal(err)
-			}
-
-			err := New().Run(t.Context(), append(append([]string{New().Name}, strings.Fields(command)...), both...))
-			if !errors.Is(err, errs.ErrUsage) || !strings.Contains(err.Error(), "--private-key-file and --passphrase-file both read stdin") {
-				t.Fatalf("err = %v, want the two-stdin-readers usage error", err)
-			}
-		})
-	}
-}
-
 // Swap protection is applied before key loading: enforcement refuses, while
 // the report-only default proceeds to the missing key.
 func TestGPGSigning_AppliesSwapProtectionBeforeReadingTheKey(t *testing.T) {
@@ -244,14 +218,14 @@ func TestGPGSigning_AppliesSwapProtectionBeforeReadingTheKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	missing := filepath.Join(t.TempDir(), "no-such-key.asc")
+	t.Setenv("GPG_PRIVATE_KEY", "")
 	enforced := appenforcement.WithAdmin(t.Context(), enforcement.Admin{enforcement.SwapProtection: "true"})
 
 	for _, command := range []string{
 		"sign --method gpg --file app.tgz",
 		"sbom-bundle --sign-artifacts --method gpg --project-name app --version 1.2.3 --sbom-dir .",
 	} {
-		args := append(append([]string{New().Name}, strings.Fields(command)...), "--private-key-file", missing)
+		args := append([]string{New().Name}, strings.Fields(command)...)
 
 		err := New().Run(enforced, args)
 		if !errors.Is(err, errs.ErrInvalidConfig) || !strings.Contains(err.Error(), "swap is enabled on this runner") {
@@ -259,7 +233,7 @@ func TestGPGSigning_AppliesSwapProtectionBeforeReadingTheKey(t *testing.T) {
 		}
 
 		err = New().Run(t.Context(), args)
-		if err == nil || strings.Contains(err.Error(), "swap is enabled") || !strings.Contains(err.Error(), "no-such-key.asc") {
+		if !errors.Is(err, errs.ErrPermissionDenied) || strings.Contains(err.Error(), "swap is enabled") {
 			t.Errorf("%s, reported: err = %v, want the missing key read past the swap check", command, err)
 		}
 	}

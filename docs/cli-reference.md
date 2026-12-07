@@ -380,8 +380,6 @@ EXAMPLE:
 | `--flavor` | Android product flavor | string | `""` | `$PRODUCT_FLAVOR` |
 | `--artifact-name` | explicit artifact name, replacing the derived one | string | `""` | `$ARTIFACT_NAME` |
 | `--enable-signing` | decode the keystore and sign the release build | bool | `false` | `$ENABLE_SIGNING` |
-| `--keystore-base64-file` | file with the base64-encoded release keystore ("-" stdin; defaults to $ANDROID_KEYSTORE_BASE64; required when --enable-signing) | string | `""` | n/a |
-| `--secrets-base64-file` | file with the base64-encoded secrets.properties ("-" stdin; defaults to $SECRETS_PROPERTIES_BASE64; optional) | string | `""` | n/a |
 | `--tasks-override` | explicit task list override; bypasses the build-type heuristics | string | `""` | `$GRADLE_TASKS_OVERRIDE` |
 | `--build-types` | comma-separated Android build types to assemble | string | `"debug,release"` | `$BUILD_TYPES` |
 | `--include-aab` | also emit bundleRelease (produces an AAB) | bool | `true` | `$INCLUDE_AAB` |
@@ -557,9 +555,6 @@ EXAMPLE:
 | `--destination` | xcodebuild destination | string | `""` | `$DESTINATION` |
 | `--build-number` | CURRENT_PROJECT_VERSION to set | string | `""` | `$BUILD_NUMBER` |
 | `--enable-code-signing` | set up signing and export a signed IPA | bool | `true` | `$ENABLE_CODE_SIGNING` |
-| `--signing-certificate-file` | file with the base64 text of the P12 signing certificate ("-" stdin; defaults to $IOS_SIGNING_CERTIFICATE_BASE64) | string | `""` | n/a |
-| `--cert-passphrase-file` | file with the certificate passphrase ("-" stdin; defaults to $IOS_SIGNING_CERTIFICATE_PASSPHRASE) | string | `""` | n/a |
-| `--provisioning-profile-file` | file with the base64 text of the provisioning profile ("-" stdin; defaults to $PROVISIONING_PROFILE_BASE64) | string | `""` | n/a |
 | `--xcconfig-base64` | base64-encoded .xcconfig body (optional) | string | `""` | `$XCCONFIG_BASE64` |
 | `--export-options-base64` | base64-encoded export-options.plist (required for signed export) | string | `""` | `$EXPORT_OPTIONS_BASE64` |
 
@@ -2812,13 +2807,10 @@ decode the App Store Connect API private key to private_keys/AuthKey_&lt;KEY_ID&
 
 ```
 EXAMPLE:
-   # Key ID from $APP_STORE_CONNECT_API_KEY_ID; base64 key from env or --private-key-file
+   # Key ID from $APP_STORE_CONNECT_API_KEY_ID; base64 key from
+   # $APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64
    forge-ci publish appstore prepare-credentials
 ```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--private-key-file` | path to a file containing the base64 App Store Connect API private key (use "-" for stdin; defaults to $APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64) | string | `""` | n/a |
 
 ### `forge-ci publish forge-packages`
 
@@ -2963,13 +2955,9 @@ validate GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is present and looks like a Google ser
 
 ```
 EXAMPLE:
-   # Credential from env, or --credentials-file ("-" for stdin)
+   # Credential from $GOOGLE_PLAY_SERVICE_ACCOUNT_JSON
    forge-ci publish google-play validate-credentials
 ```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--credentials-file` | path to a file containing the Google Play service-account JSON (use "-" for stdin; defaults to $GOOGLE_PLAY_SERVICE_ACCOUNT_JSON) | string | `""` | n/a |
 
 ### `forge-ci publish maven-central`
 
@@ -3000,8 +2988,6 @@ verify and submit a signed Maven-layout bundle once, then observe its Central de
 | `--release-gpg-public-key` | public key verifying the prepared release tag when GPG-signed | string | `""` | `$RELEASE_GPG_PUBLIC_KEY` |
 | `--working-dir` | exported Maven-layout publication directory | string | `"."` | `$WORKING_DIRECTORY` |
 | `--version` | expected immutable publication version; leading v allowed (required) | string | `""` | `$VERSION` |
-| `--username-file` | Central token username file; defaults to $MAVEN_CENTRAL_USERNAME | string | `""` | n/a |
-| `--password-file` | Central token password file; defaults to $MAVEN_CENTRAL_PASSWORD | string | `""` | n/a |
 | `--automatic` | request/observe automatic publication; success requires PUBLISHED, not just VALIDATED | bool | `false` | n/a |
 
 #### `forge-ci publish maven-central deploy`
@@ -3039,8 +3025,7 @@ sign exported Maven files without running Gradle or Maven
 | `--release-gpg-public-key` | public key verifying the prepared release tag when GPG-signed | string | `""` | `$RELEASE_GPG_PUBLIC_KEY` |
 | `--working-dir` | exported Maven-layout publication directory | string | `"."` | `$WORKING_DIRECTORY` |
 | `--version` | expected immutable publication version; leading v allowed (required) | string | `""` | `$VERSION` |
-| `--fingerprint` | imported signing key's primary fingerprint (required) | string | `""` | `$GPG_FINGERPRINT` |
-| `--passphrase-file` | signing passphrase file; defaults to $GPG_PASSPHRASE | string | `""` | n/a |
+| `--fingerprint` | imported signing key's primary fingerprint; its passphrase is read from $GPG_PASSPHRASE (required) | string | `""` | `$GPG_FINGERPRINT` |
 
 #### `forge-ci publish maven-central snapshot`
 
@@ -3048,8 +3033,6 @@ upload exported Maven-format snapshots using native metadata handling, without r
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--username-file` | Central token username file; defaults to $MAVEN_CENTRAL_USERNAME | string | `""` | n/a |
-| `--password-file` | Central token password file; defaults to $MAVEN_CENTRAL_PASSWORD | string | `""` | n/a |
 | `--working-dir` | exported snapshot publication directory | string | `"."` | `$WORKING_DIRECTORY` |
 | `--dry-run` | preview snapshot uploads (validates the exported snapshots; reads no credentials) without performing them | bool | `false` | n/a |
 
@@ -3078,8 +3061,6 @@ resume observation of a Central deployment by ID; never uploads or releases anyt
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--username-file` | Central token username file; defaults to $MAVEN_CENTRAL_USERNAME | string | `""` | n/a |
-| `--password-file` | Central token password file; defaults to $MAVEN_CENTRAL_PASSWORD | string | `""` | n/a |
 | `--automatic` | request/observe automatic publication; success requires PUBLISHED, not just VALIDATED | bool | `false` | n/a |
 | `--deployment-id` | deployment ID printed by the accepted submission (required) | string | `""` | n/a |
 
@@ -3533,14 +3514,12 @@ import a GPG private key, optionally cache the passphrase, optionally configure 
 
 ```
 EXAMPLE:
-   # Key + passphrase from files (or stdin via "-"); defaults to $GPG_PRIVATE_KEY / $GPG_PASSPHRASE
-   forge-ci release gpg import --private-key-file key.asc --git-user-signingkey --git-commit-sign
+   # Key and passphrase from $GPG_PRIVATE_KEY / $GPG_PASSPHRASE
+   forge-ci release gpg import --git-user-signingkey --git-commit-sign
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--private-key-file` | path to a file containing the armored GPG private key (use "-" for stdin; defaults to $GPG_PRIVATE_KEY) | string | `""` | n/a |
-| `--passphrase-file` | path to a file containing the GPG passphrase (use "-" for stdin; defaults to $GPG_PASSPHRASE) | string | `""` | n/a |
 | `--git-user-signingkey` | write user.signingkey/name/email from the imported key | bool | `false` | `$GIT_USER_SIGNINGKEY` |
 | `--git-commit-sign` | additionally write commit.gpgsign=true | bool | `false` | `$GIT_COMMIT_GPGSIGN` |
 | `--git-config-global` | use --global on the git config writes (env $FORGE_CI_GIT_CONFIG_GLOBAL — NOT git's reserved $GIT_CONFIG_GLOBAL, which is a path) | bool | `false` | `$FORGE_CI_GIT_CONFIG_GLOBAL` |
@@ -3552,14 +3531,14 @@ GPG detach-sign .deb/.rpm/.apk packages with binary .sig sidecars
 ```
 Imports the supplied GPG private key into an ephemeral GNUPGHOME,
 verifies the imported key fingerprint, signs distro packages under --dir, and
-then removes the temporary keyring. The private key is passed to gpg via stdin;
-the passphrase is passed via gpg --passphrase-fd 0.
+then removes the temporary keyring. The private key is read from
+$GPG_PRIVATE_KEY or $GPG_SIGNING_KEY and passed to gpg via stdin; the
+passphrase is read from $GPG_PASSPHRASE or $GPG_SIGNING_PASSWORD and passed
+via gpg --passphrase-fd 0.
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--private-key-file` | path to armored GPG private key (use "-" for stdin; defaults to $GPG_PRIVATE_KEY or $GPG_SIGNING_KEY) | string | `""` | n/a |
-| `--passphrase-file` | path to GPG passphrase (use "-" for stdin; defaults to $GPG_PASSPHRASE or $GPG_SIGNING_PASSWORD) | string | `""` | n/a |
 | `--fingerprint` | expected imported key fingerprint (required) | string | `""` | `$GPG_FINGERPRINT`, `$GPG_SIGNING_FINGERPRINT` |
 | `--dir` | directory containing .deb/.rpm/.apk packages | string | `"dist"` | n/a |
 
@@ -3795,15 +3774,13 @@ EXAMPLE:
 | `--sign-artifacts` | additionally sign the resulting bundle using the method selected by --method | bool | `false` | `$SIGN_ARTIFACTS` |
 | `--sbom-dir` | directory holding the SBOM layers to bundle | string | `""` | `$SBOM_DIR` |
 | `--assembly` | release assembly manifest whose SBOM inputs should be bundled | string | `""` | `$RELEASE_ASSEMBLY` |
-| `--method` | signing backend: gpg (default; key from --private-key-file or $GPG_PRIVATE_KEY), sigstore (keyless cosign + OIDC), or kms (cosign + --key) | string | `"gpg"` | `$SIGN_METHOD` |
+| `--method` | signing backend: gpg (default; key from $GPG_PRIVATE_KEY, passphrase from $GPG_PASSPHRASE), sigstore (keyless cosign + OIDC), or kms (cosign + --key) | string | `"gpg"` | `$SIGN_METHOD` |
 | `--key` | cosign --key reference for --method=kms: KMS URI (awskms:///alias/X, hashivault://transit/keys/X, gcpkms://..., azurekms://...), PKCS#11 URI, or local key-file path. Forbidden for --method=gpg/sigstore. | string | `""` | `$SIGN_KEY` |
 | `--oidc-issuer` | OIDC issuer URL for --method=sigstore (default: auto-detected — GitHub Actions / GitLab CI / $CI_SERVER_URL). Forbidden for --method=gpg/kms. | string | `""` | `$SIGN_OIDC_ISSUER` |
 | `--source-date-epoch` | Unix timestamp used for deterministic OpenPGP signatures; requires a v4 RSA or EdDSA key | string | `""` | `$SOURCE_DATE_EPOCH` |
 | `--fulcio-url` | certificate authority for --method=sigstore (default: public Sigstore). Set this for a self-hosted Sigstore: --oidc-issuer alone does not redirect it, so the token is minted by your issuer and then presented to the public CA. Forbidden for --method=gpg/kms. | string | `""` | `$SIGN_FULCIO_URL` |
 | `--trusted-root` | trust material cosign verifies the new signature against, as produced by "cosign trusted-root create" (default: cosign's own). Required for a self-hosted CA: cosign verifies the certificate it was just issued and cannot learn a private root any other way. Forbidden for --method=gpg/kms. | string | `""` | `$SIGN_TRUSTED_ROOT` |
 | `--rekor-url` | transparency log for --method=sigstore (default: public Sigstore). Where to publish, not whether: see FORGE_CI_COSIGN_TRANSPARENCY for that. Forbidden for --method=gpg/kms. | string | `""` | `$SIGN_REKOR_URL` |
-| `--private-key-file` | path to the armored GPG private key for --method=gpg ("-" for stdin; defaults to $GPG_PRIVATE_KEY). Lets the key be passed via file/stdin instead of the environment. Forbidden for --method=sigstore/kms. | string | `""` | n/a |
-| `--passphrase-file` | path to the GPG passphrase for --method=gpg ("-" for stdin; defaults to $GPG_PASSPHRASE). Forbidden for --method=sigstore/kms. | string | `""` | n/a |
 | `--fingerprint` | primary-key fingerprint the GPG key must have for --method=gpg, 40 uppercase hex digits; a key with another is refused before anything is signed. Forbidden for --method=sigstore/kms. | string | `""` | n/a |
 
 ### `forge-ci release sign`
@@ -3839,15 +3816,13 @@ EXAMPLES:
 | `--dist-dir` | dist directory used with --manifest | string | `"dist"` | n/a |
 | `--manifest-section` | release file manifest section to sign exactly (repeatable): assets, checksums, sboms, evidence, provenance | string | `""` | n/a |
 | `--files-from-manifest` | sign every release file the checksums file of --manifest lists, the SBOM bundle among them, each next to the file; a distro package that already has its .sig is left with that signature | bool | `false` | n/a |
-| `--method` | signing backend: gpg (default; key from --private-key-file or $GPG_PRIVATE_KEY), sigstore (keyless cosign + OIDC), or kms (cosign + --key) | string | `"gpg"` | `$SIGN_METHOD` |
+| `--method` | signing backend: gpg (default; key from $GPG_PRIVATE_KEY, passphrase from $GPG_PASSPHRASE), sigstore (keyless cosign + OIDC), or kms (cosign + --key) | string | `"gpg"` | `$SIGN_METHOD` |
 | `--key` | cosign --key reference for --method=kms: KMS URI (awskms:///alias/X, hashivault://transit/keys/X, gcpkms://..., azurekms://...), PKCS#11 URI, or local key-file path. Forbidden for --method=gpg/sigstore. | string | `""` | `$SIGN_KEY` |
 | `--oidc-issuer` | OIDC issuer URL for --method=sigstore (default: auto-detected — GitHub Actions / GitLab CI / $CI_SERVER_URL). Forbidden for --method=gpg/kms. | string | `""` | `$SIGN_OIDC_ISSUER` |
 | `--source-date-epoch` | Unix timestamp used for deterministic OpenPGP signatures; requires a v4 RSA or EdDSA key | string | `""` | `$SOURCE_DATE_EPOCH` |
 | `--fulcio-url` | certificate authority for --method=sigstore (default: public Sigstore). Set this for a self-hosted Sigstore: --oidc-issuer alone does not redirect it, so the token is minted by your issuer and then presented to the public CA. Forbidden for --method=gpg/kms. | string | `""` | `$SIGN_FULCIO_URL` |
 | `--trusted-root` | trust material cosign verifies the new signature against, as produced by "cosign trusted-root create" (default: cosign's own). Required for a self-hosted CA: cosign verifies the certificate it was just issued and cannot learn a private root any other way. Forbidden for --method=gpg/kms. | string | `""` | `$SIGN_TRUSTED_ROOT` |
 | `--rekor-url` | transparency log for --method=sigstore (default: public Sigstore). Where to publish, not whether: see FORGE_CI_COSIGN_TRANSPARENCY for that. Forbidden for --method=gpg/kms. | string | `""` | `$SIGN_REKOR_URL` |
-| `--private-key-file` | path to the armored GPG private key for --method=gpg ("-" for stdin; defaults to $GPG_PRIVATE_KEY). Lets the key be passed via file/stdin instead of the environment. Forbidden for --method=sigstore/kms. | string | `""` | n/a |
-| `--passphrase-file` | path to the GPG passphrase for --method=gpg ("-" for stdin; defaults to $GPG_PASSPHRASE). Forbidden for --method=sigstore/kms. | string | `""` | n/a |
 | `--fingerprint` | primary-key fingerprint the GPG key must have for --method=gpg, 40 uppercase hex digits; a key with another is refused before anything is signed. Forbidden for --method=sigstore/kms. | string | `""` | n/a |
 
 ### `forge-ci release sign-publish-context`

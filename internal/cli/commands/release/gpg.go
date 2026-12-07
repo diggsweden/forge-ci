@@ -19,7 +19,6 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/secret"
-	"github.com/diggsweden/forge-ci/internal/cliio"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
@@ -55,17 +54,9 @@ func gpgImportCommand(importKey func(context.Context, *cli.Command, apprelease.G
 		Name:  "import",
 		Usage: "import a GPG private key, optionally cache the passphrase, optionally configure git signing",
 		Description: `EXAMPLE:
-   # Key + passphrase from files (or stdin via "-"); defaults to $GPG_PRIVATE_KEY / $GPG_PASSPHRASE
-   forge-ci release gpg import --private-key-file key.asc --git-user-signingkey --git-commit-sign`,
+   # Key and passphrase from $GPG_PRIVATE_KEY / $GPG_PASSPHRASE
+   forge-ci release gpg import --git-user-signingkey --git-commit-sign`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{
-				Name:  flagPrivateKeyFile,
-				Usage: "path to a file containing the armored GPG private key (use \"-\" for stdin; defaults to $GPG_PRIVATE_KEY)",
-			},
-			&cli.StringFlag{
-				Name:  flagPassphraseFile,
-				Usage: "path to a file containing the GPG passphrase (use \"-\" for stdin; defaults to $GPG_PASSPHRASE)",
-			},
 			&cli.BoolFlag{Name: "git-user-signingkey", Sources: cli.EnvVars("GIT_USER_SIGNINGKEY"),
 				Usage: "write user.signingkey/name/email from the imported key"},
 			&cli.BoolFlag{Name: "git-commit-sign", Sources: cli.EnvVars("GIT_COMMIT_GPGSIGN"),
@@ -74,20 +65,16 @@ func gpgImportCommand(importKey func(context.Context, *cli.Command, apprelease.G
 				Usage: "use --global on the git config writes (env $FORGE_CI_GIT_CONFIG_GLOBAL — NOT git's reserved $GIT_CONFIG_GLOBAL, which is a path)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			if err := gpgSingleStdin(cmd); err != nil {
-				return err
-			}
-
-			privateKey, err := secret.Resolve(cmd.String(flagPrivateKeyFile), "GPG_PRIVATE_KEY")
+			privateKey, err := secret.Resolve("", "GPG_PRIVATE_KEY")
 			if err != nil {
 				return err
 			}
 
 			if privateKey == "" {
-				return errs.CredentialRequired(errs.Credential{What: credentialGPGPrivateKey, Flag: flagPrivateKeyFile, Env: "GPG_PRIVATE_KEY"})
+				return errs.CredentialRequired(errs.Credential{What: credentialGPGPrivateKey, Env: "GPG_PRIVATE_KEY"})
 			}
 
-			passphrase, err := secret.Resolve(cmd.String(flagPassphraseFile), "GPG_PASSPHRASE")
+			passphrase, err := secret.Resolve("", "GPG_PASSPHRASE")
 			if err != nil {
 				return err
 			}
@@ -109,35 +96,31 @@ func gpgSignPackagesCmd() *cli.Command {
 		Usage: "GPG detach-sign .deb/.rpm/.apk packages with binary .sig sidecars",
 		Description: `Imports the supplied GPG private key into an ephemeral GNUPGHOME,
 verifies the imported key fingerprint, signs distro packages under --dir, and
-then removes the temporary keyring. The private key is passed to gpg via stdin;
-the passphrase is passed via gpg --passphrase-fd 0.`,
+then removes the temporary keyring. The private key is read from
+$GPG_PRIVATE_KEY or $GPG_SIGNING_KEY and passed to gpg via stdin; the
+passphrase is read from $GPG_PASSPHRASE or $GPG_SIGNING_PASSWORD and passed
+via gpg --passphrase-fd 0.`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagPrivateKeyFile, Usage: "path to armored GPG private key (use \"-\" for stdin; defaults to $GPG_PRIVATE_KEY or $GPG_SIGNING_KEY)"},
-			&cli.StringFlag{Name: flagPassphraseFile, Usage: "path to GPG passphrase (use \"-\" for stdin; defaults to $GPG_PASSPHRASE or $GPG_SIGNING_PASSWORD)"},
 			&cli.StringFlag{Name: "fingerprint", Sources: cli.EnvVars("GPG_FINGERPRINT", "GPG_SIGNING_FINGERPRINT"), Usage: "expected imported key fingerprint (required)"},
 			&cli.StringFlag{Name: "dir", Value: defaultDistDir, Usage: "directory containing .deb/.rpm/.apk packages"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			if err := gpgSingleStdin(cmd); err != nil {
-				return err
-			}
-
-			privateKey, err := resolveSecretAny(cmd.String(flagPrivateKeyFile), "GPG_PRIVATE_KEY", "GPG_SIGNING_KEY")
+			privateKey, err := resolveSecretAny("GPG_PRIVATE_KEY", "GPG_SIGNING_KEY")
 			if err != nil {
 				return err
 			}
 
 			if privateKey == "" {
-				return errs.CredentialRequired(errs.Credential{What: credentialGPGPrivateKey, Flag: flagPrivateKeyFile, Env: "GPG_PRIVATE_KEY or GPG_SIGNING_KEY"})
+				return errs.CredentialRequired(errs.Credential{What: credentialGPGPrivateKey, Env: "GPG_PRIVATE_KEY or GPG_SIGNING_KEY"})
 			}
 
-			passphrase, err := resolveSecretAny(cmd.String(flagPassphraseFile), "GPG_PASSPHRASE", "GPG_SIGNING_PASSWORD")
+			passphrase, err := resolveSecretAny("GPG_PASSPHRASE", "GPG_SIGNING_PASSWORD")
 			if err != nil {
 				return err
 			}
 
 			if passphrase == "" {
-				return errs.CredentialRequired(errs.Credential{What: "GPG passphrase", Flag: flagPassphraseFile, Env: "GPG_PASSPHRASE or GPG_SIGNING_PASSWORD"})
+				return errs.CredentialRequired(errs.Credential{What: "GPG passphrase", Env: "GPG_PASSPHRASE or GPG_SIGNING_PASSWORD"})
 			}
 
 			fingerprint := cmd.String("fingerprint")
@@ -173,20 +156,8 @@ func gpgCleanupCmd() *cli.Command {
 	}
 }
 
-// gpgSingleStdin refuses a GPG key and a passphrase that are both read from
-// stdin, before either is read.
-func gpgSingleStdin(cmd *cli.Command) error {
-	return cliio.SingleStdin(
-		cliio.StdinInput{Flag: flagPrivateKeyFile, Path: cmd.String(flagPrivateKeyFile)},
-		cliio.StdinInput{Flag: flagPassphraseFile, Path: cmd.String(flagPassphraseFile)},
-	)
-}
-
-func resolveSecretAny(filePath string, envVars ...string) (string, error) {
-	if filePath != "" {
-		return secret.Resolve(filePath, "")
-	}
-
+// resolveSecretAny reads the first of envVars that holds a value.
+func resolveSecretAny(envVars ...string) (string, error) {
 	for _, envVar := range envVars {
 		value, err := secret.Resolve("", envVar)
 		if err != nil || value != "" {

@@ -70,8 +70,8 @@ func (g *androidCommandGradle) RunInDirEnvInherit(ctx context.Context, dir strin
 	return g.run(ctx, dir, env, stdout, stderr, args)
 }
 
-func TestGradleAndroidRun_BindsSigningEnvironmentAndBlobSources(t *testing.T) {
-	for _, source := range []string{"env", "dated_env", "file", "stdin"} {
+func TestGradleAndroidRun_BindsSigningEnvironmentAndFlags(t *testing.T) {
+	for _, source := range []string{"env", "dated_env", "flags", "flags_override"} {
 		for _, fail := range []string{"", "tests", "packaging", "sbom", "tests_cleanup", "packaging_cleanup"} {
 			t.Run(source+"/fail_"+fail, func(t *testing.T) {
 				synctest.Test(t, func(t *testing.T) {
@@ -126,7 +126,7 @@ func TestGradleAndroidRun_BindsSigningEnvironmentAndBlobSources(t *testing.T) {
 					args := []string{"run"}
 					wantArgs := []string{"widget:test", "assembleDemoFreeDebug", "assembleDemoFreeRelease", "widget:bundleDemoFreeRelease", "-x", "widget:test"}
 
-					if source == "file" || source == "stdin" {
+					if source == "flags" || source == "flags_override" {
 						for key, value := range map[string]string{
 							"WORKING_DIRECTORY": "decoy", "INCLUDE_DATE_STAMP": "true", "ARTIFACT_NAME_PREFIX": "env-prefix",
 							"REPOSITORY_NAME": "env-repo", "PRODUCT_FLAVOR": "envFlavor", "ARTIFACT_NAME": "env-override", "ENABLE_SIGNING": "false",
@@ -138,32 +138,12 @@ func TestGradleAndroidRun_BindsSigningEnvironmentAndBlobSources(t *testing.T) {
 
 						args = append(args, "--working-dir", "selected/.", "--temp-dir", fsys.Path("scratch"), "--enable-signing", "--build-sbom", "--sbom-tool-version", "3.2.1",
 							"--include-date-stamp=false", "--repository-name", "mobile", "--prefix", "agency", "--flavor", "demoFree", "--build-module", "widget", "--skip-tests=false")
-						if source == "file" {
+						if source == "flags" {
 							args = append(args, "--artifact-name", "", "--tasks-override", "", "--build-types", "debug,release", "--include-aab")
 						} else {
 							args = append(args, "--artifact-name", "cli-release", "--tasks-override", " assembleChosen\t:widget:bundleChosen ", "--build-types", "ignored-invalid", "--include-aab=false")
 							wantArgs = []string{"assembleChosen", ":widget:bundleChosen", "-x", "widget:test"}
 						}
-
-						fsys.WriteFile("keystore.base64", []byte(os.Getenv("ANDROID_KEYSTORE_BASE64")))
-						fsys.WriteFile("properties.base64", []byte(os.Getenv("SECRETS_PROPERTIES_BASE64")))
-						t.Setenv("ANDROID_KEYSTORE_BASE64", "%%%")
-						t.Setenv("SECRETS_PROPERTIES_BASE64", "%%%")
-
-						keyFile := fsys.Path("keystore.base64")
-						if source == "stdin" {
-							file, err := os.Open(keyFile)
-							require.NoError(t, err)
-
-							oldStdin := os.Stdin
-							os.Stdin = file
-
-							t.Cleanup(func() { os.Stdin = oldStdin; require.NoError(t, file.Close()) })
-
-							keyFile = "-"
-						}
-
-						args = append(args, "--keystore-base64-file", keyFile, "--secrets-base64-file", fsys.Path("properties.base64"))
 					}
 
 					var captured [2]*os.File
@@ -325,7 +305,7 @@ func TestGradleAndroidRun_BindsSigningEnvironmentAndBlobSources(t *testing.T) {
 					wantNames := []string{"agency - mobile - demoFree - APK debug", "agency - mobile - demoFree - APK release", "agency - mobile - demoFree - AAB release", "agency - mobile - demoFree - build SBOM"}
 
 					switch source {
-					case "stdin":
+					case "flags_override":
 						wantNames = []string{"cli-release-debug", "cli-release-release", "cli-release", "cli-release-sbom"}
 					case "dated_env":
 						for index := range wantNames {
@@ -380,10 +360,6 @@ func TestGradleAndroidRun_BindsSigningEnvironmentAndBlobSources(t *testing.T) {
 						require.NotContains(t, string(outputBody)+outputs.Summary()+string(fsys.ReadFile("stdout"))+string(fsys.ReadFile("stderr"))+fmt.Sprint(err), secret)
 					}
 
-					if source == "file" || source == "stdin" {
-						require.Equal(t, keystore, string(fsys.ReadFile("keystore.base64")))
-						require.Equal(t, properties, string(fsys.ReadFile("properties.base64")))
-					}
 				})
 			})
 		}

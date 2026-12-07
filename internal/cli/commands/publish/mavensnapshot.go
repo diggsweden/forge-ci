@@ -31,7 +31,7 @@ func mavenModelAdapter() *maven.Adapter {
 func centralSnapshotCmd() *cli.Command {
 	return &cli.Command{
 		Name: "snapshot", Usage: "upload exported Maven-format snapshots using native metadata handling, without running consumer project code",
-		Flags: append(centralAuthFlags(), commonflags.WorkingDir("exported snapshot publication directory"), dryrun.Flag("snapshot uploads (validates the exported snapshots; reads no credentials)")),
+		Flags: []cli.Flag{commonflags.WorkingDir("exported snapshot publication directory"), dryrun.Flag("snapshot uploads (validates the exported snapshots; reads no credentials)")},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if dryrun.Enabled(cmd) {
 				_, err := apppublish.InspectMavenSnapshot(cmd.String("working-dir"), "")
@@ -39,7 +39,7 @@ func centralSnapshotCmd() *cli.Command {
 				return err
 			}
 
-			username, password, err := centralCredentials(cmd)
+			username, password, err := centralCredentials()
 			if err != nil {
 				return err
 			}

@@ -57,8 +57,7 @@ func mavenPublicationValidateCmd() *cli.Command {
 func mavenPublicationSignCmd() *cli.Command {
 	flags := append(publicationAuthorizationFlags(), publicationFileFlags()...)
 	flags = append(flags,
-		&cli.StringFlag{Name: "fingerprint", Required: true, Sources: cli.EnvVars("GPG_FINGERPRINT"), Usage: "imported signing key's primary fingerprint"},
-		&cli.StringFlag{Name: "passphrase-file", Usage: "signing passphrase file; defaults to $GPG_PASSPHRASE"})
+		&cli.StringFlag{Name: "fingerprint", Required: true, Sources: cli.EnvVars("GPG_FINGERPRINT"), Usage: "imported signing key's primary fingerprint; its passphrase is read from $GPG_PASSPHRASE"})
 
 	return &cli.Command{
 		Name: "sign-publication", Usage: "sign exported Maven files without running Gradle or Maven",
@@ -73,7 +72,7 @@ func mavenPublicationSignCmd() *cli.Command {
 				return authErr
 			}
 
-			passphrase, err := secret.Resolve(cmd.String("passphrase-file"), "GPG_PASSPHRASE")
+			passphrase, err := secret.Resolve("", "GPG_PASSPHRASE")
 			if err != nil {
 				return err
 			}
@@ -83,37 +82,33 @@ func mavenPublicationSignCmd() *cli.Command {
 	}
 }
 
+// centralCredentialFlags are the flags of the verbs that talk to the Central
+// Portal; the token comes from $MAVEN_CENTRAL_USERNAME and
+// $MAVEN_CENTRAL_PASSWORD.
 func centralCredentialFlags() []cli.Flag {
-	return append(centralAuthFlags(),
-		&cli.BoolFlag{Name: "automatic", Usage: "request/observe automatic publication; success requires PUBLISHED, not just VALIDATED"},
-	)
-}
-
-func centralAuthFlags() []cli.Flag {
 	return []cli.Flag{
-		&cli.StringFlag{Name: "username-file", Usage: "Central token username file; defaults to $MAVEN_CENTRAL_USERNAME"},
-		&cli.StringFlag{Name: "password-file", Usage: "Central token password file; defaults to $MAVEN_CENTRAL_PASSWORD"},
+		&cli.BoolFlag{Name: "automatic", Usage: "request/observe automatic publication; success requires PUBLISHED, not just VALIDATED"},
 	}
 }
 
-func centralClient(cmd *cli.Command) (central.Client, error) {
+func centralClient() (central.Client, error) {
 	var (
 		client central.Client
 		err    error
 	)
 
-	client.Username, client.Password, err = centralCredentials(cmd)
+	client.Username, client.Password, err = centralCredentials()
 
 	return client, err
 }
 
-func centralCredentials(cmd *cli.Command) (string, string, error) {
-	username, err := secret.Resolve(cmd.String("username-file"), "MAVEN_CENTRAL_USERNAME")
+func centralCredentials() (string, string, error) {
+	username, err := secret.Resolve("", "MAVEN_CENTRAL_USERNAME")
 	if err != nil {
 		return "", "", err
 	}
 
-	password, err := secret.Resolve(cmd.String("password-file"), "MAVEN_CENTRAL_PASSWORD")
+	password, err := secret.Resolve("", "MAVEN_CENTRAL_PASSWORD")
 	if err != nil {
 		return "", "", err
 	}
@@ -142,7 +137,7 @@ func centralBundleCmd() *cli.Command {
 				return authErr
 			}
 
-			client, err := centralClient(cmd)
+			client, err := centralClient()
 			if err != nil {
 				return err
 			}
@@ -157,7 +152,7 @@ func centralWaitCmd() *cli.Command {
 		Name: "wait", Usage: "resume observation of a Central deployment by ID; never uploads or releases anything",
 		Flags: append(centralCredentialFlags(), &cli.StringFlag{Name: "deployment-id", Required: true, Usage: "deployment ID printed by the accepted submission"}),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			client, err := centralClient(cmd)
+			client, err := centralClient()
 			if err != nil {
 				return err
 			}

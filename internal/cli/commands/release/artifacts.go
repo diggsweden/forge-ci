@@ -112,8 +112,7 @@ func signSources(planScope, key string, envNames ...string) cli.ValueSourceChain
 // shared by `release sign` and `release sbom-bundle --sign-artifacts`. Three
 // methods exist (see docs/verification.md#signing-methods):
 //
-//   - gpg (default): long-lived OpenPGP key from --private-key-file or
-//     $GPG_PRIVATE_KEY
+//   - gpg (default): long-lived OpenPGP key from $GPG_PRIVATE_KEY
 //   - sigstore: keyless cosign + OIDC via the runner
 //   - kms: cosign + explicit key reference (KMS URI / PKCS#11 / local key)
 //
@@ -125,7 +124,7 @@ func signMethodFlags(planScope string) []cli.Flag {
 			Name:    "method",
 			Sources: signSources(planScope, "method", "SIGN_METHOD"),
 			Value:   string(domainrelease.DefaultSignMethod),
-			Usage:   "signing backend: gpg (default; key from --private-key-file or $GPG_PRIVATE_KEY), sigstore (keyless cosign + OIDC), or kms (cosign + --key)",
+			Usage:   "signing backend: gpg (default; key from $GPG_PRIVATE_KEY, passphrase from $GPG_PASSPHRASE), sigstore (keyless cosign + OIDC), or kms (cosign + --key)",
 		},
 		&cli.StringFlag{
 			Name:    flagKey,
@@ -153,16 +152,6 @@ func signMethodFlags(planScope string) []cli.Flag {
 
 	return append(flags,
 		&cli.StringFlag{
-			Name:    flagPrivateKeyFile,
-			Sources: signSources(planScope, flagPrivateKeyFile),
-			Usage:   "path to the armored GPG private key for --method=gpg (\"-\" for stdin; defaults to $GPG_PRIVATE_KEY). Lets the key be passed via file/stdin instead of the environment. Forbidden for --method=sigstore/kms.",
-		},
-		&cli.StringFlag{
-			Name:    flagPassphraseFile,
-			Sources: signSources(planScope, flagPassphraseFile),
-			Usage:   "path to the GPG passphrase for --method=gpg (\"-\" for stdin; defaults to $GPG_PASSPHRASE). Forbidden for --method=sigstore/kms.",
-		},
-		&cli.StringFlag{
 			Name:    flagFingerprint,
 			Sources: signSources(planScope, flagFingerprint),
 			Usage:   "primary-key fingerprint the GPG key must have for --method=gpg, 40 uppercase hex digits; a key with another is refused before anything is signed. Forbidden for --method=sigstore/kms.",
@@ -185,10 +174,7 @@ func buildSigner(ctx context.Context, cmd *cli.Command, errOut io.Writer) (appre
 
 	keyRef := cmd.String(flagKey)
 	oidcIssuer := cmd.String(flagOIDCIssuer)
-	keyFile := cmd.String(flagPrivateKeyFile)
-	passFile := cmd.String(flagPassphraseFile)
-
-	if err := validateSignFlags(method, keyRef, oidcIssuer, keyFile, passFile, cmd.String(flagFingerprint)); err != nil {
+	if err := validateSignFlags(method, keyRef, oidcIssuer, cmd.String(flagFingerprint)); err != nil {
 		return nil, err
 	}
 
@@ -212,36 +198,29 @@ func buildSigner(ctx context.Context, cmd *cli.Command, errOut io.Writer) (appre
 	}
 }
 
-// buildGPGSigner resolves the GPG private key and passphrase and builds
-// the in-process openpgp signer. Each is read from its --*-file flag
-// ("-" for stdin) when given, otherwise from $GPG_PRIVATE_KEY /
-// $GPG_PASSPHRASE, keeping the key out of the environment (clig.dev
-// §Environment variables: prefer credential files/stdin for secrets).
-// Same input contract as `release gpg import`.
+// buildGPGSigner resolves the GPG private key and passphrase from
+// $GPG_PRIVATE_KEY / $GPG_PASSPHRASE and builds the in-process openpgp
+// signer. Same input contract as `release gpg import`.
 //
 // GPG is the only method with decrypted key material in this process:
 // sigstore uses an ephemeral key in cosign and KMS leaves the key with the
 // provider. So the swap policy runs after the flags are checked and before
 // the key is read; enforced, a runner with swap never has the key in memory.
 func buildGPGSigner(ctx context.Context, cmd *cli.Command, errOut io.Writer) (apprelease.Signer, error) {
-	if err := gpgSingleStdin(cmd); err != nil {
-		return nil, err
-	}
-
 	if err := requireNoSwapWithWarning(ctx, cmd, errOut); err != nil {
 		return nil, err
 	}
 
-	privateKey, err := secret.Resolve(cmd.String(flagPrivateKeyFile), "GPG_PRIVATE_KEY")
+	privateKey, err := secret.Resolve("", "GPG_PRIVATE_KEY")
 	if err != nil {
 		return nil, err
 	}
 
 	if privateKey == "" {
-		return nil, errs.CredentialRequired(errs.Credential{What: credentialGPGPrivateKey, Flag: flagPrivateKeyFile, Env: "GPG_PRIVATE_KEY"})
+		return nil, errs.CredentialRequired(errs.Credential{What: credentialGPGPrivateKey, Env: "GPG_PRIVATE_KEY"})
 	}
 
-	passphrase, err := secret.Resolve(cmd.String(flagPassphraseFile), "GPG_PASSPHRASE")
+	passphrase, err := secret.Resolve("", "GPG_PASSPHRASE")
 	if err != nil {
 		return nil, err
 	}
@@ -338,8 +317,6 @@ func signFlagRules() map[domainrelease.SignMethod]struct {
 		domainrelease.SignMethodSigstore: {
 			forbid: []signFlagRule{
 				{flag: flagKey, why: "keyless OIDC has no key"},
-				{flag: flagPrivateKeyFile, why: whyGPGOnly},
-				{flag: flagPassphraseFile, why: whyGPGOnly},
 				{flag: flagFingerprint, why: whyGPGOnly},
 			},
 		},
@@ -349,8 +326,6 @@ func signFlagRules() map[domainrelease.SignMethod]struct {
 			},
 			forbid: []signFlagRule{
 				{flag: flagOIDCIssuer},
-				{flag: flagPrivateKeyFile, why: whyGPGOnly},
-				{flag: flagPassphraseFile, why: whyGPGOnly},
 				{flag: flagFingerprint, why: whyGPGOnly},
 			},
 		},
@@ -367,17 +342,14 @@ func parenthesise(why string) string {
 }
 
 // validateSignFlags checks the per-method invariants on --key,
-// --oidc-issuer, and the GPG --private-key-file/--passphrase-file/
-// --fingerprint inputs against signFlagRules(). Illegal combinations are
+// --oidc-issuer, and the GPG --fingerprint input against signFlagRules(). Illegal combinations are
 // rejected before signing starts, rather than surfacing later as a
 // cosign-argv error.
-func validateSignFlags(method domainrelease.SignMethod, keyRef, oidcIssuer, keyFile, passFile, fingerprint string) error {
+func validateSignFlags(method domainrelease.SignMethod, keyRef, oidcIssuer, fingerprint string) error {
 	given := map[string]string{
-		flagKey:            keyRef,
-		flagOIDCIssuer:     oidcIssuer,
-		flagPrivateKeyFile: keyFile,
-		flagPassphraseFile: passFile,
-		flagFingerprint:    fingerprint,
+		flagKey:         keyRef,
+		flagOIDCIssuer:  oidcIssuer,
+		flagFingerprint: fingerprint,
 	}
 
 	rules := signFlagRules()[method]

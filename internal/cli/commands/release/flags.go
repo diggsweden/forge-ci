@@ -18,8 +18,6 @@ const (
 	flagTag                      = "tag"
 	flagKey                      = "key"
 	flagOIDCIssuer               = "oidc-issuer"
-	flagPrivateKeyFile           = "private-key-file"
-	flagPassphraseFile           = "passphrase-file"
 	flagFingerprint              = "fingerprint"
 	flagManifest                 = "manifest"
 	flagChecksumsFile            = "checksums-file"

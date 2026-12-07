@@ -20,42 +20,29 @@ import (
 )
 
 func TestGPGImportCommand_ForwardsResolvedPassphraseWithoutOutput(t *testing.T) {
-	for _, fromFile := range []bool{false, true} {
-		t.Run(map[bool]string{false: "environment", true: "file"}[fromFile], func(t *testing.T) {
-			testenv.New(t)
-			t.Setenv("GPG_PRIVATE_KEY", "synthetic-private-key")
-			t.Setenv("GPG_PASSPHRASE", "env-secret-fixture")
+	testenv.New(t)
+	t.Setenv("GPG_PRIVATE_KEY", "synthetic-private-key")
+	t.Setenv("GPG_PASSPHRASE", "env-secret-fixture")
 
-			var got apprelease.GPGImportInput
+	var got apprelease.GPGImportInput
 
-			calls := 0
-			command := gpgImportCommand(func(_ context.Context, _ *cli.Command, in apprelease.GPGImportInput) error {
-				calls++
-				got = in
+	calls := 0
+	command := gpgImportCommand(func(_ context.Context, _ *cli.Command, in apprelease.GPGImportInput) error {
+		calls++
+		got = in
 
-				return nil
-			})
+		return nil
+	})
 
-			var out bytes.Buffer
+	var out bytes.Buffer
 
-			command.Writer = &out
-			command.ErrWriter = &out
-			args := []string{"import", "--git-user-signingkey", "--git-commit-sign", "--git-config-global"}
+	command.Writer = &out
+	command.ErrWriter = &out
 
-			want := "env-secret-fixture"
-			if fromFile {
-				want = "file-secret-fixture"
-				file := filepath.Join(t.TempDir(), "passphrase")
-				require.NoError(t, os.WriteFile(file, []byte(want), 0o600))
-				args = append(args, "--passphrase-file", file)
-			}
-
-			require.NoError(t, cliroot.Run(t.Context(), command, args))
-			require.Equal(t, 1, calls)
-			require.Equal(t, apprelease.GPGImportInput{PrivateKey: "synthetic-private-key", Passphrase: want, GitUserSigningKey: true, GitCommitGPGSign: true, GitConfigGlobal: true}, got)
-			require.Empty(t, out.String())
-		})
-	}
+	require.NoError(t, cliroot.Run(t.Context(), command, []string{"import", "--git-user-signingkey", "--git-commit-sign", "--git-config-global"}))
+	require.Equal(t, 1, calls)
+	require.Equal(t, apprelease.GPGImportInput{PrivateKey: "synthetic-private-key", Passphrase: "env-secret-fixture", GitUserSigningKey: true, GitCommitGPGSign: true, GitConfigGlobal: true}, got)
+	require.Empty(t, out.String())
 }
 
 func TestPublishCommand_ForwardsEveryAssetInOrder(t *testing.T) {

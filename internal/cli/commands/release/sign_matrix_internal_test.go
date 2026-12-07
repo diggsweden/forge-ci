@@ -14,8 +14,8 @@ func TestSignFlagMatrix_AllMethodCells(t *testing.T) {
 	t.Parallel()
 
 	for _, method := range []domainrelease.SignMethod{domainrelease.SignMethodGPG, domainrelease.SignMethodSigstore, domainrelease.SignMethodKMS} {
-		for _, field := range []string{"none", "key", "issuer", "private", "passphrase", "fingerprint"} {
-			key, issuer, private, pass, fingerprint := "", "", "", "", ""
+		for _, field := range []string{"none", "key", "issuer", "fingerprint"} {
+			key, issuer, fingerprint := "", "", ""
 			if method == domainrelease.SignMethodKMS {
 				key = "fixture"
 			}
@@ -25,17 +25,13 @@ func TestSignFlagMatrix_AllMethodCells(t *testing.T) {
 				key = "fixture"
 			case "issuer":
 				issuer = "fixture"
-			case "private":
-				private = "fixture"
-			case "passphrase":
-				pass = "fixture"
 			case "fingerprint":
 				fingerprint = "fixture"
 			}
 
-			err := validateSignFlags(method, key, issuer, private, pass, fingerprint)
+			err := validateSignFlags(method, key, issuer, fingerprint)
 
-			gpgOnly := field == "private" || field == "passphrase" || field == "fingerprint"
+			gpgOnly := field == "fingerprint"
 
 			forbidden := (method == domainrelease.SignMethodGPG && (field == "key" || field == "issuer")) || (method == domainrelease.SignMethodSigstore && (field == "key" || gpgOnly)) || (method == domainrelease.SignMethodKMS && (field == "issuer" || gpgOnly))
 			if forbidden {
@@ -46,7 +42,7 @@ func TestSignFlagMatrix_AllMethodCells(t *testing.T) {
 		}
 	}
 
-	err := validateSignFlags(domainrelease.SignMethodKMS, "", "", "", "", "")
+	err := validateSignFlags(domainrelease.SignMethodKMS, "", "", "")
 	require.ErrorIs(t, err, errs.ErrInvalidConfig)
 	require.Contains(t, err.Error(), "--key is required")
 }

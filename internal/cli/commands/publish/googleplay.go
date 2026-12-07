@@ -33,15 +33,12 @@ func googlePlayValidateCredentialsCmd() *cli.Command {
 		Name:  "validate-credentials",
 		Usage: "validate GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is present and looks like a Google service-account key",
 		Description: `EXAMPLE:
-   # Credential from env, or --credentials-file ("-" for stdin)
+   # Credential from $GOOGLE_PLAY_SERVICE_ACCOUNT_JSON
    forge-ci publish google-play validate-credentials`,
-		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "credentials-file", Usage: "path to a file containing the Google Play service-account JSON (use \"-\" for stdin; defaults to $GOOGLE_PLAY_SERVICE_ACCOUNT_JSON)"},
-		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			annot := deps.Annotator(cmd)
 
-			value, err := secret.Resolve(cmd.String("credentials-file"), envName)
+			value, err := secret.Resolve("", envName)
 			if err != nil {
 				return err
 			}
@@ -49,7 +46,7 @@ func googlePlayValidateCredentialsCmd() *cli.Command {
 			if value == "" {
 				annot.Errorf("add a service account JSON key with Google Play publishing permissions")
 
-				return errs.CredentialRequired(errs.Credential{What: "Google Play service-account key", Flag: "credentials-file", Env: envName})
+				return errs.CredentialRequired(errs.Credential{What: "Google Play service-account key", Env: envName})
 			}
 
 			return apppublish.GooglePlayCheckCredentials(ctx, os.Stderr, apppublish.GooglePlayCheckCredentialsInput{

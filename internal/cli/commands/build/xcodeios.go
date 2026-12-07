@@ -54,9 +54,6 @@ EXAMPLE:
 			&cli.StringFlag{Name: "destination", Sources: cli.EnvVars("DESTINATION"), Usage: "xcodebuild destination"},
 			&cli.StringFlag{Name: "build-number", Sources: cli.EnvVars("BUILD_NUMBER"), Usage: "CURRENT_PROJECT_VERSION to set"},
 			&cli.BoolFlag{Name: "enable-code-signing", Value: true, Sources: cli.EnvVars("ENABLE_CODE_SIGNING"), Usage: "set up signing and export a signed IPA"},
-			&cli.StringFlag{Name: "signing-certificate-file", Usage: "file with the base64 text of the P12 signing certificate (\"-\" stdin; defaults to $IOS_SIGNING_CERTIFICATE_BASE64)"},
-			&cli.StringFlag{Name: "cert-passphrase-file", Usage: "file with the certificate passphrase (\"-\" stdin; defaults to $IOS_SIGNING_CERTIFICATE_PASSPHRASE)"},
-			&cli.StringFlag{Name: "provisioning-profile-file", Usage: "file with the base64 text of the provisioning profile (\"-\" stdin; defaults to $PROVISIONING_PROFILE_BASE64)"},
 			&cli.StringFlag{Name: "xcconfig-base64", Sources: cli.EnvVars("XCCONFIG_BASE64"), Usage: "base64-encoded .xcconfig body (optional)"},
 			&cli.StringFlag{Name: "export-options-base64", Sources: cli.EnvVars("EXPORT_OPTIONS_BASE64"), Usage: "base64-encoded export-options.plist (required for signed export)"},
 		},
@@ -66,15 +63,15 @@ EXAMPLE:
 			if cmd.Bool("enable-code-signing") {
 				var err error
 
-				if certBase64, err = secret.Resolve(cmd.String("signing-certificate-file"), "IOS_SIGNING_CERTIFICATE_BASE64"); err != nil {
+				if certBase64, err = secret.Resolve("", "IOS_SIGNING_CERTIFICATE_BASE64"); err != nil {
 					return err
 				}
 
-				if certPassphrase, err = secret.Resolve(cmd.String("cert-passphrase-file"), "IOS_SIGNING_CERTIFICATE_PASSPHRASE"); err != nil {
+				if certPassphrase, err = secret.Resolve("", "IOS_SIGNING_CERTIFICATE_PASSPHRASE"); err != nil {
 					return err
 				}
 
-				if profileBase64, err = secret.Resolve(cmd.String("provisioning-profile-file"), "PROVISIONING_PROFILE_BASE64"); err != nil {
+				if profileBase64, err = secret.Resolve("", "PROVISIONING_PROFILE_BASE64"); err != nil {
 					return err
 				}
 			}

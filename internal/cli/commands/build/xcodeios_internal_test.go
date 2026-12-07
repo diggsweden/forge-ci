@@ -8,63 +8,12 @@ import (
 	"errors"
 	"io"
 	"os"
-	"strconv"
 	"testing"
 
-	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/testutil/ghaenv"
 	"github.com/diggsweden/forge-ci/internal/testutil/testfs"
 	"github.com/stretchr/testify/require"
 )
-
-func TestXcodeIOSRun_ResolvesPassphraseFileOnlyWhenSigning(t *testing.T) {
-	for _, signed := range []bool{false, true} {
-		t.Run("signed_"+strconv.FormatBool(signed), func(t *testing.T) {
-			outputs := ghaenv.Setup(t)
-			fsys := testfs.NewReal(t)
-			fsys.Chdir()
-
-			for _, key := range []string{"HOME", "TMPDIR", "TEMP", "TMP"} {
-				t.Setenv(key, fsys.MkdirAll(key))
-			}
-			// Even a future accidental tool lookup cannot reach host binaries.
-			t.Setenv("PATH", fsys.MkdirAll("empty-bin"))
-			fsys.MkdirAll("App.xcodeproj")
-			// All required CLI values are present. NUL reaches the real app's
-			// archive preflight, before signing or xcodebuild can be invoked.
-			err := xcodeIOSRunCmd(&xcodeCommandSecurity{}, &xcodeCommandBuild{}).Run(t.Context(), []string{
-				"run", "--enable-code-signing=" + strconv.FormatBool(signed),
-				"--artifact-name", "mobile", "--project", "App.xcodeproj",
-				"--scheme", "App\x00", "--configuration", "Release", "--destination", "generic/platform=iOS",
-				"--signing-certificate-file", fsys.WriteFile("cert.p12.b64", []byte("Y2VydA==\n")),
-				"--provisioning-profile-file", fsys.WriteFile("profile.b64", []byte("cHJvZmlsZQ==\n")),
-				"--export-options-base64", "PHBsaXN0Lz4=",
-				"--cert-passphrase-file", fsys.Path("missing-cert-password"),
-			})
-			if signed {
-				require.ErrorIs(t, err, errs.ErrMissingInput)
-				require.ErrorContains(t, err, "read secret from")
-			} else {
-				require.ErrorIs(t, err, errs.ErrUsage)
-				require.ErrorContains(t, err, "archive: xcode archive inputs must not contain NUL")
-			}
-
-			for _, path := range []string{outputs.OutputPath, outputs.SummaryPath} {
-				body, readErr := os.ReadFile(path)
-				require.NoError(t, readErr)
-				require.Empty(t, body)
-			}
-
-			require.NoDirExists(t, fsys.Path("build"))
-
-			for _, key := range []string{"HOME", "TMPDIR", "TEMP", "TMP"} {
-				entries, readErr := os.ReadDir(fsys.Path(key))
-				require.NoError(t, readErr)
-				require.Empty(t, entries)
-			}
-		})
-	}
-}
 
 // xcodeCommandBuild records what the command asked xcodebuild to do and, when
 // asked, materialises the archive the later steps look for.
@@ -170,7 +119,7 @@ func TestXcodeIOSRun_CLIInputsReachXcodebuild(t *testing.T) {
 
 // TestXcodeIOSRun_SigningInputsReachTheSecurityCLI covers the other port.
 //
-// The signing material arrives as files and environment variables and has
+// The signing material arrives as environment variables and has
 // to reach the macOS keychain unchanged. Nothing at this layer checked that it
 // reached the security CLI at all: with no seam, a signed run could only be
 // tested by making it fail first.
@@ -183,6 +132,10 @@ func TestXcodeIOSRun_SigningInputsReachTheSecurityCLI(t *testing.T) {
 		[]byte("MARKETING_VERSION = 1.0;\nCURRENT_PROJECT_VERSION = 1;\n"))
 	t.Setenv("TMPDIR", fsys.MkdirAll("tmp"))
 
+	t.Setenv("IOS_SIGNING_CERTIFICATE_BASE64", "Y2VydA==")
+	t.Setenv("PROVISIONING_PROFILE_BASE64", "cHJvZmlsZQ==")
+	t.Setenv("IOS_SIGNING_CERTIFICATE_PASSPHRASE", "synthetic cert password")
+
 	builder := &xcodeCommandBuild{}
 	sec := &xcodeCommandSecurity{failWith: errSigningRefused}
 
@@ -190,11 +143,7 @@ func TestXcodeIOSRun_SigningInputsReachTheSecurityCLI(t *testing.T) {
 		"run", "--enable-code-signing=true",
 		"--artifact-name", "mobile", "--project", "App.xcodeproj",
 		"--scheme", "App", "--configuration", "Release", "--destination", "generic/platform=iOS",
-		"--signing-certificate-file", fsys.WriteFile("cert.p12.b64", []byte("Y2VydA==\n")),
-		"--provisioning-profile-file", fsys.WriteFile("profile.b64", []byte("cHJvZmlsZQ==\n")),
-
 		"--export-options-base64", "PHBsaXN0Lz4=",
-		"--cert-passphrase-file", fsys.WriteFile("cert-password", []byte("synthetic cert password")),
 	})
 	require.Error(t, err, "the security CLI refused; the command must not report success")
 
