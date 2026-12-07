@@ -888,6 +888,8 @@ rc_signing_preflight() {
   SIGNER_STRICT=1 bash "${RC_HELPERS_DIR}/.forgejo/scripts/verify-signer-toolchain.sh"
   rc_public_key
   export COSIGN_KEY="${RELEASE_COSIGN_PRIVATE_KEY:?}" COSIGN_PASSWORD="${RELEASE_COSIGN_PASSPHRASE:?}"
+  # --key stays explicit here: GitLab hands project variables to the job, and
+  # a $SIGN_KEY one would otherwise replace the default key being bound.
   rc_engine validate signing-key --key env://COSIGN_KEY --trusted-public-key "${RC_WORK}/trusted.pub" \
     --trusted-public-key-digest "${RC_WORK}/cosign.pub.sha256"
   local gpg_required=''

@@ -28,6 +28,10 @@ var keySecretSelected = regexp.MustCompile(`\.sign\.uses_key_secret\b|inputs\['s
 // unless the run signs with the key secret.
 var gatedKeySecret = regexp.MustCompile(`^\$\{\{ [^|]*(\.sign\.uses_key_secret|inputs\['sign-key'\] == 'env://COSIGN_KEY') && secrets\.RELEASE_COSIGN_(PRIVATE_KEY|PASSPHRASE) \|\| '' \}\}$`)
 
+// bindsKeySecret matches the binding command with no key argument: it then
+// binds the engine's default, env://COSIGN_KEY, the variable the step sets.
+var bindsKeySecret = regexp.MustCompile(`forge-ci validate signing-key(\s|\\)+--trusted-public-key`)
+
 // keySecretStep and keySecretJob are the parts of a workflow the guard reads.
 type keySecretStep struct {
 	Name            string            `yaml:"name"`
@@ -101,7 +105,10 @@ func checkKeySecretJob(t *testing.T, where string, job keySecretJob) int {
 	bound, signers := false, 0
 
 	for _, step := range job.Steps {
-		binds := strings.Contains(step.Run, "forge-ci validate signing-key --key env://COSIGN_KEY")
+		// A $SIGN_KEY in the step would replace the default key the binding
+		// checks, so a binding step must not set one.
+		_, signKey := step.Env["SIGN_KEY"]
+		binds := bindsKeySecret.MatchString(step.Run) && !signKey
 
 		// Only an env value carries the secret: one passed to an action or
 		// written into the script escapes every check below.

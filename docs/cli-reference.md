@@ -5469,13 +5469,13 @@ verify a cosign signing key derives the trusted public key, before it is used to
 
 ```
 EXAMPLE:
-   forge-ci validate signing-key --key env://COSIGN_KEY \
+   forge-ci validate signing-key \
      --trusted-public-key keys/cosign.pub --trusted-public-key-digest keys/cosign.pub.sha256
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--key` | cosign key reference whose public half is derived (e.g. env://COSIGN_KEY, a KMS URI, or a private key file) (required) | string | `""` | `$SIGN_KEY` |
+| `--key` | cosign key reference whose public half is derived: env://VAR, a KMS URI, or a private key file; the default is the key secret every forge layer binds to $COSIGN_KEY | string | `"env://COSIGN_KEY"` | `$SIGN_KEY` |
 | `--trusted-public-key` | path to the public key the signing key must match; which key is trusted is the caller's policy (required) | string | `""` | n/a |
 | `--trusted-public-key-digest` | optional sidecar recording the trusted public key's SHA-256 (sha256sum format), checked before it is used as the comparison target | string | `""` | n/a |
 

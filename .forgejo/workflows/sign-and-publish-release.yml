@@ -500,7 +500,6 @@ jobs:
           printf '%s\n' "${trusted_public_key}" >"${trusted_key}"
           printf '%s\n' "${TRUSTED_KEY_SHA256_INPUT}" >"${trusted_key}.sha256"
           run_forge_ci validate signing-key \
-            --key env://COSIGN_KEY \
             --trusted-public-key "${trusted_key}" \
             --trusted-public-key-digest "${trusted_key}.sha256"
       - name: Checkout consumer at release SHA

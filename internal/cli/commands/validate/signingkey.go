@@ -29,14 +29,14 @@ func signingKeyCmd() *cli.Command {
 		Name:  "signing-key",
 		Usage: "verify a cosign signing key derives the trusted public key, before it is used to sign",
 		Description: `EXAMPLE:
-   forge-ci validate signing-key --key env://COSIGN_KEY \
+   forge-ci validate signing-key \
      --trusted-public-key keys/cosign.pub --trusted-public-key-digest keys/cosign.pub.sha256`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{
-				Name:     flagKey,
-				Required: true,
-				Sources:  cli.EnvVars("SIGN_KEY"),
-				Usage:    "cosign key reference whose public half is derived (e.g. env://COSIGN_KEY, a KMS URI, or a private key file)",
+				Name:    flagKey,
+				Value:   "env://COSIGN_KEY",
+				Sources: cli.EnvVars("SIGN_KEY"),
+				Usage:   "cosign key reference whose public half is derived: env://VAR, a KMS URI, or a private key file; the default is the key secret every forge layer binds to $COSIGN_KEY",
 			},
 			&cli.StringFlag{
 				Name:     "trusted-public-key",

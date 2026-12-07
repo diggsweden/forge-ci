@@ -411,7 +411,7 @@ jobs:
           key=$(printf '%s' "$TRUSTED_KEY")
           printf '%s\n' "$key" >cosign.pub
           printf '%s\n' "$TRUSTED_KEY_SHA256" >cosign.pub.sha256
-          forge-ci validate signing-key --key env://COSIGN_KEY \
+          forge-ci validate signing-key \
             --trusted-public-key cosign.pub --trusted-public-key-digest cosign.pub.sha256
           printf '%s' "${LEDGER_JSON:?}" >base-images.ledger.json
           token="${REGISTRY_TOKEN:?}"

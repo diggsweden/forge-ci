@@ -588,7 +588,7 @@ jobs:
           trusted_public_key=$(printf '%s' "${TRUSTED_KEY_INPUT}")
           printf '%s\n' "${trusted_public_key}" >"${trusted_key}"
           printf '%s\n' "${TRUSTED_KEY_SHA256_INPUT}" >"${trusted_key}.sha256"
-          forge-ci validate signing-key --key env://COSIGN_KEY \
+          forge-ci validate signing-key \
             --trusted-public-key "${trusted_key}" --trusted-public-key-digest "${trusted_key}.sha256"
       - name: Sign artifacts
         if: ${{ inputs['sign-artifacts'] }}

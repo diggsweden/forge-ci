@@ -163,7 +163,7 @@ jobs:
           trusted_public_key=$(printf '%s' "$TRUSTED_KEY")
           printf '%s\n' "$trusted_public_key" >"$RUNNER_TEMP/cosign.pub"
           printf '%s\n' "$TRUSTED_KEY_SHA256" >"$RUNNER_TEMP/cosign.pub.sha256"
-          forge-ci validate signing-key --key env://COSIGN_KEY --trusted-public-key "$RUNNER_TEMP/cosign.pub" --trusted-public-key-digest "$RUNNER_TEMP/cosign.pub.sha256"
+          forge-ci validate signing-key --trusted-public-key "$RUNNER_TEMP/cosign.pub" --trusted-public-key-digest "$RUNNER_TEMP/cosign.pub.sha256"
       - name: Admit signing registry authentication
         if: ${{ inputs['sign-artifacts'] && matrix['sign-image'] }}
         env:

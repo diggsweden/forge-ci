@@ -678,7 +678,7 @@ jobs:
           printf '%s\n' "$public_key" >cosign.pub
           [[ "${TRUSTED_KEY_SHA256:?}" =~ ^[a-f0-9]{64}$ ]]
           printf '%s\n' "$TRUSTED_KEY_SHA256" >cosign.pub.sha256
-          forge-ci validate signing-key --key env://COSIGN_KEY --trusted-public-key cosign.pub --trusted-public-key-digest cosign.pub.sha256
+          forge-ci validate signing-key --trusted-public-key cosign.pub --trusted-public-key-digest cosign.pub.sha256
       - name: Sign image and attest native SBOMs and source provenance
         working-directory: evidence
         env:

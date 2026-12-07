@@ -172,8 +172,7 @@ func TestCosignSigning_BindsKeyToTrustAnchor(t *testing.T) {
 		}
 
 		for _, fragment := range []string{
-			"validate signing-key",
-			"--key env://COSIGN_KEY",
+			"validate signing-key \\\n",
 			`trusted_key="${SIGNER_WORKSPACE:?}/cosign.pub"`,
 			`trusted_public_key=$(printf '%s' "${TRUSTED_KEY_INPUT}")`,
 			`printf '%s\n' "${trusted_public_key}" >"${trusted_key}"`,
@@ -184,6 +183,12 @@ func TestCosignSigning_BindsKeyToTrustAnchor(t *testing.T) {
 			if !strings.Contains(runs[0], fragment) {
 				t.Errorf("%s: %q no longer passes %s", path, stepName, fragment)
 			}
+		}
+
+		// No --key: the binding checks the engine's default, env://COSIGN_KEY,
+		// the variable the step sets from the key secret.
+		if strings.Contains(runs[0], "--key ") || strings.Contains(runs[0], "SIGN_KEY") {
+			t.Errorf("%s: %q binds a key other than the key secret", path, stepName)
 		}
 
 		if strings.Contains(runs[0], "HELPERS_DIR:?}/keys") || strings.Contains(runs[0], "if [") {
