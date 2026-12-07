@@ -113,7 +113,7 @@ on:
         default: "true"
       release-images-with:
         description: >-
-          When the release calls release-images.yml: the values that call's with: gives it, as one JSON object of strings keyed by its input names: artifacts-config, image-repository, registry-username, release-platforms, labels, image-plan-json, runs-on, build-runs-on-linux-amd64 and build-runs-on-linux-arm64; a key left out takes that input's default, as in the call. The build's context-artifact does not exist yet and is not planned here. The plan job plans the images with them as that call will, by the same engine verb, before the release commit and tag exist, so a registry user another registry needs, or an image build runner a planned platform needs, that the release lacks stops it there instead of after the final tag. Empty: the release builds no images through release-images.yml.
+          When the release calls release-images.yml: the values that call's with: gives it, as one JSON object of strings keyed by its input names: artifacts-config, image-repository, registry-username, release-platforms, labels, image-plan-json, runs-on, build-runs-on-linux-amd64 and build-runs-on-linux-arm64; a key left out takes that input's default, as in the call, and any other key or a value that is not a string is refused. The build's context-artifact does not exist yet and is not planned here. The plan job plans the images with them as that call will, by the same engine verb, before the release commit and tag exist, so a registry user another registry needs, or an image build runner a planned platform needs, that the release lacks stops it there instead of after the final tag. Empty: the release builds no images through release-images.yml.
         type: string
         required: false
         default: ''
@@ -512,6 +512,22 @@ jobs:
           if [ -z "${RELEASE_IMAGES_WITH}" ]; then
             echo "The release builds no images through release-images.yml."
             exit 0
+          fi
+          # A misspelt key would plan that input's default: refuse it, and
+          # any value that is not a string, as release-images.yml takes none.
+          allowed='["artifacts-config","image-repository","registry-username","release-platforms","labels","image-plan-json","runs-on","build-runs-on-linux-amd64","build-runs-on-linux-arm64"]'
+          if ! unknown=$(jq -er --argjson allowed "${allowed}" \
+            'if type != "object" then error("not a JSON object") else keys - $allowed | join(", ") end' <<<"${RELEASE_IMAGES_WITH}"); then
+            echo "ERROR: release-images-with must be a JSON object of release-images.yml inputs" >&2
+            exit 1
+          fi
+          if [ -n "${unknown}" ]; then
+            echo "ERROR: release-images-with names ${unknown}, not an input release-images.yml plans from; allowed: ${allowed}" >&2
+            exit 1
+          fi
+          if ! jq -e 'all(.[]; type == "string")' <<<"${RELEASE_IMAGES_WITH}" >/dev/null; then
+            echo "ERROR: every release-images-with value must be a string, as the release-images.yml call takes it" >&2
+            exit 1
           fi
           file=()
           if [ -n "${DECLARATION_FILE}" ]; then file=(--file "${DECLARATION_FILE}"); fi
