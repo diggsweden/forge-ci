@@ -30,7 +30,7 @@ exit "${FAKE_ENGINE_STATUS:-0}"
 // The action is one `forge-ci validate auth token`, which owns the
 // redaction and the classification of a refusal. The action hands it the
 // token on stdin only, never in argv or the engine's environment, and passes
-// its exit status on.
+// its exit status on. The server to probe goes as the global --server-url.
 func TestForgejoBehavior_VerifyForgejoToken(t *testing.T) {
 	t.Parallel()
 
@@ -51,7 +51,8 @@ func TestForgejoBehavior_VerifyForgejoToken(t *testing.T) {
 				t.Fatalf("status %d, want %d; stderr %q", got.status, status, got.stderr)
 			}
 
-			if want := []string{"validate", "auth", "token", "--repository", repository, "--token-file", "-"}; !slices.Equal(box.argv(), want) {
+			want := []string{"validate", "auth", "token", "--server-url", "https://forgejo.invalid", "--repository", repository, "--token-file", "-"}
+			if !slices.Equal(box.argv(), want) {
 				t.Fatalf("argv %q, want %q", box.argv(), want)
 			}
 
@@ -66,9 +67,11 @@ func TestForgejoBehavior_VerifyForgejoToken(t *testing.T) {
 			}
 
 			lines := strings.Split(string(env), "\n")
+			// The server goes as the global --server-url, so the runner's own
+			// $FORGEJO_SERVER_URL, the audience of its injected token, stays.
 			if strings.Contains(string(env), verifyTokenSecret) ||
 				!slices.Contains(lines, "FORGE_CI_PROVIDER=forgejo") ||
-				!slices.Contains(lines, "FORGEJO_SERVER_URL=https://forgejo.invalid") {
+				slices.Contains(lines, "FORGEJO_SERVER_URL=https://forgejo.invalid") {
 				t.Fatalf("engine environment leaks the token or lacks the provider settings:\n%s", env)
 			}
 
