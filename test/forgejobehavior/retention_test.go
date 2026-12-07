@@ -59,10 +59,10 @@ func TestRetentionPreviewsUnlessDeletion_IsAsked(t *testing.T) {
 	// Only an explicit false deletes; any other value previews.
 	for dryRun, want := range map[string]string{"false": "--dry-run=false", "true": "--dry-run=true", "False": "--dry-run=true", "": "--dry-run=true"} {
 		result := box.run(step.Run, "HELPERS_DIR="+box.root,
-			"REPOSITORY=ghcr.io/acme/runtime", "KEEP_TAGS=^v[0-9]+$", "DRY_RUN="+dryRun,
+			"IMAGE_REPOSITORY=ghcr.io/acme/runtime", "KEEP_TAGS=^v[0-9]+$", "DRY_RUN="+dryRun,
 			"REGISTRY_USER=owner", "RECENT_COUNT=10", "MAX_DELETE=100", "GH_TOKEN=PRIVATE-retention-token")
 
-		got := []string{"container", "package-retention", "--repository", "ghcr.io/acme/runtime", "--keep-tags", "^v[0-9]+$",
+		got := []string{"container", "package-retention", "--image-repository", "ghcr.io/acme/runtime", "--keep-tags", "^v[0-9]+$",
 			"--recent-count", "10", "--max-delete", "100", "--registry-username", "owner", want}
 		if result.status != 0 || !slices.Equal(box.argv(), got) {
 			t.Fatalf("dry-run %q: %v %s", dryRun, box.argv(), result.stderr)

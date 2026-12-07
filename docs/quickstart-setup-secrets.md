@@ -243,7 +243,7 @@ consumer repository:
 
 ```sh
 forge-ci --format json --provider forgejo setup parent-pull \
-  --repository registry.example/owner/bases --user actual-reader \
+  --image-repository registry.example/owner/bases --user actual-reader \
   --credential-file /private/path/package-read-token
 ```
 

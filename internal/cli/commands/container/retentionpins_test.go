@@ -15,7 +15,7 @@ import (
 func TestRetentionInventory_AllowsPinOnlyRulesAndRefusesMixedSelectors(t *testing.T) {
 	raw := fmt.Sprintf(`{"include":[{"repository":"ghcr.io/acme/runtime","digest":"sha256:%s"}]}`, strings.Repeat("a", 64))
 	for _, selection := range [][]string{
-		nil, {"--repository", "ghcr.io/acme/runtime"}, {"--repository-prefix", "ghcr.io/acme/"},
+		nil, {"--image-repository", "ghcr.io/acme/runtime"}, {"--image-repository-prefix", "ghcr.io/acme/"},
 		{"--keep-digest", "sha256:" + strings.Repeat("b", 64)},
 	} {
 		command := packageRetentionCmd()
@@ -39,9 +39,9 @@ func TestRetentionInventory_AllowsPinOnlyRulesAndRefusesMixedSelectors(t *testin
 func TestRetentionDigest_RequiresExactlyOnePackage(t *testing.T) {
 	for _, selection := range [][]string{
 		nil,
-		{"--repository-prefix", "ghcr.io/acme/runtime"},
-		{"--repository", "ghcr.io/acme/one", "--repository", "ghcr.io/acme/two"},
-		{"--repository", "ghcr.io/acme/one"},
+		{"--image-repository-prefix", "ghcr.io/acme/runtime"},
+		{"--image-repository", "ghcr.io/acme/one", "--image-repository", "ghcr.io/acme/two"},
+		{"--image-repository", "ghcr.io/acme/one"},
 	} {
 		command := packageRetentionCmd()
 		command.Action = func(_ context.Context, cmd *cli.Command) error {
@@ -51,7 +51,7 @@ func TestRetentionDigest_RequiresExactlyOnePackage(t *testing.T) {
 		}
 
 		err := command.Run(t.Context(), append([]string{"package-retention", "--keep-digest", "sha256:" + strings.Repeat("a", 64)}, selection...))
-		if (err == nil) != (len(selection) == 2 && selection[0] == "--repository") {
+		if (err == nil) != (len(selection) == 2 && selection[0] == "--image-repository") {
 			t.Fatalf("digest/package binding: %v", err)
 		}
 	}

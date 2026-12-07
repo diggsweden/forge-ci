@@ -360,7 +360,7 @@ jobs:
           RUNTIME_IMAGE: ${{ needs.image-coordinates.outputs.image-namespace }}/${{ matrix.name }}
           RECENT_COUNT: ${{ vars.RUNTIME_IMAGE_RETENTION }}
         run: |
-          forge-ci container package-retention --repository "${RUNTIME_IMAGE,,}" \
+          forge-ci container package-retention --image-repository "${RUNTIME_IMAGE,,}" \
             --recent-count "$RECENT_COUNT" --max-delete 0 --dry-run=false
       - name: Remove registry credentials
         if: always()

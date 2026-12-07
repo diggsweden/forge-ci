@@ -33,13 +33,13 @@ Public anonymous parents need none of these settings; do not supply a token alon
 The global --provider (forgejo, github or gitlab) names the forge that stores
 the secret.`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "repository", Required: true, Usage: "exact parent OCI repository, without tag or digest"},
+			&cli.StringFlag{Name: "image-repository", Required: true, Usage: "exact parent OCI repository, without tag or digest"},
 			&cli.StringFlag{Name: "user", Required: true, Usage: "authenticated owner of the separately provisioned pull-only credential"},
 			&cli.StringFlag{Name: "credential-file", Required: true, Usage: "nonempty pull-only token file; its contents are never printed"},
 			&cli.StringFlag{Name: "auth-origin", Usage: "only when required: separate trusted HTTPS token-service origin"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
-			forge, repository, user := cmd.String("provider"), cmd.String("repository"), cmd.String("user")
+			forge, repository, user := cmd.String("provider"), cmd.String("image-repository"), cmd.String("user")
 			if (forge != "forgejo" && forge != "github" && forge != "gitlab") ||
 				!container.ValidRepositoryName(repository) || strings.TrimSpace(user) == "" || strings.ContainsAny(user, "\r\n") {
 				return fmt.Errorf("parent-pull requires the global --provider forgejo, github or gitlab, an exact parent repository and an authenticated user: %w", errs.ErrValidation)

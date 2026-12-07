@@ -204,7 +204,7 @@ jobs:
 
       - name: Apply the reviewed retention policy
         env:
-          REPOSITORY: ${{ inputs['repository'] }}
+          IMAGE_REPOSITORY: ${{ inputs['repository'] }}
           PACKAGES_JSON: ${{ inputs['packages-json'] }}
           KEEP_TAGS: ${{ inputs['keep-tags'] }}
           RECENT_COUNT: ${{ inputs['recent-count'] }}
@@ -219,7 +219,7 @@ jobs:
           [[ "${DRY_RUN:-}" != false ]] || dry_run=false
           # The CLI refuses neither selector, and both together.
           args=()
-          [[ -z "${REPOSITORY:-}" ]] || args+=(--repository "${REPOSITORY}")
+          [[ -z "${IMAGE_REPOSITORY:-}" ]] || args+=(--image-repository "${IMAGE_REPOSITORY}")
           [[ -z "${PACKAGES_JSON:-}" ]] || args+=(--packages-json "${PACKAGES_JSON}")
           [[ -z "${KEEP_TAGS:-}" ]] || args+=(--keep-tags "${KEEP_TAGS}")
           # shellcheck source=.engine/bin/lib-forge-ci.sh

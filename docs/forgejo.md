@@ -2206,7 +2206,7 @@ forge-ci container package-retention --dry-run=false \
   --registry-username USER --token-file /path/to/token
 ```
 
-For one package, `--repository ghcr.io/owner/name --keep-digest sha256:...`
+For one package, `--image-repository ghcr.io/owner/name --keep-digest sha256:...`
 replaces `--packages-json`.
 
 ## Forks

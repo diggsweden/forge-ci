@@ -22,8 +22,8 @@ import (
 )
 
 const (
-	flagRetentionRepository = "repository"
-	flagRetentionPrefix     = "repository-prefix"
+	flagRetentionRepository = "image-repository"
+	flagRetentionPrefix     = "image-repository-prefix"
 	flagKeepTags            = "keep-tags"
 	flagRecentTags          = "recent-tags"
 	flagRecentCount         = "recent-count"
@@ -54,12 +54,12 @@ is deleted, untagged leftovers of interrupted pushes included. A manifest that
 cannot be read stops the pass.
 
 --keep-digest protects an exact consumer pin and its manifest/signature closure,
-even if its tag is old or absent. It requires exactly one --repository. A
+even if its tag is old or absent. It requires exactly one --image-repository. A
 protected digest missing from the complete package inventory refuses the pass.
 
 --packages-json accepts {"include":[{"repository":"ghcr.io/owner/name","digest":"sha256:..."}]}.
 It groups all protected pins by repository before inventory work, preserving
-their union in one pass per package. It cannot be mixed with repository, prefix
+their union in one pass per package. It cannot be mixed with image-repository, prefix
 or keep-digest selectors. All declarations are validated before credentials.
 
 The token is $GITHUB_TOKEN with packages: write for packages linked to the
@@ -69,10 +69,10 @@ repository, or a classic token with read:packages and delete:packages.
 
 EXAMPLE:
    forge-ci container package-retention \
-     --repository-prefix ghcr.io/example-org/forge-ci-runtime --recent-count 10`,
+     --image-repository-prefix ghcr.io/example-org/forge-ci-runtime --recent-count 10`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagProtectedPackages, Usage: "protected inventory JSON with include rows of repository/digest; all pins for each package are kept together; exclusive with repository, prefix and keep-digest"},
-			&cli.StringSliceFlag{Name: flagKeepDigest, Usage: "consumer-pinned sha256 digest to preserve regardless of tag age; repeatable with one --repository"},
+			&cli.StringFlag{Name: flagProtectedPackages, Usage: "protected inventory JSON with include rows of repository/digest; all pins for each package are kept together; exclusive with image-repository, prefix and keep-digest"},
+			&cli.StringSliceFlag{Name: flagKeepDigest, Usage: "consumer-pinned sha256 digest to preserve regardless of tag age; repeatable with one --image-repository"},
 			&cli.StringSliceFlag{Name: flagRetentionRepository, Usage: "package to prune, as ghcr.io/<owner>/<name>; repeatable"},
 			&cli.StringFlag{Name: flagRetentionPrefix, Sources: cli.EnvVars("PACKAGE_RETENTION_PREFIX"), Usage: "prune every container package of the owner whose name starts with this, given as ghcr.io/<owner>/<name-prefix>"},
 			&cli.StringFlag{Name: flagKeepTags, Value: defaultKeepTags, Sources: cli.EnvVars("PACKAGE_RETENTION_KEEP_TAGS"), Usage: "regular expression of tags kept whatever their age"},
@@ -143,13 +143,13 @@ EXAMPLE:
 
 func retentionRuleFromCmd(cmd *cli.Command) (domaincontainer.RetentionRule, error) {
 	if len(cmd.StringSlice(flagKeepDigest)) != 0 && (len(cmd.StringSlice(flagRetentionRepository)) != 1 || cmd.String(flagRetentionPrefix) != "") {
-		return domaincontainer.RetentionRule{}, fmt.Errorf("package retention: --keep-digest requires exactly one --repository and no prefix: %w", errs.ErrUsage)
+		return domaincontainer.RetentionRule{}, fmt.Errorf("package retention: --keep-digest requires exactly one --image-repository and no prefix: %w", errs.ErrUsage)
 	}
 
 	rule := domaincontainer.RetentionRule{RecentCount: cmd.Int(flagRecentCount), KeepDigests: cmd.StringSlice(flagKeepDigest)}
 	if raw := cmd.String(flagProtectedPackages); raw != "" {
 		if len(cmd.StringSlice(flagRetentionRepository)) != 0 || cmd.String(flagRetentionPrefix) != "" || len(rule.KeepDigests) != 0 {
-			return rule, fmt.Errorf("packages-json is exclusive with repository, repository-prefix and keep-digest: %w", errs.ErrUsage)
+			return rule, fmt.Errorf("packages-json is exclusive with image-repository, image-repository-prefix and keep-digest: %w", errs.ErrUsage)
 		}
 
 		groups, err := domaincontainer.ParsePackageRetentionPins(raw)

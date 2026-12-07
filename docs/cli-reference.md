@@ -1371,12 +1371,12 @@ is deleted, untagged leftovers of interrupted pushes included. A manifest that
 cannot be read stops the pass.
 
 --keep-digest protects an exact consumer pin and its manifest/signature closure,
-even if its tag is old or absent. It requires exactly one --repository. A
+even if its tag is old or absent. It requires exactly one --image-repository. A
 protected digest missing from the complete package inventory refuses the pass.
 
 --packages-json accepts {"include":[{"repository":"ghcr.io/owner/name","digest":"sha256:..."}]}.
 It groups all protected pins by repository before inventory work, preserving
-their union in one pass per package. It cannot be mixed with repository, prefix
+their union in one pass per package. It cannot be mixed with image-repository, prefix
 or keep-digest selectors. All declarations are validated before credentials.
 
 The token is $GITHUB_TOKEN with packages: write for packages linked to the
@@ -1386,15 +1386,15 @@ repository, or a classic token with read:packages and delete:packages.
 
 EXAMPLE:
    forge-ci container package-retention \
-     --repository-prefix ghcr.io/example-org/forge-ci-runtime --recent-count 10
+     --image-repository-prefix ghcr.io/example-org/forge-ci-runtime --recent-count 10
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--packages-json` | protected inventory JSON with include rows of repository/digest; all pins for each package are kept together; exclusive with repository, prefix and keep-digest | string | `""` | n/a |
-| `--keep-digest` | consumer-pinned sha256 digest to preserve regardless of tag age; repeatable with one --repository | string | `""` | n/a |
-| `--repository` | package to prune, as ghcr.io/<owner>/<name>; repeatable | string | `""` | n/a |
-| `--repository-prefix` | prune every container package of the owner whose name starts with this, given as ghcr.io/<owner>/<name-prefix> | string | `""` | `$PACKAGE_RETENTION_PREFIX` |
+| `--packages-json` | protected inventory JSON with include rows of repository/digest; all pins for each package are kept together; exclusive with image-repository, prefix and keep-digest | string | `""` | n/a |
+| `--keep-digest` | consumer-pinned sha256 digest to preserve regardless of tag age; repeatable with one --image-repository | string | `""` | n/a |
+| `--image-repository` | package to prune, as ghcr.io/<owner>/<name>; repeatable | string | `""` | n/a |
+| `--image-repository-prefix` | prune every container package of the owner whose name starts with this, given as ghcr.io/<owner>/<name-prefix> | string | `""` | `$PACKAGE_RETENTION_PREFIX` |
 | `--keep-tags` | regular expression of tags kept whatever their age | string | `"^v[0-9]+(\\.[0-9]+){0,2}(-[0-9A-Za-z.]+)?$"` | `$PACKAGE_RETENTION_KEEP_TAGS` |
 | `--recent-tags` | regular expression of tags of which the newest --recent-count versions are kept | string | `"^sha-[0-9a-f]+$"` | `$PACKAGE_RETENTION_RECENT_TAGS` |
 | `--recent-count` | how many of the newest --recent-tags versions to keep | int | `10` | `$PACKAGE_RETENTION_RECENT_COUNT` |
@@ -4686,7 +4686,7 @@ the secret.
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--repository` | exact parent OCI repository, without tag or digest (required) | string | `""` | n/a |
+| `--image-repository` | exact parent OCI repository, without tag or digest (required) | string | `""` | n/a |
 | `--user` | authenticated owner of the separately provisioned pull-only credential (required) | string | `""` | n/a |
 | `--credential-file` | nonempty pull-only token file; its contents are never printed (required) | string | `""` | n/a |
 | `--auth-origin` | only when required: separate trusted HTTPS token-service origin | string | `""` | n/a |

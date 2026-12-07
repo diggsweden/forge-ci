@@ -385,7 +385,7 @@ func minimalRetentionPreview(t *testing.T, trial *GitHubTrial) {
 		t.Fatal(err)
 	}
 
-	args := []string{"container", "package-retention", "--repository", "ghcr.io/" + trial.org + "/" + name, "--keep-digest", pin,
+	args := []string{"container", "package-retention", "--image-repository", "ghcr.io/" + trial.org + "/" + name, "--keep-digest", pin,
 		"--recent-count", "1", "--max-delete", "1000", "--registry-username", actor.GetLogin(), "--dry-run=true"}
 
 	output, err := trial.outputEnv(t.TempDir(), []string{"GH_TOKEN=" + strings.TrimSpace(string(token))}, os.Getenv("FORGE_CI_LIVE_BIN"), args...)
