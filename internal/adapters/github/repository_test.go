@@ -41,3 +41,27 @@ func TestRepositoryAPIBase_BindsToTheSelectedServer(t *testing.T) {
 		})
 	}
 }
+
+// On another forge's runner the GITHUB_* names are that runner's or a job's,
+// not GitHub's: a matching server still gets its own API root.
+func TestRepositoryAPIBase_IgnoresAnotherRunnersNames(t *testing.T) {
+	t.Parallel()
+
+	for name, runner := range map[string]map[string]string{
+		"GitLab":  {"GITLAB_CI": "true"},
+		"Forgejo": {"GITHUB_ACTIONS": "true", "FORGEJO_ACTIONS": "true"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			env := map[string]string{"GITHUB_SERVER_URL": "https://ghe.example", "GITHUB_API_URL": "https://elsewhere.example"}
+			for key, value := range runner {
+				env[key] = value
+			}
+
+			if got := github.RepositoryAPIBase("https://ghe.example", func(key string) string { return env[key] }); got != "https://ghe.example/api/v3" {
+				t.Fatalf("API base=%q, want the server's own", got)
+			}
+		})
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/diggsweden/forge-ci/internal/domain/repository"
+	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
 // ParseRepository preserves GitHub's owner/name spelling for API and Git use.
@@ -21,8 +22,13 @@ var _ repository.Parser = (*Provider)(nil)
 // RepositoryAPIBase selects the API for an explicitly addressed GitHub server.
 // A runner's API override belongs only to that runner's server; another server
 // uses its own GHES API root. github.com uses the separate public API host.
+// On another forge's runner the GITHUB_* names are not GitHub's (a Forgejo
+// runner sets them for itself) or are only job variables, so they are not read.
 func RepositoryAPIBase(server string, env func(string) string) string {
 	runnerServer, runnerAPI := env("GITHUB_SERVER_URL"), env("GITHUB_API_URL")
+	if runcontext.OnRunner(env) && (!runcontext.GitHubActionsCompatible(env) || runcontext.ForgejoRunner(env)) {
+		runnerServer, runnerAPI = "", ""
+	}
 	server = strings.TrimRight(server, "/")
 	key := repositoryServerKey(server)
 
