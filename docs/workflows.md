@@ -77,18 +77,27 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | GitHub | secret `CODE_SCANNING_TOKEN` of `validate-release-prerequisites.yml` | none: delete it; nothing there reads it |
 | GitHub | `slsa-attestor.yml`, the experimental KMS provenance attestor | none: removed; it had no caller |
 | GitHub | `publish-container.yml`, `promote-stage.yml` (and `container release-images direct-plan`) | none: call `release-orchestrator.yml`, which builds, signs and promotes the images |
+| GitHub | variable `FORGE_CI_REPOSITORY` (GitHub Enterprise Server) | none: the bootstrap reads `job.workflow_repository`; GitHub Enterprise Server stops with exit 78 |
+| GitHub | `forge-ci-repository` of `lint-megalinter.yml`, `lint-nanolinter.yml` and `pullrequest-quality-stage.yml` | none: delete it, the `uses:` line pins the engine |
+| GitHub | output `serving-repository` of `resolve-forge-ci-bootstrap.yml` | `forge-ci-repository`, now the serving repository itself |
+| GitHub | `image-plan-json`, `context-artifact`, `context-digest` of `release-images-build.yml`; `image-only`, `source-ref` of `release-images-sign.yml` | none: removed with the direct-call path; call `release-orchestrator.yml` |
+| Forgejo | `release-images-path` of `sign-and-publish-release.yml` | none: the ledger is always `<artifact-path>/release-images.json` |
+| GitLab | `engine-sha` (`release-jobs.yml`, `snapshot-image-jobs.yml`) | `forge-ci-sha` |
 | GitLab | `request-allowed-signers` | `release-request-allowed-signers` |
 | GitLab | `request-tag` (`publish-maven-central`) | `release-request-tag` |
 | CLI | `--forge-ci-binary-ref`, `FORGE_CI_BINARY_REF` | `--forge-ci-sha`, `FORGE_CI_SHA` |
-| CLI | `--release-version` (`release notes`, `report release`), `--release-tag` (`container release-images`), `--version` (`release sbom-bundle`, `publish forge-packages android-release`, `sbom assemble --artifacts-config`); `RELEASE_VERSION`, `TAG_NAME` | `--tag`, `RELEASE_TAG` |
+| CLI | `--release-version` (`release notes`, `report release`), `--release-tag` (`container release-images`, `container prepare-kaniko-action`), `--version` (`release sbom-bundle`, `release assemble`, `release resolve metadata`, `release files {declare,import-goreleaser,manifest}`, `publish forge-packages android-release`, `sbom assemble --artifacts-config`); `RELEASE_VERSION`, `TAG_NAME`, and `VERSION` of those commands | `--tag`, `RELEASE_TAG` |
 | CLI | `--release-commit`, `RELEASE_COMMIT` | `--release-sha`, `RELEASE_SHA` |
-| CLI | `--release-repository` (`plan snapshot-release`, `report snapshot-release`) | the global `--repository` |
-| CLI | `--plan` | `--image-plan` |
+| CLI | `--release-repository`, `RELEASE_REPOSITORY` (`plan snapshot-release`, `report snapshot-release`) | the global `--repository` |
+| CLI | `--plan` (container, snapshot-images and `plan gitlab-snapshot-pipeline` verbs) | `--image-plan` |
 | CLI | `--enforce-lint` and the other `--enforce-<check>` flags | `--enforce <check>=true\|false`, repeatable |
-| CLI | `--enforce-namespace` | `--required-namespace` |
+| CLI | `--enforce-namespace`, `ENFORCE_NAMESPACE` | `--required-namespace`, `REQUIRED_NAMESPACE` |
 | CLI | `--attempts` (`build go download`, `build cargo fetch`) | `--retry-attempts` |
-| CLI | `release validate-tag`, `release validate-{assembly,dist,published,request}` | `validate release-tag`, `validate {assembly,dist,published,release-request}` |
-| CLI | output `all_found` of `container base-images verify` | `found`: `all`, `none` or `some` |
+| CLI | `--retry-delay-seconds` (`container manifest digest`, `toolchain install-mise-tools`), `MANIFEST_DIGEST_RETRY_DELAY_SECONDS`, `MISE_INSTALL_RETRY_DELAY_SECONDS` | `--retry-delay` (a duration: `15s`), `MANIFEST_DIGEST_RETRY_DELAY`, `MISE_INSTALL_RETRY_DELAY` |
+| CLI | `release validate-tag`, `release validate-{assembly,dist,published,request}`, `release assembly` | `validate release-tag`, `validate {assembly,dist,published,release-request}`, `validate assembly` |
+| CLI | `release validate-changelog`; `validate changelog --path` | `validate changelog --required`; `--changelog-file` |
+| CLI | `validate tag format`, `validate pin-reachability` | none: removed |
+| CLI | output `all_found` of `container base-images validate` | `found`: `all`, `none` or `some` |
 | CLI | `--debug-allow-swap`, `FORGE_CI_PROC_SWAPS` | none: removed |
 | CLI | `DIST_DIGEST` (`validate dist`) | `EXPECTED_DIGEST` |
 | CLI | `DRAFT` (`release publish`, `validate published`) | `RELEASE_DRAFT` |
@@ -99,6 +108,56 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | CLI | `SETTINGS_PATH` (`publish maven-central deploy`, `build maven metadata`) | `MAVEN_SETTINGS_PATH` |
 | CLI | `ALLOWED_SIGNERS_PATH`, `ALLOWED_GPG_KEYS_PATH` (`validate allowed-signers`, `validate gpg-keys`) | none: pass `--path` |
 | CLI | `PRUNE_DIRS`, `UPLOAD_DIST_PRUNE`, `UPLOAD_DIST_PATH` | none: pass `--prune-dirs` and `--dist-dir` |
+| CLI | `--json`, `FORGE_CI_JSON` (global) | `--format json`, `FORGE_CI_FORMAT=json` |
+| CLI | `REPOSITORY`, `CI_REPO`, `FORGEJO_REPO`, `FORGEJO_SERVER` on a runner | none: the runner's own names win; pass `--repository`, `--server-url` (another forge than the runner's needs `--server-url`) |
+| CLI | `container base-images {child-base,root-base} <verb>` | `container base-images <verb>`; `--parent-base-json` selects a child stage |
+| CLI | `--release-tag`, `--recipe-sha`, `--runtime-target` (`container base-images plan`, `fetch-inputs`, `build`, `publish`), `--retry-attempts` (`plan`, `fetch-inputs`, `build`) | none: removed |
+| CLI | `--repository` (`container package-retention`, `setup parent-pull`) | `--image-repository` |
+| CLI | `--forge` (`setup parent-pull`) | the global `--provider` |
+| CLI | `container login` with no registry (meant `ghcr.io`), or a registry taken from `--server-url` | none: pass `--registry` or `CONTAINER_REGISTRY` |
+| CLI | `--ref` (`container manifest digest`) | `--image-ref` |
+| CLI | `--output-ledger` (`container release-images import`) | `--output` |
+| CLI | `--output-key`, `OUTPUT_KEY` (`platform checkout`, `resolve-ref`, `stage-public-key`) | none: the outputs keep their fixed names |
+| CLI | `--json-output-key`, `--json-field` (`report stage-result`) | `--artifact-field`, into the `artifacts-json` output |
+| CLI | step output `registry-user` of `container release-images plan` | `registry-username` |
+| CLI | `--engine-sha` (`plan gitlab-snapshot-pipeline`) | `--forge-ci-sha` |
+| CLI | `--plan` (`sbom assemble`) | `--config-plan-json` |
+| CLI | `--plan-json` (`version bump-plan`) | `--prepare-stage-plan-json` |
+| CLI | `--name` (`sbom assemble`, `sbom build`), `--name-override` (`build gradle-android run`); `BINARY_NAME` | `--artifact-name`, `ARTIFACT_NAME` |
+| CLI | `--sign-method`, `--sign-key` (`sbom assemble`) | `--method`, `--key` |
+| CLI | `PLATFORM` (`sbom assemble --platform`) | `IMAGE_PLATFORM` |
+| CLI | `--build-types`, `BUILD_TYPES` (`report status prerequisites`) | `--artifact-build-types`, `ARTIFACT_BUILD_TYPES` |
+| CLI | `--workspace` (`validate restricted-profile`, `container runtime-images verify-cli`) | `--root` |
+| CLI | `--destination` (`platform extract-archive`; `platform stage-public-key`) | `--output-dir`; `--output` |
+| CLI | `--validate-only` (`build gradle export-publications`, `container release-images publish`, `publish maven-central deploy`, `publish maven-central snapshot`) | `--dry-run` |
+| CLI | `container release-images cleanup`, `rollback`, `container base-images cleanup` deleting by default | they preview; pass `--dry-run=false` to delete |
+| CLI | `--prune-dirs false`, `--enabled false` (`release gather-exports`, `plan release-exports`), `--cache false` (`toolchain setup-mise-env`), `--offline true` (`policy nanolinter`) | bool flags: `--flag` or `--flag=false`; a separate value is no longer read |
+| CLI | `SETUP_CACHE` (`toolchain setup-mise-env`) | none: pass `--cache` |
+| CLI | `--path` (`release prepare-dist`, `release assemble-dist`), `--release-images-path` (`release assemble-dist`) | `--dist-dir`, `--ledger` |
+| CLI | `--output` (`release assemble`) | `--assembly` |
+| CLI | `--sign` (`release sbom-bundle`) | `--sign-artifacts` |
+| CLI | `--git-commit-gpgsign` (`release gpg import`) | `--git-commit-sign` |
+| CLI | `--registry` (`publish npm deploy`, `validate-version`, `write-npmrc`); `REGISTRY` (`write-npmrc`) | `--npm-registry`, `NPM_REGISTRY` |
+| CLI | `--value` (`config expand-sboms`), `--artifacts-file` (`config validate`) | `--sboms`, `--file` |
+| CLI | `--release-draft` (`plan release`) | `--draft` |
+| CLI | `--changelog` (`version commit-changelog-release`), `--changelog-path` (`version render-changelog`) | `--changelog-file` |
+| CLI | `--target-branch`, `TARGET_BRANCH`, `--has-maven-central-signing-key` (`validate prerequisites`) | `--branch`, `BRANCH`, `--has-release-gpg-private-key` |
+| CLI | `RELEASE_REQUEST_SHA` (`validate release-request --expected-commit`) | none: pass `--expected-commit` |
+| CLI | `GPG_SIGNING_KEY`, `GPG_SIGNING_PASSWORD`, `GPG_SIGNING_FINGERPRINT` (`release gpg sign-packages`) | `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `GPG_FINGERPRINT` |
+| CLI | `--signing-certificate-base64`, `--provisioning-profile-base64`, `--xcconfig-base64`, `--export-options-base64`, `--cert-passphrase-file` (`build xcode-ios run`) | none: set `IOS_SIGNING_CERTIFICATE_BASE64`, `PROVISIONING_PROFILE_BASE64`, `XCCONFIG_BASE64`, `EXPORT_OPTIONS_BASE64`, `IOS_SIGNING_CERTIFICATE_PASSPHRASE` |
+| CLI | `--export-options-var`, `EXPORT_OPTIONS_VAR` (`build xcode-ios run`) | none: removed |
+| CLI | `--keystore-base64-file`, `--secrets-base64-file` (`build gradle-android run`); `--private-key-file` (`publish appstore prepare-credentials`); `--credentials-file` (`publish google-play validate-credentials`); `--username-file`, `--password-file` (`publish maven-central bundle`, `snapshot`, `wait`); `--passphrase-file` (`publish maven-central sign-publication`); `--private-key-file`, `--passphrase-file` (`release gpg import`, `gpg sign-packages`, `sbom-bundle`, `sign`) | none: set the env var each named as its default (`ANDROID_KEYSTORE_BASE64`, `SECRETS_PROPERTIES_BASE64`, `APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`) |
+| CLI | `report release` per-job result flags read from env (`SETUP_RESULT`, `PLAN_RESULT`, `REQUEST_RESULT`, `RELEASE_TAG_RESULT`, `CREATE_RELEASE_RESULT`, `SIGN_IMAGES_RESULT`, `PROMOTE_*_RESULT`, `PROMOTE_LADDER`, `*_STAGE_RESULT`, `*_STAGE_RESULT_JSON`, `BUILD_STAGE_PLAN_JSON`, `PUBLISH_STAGE_PLAN_JSON`) | none: pass the flags |
+| CLI | `FORGE_CI_REPOSITORY` (`release publish-self-runtime-cli --allowed-repository`) | none: pass `--allowed-repository` |
+| CLI | `build gradle\|maven\|npm run --validate-dependencies-only` | none: removed |
+| CLI | `container attest --base-ref/--base-digest`; `base-images cleanup --shared-core-images-json`; `build --scan-severity/--build-args/--secrets/--cache-push`; `ledger validate --allow-empty`; `package-retention --repository-prefix/--recent-tags`; `runtime-images plan --metadata-root`; `runtime-images promote\|sign --tag-prefix`; `setup-image-builder --storage-root/--container-tmpdir`; `snapshot-images build-artifact --from-artifact` | none: removed |
+| CLI | `platform dependency --allow-missing-output`; `request-runner --ttl-minutes`; `resolve-ref --remote-url`, `REMOTE_URL` | none: removed |
+| CLI | `publish appstore prepare-credentials --private-keys-dir`, `PRIVATE_KEYS_DIR`; `publish maven-central bundle\|wait --wait-timeout` | none: removed |
+| CLI | `release assemble --release-files-dir/--release-artifacts-dir`; `release checksums --release-artifacts-dir`; `release files manifest --project-name`; `release provenance --external-parameters-json` | none: removed |
+| CLI | `report publish forge-packages --registry-name`; `report status prerequisites --project-types/--publish-to` | none: removed |
+| CLI | `toolchain expose-mise-tools\|install-changelog-renderer\|setup-mise-env --bin-home`, `TOOLCHAIN_BIN_HOME`; `toolchain install-mise --dest-dir`, `MISE_INSTALL_DEST_DIR` | none: removed; tools go to `$HOME/.local/bin` |
+| CLI | `validate artifact-signature --public-key`, `PUBLIC_KEY`; `validate published --asset` | `--public-key-file`; none |
+| CLI | `version commit-changelog-release --commit-message-file/--commit-body-path/--signed`; `tag-release --signed`; `render-changelog --commit-body-path/--commit-message-file`; `derive-release --resolve-release-request/--revision`; `generate-snapshot --container-tag`; `TAG_RELEASE_SIGNED`, `COMMIT_MESSAGE_FILE`, `COMMIT_BODY_PATH` | none: removed |
 | A fork's own pipeline | variable `RUNTIME_IMAGE_NAMESPACE` | `FORGE_CI_IMAGE_NAMESPACE` |
 | A fork's own pipeline | variable `FORGE_CI_REPOSITORY` (Self Runtime Container) | `FORGE_CI_PRERELEASE_REPOSITORY` |
 
