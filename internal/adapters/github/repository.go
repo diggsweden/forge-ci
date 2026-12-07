@@ -29,6 +29,7 @@ func RepositoryAPIBase(server string, env func(string) string) string {
 	if runcontext.OnRunner(env) && (!runcontext.GitHubActionsCompatible(env) || runcontext.ForgejoRunner(env)) {
 		runnerServer, runnerAPI = "", ""
 	}
+
 	server = strings.TrimRight(server, "/")
 	key := repositoryServerKey(server)
 

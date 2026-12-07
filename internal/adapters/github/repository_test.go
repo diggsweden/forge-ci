@@ -4,6 +4,7 @@
 package github_test
 
 import (
+	"maps"
 	"testing"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/github"
@@ -55,9 +56,7 @@ func TestRepositoryAPIBase_IgnoresAnotherRunnersNames(t *testing.T) {
 			t.Parallel()
 
 			env := map[string]string{"GITHUB_SERVER_URL": "https://ghe.example", "GITHUB_API_URL": "https://elsewhere.example"}
-			for key, value := range runner {
-				env[key] = value
-			}
+			maps.Copy(env, runner)
 
 			if got := github.RepositoryAPIBase("https://ghe.example", func(key string) string { return env[key] }); got != "https://ghe.example/api/v3" {
 				t.Fatalf("API base=%q, want the server's own", got)
