@@ -190,8 +190,9 @@ func TestPrepareRelease_ChecksTheReleaseSettingsBeforeTheTag(t *testing.T) {
 		"container release-images plan",
 		"build-runs-on-linux-amd64=${BUILD_RUNS_ON_LINUX_AMD64}",
 		"build-runs-on-linux-arm64=${BUILD_RUNS_ON_LINUX_ARM64}",
-		"['registry-username'] || vars.RELEASE_REGISTRY_USER }}",
-		"['image-plan-json'] }}",
+		"REGISTRY_USER=${REGISTRY_USER:-${RELEASE_REGISTRY_USER}}",
+		"${{ vars.RELEASE_REGISTRY_USER }}",
+		"export IMAGE_REPOSITORY REGISTRY_USER IMAGE_PLAN_JSON",
 		"--label",
 	} {
 		if !mentions(plan.node, want) {

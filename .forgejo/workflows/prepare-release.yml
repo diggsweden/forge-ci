@@ -113,7 +113,7 @@ on:
         default: "true"
       release-images-with:
         description: >-
-          When the release calls release-images.yml: the values that call's with: gives it, as one JSON object of strings keyed by its input names: artifacts-config, image-repository, registry-username, release-platforms, labels, image-plan-json, runs-on, build-runs-on-linux-amd64 and build-runs-on-linux-arm64; a key left out takes that input's default, as in the call, and any other key or a value that is not a string is refused. The build's context-artifact does not exist yet and is not planned here. The plan job plans the images with them as that call will, by the same engine verb, before the release commit and tag exist, so a registry user another registry needs, or an image build runner a planned platform needs, that the release lacks stops it there instead of after the final tag. Empty: the release builds no images through release-images.yml.
+          When the release calls release-images.yml: the values that call's with: gives it, as one JSON object of strings keyed by its input names: artifacts-config, image-repository, registry-username, release-platforms, labels, image-plan-json, runs-on, build-runs-on-linux-amd64 and build-runs-on-linux-arm64; runs-on is required, as in the call, a key left out takes that input's default, and any other key or a value that is not a string is refused. The build's context-artifact does not exist yet and is not planned here. The plan job plans the images with them as that call will, by the same engine verb, before the release commit and tag exist, so a registry user another registry needs, or an image build runner a planned platform needs, that the release lacks stops it there instead of after the final tag. Empty: the release builds no images through release-images.yml.
         type: string
         required: false
         default: ''
@@ -493,17 +493,9 @@ jobs:
       # The final tag is the request's; the render job's guard validates it.
       - name: Plan the release images
         env:
+          # Raw: the step parses it, so malformed JSON gets its own refusal.
           RELEASE_IMAGES_WITH: ${{ inputs['release-images-with'] }}
-          # The same env release-images.yml's plan step sets from its inputs.
-          DECLARATION_FILE: ${{ fromJSON(inputs['release-images-with'] || '{}')['artifacts-config'] }}
-          IMAGE_REPOSITORY: ${{ fromJSON(inputs['release-images-with'] || '{}')['image-repository'] }}
-          REGISTRY_USER: ${{ fromJSON(inputs['release-images-with'] || '{}')['registry-username'] || vars.RELEASE_REGISTRY_USER }}
-          RELEASE_PLATFORMS: ${{ fromJSON(inputs['release-images-with'] || '{}')['release-platforms'] }}
-          IMAGE_PLAN_JSON: ${{ fromJSON(inputs['release-images-with'] || '{}')['image-plan-json'] }}
-          IMAGE_LABELS: ${{ fromJSON(inputs['release-images-with'] || '{}')['labels'] }}
-          RUNS_ON: ${{ fromJSON(inputs['release-images-with'] || '{}')['runs-on'] || inputs['runs-on'] }}
-          BUILD_RUNS_ON_LINUX_AMD64: ${{ fromJSON(inputs['release-images-with'] || '{}')['build-runs-on-linux-amd64'] }}
-          BUILD_RUNS_ON_LINUX_ARM64: ${{ fromJSON(inputs['release-images-with'] || '{}')['build-runs-on-linux-arm64'] }}
+          RELEASE_REGISTRY_USER: ${{ vars.RELEASE_REGISTRY_USER }}
           RELEASE_REQUEST: ${{ forgejo.ref_name }}
           # The runner inputs are read as this forge's.
           FORGE_CI_PROVIDER: forgejo
@@ -517,7 +509,7 @@ jobs:
           # any value that is not a string, as release-images.yml takes none.
           allowed='["artifacts-config","image-repository","registry-username","release-platforms","labels","image-plan-json","runs-on","build-runs-on-linux-amd64","build-runs-on-linux-arm64"]'
           if ! unknown=$(jq -er --argjson allowed "${allowed}" \
-            'if type != "object" then error("not a JSON object") else keys - $allowed | join(", ") end' <<<"${RELEASE_IMAGES_WITH}"); then
+            'if type != "object" then error("not a JSON object") else keys - $allowed | join(", ") end' <<<"${RELEASE_IMAGES_WITH}" 2>/dev/null); then
             echo "ERROR: release-images-with must be a JSON object of release-images.yml inputs" >&2
             exit 1
           fi
@@ -529,6 +521,23 @@ jobs:
             echo "ERROR: every release-images-with value must be a string, as the release-images.yml call takes it" >&2
             exit 1
           fi
+          input() { jq -r --arg key "$1" '.[$key] // ""' <<<"${RELEASE_IMAGES_WITH}"; }
+          RUNS_ON=$(input runs-on)
+          if [ -z "${RUNS_ON}" ]; then
+            echo "ERROR: release-images-with must name runs-on, which the release-images.yml call requires" >&2
+            exit 1
+          fi
+          # The same env release-images.yml's plan step sets from its inputs.
+          DECLARATION_FILE=$(input artifacts-config)
+          IMAGE_REPOSITORY=$(input image-repository)
+          REGISTRY_USER=$(input registry-username)
+          REGISTRY_USER=${REGISTRY_USER:-${RELEASE_REGISTRY_USER}}
+          RELEASE_PLATFORMS=$(input release-platforms)
+          IMAGE_PLAN_JSON=$(input image-plan-json)
+          IMAGE_LABELS=$(input labels)
+          BUILD_RUNS_ON_LINUX_AMD64=$(input build-runs-on-linux-amd64)
+          BUILD_RUNS_ON_LINUX_ARM64=$(input build-runs-on-linux-arm64)
+          export IMAGE_REPOSITORY REGISTRY_USER IMAGE_PLAN_JSON
           file=()
           if [ -n "${DECLARATION_FILE}" ]; then file=(--file "${DECLARATION_FILE}"); fi
           labels=()

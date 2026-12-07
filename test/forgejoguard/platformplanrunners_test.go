@@ -67,7 +67,8 @@ func TestForgejoPlatformPlans_AdmitTheirBuildRunners(t *testing.T) {
 						value := scalarString(mappingValue(mappingValue(step, "env"), "BUILD_RUNS_ON_LINUX_"+strings.ToUpper(arch)))
 						value = strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(value, "${{"), "}}"))
 
-						if value == "" {
+						// prepare-release binds it in the script, from the JSON it parses.
+						if value == "" && !strings.Contains(run, "BUILD_RUNS_ON_LINUX_"+strings.ToUpper(arch)+"=$(") {
 							t.Errorf("%s: the platform plan step binds no BUILD_RUNS_ON_LINUX_%s", relative, strings.ToUpper(arch))
 						}
 

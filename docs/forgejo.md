@@ -1727,9 +1727,10 @@ It checks the release settings itself before it pushes anything:
   from the values that call takes: one JSON object of strings keyed by its
   input names (`artifacts-config`, `image-repository`, `registry-username`,
   `release-platforms`, `labels`, `image-plan-json`, `runs-on` and
-  `build-runs-on-linux-amd64`/`-arm64`); a key left out takes that input's
-  default, and the registry user falls back to the `RELEASE_REGISTRY_USER`
-  variable, as for `release-images.yml`. A registry user another registry
+  `build-runs-on-linux-amd64`/`-arm64`); `runs-on` is required, as in that
+  call, a key left out takes that input's default, and the registry user
+  falls back to the `RELEASE_REGISTRY_USER` variable, as for
+  `release-images.yml`. A registry user another registry
   needs, or a native image build runner a planned platform needs, that the
   release lacks stops it before the final tag.
 
