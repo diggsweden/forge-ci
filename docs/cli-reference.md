@@ -4651,11 +4651,12 @@ signing credential. The registry must enforce read-only scope; a local file cann
 prove its remote permissions. Values are explicit: nothing is inferred from the
 publication identity. This command reads no remote state and changes no settings.
 Public anonymous parents need none of these settings; do not supply a token alone.
+The global --provider (forgejo, github or gitlab) names the forge that stores
+the secret.
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--forge` | forgejo, github or gitlab (required) | string | `""` | n/a |
 | `--repository` | exact parent OCI repository, without tag or digest (required) | string | `""` | n/a |
 | `--user` | authenticated owner of the separately provisioned pull-only credential (required) | string | `""` | n/a |
 | `--credential-file` | nonempty pull-only token file; its contents are never printed (required) | string | `""` | n/a |
