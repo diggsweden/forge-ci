@@ -112,7 +112,7 @@ RUNTIME_EVIDENCE_CLI=1 exec "$TEST_BINARY" -test.run='^TestRuntimeEvidenceCLIPro
 			require.NoError(t, err)
 			cmd := exec.CommandContext(t.Context(), "bash", script, "sign")
 
-			cmd.Env = append(os.Environ(), "PATH="+filepath.Join(cwd, "bin")+":"+os.Getenv("PATH"), "TEST_BINARY="+binary,
+			cmd.Env = append(os.Environ(), "PATH="+filepath.Join(cwd, "bin")+":"+os.Getenv("PATH"), "TEST_BINARY="+binary, "TMPDIR="+t.TempDir(),
 				"GITHUB_ACTIONS=true", "GITHUB_SERVER_URL=https://github.com", "GITHUB_REPOSITORY=org/app", "GITHUB_SHA="+fixture.in.ReleaseSHA, "GITHUB_REF=refs/heads/main", "GITHUB_REF_NAME=main", "GITHUB_RUN_ID=12", "GITHUB_RUN_ATTEMPT=1", "GITHUB_WORKFLOW_REF=org/app/.github/workflows/runtime.yml@refs/heads/main",
 				"RUNTIME_IMAGE_NAMESPACE=registry.example/org", "RUNTIME_PUBLICATION_BRANCH=main", "RUNTIME_TARGET=go", "REGISTRY_USERNAME=test", "REGISTRY_PASSWORD=test")
 			if mutation == "post-provenance-inventory" {

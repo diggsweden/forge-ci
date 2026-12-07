@@ -258,6 +258,8 @@ func TestMiseBoundary_ParentAndInternalLinks(t *testing.T) {
 }
 
 func TestMiseBoundary_MergeRejectsDuplicateToolAuthority(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+
 	root := t.TempDir()
 	writeToolchainFile(t, root, "mise.lock", "# owned lock\n")
 	writeToolchainFile(t, root, ".mise.toml", "[tools]\ngo='1.26.6'\n")

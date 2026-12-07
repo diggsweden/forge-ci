@@ -111,7 +111,7 @@ func TestNPMPublishNativeQuery_WithoutLatest(t *testing.T) {
 			dir := t.TempDir()
 			config := filepath.Join(dir, "npmrc")
 			require.NoError(t, os.WriteFile(config, nil, 0o600))
-			env := append(os.Environ(), "npm_config_cache="+filepath.Join(dir, "cache"), "npm_config_userconfig="+config, "npm_config_update_notifier=false")
+			env := append(os.Environ(), "HOME="+dir, "TMPDIR="+dir, "npm_config_cache="+filepath.Join(dir, "cache"), "npm_config_userconfig="+config, "npm_config_update_notifier=false")
 			// Reproduce the original defect against the same packument: success,
 			// but no JSON because the registry has no latest binding.
 			cmd := exec.CommandContext(t.Context(), "npm", "view", "@fixture/pkg", "dist-tags", "--json", "--registry", server.URL)
