@@ -193,6 +193,7 @@ func TestCommandFlags_ShadowNoRunFact(t *testing.T) {
 	root := internalcli.New(internalcli.BuildInfo{})
 
 	globals := map[string]bool{}
+
 	for _, flag := range cienv.GlobalFlags() {
 		for _, name := range flag.Names() {
 			globals[name] = true

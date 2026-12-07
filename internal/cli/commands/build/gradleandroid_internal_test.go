@@ -359,7 +359,6 @@ func TestGradleAndroidRun_BindsSigningEnvironmentAndFlags(t *testing.T) {
 					for _, secret := range []string{keystore, properties, "CLI keystore", "CLI properties", "cli-store", "cli-alias", "cli-key"} {
 						require.NotContains(t, string(outputBody)+outputs.Summary()+string(fsys.ReadFile("stdout"))+string(fsys.ReadFile("stderr"))+fmt.Sprint(err), secret)
 					}
-
 				})
 			})
 		}

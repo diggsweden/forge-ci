@@ -17,7 +17,7 @@ import (
 type ReleaseExportsInput struct {
 	Enabled                                  bool
 	JobImage, Platforms, ARM64Tags, Commands string
-	ImagePlan                                         []byte
+	ImagePlan                                []byte
 }
 
 // ReleaseExportPlatforms shares the native platform subset validator. Empty

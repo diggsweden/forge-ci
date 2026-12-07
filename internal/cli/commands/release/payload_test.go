@@ -45,8 +45,12 @@ func TestCanonicalPayloadCLI_StagesBothRootsAndKeepsLegacyDigest(t *testing.T) {
 	require.NoError(t, validatecmd.New().Run(t.Context(), []string{"validate", "dist", "--dist-dir", source, "--expected-digest", legacy}))
 
 	for _, run := range []func([]string) error{
-		func(args []string) error { return releasecmd.New().Run(t.Context(), append([]string{"release", "dist-digest"}, args...)) },
-		func(args []string) error { return validatecmd.New().Run(t.Context(), append([]string{"validate", "dist"}, args...)) },
+		func(args []string) error {
+			return releasecmd.New().Run(t.Context(), append([]string{"release", "dist-digest"}, args...))
+		},
+		func(args []string) error {
+			return validatecmd.New().Run(t.Context(), append([]string{"validate", "dist"}, args...))
+		},
 	} {
 		err := run([]string{"--dist-dir", source, "--canonical-payload", "--manifest-root", "."})
 		require.ErrorContains(t, err, "fixes --manifest-root")

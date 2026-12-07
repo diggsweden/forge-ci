@@ -33,7 +33,6 @@ import (
 // $FORGE_CI_PLAN (flag > plan > env > default).
 const planScopeProvenance = "release provenance"
 
-
 // provenanceCmd generates an in-toto/SLSA-v1.0 provenance statement from a
 // checksums file, optionally signing the output with cosign sign-blob.
 //

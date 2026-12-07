@@ -97,6 +97,7 @@ func TestGlobalRepository_ExplicitFlagBeatsRunnerAndOrchestrated(t *testing.T) {
 		{"forge-ci", "leaf", "--repository", "flag/repo"},
 	} {
 		got = ""
+
 		if err := cmd.Run(t.Context(), args); err != nil {
 			t.Fatalf("%v: %v", args, err)
 		}

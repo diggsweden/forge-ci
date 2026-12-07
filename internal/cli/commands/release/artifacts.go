@@ -173,6 +173,7 @@ func buildSigner(ctx context.Context, cmd *cli.Command, errOut io.Writer) (appre
 	}
 
 	keyRef := cmd.String(flagKey)
+
 	oidcIssuer := cmd.String(flagOIDCIssuer)
 	if err := validateSignFlags(method, keyRef, oidcIssuer, cmd.String(flagFingerprint)); err != nil {
 		return nil, err
@@ -511,10 +512,10 @@ EXAMPLE:
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			n, err := apprelease.Checksums(os.Stderr, apprelease.ChecksumsInput{
-				OutputFile:          cmd.String(flagOutput),
-				AttachArtifacts:     cmd.String(flagAttachArtifacts),
-				SBOMDir:             cmd.String(flagSBOMDir),
-				AssemblyFile:        cmd.String(flagAssembly),
+				OutputFile:      cmd.String(flagOutput),
+				AttachArtifacts: cmd.String(flagAttachArtifacts),
+				SBOMDir:         cmd.String(flagSBOMDir),
+				AssemblyFile:    cmd.String(flagAssembly),
 			})
 			if err != nil {
 				return err

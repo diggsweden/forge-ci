@@ -138,6 +138,7 @@ func TestPrerequisites_ConfigPlanOptionalAndBuildTypesOverride(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, 1, attempts)
+
 		planned := strings.TrimSpace(tc.raw) != ""
 		require.Contains(t, summary.String(), map[bool]string{false: "| **Project Types** | (unspecified) |\n", true: "| **Project Types** | maven,npm |\n"}[planned])
 		require.Contains(t, summary.String(), "| **Build Types** | explicit-build |\n")

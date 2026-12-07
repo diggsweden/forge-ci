@@ -11,7 +11,7 @@ import (
 )
 
 // shellQuote quotes value as bash's printf %q does in a UTF-8 locale, the
-// form the run log's header has always had: '' for nothing, ANSI-C $'...'
+// form the run log's header has always had: ” for nothing, ANSI-C $'...'
 // for a value with a character that does not print, and otherwise each
 // character the shell would read specially behind a backslash.
 func shellQuote(value string) string {

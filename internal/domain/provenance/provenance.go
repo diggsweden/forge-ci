@@ -249,7 +249,7 @@ func identityParameters(in Input) map[string]any {
 	return ext
 }
 
-func buildPredicate(in Input) (predicateJSON, error) {
+func buildPredicate(in Input) predicateJSON {
 	ext := identityParameters(in)
 
 	if in.ImageName != "" {
@@ -297,7 +297,7 @@ func buildPredicate(in Input) (predicateJSON, error) {
 		},
 	}
 
-	return pred, nil
+	return pred
 }
 
 // Predicate renders just the SLSA Provenance v1.0 predicate JSON (no in-toto
@@ -308,12 +308,7 @@ func Predicate(in Input) ([]byte, error) {
 		return nil, err
 	}
 
-	pred, err := buildPredicate(in)
-	if err != nil {
-		return nil, err
-	}
-
-	body, err := json.MarshalIndent(pred, "", "  ")
+	body, err := json.MarshalIndent(buildPredicate(in), "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("provenance: marshal predicate: %w", err)
 	}
@@ -332,10 +327,7 @@ func Build(in Input) (Statement, error) {
 		return Statement{}, err
 	}
 
-	pred, err := buildPredicate(in)
-	if err != nil {
-		return Statement{}, err
-	}
+	pred := buildPredicate(in)
 
 	subjects := make([]subjectJSON, 0, len(in.Subjects))
 	for _, s := range in.Subjects {

@@ -14,8 +14,8 @@ import (
 // fakeSuites plays the compiled suites of a run: each package's tests, and
 // the status of each process by its arguments.
 type fakeSuites struct {
-	tests  map[string][]string
-	status func(pkg string, args []string, attempt int) int
+	tests     map[string][]string
+	status    func(pkg string, args []string, attempt int) int
 	calls     []string
 	log       strings.Builder
 	signal    func() bool

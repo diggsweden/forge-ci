@@ -169,10 +169,10 @@ func TestReadClassification(t *testing.T) {
 		status  int
 		verdict string
 	}{
-		"0 passed":                       {0, "passed"},
-		"1 skipped: no scenario ran":     {1, "skipped: no scenario ran"},
-		"1 failed\nsecond line":          {1, "failed"},
-		"not a status":                   {1, "a status"},
+		"0 passed":                      {0, "passed"},
+		"1 skipped: no scenario ran":    {1, "skipped: no scenario ran"},
+		"1 failed\nsecond line":         {1, "failed"},
+		"not a status":                  {1, "a status"},
 		"0 passed: 1 row(s) on a rerun": {0, "passed: 1 row(s) on a rerun"},
 	} {
 		if status, verdict := readClassification(line); status != want.status || verdict != want.verdict {

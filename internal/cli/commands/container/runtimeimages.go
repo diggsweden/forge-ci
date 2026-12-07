@@ -119,6 +119,6 @@ func runtimeManifestInput(cmd *cli.Command) appcontainer.SignerImageAssembleInpu
 		ServerURL: cienv.ServerURLOf(cmd), Repository: cienv.RepositoryOf(cmd),
 		ImageRepository: cmd.String(flagImageRepository), RepositorySuffix: cmd.String("repository-suffix"),
 		TagName: cmd.String("tag"),
-		Name: cmd.String(flagName), Archs: splitSignerLines(cmd.String(flagArchs)),
+		Name:    cmd.String(flagName), Archs: splitSignerLines(cmd.String(flagArchs)),
 	}
 }

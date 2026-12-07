@@ -77,9 +77,10 @@ func TestAuthoritySteps_PinTheRunsOwnRepositoryAndServer(t *testing.T) {
 
 		for _, step := range steps {
 			script := strings.ReplaceAll(runScript(step), "\\\n", " ")
-			for _, line := range strings.Split(script, "\n") {
+			for line := range strings.SplitSeq(script, "\n") {
 				for _, match := range engineCall.FindAllStringSubmatch(line, -1) {
 					verb := strings.Join(strings.Fields(match[1]), " ")
+
 					if !slices.ContainsFunc(authorityVerbs(), func(v string) bool { return verb == v || strings.HasPrefix(verb, v+" ") }) {
 						continue
 					}

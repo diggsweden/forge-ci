@@ -22,8 +22,8 @@ func TestSigningAndBuilderProcesses_UseTheReviewedEnvironmentOwners(t *testing.T
 	t.Parallel()
 	root := filepath.Join(reporoot.Path(t), "internal", "adapters")
 	owners := map[string]map[string]string{
-		"cosign":  {"runCaptured": "verificationEnv"},
-		"kaniko":  {"run": "ImageBuilderEnv"},
+		"cosign": {"runCaptured": "verificationEnv"},
+		"kaniko": {"run": "ImageBuilderEnv"},
 		// The rootless-host probes run getsubids and this binary with an
 		// environment of their own, none of the job's.
 		"buildah": {"runWithCommandEnv": "", "outputBytesWithEnv": "ImageBuilderEnv", "getsubidsRange": "", "startInUserNamespace": ""},

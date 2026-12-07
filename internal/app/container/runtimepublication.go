@@ -119,6 +119,7 @@ func PlanRuntimeTarget(ctx context.Context, out io.Writer, in RuntimePublication
 		}
 
 		projection := runtimeTargetProjection{RuntimeImage: image, Repository: in.Namespace + "/" + image.Name, Tag: plan.CandidateTag}
+
 		if err := ctx.Err(); err != nil {
 			return err
 		}

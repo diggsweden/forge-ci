@@ -39,6 +39,7 @@ func TestAttachmentsRoot_UploadTargetsTheGivenRepositoryNotAStrayProjectPath(t *
 		key := request.Method + " " + request.URL.RequestURI()
 
 		mu.Lock()
+
 		requests = append(requests, key)
 		mu.Unlock()
 
@@ -68,6 +69,7 @@ func TestAttachmentsRoot_UploadTargetsTheGivenRepositoryNotAStrayProjectPath(t *
 
 	mu.Lock()
 	defer mu.Unlock()
+
 	require.Equal(t, []string{
 		"GET /api/v1/repos/own/repo/releases/tags/v1",
 		"GET /api/v1/repos/own/repo/releases/42/assets?limit=100&page=1",

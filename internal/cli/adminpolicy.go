@@ -42,18 +42,18 @@ func adminPolicyFlags() []cli.Flag {
 // a value at commas on most commands but not on those that disable it, so
 // one argument would mean two settings or one malformed one depending on
 // where it is given; here "a=true,b=false" is always one malformed setting.
-type settingsFlag = cli.FlagBase[[]string, cli.StringConfig, settingValues]
+type settingsFlag = cli.FlagBase[[]string, cli.StringConfig, *settingValues]
 
 // settingValues appends each value as given, never split.
 type settingValues struct{ values *[]string }
 
-func (settingValues) Create(defaults []string, dest *[]string, _ cli.StringConfig) cli.Value {
+func (*settingValues) Create(defaults []string, dest *[]string, _ cli.StringConfig) cli.Value {
 	*dest = append([]string{}, defaults...)
 
 	return &settingValues{values: dest}
 }
 
-func (settingValues) ToString(values []string) string { return strings.Join(values, ", ") }
+func (*settingValues) ToString(values []string) string { return strings.Join(values, ", ") }
 
 func (v *settingValues) Set(value string) error {
 	*v.values = append(*v.values, value)

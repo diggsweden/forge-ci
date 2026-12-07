@@ -49,7 +49,7 @@ func signPublishInputs() map[string]inputContract {
 		"release-images-path":      {value: ""},
 		"base-repository":          {value: ""},
 		"image-repository":         {value: ""},
-		"registry-username":            {value: ""},
+		"registry-username":        {value: ""},
 		"release-draft":            {value: "false"},
 		"release-policy":           {value: "stable"},
 		"enforce-swap-protection":  {value: "false"},

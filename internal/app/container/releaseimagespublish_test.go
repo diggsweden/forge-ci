@@ -747,6 +747,7 @@ func TestNativeImageSBOMs_JoinTheSBOMBundleJourney(t *testing.T) {
 			args := nativeImageManifestArguments(t, fixture.in.OutputDir)
 			// The GitLab job names its project; the engine reads it there.
 			t.Setenv("CI_PROJECT_PATH", "org/app")
+
 			command := rootcli.New(rootcli.BuildInfo{Version: "dev"})
 
 			err = command.Run(t.Context(), append([]string{"forge-ci", "--provider", "gitlab"}, args...))
