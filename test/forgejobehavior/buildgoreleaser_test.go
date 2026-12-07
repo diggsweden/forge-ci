@@ -17,7 +17,7 @@ func TestGoReleaserBuild_IsUnsignedAndPreservesArgumentBoundaries(t *testing.T) 
 	t.Parallel()
 
 	action := loadAction(t, "build-goreleaser")
-	action.requireSteps(t, 3)
+	action.requireSteps(t, 2)
 	action.requireStepEnv(t, 0, map[string]string{
 		"SNAPSHOT": "${{ inputs.snapshot }}", "RELEASE_SHA": "${{ inputs.release-sha }}", "GORELEASER_CURRENT_TAG": "${{ inputs.release-tag }}",
 		"GORELEASER_CONFIG": "${{ inputs.config }}", "RELEASE_NOTES": "${{ inputs.release-notes }}",

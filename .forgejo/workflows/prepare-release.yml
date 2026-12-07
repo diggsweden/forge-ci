@@ -111,34 +111,9 @@ on:
         type: string
         required: false
         default: "true"
-      release-images:
+      release-images-with:
         description: >-
-          "true" when the release calls release-images.yml. The plan job then plans its images as that call will, from the image inputs below, before the release commit and tag exist: a registry user another registry needs, or an image build runner a planned platform needs, that the release lacks stops it there instead of after the final tag. Give each input below the value the release-images.yml call takes.
-        type: string
-        required: false
-        default: "false"
-      release-images-artifacts-config:
-        description: The artifacts-config the release-images.yml call takes. Empty reads this workflow's artifacts-config.
-        type: string
-        required: false
-        default: ''
-      image-repository:
-        description: The image-repository the release-images.yml call takes. Empty is this forge's own registry.
-        type: string
-        required: false
-        default: ''
-      release-platforms:
-        description: The release-platforms the release-images.yml call takes.
-        type: string
-        required: false
-        default: ''
-      build-runs-on-linux-amd64:
-        description: The build-runs-on-linux-amd64 the release-images.yml call takes.
-        type: string
-        required: false
-        default: ''
-      build-runs-on-linux-arm64:
-        description: The build-runs-on-linux-arm64 the release-images.yml call takes.
+          When the release calls release-images.yml: the values that call's with: gives it, as one JSON object of strings keyed by its input names: artifacts-config, image-repository, registry-username, release-platforms, labels, image-plan-json, runs-on, build-runs-on-linux-amd64 and build-runs-on-linux-arm64; a key left out takes that input's default, as in the call. The build's context-artifact does not exist yet and is not planned here. The plan job plans the images with them as that call will, by the same engine verb, before the release commit and tag exist, so a registry user another registry needs, or an image build runner a planned platform needs, that the release lacks stops it there instead of after the final tag. Empty: the release builds no images through release-images.yml.
         type: string
         required: false
         default: ''
@@ -511,38 +486,42 @@ jobs:
           run_forge_ci plan release-file-signing "${file[@]}"
 
       # The release images planned as the release-images.yml call will plan
-      # them, by the same engine verb, before the release commit and tag
-      # exist: another registry without a registry user, or a planned
-      # platform without its image build runner, stops the release here. The
-      # plan is read as data and written nowhere. The final tag is the
-      # request's; the render job's guard validates it.
+      # them, from the values that call takes and by the same engine verb,
+      # before the release commit and tag exist: another registry without a
+      # registry user, or a planned platform without its image build runner,
+      # stops the release here. The plan is read as data and written nowhere.
+      # The final tag is the request's; the render job's guard validates it.
       - name: Plan the release images
         env:
-          RELEASE_IMAGES: ${{ inputs['release-images'] }}
-          ARTIFACTS_CONFIG: ${{ inputs['release-images-artifacts-config'] || needs.coordinates.outputs.artifacts_config }}
-          IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
-          # The user release-images.yml logs in as unless its call names
-          # another: the RELEASE_REGISTRY_USER variable.
-          REGISTRY_USER: ${{ vars.RELEASE_REGISTRY_USER }}
-          RELEASE_PLATFORMS: ${{ inputs['release-platforms'] }}
+          RELEASE_IMAGES_WITH: ${{ inputs['release-images-with'] }}
+          # The same env release-images.yml's plan step sets from its inputs.
+          DECLARATION_FILE: ${{ fromJSON(inputs['release-images-with'] || '{}')['artifacts-config'] }}
+          IMAGE_REPOSITORY: ${{ fromJSON(inputs['release-images-with'] || '{}')['image-repository'] }}
+          REGISTRY_USER: ${{ fromJSON(inputs['release-images-with'] || '{}')['registry-username'] || vars.RELEASE_REGISTRY_USER }}
+          RELEASE_PLATFORMS: ${{ fromJSON(inputs['release-images-with'] || '{}')['release-platforms'] }}
+          IMAGE_PLAN_JSON: ${{ fromJSON(inputs['release-images-with'] || '{}')['image-plan-json'] }}
+          IMAGE_LABELS: ${{ fromJSON(inputs['release-images-with'] || '{}')['labels'] }}
+          RUNS_ON: ${{ fromJSON(inputs['release-images-with'] || '{}')['runs-on'] || inputs['runs-on'] }}
+          BUILD_RUNS_ON_LINUX_AMD64: ${{ fromJSON(inputs['release-images-with'] || '{}')['build-runs-on-linux-amd64'] }}
+          BUILD_RUNS_ON_LINUX_ARM64: ${{ fromJSON(inputs['release-images-with'] || '{}')['build-runs-on-linux-arm64'] }}
           RELEASE_REQUEST: ${{ forgejo.ref_name }}
-          RUNS_ON: ${{ inputs['runs-on'] }}
-          BUILD_RUNS_ON_LINUX_AMD64: ${{ inputs['build-runs-on-linux-amd64'] }}
-          BUILD_RUNS_ON_LINUX_ARM64: ${{ inputs['build-runs-on-linux-arm64'] }}
           # The runner inputs are read as this forge's.
           FORGE_CI_PROVIDER: forgejo
         run: |
           set -euo pipefail
-          case "${RELEASE_IMAGES}" in
-            false) echo "The release builds no images through release-images.yml."; exit 0 ;;
-            true) ;;
-            *) echo "ERROR: release-images must be true or false" >&2; exit 1 ;;
-          esac
+          if [ -z "${RELEASE_IMAGES_WITH}" ]; then
+            echo "The release builds no images through release-images.yml."
+            exit 0
+          fi
           file=()
-          if [ -n "${ARTIFACTS_CONFIG:-}" ]; then file=(--file "${ARTIFACTS_CONFIG}"); fi
+          if [ -n "${DECLARATION_FILE}" ]; then file=(--file "${DECLARATION_FILE}"); fi
+          labels=()
+          while IFS= read -r line; do
+            [ -z "${line}" ] || labels+=(--label "${line}")
+          done <<<"${IMAGE_LABELS}"
           # shellcheck source=/dev/null
           source ./.forge-ci-helpers/.engine/bin/lib-forge-ci.sh
-          run_forge_ci container release-images plan "${file[@]}" \
+          run_forge_ci container release-images plan "${file[@]}" "${labels[@]}" \
             --release-tag "${RELEASE_REQUEST#release-request/}" \
             --release-platforms "${RELEASE_PLATFORMS}" \
             --runner-input "runs-on=${RUNS_ON}" \

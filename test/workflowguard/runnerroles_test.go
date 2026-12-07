@@ -178,9 +178,7 @@ func TestWorkflowGuard_ForgejoRunnerInputsPerWorkflow(t *testing.T) {
 	images := []string{"build-runs-on-linux-amd64", "build-runs-on-linux-arm64", "runs-on"}
 	signing := []string{"runs-on", "signer-runs-on"}
 	expected := map[string][]string{
-		// The image build runners release-images.yml takes, planned before
-		// the tag with release-images: "true"; no job of prepare runs there.
-		"prepare-release.yml":               images,
+		"prepare-release.yml":               ordinary,
 		"package-retention.yml":             ordinary,
 		"promote-base-container-images.yml": ordinary,
 		"verify-base-container-images.yml":  ordinary,

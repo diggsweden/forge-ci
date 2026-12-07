@@ -115,12 +115,13 @@ jobs:
       sign-distro-packages: "false"
       publish-containers: "true"
       # The images as the release-images job below plans them, planned here
-      # before the tag: give each input the value that call takes.
-      release-images: "true"
-      release-images-artifacts-config: .forge-ci/images.yml
-      release-platforms: ${{ vars.RELEASE_PLATFORMS || 'linux/amd64' }}
-      build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL }}
-      build-runs-on-linux-arm64: ${{ vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64 }}
+      # before the tag: the values that call's with: gives it, as JSON.
+      release-images-with: >-
+        {"artifacts-config": ".forge-ci/images.yml",
+        "release-platforms": ${{ toJSON(vars.RELEASE_PLATFORMS || 'linux/amd64') }},
+        "runs-on": ${{ toJSON(vars.CI_RUNNER_LABEL) }},
+        "build-runs-on-linux-amd64": ${{ toJSON(vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL) }},
+        "build-runs-on-linux-arm64": ${{ toJSON(vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64) }}}
     secrets:
       # Hand every contract secret over, configured or not. The workflow
       # checks by name, before any checkout, the ones the enabled features

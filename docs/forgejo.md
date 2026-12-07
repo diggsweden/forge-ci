@@ -849,17 +849,6 @@ examples has, so a private repository clones too: without the tags the base is `
 is the caller beside that release; it keeps the unsigned files as
 a run artifact for 7 days and signs and publishes nothing.
 
-When the release images copy GoReleaser's binaries, `image-context-build`
-names the GoReleaser build they copy (its `id`): the action stages each Linux
-binary of that build, as GoReleaser's `artifacts.json` names its file, at
-`dist/linux-<arch>/<binary>-linux-<arch>` in an image build context, the path
-a Containerfile picks by `TARGETARCH`, and uploads it as
-`image-context-artifact` (default `image-context`). Its
-`image-context-digest` output is `release-images.yml`'s `context-digest`, and
-`image-context-dir` is the staged tree, for a check of the binaries before
-the hand-off. `artifacts.yml` does not say which build an image copies, so
-the input names it. `forge-ci release image-context` is the engine verb.
-
 Other ecosystems keep their own build tools and end their build job with
 `release files declare` and `upload-dist`. The declare step needs
 `RELEASE_TAG` in its environment when it passes `--sbom`: the SBOM bundle is
@@ -1730,12 +1719,14 @@ It checks the release settings itself before it pushes anything:
 - `RELEASE_TOKEN` is accepted by the forge and reads the repository, in a
   job of its own that holds no other secret and no checkout of the caller,
   so the token never enters the job that holds the SSH signing key;
-- with `release-images: "true"`, the release images are planned by the
+- with `release-images-with`, the release images are planned by the
   engine verb `release-images.yml` runs, `container release-images plan`,
-  from the inputs that call takes: `release-images-artifacts-config` (when
-  it is not `artifacts-config`), `image-repository`, `release-platforms` and
-  `build-runs-on-linux-amd64`/`-arm64`; the registry user is the
-  `RELEASE_REGISTRY_USER` variable, as for `release-images.yml`. A registry user another registry
+  from the values that call takes: one JSON object of strings keyed by its
+  input names (`artifacts-config`, `image-repository`, `registry-username`,
+  `release-platforms`, `labels`, `image-plan-json`, `runs-on` and
+  `build-runs-on-linux-amd64`/`-arm64`); a key left out takes that input's
+  default, and the registry user falls back to the `RELEASE_REGISTRY_USER`
+  variable, as for `release-images.yml`. A registry user another registry
   needs, or a native image build runner a planned platform needs, that the
   release lacks stops it before the final tag.
 
@@ -1744,10 +1735,13 @@ It checks the release settings itself before it pushes anything:
     uses: OWNER/forge-ci/.forgejo/workflows/prepare-release.yml@PIN_FORGE_CI_SHA
     with:
       # ...
-      release-images: "true"
-      image-repository: ghcr.io/OWNER/APP
-      build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL }}
-      build-runs-on-linux-arm64: ${{ vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64 }}
+      # The values the release-images call below takes, as JSON.
+      release-images-with: >-
+        {"image-repository": "ghcr.io/OWNER/APP",
+        "registry-username": "OWNER",
+        "runs-on": ${{ toJSON(vars.CI_RUNNER_LABEL) }},
+        "build-runs-on-linux-amd64": ${{ toJSON(vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL) }},
+        "build-runs-on-linux-arm64": ${{ toJSON(vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64) }}}
 ```
 
 Something else of your own that must pass first, such as a full test run, is

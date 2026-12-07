@@ -6,6 +6,7 @@ package forgejoguard
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -402,18 +403,23 @@ func TestServiceReleaseFanIn_LeavesTheJoinToTheSigner(t *testing.T) {
 	prepare := mappingValue(workflow.jobs["prepare"].node, "with")
 	release := mappingValue(workflow.jobs["release-images"].node, "with")
 
-	if got := scalarString(mappingValue(prepare, "release-images")); got != "true" {
-		t.Errorf("prepare release-images = %q, want \"true\": the images are planned before the tag", got)
-	}
-
-	for _, input := range []string{"release-platforms", "build-runs-on-linux-amd64", "build-runs-on-linux-arm64"} {
-		if got, want := scalarString(mappingValue(prepare, input)), scalarString(mappingValue(release, input)); got != want {
-			t.Errorf("prepare %s = %q, release-images takes %q: prepare plans what that call plans", input, got, want)
+	// prepare plans the images before the tag from the values the
+	// release-images call takes, given once more as JSON.
+	planned := scalarString(mappingValue(prepare, "release-images-with"))
+	for _, input := range []string{"artifacts-config", "release-platforms", "runs-on", "build-runs-on-linux-amd64", "build-runs-on-linux-arm64"} {
+		value := scalarString(mappingValue(release, input))
+		if value == "" {
+			continue
 		}
-	}
 
-	if got, want := scalarString(mappingValue(prepare, "release-images-artifacts-config")), scalarString(mappingValue(release, "artifacts-config")); got != want {
-		t.Errorf("prepare release-images-artifacts-config = %q, release-images takes %q", got, want)
+		want := strconv.Quote(value)
+		if expression, found := strings.CutPrefix(value, "${{ "); found {
+			want = "${{ toJSON(" + strings.TrimSuffix(expression, " }}") + ") }}"
+		}
+
+		if !strings.Contains(planned, `"`+input+`": `+want) {
+			t.Errorf("prepare release-images-with lacks %q: %s, the value release-images takes", input, want)
+		}
 	}
 }
 

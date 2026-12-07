@@ -3544,30 +3544,6 @@ via gpg --passphrase-fd 0.
 | `--fingerprint` | expected imported key fingerprint (required) | string | `""` | `$GPG_FINGERPRINT`, `$GPG_SIGNING_FINGERPRINT` |
 | `--dir` | directory containing .deb/.rpm/.apk packages | string | `"dist"` | n/a |
 
-### `forge-ci release image-context`
-
-stage the Linux binaries of one GoReleaser build as a release image build context
-
-```
-Copies each Linux binary of the GoReleaser build --goreleaser-build into
---output-dir as dist/linux-<arch>/<binary>-linux-<arch>, the layout build-go
-writes and a Containerfile picks by TARGETARCH. GoReleaser's
-<dist-dir>/artifacts.json names each binary's file, so its per-build
-directory names are never guessed. A build without a Linux binary, two
-binaries of one architecture and a non-empty --output-dir are refused.
-Digest the context with release dist-digest --manifest-root . and hand it to
-release-images as its context-artifact.
-
-EXAMPLE:
-   forge-ci release image-context --goreleaser-build app-pie --output-dir image-context
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--goreleaser-build` | id of the GoReleaser build whose Linux binaries the image copies (required) | string | `""` | n/a |
-| `--dist-dir` | GoReleaser's dist directory, holding its artifacts.json | string | `"dist"` | n/a |
-| `--output-dir` | image build context to stage the binaries in; absent or empty (required) | string | `""` | n/a |
-
 ### `forge-ci release notes`
 
 prepare release notes from an artifact or an exact changelog version section

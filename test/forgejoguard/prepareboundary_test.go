@@ -159,7 +159,7 @@ func TestPrepareReleaseGoesOn_WithoutAVersionBump(t *testing.T) {
 // which holds no other secret and no checkout of the caller, and the signing
 // job, which holds the SSH key, waits for it without naming the token's
 // value. The release images are planned by the engine verb release-images.yml
-// runs, from the same runner and registry inputs, in the secret-free plan job.
+// runs, from the values its call takes, in the secret-free plan job.
 func TestPrepareRelease_ChecksTheReleaseSettingsBeforeTheTag(t *testing.T) {
 	t.Parallel()
 
@@ -190,7 +190,9 @@ func TestPrepareRelease_ChecksTheReleaseSettingsBeforeTheTag(t *testing.T) {
 		"container release-images plan",
 		"build-runs-on-linux-amd64=${BUILD_RUNS_ON_LINUX_AMD64}",
 		"build-runs-on-linux-arm64=${BUILD_RUNS_ON_LINUX_ARM64}",
-		"${{ vars.RELEASE_REGISTRY_USER }}",
+		"['registry-username'] || vars.RELEASE_REGISTRY_USER }}",
+		"['image-plan-json'] }}",
+		"--label",
 	} {
 		if !mentions(plan.node, want) {
 			t.Errorf("the plan job does not plan the release images as release-images.yml does: missing %q", want)
