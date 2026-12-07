@@ -187,7 +187,7 @@ It exits 1 while a check fails.`,
 	}
 }
 
-// render writes v as JSON under the global --json/--format=json, else the
+// render writes v as JSON under the global --format json, else the
 // text form; an invalid --format is an error, as for every other command.
 func render(cmd *cli.Command, v any, text func(io.Writer)) error {
 	format, err := deps.OutputFormat(cmd)

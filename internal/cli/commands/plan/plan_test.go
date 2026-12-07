@@ -38,7 +38,7 @@ func TestLocalPlanComposition_ExtractsTheConfigEnvelope(t *testing.T) {
 	producer := cli.New(cli.BuildInfo{})
 	producer.Writer, producer.ErrWriter = &stdout, &stderr
 
-	if err := producer.Run(t.Context(), []string{"forge-ci", "--provider", "local", "--runner", "local", "--json", "config", "parse-artifacts", "--file", path}); err != nil {
+	if err := producer.Run(t.Context(), []string{"forge-ci", "--provider", "local", "--runner", "local", "--format", "json", "config", "parse-artifacts", "--file", path}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -68,7 +68,7 @@ func TestLocalPlanComposition_ExtractsTheConfigEnvelope(t *testing.T) {
 			consumer := cli.New(cli.BuildInfo{})
 			consumer.Writer, consumer.ErrWriter = &stdout, &stderr
 
-			args := append([]string{"forge-ci", "--provider", "local", "--runner", "local", "--json", "plan", command.name}, command.args...)
+			args := append([]string{"forge-ci", "--provider", "local", "--runner", "local", "--format", "json", "plan", command.name}, command.args...)
 			if err := consumer.Run(t.Context(), args); err != nil {
 				t.Fatal(err)
 			}
@@ -444,7 +444,7 @@ func TestPlanRelease_RefusesAPlatformWithoutARunnerInput(t *testing.T) {
 	producer := cli.New(cli.BuildInfo{})
 	producer.Writer, producer.ErrWriter = &stdout, &stderr
 
-	if err := producer.Run(t.Context(), []string{"forge-ci", "--provider", "local", "--runner", "local", "--json", "config", "parse-artifacts", "--file", path}); err != nil {
+	if err := producer.Run(t.Context(), []string{"forge-ci", "--provider", "local", "--runner", "local", "--format", "json", "config", "parse-artifacts", "--file", path}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -462,7 +462,7 @@ func TestPlanRelease_RefusesAPlatformWithoutARunnerInput(t *testing.T) {
 		consumer.Writer, consumer.ErrWriter = &stdout, &stderr
 
 		args := make([]string, 0, 16+2*len(inputs))
-		args = append(args, "forge-ci", "--provider", forge, "--runner", "local", "--json", "plan", command, "--branch", "main")
+		args = append(args, "forge-ci", "--provider", forge, "--runner", "local", "--format", "json", "plan", command, "--branch", "main")
 
 		if command == "release" {
 			args = append(args, "--tag", "v1.2.3", "--repository-visibility", "public", "--release-sboms", "none")

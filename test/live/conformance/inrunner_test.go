@@ -164,7 +164,7 @@ func productProbe(target livetest.Target, assetURL, want string) string {
   script:
     - |
       ` + indent(livetest.ProbePrelude(target, assetURL), 6) + `
-      run_product doctor --json > report.json || true
+      run_product doctor --format json > report.json || true
       cat report.json
       grep -qE '"runner":[[:space:]]*"` + want + `"' report.json
 `
@@ -178,7 +178,7 @@ jobs:
       - name: the product reports its own runner
         run: |
           ` + indent(livetest.ProbePrelude(target, assetURL), 10) + `
-          run_product doctor --json > report.json || true
+          run_product doctor --format json > report.json || true
           cat report.json
           grep -qE '"runner":[[:space:]]*"` + want + `"' report.json
 `

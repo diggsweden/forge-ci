@@ -132,7 +132,7 @@ func TestCompiledAdminPolicy_CannotBeOverriddenByConsumers(t *testing.T) {
 			write(filepath.Join(mavenProject, ".forge-ci", "artifacts.yml"), "artifacts:\n  - name: app\n    project-type: maven\n    working-directory: .\n", 0o600)
 			write(filepath.Join(mavenProject, "pom.xml"), "<project><modelVersion>4.0.0</modelVersion><groupId>g</groupId><artifactId>app</artifactId><version>1</version></project>\n", 0o600)
 
-			parse := exec.CommandContext(t.Context(), binary, "--json", "config", "parse-artifacts", "--file", ".forge-ci/artifacts.yml")
+			parse := exec.CommandContext(t.Context(), binary, "--format", "json", "config", "parse-artifacts", "--file", ".forge-ci/artifacts.yml")
 			parse.Dir = mavenProject
 			parsed, err := parse.Output()
 

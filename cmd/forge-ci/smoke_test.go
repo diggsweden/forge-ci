@@ -714,7 +714,7 @@ func TestBinary_Doctor_JSONReportIsConsistent(t *testing.T) {
 	))
 	writeCIWorkflow(fsys)
 
-	stdout, stderr, code := runBinary(t, bin, "--json", "doctor", "--root", fsys.Root)
+	stdout, stderr, code := runBinary(t, bin, "--format", "json", "doctor", "--root", fsys.Root)
 	if code != 1 {
 		t.Fatalf("exit = %d, want 1\nstdout: %s\nstderr: %s", code, stdout, stderr)
 	}

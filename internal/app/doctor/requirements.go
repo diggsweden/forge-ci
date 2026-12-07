@@ -324,7 +324,7 @@ func FormatRequirements(out io.Writer, report RequirementsReport) {
 	}
 
 	_, _ = fmt.Fprintln(out, "Scope:", report.Scope)
-	_, _ = fmt.Fprintln(out, "Details (job scope and unused settings): forge-ci doctor --requirements --json")
+	_, _ = fmt.Fprintln(out, "Details (job scope and unused settings): forge-ci doctor --requirements --format json")
 	_, _ = fmt.Fprintln(out, "Next: create the credentials listed above; forge-ci setup secrets prints the command that stores each one. "+
 		"Reference guidance is not proof of the pinned workflow's requirements or remote readiness; see forge-ci docs setup-requirements.")
 }

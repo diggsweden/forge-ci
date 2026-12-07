@@ -3887,7 +3887,7 @@ conformance scenarios check against a real GitLab and Forgejo:
 | `CAP-1..3` | the published matrix is rendered from the adapters and fails on drift; SARIF and provenance refusals |
 | `RUN-1..5` | Forgejo resolves as Forgejo and not GitHub on a real runner; runtime self-report; annotation dialect; step summaries; output-file writes |
 | `CHK-1` | `platform checkout` |
-| `UX-1..4` | printed links resolve; `--dry-run` mutates nothing while the same verb does mutate when real; identical `--json` shape; identical exit code per failure class |
+| `UX-1..4` | printed links resolve; `--dry-run` mutates nothing while the same verb does mutate when real; identical `--format json` shape; identical exit code per failure class |
 | `TestForgejoLayer_*` | the Forgejo delivery layer on a real runner: an artifact handed between two jobs that set the layer's binary up from a pinned commit; `prepare-release.yml` stopping on a missing secret before it fetches or pushes anything; a consumer pull request built, tested and passed through `check-l3-isolation` with nothing published; a signed, published release verified from the host; an image built in a job, pushed, recorded in the ledger, signed and verified as a base; a release request whose signer the consumer's allowed-signers file does not cover, refused before the bot's key is loaded |
 
 GitHub has no conformance scenarios: the

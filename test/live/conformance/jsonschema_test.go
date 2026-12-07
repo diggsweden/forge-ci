@@ -6,7 +6,7 @@
 
 package conformance_test
 
-// PAR-UX-3: --json emits the same shape on every forge.
+// PAR-UX-3: --format json emits the same shape on every forge.
 //
 // Machine output is a contract with somebody else's script, and the whole point
 // of a multi-forge tool is that the script does not have to care which forge it
@@ -18,7 +18,7 @@ package conformance_test
 // requires it, because a shape comparison passes trivially if the command
 // secretly reported the same forge twice.
 //
-// `doctor --json` is the surface under test because it is the one that renders
+// `doctor --format json` is the surface under test because it is the one that renders
 // the most forge-derived state — the detected platform, the runner dialect, and
 // the whole capability model — through one schema.
 
@@ -56,13 +56,13 @@ func TestJSON_DoctorReport_HasTheSameShapeOnEveryForge(t *testing.T) {
 				target := livetest.Accept(t, forge)
 				repo := livetest.NewScratchRepo(t, target, "json-shape")
 
-				run := livetest.CLI(t, target, repo, "doctor", "--json")
+				run := livetest.CLI(t, target, repo, "doctor", "--format", "json")
 
 				// doctor reports problems by exit code; a non-zero exit still has to
 				// produce a parsable report, and that is part of the contract.
 				var report map[string]any
 				if err := json.Unmarshal([]byte(run.Stdout), &report); err != nil {
-					t.Fatalf("%s: doctor --json did not emit parsable JSON on stdout (exit %d): %v\nstdout: %s\nstderr: %s",
+					t.Fatalf("%s: doctor --format json did not emit parsable JSON on stdout (exit %d): %v\nstdout: %s\nstderr: %s",
 						forge, run.ExitCode, err, run.Stdout, run.Stderr)
 				}
 
@@ -105,7 +105,7 @@ func TestJSON_DoctorReport_HasTheSameShapeOnEveryForge(t *testing.T) {
 	} {
 		for _, forge := range forges {
 			if !slices.Contains(shapes[forge], required) {
-				t.Errorf("%s: doctor --json has no %s; the shape comparison would prove little",
+				t.Errorf("%s: doctor --format json has no %s; the shape comparison would prove little",
 					forge, required)
 			}
 		}
@@ -119,7 +119,7 @@ func TestJSON_DoctorReport_HasTheSameShapeOnEveryForge(t *testing.T) {
 		reference := forges[0]
 		for _, forge := range forges[1:] {
 			if diff := shapeDiff(shapes[reference], shapes[forge]); diff != "" {
-				t.Errorf("doctor --json has a different shape on %s than on %s, so a consumer must special-case per forge:\n%s",
+				t.Errorf("doctor --format json has a different shape on %s than on %s, so a consumer must special-case per forge:\n%s",
 					forge, reference, diff)
 			}
 		}
@@ -172,7 +172,7 @@ func TestDoctor_AutoDerive_ReadsOneRootManifestAndRefusesAPolyglotRoot(t *testin
 						}
 					}
 
-					run := livetest.CLIIn(t, target, repo, livetest.RunOptions{Dir: root}, "doctor", "--json")
+					run := livetest.CLIIn(t, target, repo, livetest.RunOptions{Dir: root}, "doctor", "--format", "json")
 
 					var report struct {
 						Checks []struct {
@@ -183,7 +183,7 @@ func TestDoctor_AutoDerive_ReadsOneRootManifestAndRefusesAPolyglotRoot(t *testin
 						Failures int `json:"failures"`
 					}
 					if err := json.Unmarshal([]byte(run.Stdout), &report); err != nil {
-						t.Fatalf("doctor --json did not emit parsable JSON on stdout (exit %d): %v\nstdout: %s\nstderr: %s",
+						t.Fatalf("doctor --format json did not emit parsable JSON on stdout (exit %d): %v\nstdout: %s\nstderr: %s",
 							run.ExitCode, err, run.Stdout, run.Stderr)
 					}
 

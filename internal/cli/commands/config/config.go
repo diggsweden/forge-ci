@@ -62,9 +62,9 @@ func parseArtifactsCmd() *cli.Command {
    # GitLab, /dev/null in local mode).
    forge-ci config parse-artifacts --file artifacts.yml
 
-   # Locally, --json writes an object whose config-plan-json value is
+   # Locally, --format json writes an object whose config-plan-json value is
    # the serialized plan string. Extract that value for plan commands:
-   forge-ci --runner local --json config parse-artifacts --file .forge-ci/artifacts.yml \
+   forge-ci --runner local --format json config parse-artifacts --file .forge-ci/artifacts.yml \
      | jq -er '."config-plan-json"'
 
 When composing commands in a script, preserve the producer's exit status;

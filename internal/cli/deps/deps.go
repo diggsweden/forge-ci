@@ -702,15 +702,15 @@ func (d *Deps) Close(ctx context.Context) error {
 }
 
 // Annotator builds the CLI-side output.Annotator that writes to
-// stderr in the format selected by the root --format flag (or --json
-// shortcut). Hides the cmd.Root()/flag-name/platform-detect chain
-// that would otherwise be replicated at every Action.
+// stderr in the format selected by the root --format flag. Hides the
+// cmd.Root()/flag-name/platform-detect chain that would otherwise be
+// replicated at every Action.
 func Annotator(cmd *cli.Command) output.Annotator {
 	return output.AnnotatorFromFlag(os.Stderr, rawFormat(cmd), Runner(cmd))
 }
 
 // OutputFormat returns the resolved output format selected by the root
-// --format flag (or --json shortcut) — FormatAuto is resolved against
+// --format flag — FormatAuto is resolved against
 // the active CI platform. Hides the cmd.Root()/flag-name/platform-detect
 // chain that would otherwise be replicated at every Action.
 //
@@ -734,14 +734,7 @@ func OutputFormat(cmd *cli.Command) (output.Format, error) {
 	return format, nil
 }
 
-// rawFormat reads the root format selection, applying the --json
-// shortcut. Kept in deps to avoid leaking the precedence rule into
-// every Action; the equivalent logic in internal/cli/root.go's Before
-// hook and this helper must move together.
+// rawFormat reads the root --format selection.
 func rawFormat(cmd *cli.Command) string {
-	if cmd.Root().Bool("json") {
-		return string(output.FormatJSON)
-	}
-
 	return cmd.Root().String("format")
 }

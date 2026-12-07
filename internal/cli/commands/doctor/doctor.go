@@ -42,7 +42,7 @@ func New(commit string) *cli.Command {
    forge-ci doctor --artifacts-file ./custom/artifacts.yml
 
    # Machine-readable report for a CI gate:
-   forge-ci doctor --json | jq '.failures'
+   forge-ci doctor --format json | jq '.failures'
 
 Exit codes:
    0   — all checks pass or are warnings
@@ -91,7 +91,7 @@ Exit codes:
 				requirements = &report
 			}
 
-			// Honour the global --json / --format=json: doctor's checks are
+			// Honour the global --format json: doctor's checks are
 			// structured data, so a machine-readable form lets a CI gate
 			// parse setup status instead of scraping the human text.
 			format, err := deps.OutputFormat(cmd)

@@ -36,7 +36,7 @@ In scope:
   `container`, `doctor`, `plan`, `platform`, `publish`, `release`, `report`,
   `sbom`, `security`, `validate`, `version`.
 - Output contract: `--format` (`auto`/`text`/`json`/`github`/`forgejo`/`gitlab`),
-  `--json`, `--no-color`, and the CI sinks (`$GITHUB_OUTPUT`,
+  `--format json`, `--no-color`, and the CI sinks (`$GITHUB_OUTPUT`,
   `$GITHUB_STEP_SUMMARY`, GitLab dotenv/sections).
 - Forge portability: the same verb resolving to GitHub, GitLab, Forgejo, or
   local behaviour under `--provider` / `FORGE_CI_PROVIDER` and runner
@@ -143,7 +143,7 @@ are exact.
 
 | ID | Scenario | Expected observable result |
 |---|---|---|
-| OUT-01 | A command that emits machine data with `--json` / `--format json`. | stdout is valid JSON; logs/diagnostics go to stderr; stdout parses without filtering. |
+| OUT-01 | A command that emits machine data with `--format json`. | stdout is valid JSON; logs/diagnostics go to stderr; stdout parses without filtering. |
 | OUT-02 | A gate that emits CI annotations (e.g. `validate workflow input-defaults`, `validate event-context`) on failure, on a GitHub vs non-GitHub runner. | On a GitHub runner, `::error file=…,line=…::…` workflow commands with **every interpolated value escaped** (`EscapeWorkflowCommandData`/`Property`), so hostile scanned content cannot forge a command; on a non-GitHub runner, a plain `Error: <file>:<line>: …`/`Warning: …` with no workflow-command noise. Every annotation site goes through the format-aware `output.Annotator`. |
 | OUT-03 | A command that sets step outputs (e.g. `release resolve metadata`) with `GITHUB_OUTPUT` pointed at a temp file. | The `key=value` lines are appended to `$GITHUB_OUTPUT`; values are correctly escaped; no duplicate copy on stdout. |
 | OUT-04 | `report status sbom-count` with an owned summary destination. | Markdown appends at configured relative or absolute paths; write/open errors propagate. An unset destination follows the runner's documented no-op/log-fallback policy. The harness owns path isolation. |
@@ -218,7 +218,7 @@ CLI flag/env wiring, provider selection, or process exit-code wiring.
 |---|---|---|
 | SEC-01 | Grep stdout/stderr/written files/`--log-level debug` for the token/password after a full `container login` / forge run. | Zero matches anywhere; secrets are never in argv, logs, outputs, or the on-disk auth config beyond the documented base64 auth blob. |
 | SEC-02 | Secrets are accepted via env/stdin/file, not literal value flags. | Git commands use `--token-file <path>` or `--token-file -`; legacy `--token` forms refuse without echoing the value. Explicit input overrides ambient credentials, empty content supplies no token, and read errors do not fall back. Runner-issued environment tokens retain their issuing-server scope. |
-| SEC-03 | FIX-08 hostile text through `--format github`/`gitlab` and `--json`. | Annotations escape `::`, `%0A`, `%0D`, newlines so input cannot forge workflow commands; JSON stays valid and escaped; no terminal control bleed. |
+| SEC-03 | FIX-08 hostile text through `--format github`/`gitlab`/`json`. | Annotations escape `::`, `%0A`, `%0D`, newlines so input cannot forge workflow commands; JSON stays valid and escaped; no terminal control bleed. |
 | SEC-04 | Archive-member traversal and explicit output destinations, exercised in owned fixtures. | Archive members such as `../escape` cannot escape the extraction root. Explicit output paths follow each command's path contract; the CLI is not a TMPDIR sandbox. The harness must put those destinations in test-owned storage and test applicable no-follow/file-type refusals. |
 | SEC-05 | No implicit host state: run with a hostile `~/.docker/config.json`, global git config, and GPG home present on the (isolated) host. | Only the isolated temp env is read/written; user/system config is untouched. |
 | SEC-06 | Shell-metacharacter inputs in refs, names, paths (FIX-11). | Treated as literal data or rejected; no shell command executes because of user data (no `sh -c` on untrusted input). |

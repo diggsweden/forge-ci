@@ -92,8 +92,8 @@ func TestBinary_HelpCommandAndGroupHelp(t *testing.T) {
 		}
 	}
 
-	// Global option descriptions can legitimately mention other commands (the
-	// --json help names doctor). Check the command list, not those descriptions.
+	// Global option descriptions can legitimately mention other commands.
+	// Check the command list, not those descriptions.
 	_, commands, found := strings.Cut(stdout, "\nCOMMANDS:\n")
 	if !found {
 		t.Fatal("artifact help is missing its command section")

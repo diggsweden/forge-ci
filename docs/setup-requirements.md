@@ -11,7 +11,7 @@ secrets or contacts a forge. Normal doctor checks and exit codes are unchanged.
 For purposes, credential issuers, job/environment scopes and unused settings:
 
 ```sh
-forge-ci --json doctor --requirements
+forge-ci --format json doctor --requirements
 ```
 
 ## What the report covers

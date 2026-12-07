@@ -321,7 +321,7 @@ func requiresPGPSignature(artifacts []config.Artifact) bool {
 }
 
 // Report is the machine-readable doctor result emitted by FormatJSON
-// when --json is passed: the resolved environment plus the check list and
+// when --format json is passed: the resolved environment plus the check list and
 // a failure count, so a CI gate can parse "is this repo set up correctly?"
 // programmatically instead of scraping the human text.
 type Report struct {
@@ -333,7 +333,7 @@ type Report struct {
 
 // FormatJSON writes the report as indented JSON (one document, trailing
 // newline) to w. The structured counterpart to FormatEnvironment +
-// FormatText, selected by the global --json / --format=json flag.
+// FormatText, selected by the global --format json flag.
 func FormatJSON(out io.Writer, report Report) error {
 	body, err := json.MarshalIndent(report, "", "  ")
 	if err != nil {

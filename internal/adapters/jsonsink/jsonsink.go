@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: EUPL-1.2 OR GPL-3.0-or-later
 
 // Package jsonsink implements ci.OutputSink as a JSON document on a
-// caller-supplied io.Writer. Selected by the root --json / --format=json
+// caller-supplied io.Writer. Selected by the root --format json
 // flag so command outputs reach stdout in a script-friendly shape
 // instead of disappearing into a CI-specific output file.
 //
@@ -49,7 +49,7 @@ type Sink struct {
 
 // New returns a Sink that writes its JSON document to w on Close. A
 // nil writer is invalid — callers should pass os.Stdout for the
-// standard --json case.
+// standard --format json case.
 func New(w io.Writer) *Sink {
 	return &Sink{
 		w:      w,
@@ -82,7 +82,7 @@ func (s *Sink) Set(_ context.Context, key, value string) error {
 }
 
 // SetBool records key with a native JSON boolean value. Consumers
-// piping `--json` into `jq` can branch with `select(.is_snapshot)`
+// piping `--format json` into `jq` can branch with `select(.is_snapshot)`
 // instead of `select(.is_snapshot == "true")`.
 func (s *Sink) SetBool(_ context.Context, key string, value bool) error {
 	if key == "" {

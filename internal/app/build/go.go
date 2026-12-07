@@ -421,7 +421,7 @@ func GoMetadata(ctx context.Context, sink ci.OutputSink, writer io.Writer, in Go
 
 	// Use a slice of pairs (not a map) so the emission order is
 	// deterministic — Go map iteration is randomised, which made
-	// `--json` output diff-noisy across runs.
+	// `--format json` output diff-noisy across runs.
 	outputs := []struct{ key, value string }{
 		{"binary-name", binaryName},
 		{"version", version}, //nolint:goconst // test fixture / generic identifier — extracting would explode setup boilerplate.
@@ -517,7 +517,7 @@ func splitGoPlatforms(value string) ([]string, error) {
 // trivial injection of fake output lines. The check runs at the app
 // layer so the same input is rejected uniformly across all sinks
 // (GHA, GitLab dotenv, JSON, /dev/null) — preventing the surprise of
-// "works locally with --json, fails in CI with GHA sink".
+// "works locally with --format json, fails in CI with GHA sink".
 func validateScalarValue(value string) error {
 	if strings.ContainsAny(value, "\r\n") {
 		return fmt.Errorf("value contains a newline (would break output sinks): %w", errs.ErrUsage)

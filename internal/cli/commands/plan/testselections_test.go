@@ -19,7 +19,7 @@ func TestValidateTestSelectionsCLI_ValidatesWholeMapsBeforeOutput(t *testing.T) 
 
 		cmd := cli.New(cli.BuildInfo{})
 		cmd.Writer, cmd.ErrWriter = &out, &stderr
-		err := cmd.Run(t.Context(), []string{"forge-ci", "--provider", "local", "--runner", "local", "--json", "plan", "validate-test-selections", "--build-stage-plan-json", plan, "--cargo-test-selections-json", mapping})
+		err := cmd.Run(t.Context(), []string{"forge-ci", "--provider", "local", "--runner", "local", "--format", "json", "plan", "validate-test-selections", "--build-stage-plan-json", plan, "--cargo-test-selections-json", mapping})
 
 		var outputs map[string]string
 
@@ -42,7 +42,7 @@ func TestValidateTestSelectionsCLI_RejectsNullOptionalGoRun(t *testing.T) {
 	cmd := cli.New(cli.BuildInfo{})
 	cmd.Writer, cmd.ErrWriter = &out, &stderr
 
-	err := cmd.Run(t.Context(), []string{"forge-ci", "--provider", "local", "--runner", "local", "--json", "plan", "validate-test-selections", "--build-stage-plan-json", plan, "--go-test-selections-json", `{"go-cli":{"packages":["./..."],"gate":"policy","run":null}}`})
+	err := cmd.Run(t.Context(), []string{"forge-ci", "--provider", "local", "--runner", "local", "--format", "json", "plan", "validate-test-selections", "--build-stage-plan-json", plan, "--go-test-selections-json", `{"go-cli":{"packages":["./..."],"gate":"policy","run":null}}`})
 	if err == nil || out.Len() != 0 {
 		t.Fatalf("invalid optional field emitted output: %v %s", err, &out)
 	}
@@ -55,7 +55,7 @@ func TestValidateTestSelectionsCLIOmission_KeepsLegacyCompatibility(t *testing.T
 
 	cmd := cli.New(cli.BuildInfo{})
 	cmd.Writer, cmd.ErrWriter = &out, &stderr
-	err := cmd.Run(t.Context(), []string{"forge-ci", "--provider", "local", "--runner", "local", "--json", "plan", "validate-test-selections", "--build-stage-plan-json", plan})
+	err := cmd.Run(t.Context(), []string{"forge-ci", "--provider", "local", "--runner", "local", "--format", "json", "plan", "validate-test-selections", "--build-stage-plan-json", plan})
 
 	var outputs map[string]string
 

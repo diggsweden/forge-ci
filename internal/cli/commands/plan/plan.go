@@ -75,13 +75,13 @@ func releaseCmd() *cli.Command {
 		Name:  "release",
 		Usage: "compose typed release and stage plan contracts",
 		Description: `CONFIG_PLAN_JSON is the serialized plan string produced by ` + "`config parse-artifacts`" + `.
-The --json output wraps that string under the key "config-plan-json".
+The --format json output wraps that string under the key "config-plan-json".
 This example composes a plan for a public repository; use the actual visibility.
 
 EXAMPLE:
-   config_output="$(forge-ci --runner local --json config parse-artifacts --file .forge-ci/artifacts.yml)" &&
+   config_output="$(forge-ci --runner local --format json config parse-artifacts --file .forge-ci/artifacts.yml)" &&
    config_plan="$(printf '%s\n' "$config_output" | jq -er '."config-plan-json"')" &&
-   CONFIG_PLAN_JSON="$config_plan" forge-ci --provider local --runner local --json plan release \
+   CONFIG_PLAN_JSON="$config_plan" forge-ci --provider local --runner local --format json plan release \
      --tag v1.2.3 --branch main --repository-visibility public
 
 Composition does not execute a release or establish signing/publication readiness.
@@ -150,9 +150,9 @@ The project type comes from artifacts.yml through the config plan, or is
 meta for a container-only declaration. Composition does not publish a snapshot.
 
 EXAMPLE:
-   config_output="$(forge-ci --runner local --json config parse-artifacts --file .forge-ci/artifacts.yml)" &&
+   config_output="$(forge-ci --runner local --format json config parse-artifacts --file .forge-ci/artifacts.yml)" &&
    config_plan="$(printf '%s\n' "$config_output" | jq -er '."config-plan-json"')" &&
-   CONFIG_PLAN_JSON="$config_plan" forge-ci --runner local --json plan snapshot-release \
+   CONFIG_PLAN_JSON="$config_plan" forge-ci --runner local --format json plan snapshot-release \
      --branch main
 
 Pass --runner-input name=value for each runner input of the calling layer.

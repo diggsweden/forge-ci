@@ -242,7 +242,7 @@ username belonging to that token. Generate a setup plan before configuring the
 consumer repository:
 
 ```sh
-forge-ci --json --provider forgejo setup parent-pull \
+forge-ci --format json --provider forgejo setup parent-pull \
   --repository registry.example/owner/bases --user actual-reader \
   --credential-file /private/path/package-read-token
 ```

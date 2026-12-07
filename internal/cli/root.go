@@ -343,16 +343,6 @@ func newRoot(info BuildInfo, versionString string) *cli.Command {
 				Sources: cli.EnvVars("FORGE_CI_FORMAT"),
 			},
 			&cli.BoolFlag{
-				// --json is the clig.dev-standard shortcut for
-				// "give me machine-readable JSON". It is sugar over
-				// --format=json and overrides --format if both are
-				// set, mirroring the convention used by gh, kubectl,
-				// and similar tools.
-				Name:    "json",
-				Usage:   "shortcut for --format=json (overrides --format); commands with structured results emit JSON, including config parse-artifacts and plan; other commands retain their documented output",
-				Sources: cli.EnvVars("FORGE_CI_JSON"),
-			},
-			&cli.BoolFlag{
 				// --no-color forces the success/failure glyphs to plain.
 				// Color is otherwise auto-disabled off a TTY and by the
 				// cross-tool NO_COLOR / TERM=dumb conventions, which the
@@ -398,15 +388,8 @@ func newRoot(info BuildInfo, versionString string) *cli.Command {
 			if cmd.Bool("no-color") {
 				clicolor.Disable()
 			}
-			// --json wins over --format. The same precedence rule
-			// lives in deps.rawFormat for non-root call sites that
-			// must reach through cmd.Root() — keep both in sync.
-			raw := cmd.String("format")
-			if cmd.Bool("json") {
-				raw = string(output.FormatJSON)
-			}
 
-			if _, err := output.Parse(raw); err != nil {
+			if _, err := output.Parse(cmd.String("format")); err != nil {
 				return ctx, fmt.Errorf("%w: %w", err, errs.ErrUsage)
 			}
 

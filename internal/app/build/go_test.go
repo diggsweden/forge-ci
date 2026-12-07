@@ -83,7 +83,7 @@ func TestGoMetadata_EmitsOutputs(t *testing.T) {
 	}
 
 	// The outputs are built as a slice of pairs rather than a map because
-	// jsonsink emits in insertion order, so this order is what a `--json`
+	// jsonsink emits in insertion order, so this order is what a `--format json`
 	// consumer reads. Asserting it is what stops a return to a map, which
 	// is the diff-noise the comment on that slice describes.
 	wantOrder := []string{"binary-name", "version", "module"}

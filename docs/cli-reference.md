@@ -20,7 +20,6 @@ then the environment variables listed per flag, then the flag default.
 | `--quiet`, `-q` | raise the log threshold to error (does not suppress command output) | bool | `false` | `$FORGE_CI_QUIET` |
 | `--log-level` | logging level: debug, info, warn, error (DEBUG=1/true/yes/on is a shortcut for debug) | string | `"info"` | `$FORGE_CI_LOG` |
 | `--format` | output format: auto, text, json, github, forgejo, gitlab | string | `"auto"` | `$FORGE_CI_FORMAT` |
-| `--json` | shortcut for --format=json (overrides --format); commands with structured results emit JSON, including config parse-artifacts and plan; other commands retain their documented output | bool | `false` | `$FORGE_CI_JSON` |
 | `--no-color` | disable colored ✓/✗ output (also: $NO_COLOR, non-terminal output) | bool | `false` | `$FORGE_CI_NO_COLOR` |
 | `--provider` | forge API override: auto, github, gitlab, forgejo, local | string | `"auto"` | `$FORGE_CI_PROVIDER` |
 | `--runner` | runner conventions override: auto, github, forgejo, gitlab, local | string | `"auto"` | `$FORGE_CI_RUNNER` |
@@ -596,9 +595,9 @@ EXAMPLES:
    # GitLab, /dev/null in local mode).
    forge-ci config parse-artifacts --file artifacts.yml
 
-   # Locally, --json writes an object whose config-plan-json value is
+   # Locally, --format json writes an object whose config-plan-json value is
    # the serialized plan string. Extract that value for plan commands:
-   forge-ci --runner local --json config parse-artifacts --file .forge-ci/artifacts.yml \
+   forge-ci --runner local --format json config parse-artifacts --file .forge-ci/artifacts.yml \
      | jq -er '."config-plan-json"'
 
 When composing commands in a script, preserve the producer's exit status;
@@ -2236,7 +2235,7 @@ EXAMPLES:
    forge-ci doctor --artifacts-file ./custom/artifacts.yml
 
    # Machine-readable report for a CI gate:
-   forge-ci doctor --json | jq '.failures'
+   forge-ci doctor --format json | jq '.failures'
 
 Exit codes:
    0   — all checks pass or are warnings
@@ -2560,13 +2559,13 @@ compose typed release and stage plan contracts
 
 ```
 CONFIG_PLAN_JSON is the serialized plan string produced by `config parse-artifacts`.
-The --json output wraps that string under the key "config-plan-json".
+The --format json output wraps that string under the key "config-plan-json".
 This example composes a plan for a public repository; use the actual visibility.
 
 EXAMPLE:
-   config_output="$(forge-ci --runner local --json config parse-artifacts --file .forge-ci/artifacts.yml)" &&
+   config_output="$(forge-ci --runner local --format json config parse-artifacts --file .forge-ci/artifacts.yml)" &&
    config_plan="$(printf '%s\n' "$config_output" | jq -er '."config-plan-json"')" &&
-   CONFIG_PLAN_JSON="$config_plan" forge-ci --provider local --runner local --json plan release \
+   CONFIG_PLAN_JSON="$config_plan" forge-ci --provider local --runner local --format json plan release \
      --tag v1.2.3 --branch main --repository-visibility public
 
 Composition does not execute a release or establish signing/publication readiness.
@@ -2685,9 +2684,9 @@ The project type comes from artifacts.yml through the config plan, or is
 meta for a container-only declaration. Composition does not publish a snapshot.
 
 EXAMPLE:
-   config_output="$(forge-ci --runner local --json config parse-artifacts --file .forge-ci/artifacts.yml)" &&
+   config_output="$(forge-ci --runner local --format json config parse-artifacts --file .forge-ci/artifacts.yml)" &&
    config_plan="$(printf '%s\n' "$config_output" | jq -er '."config-plan-json"')" &&
-   CONFIG_PLAN_JSON="$config_plan" forge-ci --runner local --json plan snapshot-release \
+   CONFIG_PLAN_JSON="$config_plan" forge-ci --runner local --format json plan snapshot-release \
      --branch main
 
 Pass --runner-input name=value for each runner input of the calling layer.

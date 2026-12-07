@@ -51,7 +51,7 @@ func TestFromCmd_JSONSeparatesRunnerSummaries(t *testing.T) {
 
 				command := &cli.Command{
 					Name: "fixture", Writer: stdout, ErrWriter: &stderr,
-					Flags: []cli.Flag{&cli.BoolFlag{Name: "json", Value: true}},
+					Flags: []cli.Flag{&cli.StringFlag{Name: "format", Value: "json"}},
 				}
 				ctx := t.Context()
 				require.NoError(t, deps.FromCmd(ctx, command, func(d *deps.Deps) error {

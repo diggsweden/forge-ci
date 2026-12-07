@@ -58,7 +58,7 @@ func TestBinary_Doctor_Requirements(t *testing.T) {
 				t.Error("text report exposed an inline credential")
 			}
 
-			for _, format := range []string{"--json", "--format=json"} {
+			for _, format := range []string{"--format=json"} {
 				t.Run(format, func(t *testing.T) {
 					jsonArgs := append([]string{format}, args...)
 					stdout, stderr, code := runBinary(t, bin, append(jsonArgs, "--requirements")...)
@@ -103,7 +103,7 @@ func TestBinary_Doctor_RequirementsPreservesFailure(t *testing.T) {
 	fsys := testfs.NewReal(t)
 
 	for _, requirements := range []bool{false, true} {
-		args := []string{"--json", "doctor", "--root", fsys.Root}
+		args := []string{"--format", "json", "doctor", "--root", fsys.Root}
 		if requirements {
 			args = append(args, "--requirements")
 		}

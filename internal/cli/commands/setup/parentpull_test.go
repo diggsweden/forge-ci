@@ -36,7 +36,7 @@ func TestParentPullSetupCompleteTupleAndNoSecretDisclosure(t *testing.T) {
 		cmd := rootcli.New(rootcli.BuildInfo{Version: "dev"})
 		cmd.Writer, cmd.ErrWriter = &output, &output
 
-		err := cmd.Run(t.Context(), []string{"forge-ci", "--json", "setup", "parent-pull", "--provider=forgejo", "--repository=" + tc.repository, "--user=" + tc.user, "--credential-file=" + file, "--auth-origin=" + tc.origin})
+		err := cmd.Run(t.Context(), []string{"forge-ci", "--format", "json", "setup", "parent-pull", "--provider=forgejo", "--repository=" + tc.repository, "--user=" + tc.user, "--credential-file=" + file, "--auth-origin=" + tc.origin})
 		if (err == nil) != tc.valid {
 			t.Fatalf("valid=%t error=%v", tc.valid, err)
 		}
@@ -78,7 +78,7 @@ func TestParentPullSetupRefusesUnusableCredentialFiles(t *testing.T) {
 		cmd := rootcli.New(rootcli.BuildInfo{Version: "dev"})
 
 		cmd.Writer, cmd.ErrWriter = &output, &output
-		if err := cmd.Run(t.Context(), []string{"forge-ci", "--json", "setup", "parent-pull", "--provider=forgejo", "--repository=registry.example/owner/bases", "--user=reader", "--credential-file=" + file}); err == nil {
+		if err := cmd.Run(t.Context(), []string{"forge-ci", "--format", "json", "setup", "parent-pull", "--provider=forgejo", "--repository=registry.example/owner/bases", "--user=reader", "--credential-file=" + file}); err == nil {
 			t.Fatal("unusable credential file admitted")
 		}
 
