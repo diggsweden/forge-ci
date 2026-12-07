@@ -14,22 +14,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// yamlUsesValues returns the scalar value of every uses: key in the document,
-// at any depth.
-func yamlUsesValues(data []byte) ([]string, error) {
-	refs, err := yamlUsesRefs(data)
-	if err != nil {
-		return nil, err
-	}
-
-	values := make([]string, 0, len(refs))
-	for _, ref := range refs {
-		values = append(values, ref.value)
-	}
-
-	return values, nil
-}
-
 // usesRef is the value of one uses: key and its line.
 type usesRef struct {
 	value string

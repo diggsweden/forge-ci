@@ -48,7 +48,7 @@ validate-dist" recomputes a distribution digest.
 "report status" renders collected outcomes; it is not a validation gate.`,
 		Commands: slices.Concat(
 			cmdmeta.WithCategory("Release pre-flight gates",
-				prerequisitesCmd(), releaseAuthorCmd(), releaseProviderCmd(), eventContextCmd(), signingPrivacyCmd(), isolationCmd(), jobGraphCmd(), pinReachabilityCmd(), tagGroup(), workflowGroup(), changelogCmd(), allowedSignersCmd(), gpgKeysCmd()),
+				prerequisitesCmd(), releaseAuthorCmd(), releaseProviderCmd(), eventContextCmd(), signingPrivacyCmd(), isolationCmd(), jobGraphCmd(), tagGroup(), workflowGroup(), changelogCmd(), allowedSignersCmd(), gpgKeysCmd()),
 			cmdmeta.WithCategory("Auth & secrets", authGroup()),
 			cmdmeta.WithCategory("Signature verification", artifactSignatureCmd(), containerSignatureCmd(), signingKeyCmd()),
 			cmdmeta.WithCategory("Ecosystem checks", cargoCmd(), jvmReproducibilityCmd(), restrictedProfileCmd()),

@@ -313,8 +313,9 @@ func tagReleaseCmd() *cli.Command {
 				Usage:    "final release tag to create (e.g. v1.2.3)",
 			},
 			&cli.BoolFlag{
-				Name:  "no-sign",
-				Usage: "skip GPG signing (intended for tests; production always signs)",
+				Name:   "no-sign",
+				Hidden: true,
+				Usage:  "skip GPG signing (intended for tests; production always signs)",
 			},
 			&cli.BoolFlag{
 				Name:    "signed",

@@ -5361,30 +5361,6 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--config-plan-json` | typed config-plan JSON (output of 'config parse-artifacts') | string | `""` | `$CONFIG_PLAN_JSON` |
 
-### `forge-ci validate pin-reachability`
-
-reject reusable-workflow commit pins that are no longer reachable from main or any tag
-
-```
-Checks workflow files for --subject@<40-hex-sha> references and fails
-when a pin is not reachable from the configured main branch and is not the
-commit pointed to by any tag. This catches history-rewrite/orphaned-pin failures
-before object GC turns them into confusing runtime failures.
-
-EXAMPLE:
-   forge-ci validate pin-reachability --workflow .forgejo/workflows/release-workflow.yml
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--root` | repository root used to resolve relative workflow paths | string | `"."` | n/a |
-| `--workflow` | workflow file to scan for reusable-workflow pins (repeatable; required) | string | `""` | n/a |
-| `--remote` | reusable-workflow git remote to clone when --repo-dir is unset (required unless --repo-dir is set) | string | `""` | `$WORKFLOW_PIN_REMOTE` |
-| `--repo-dir` | local reusable-workflow clone to check instead of cloning --remote | string | `""` | `$WORKFLOW_PIN_REPO_DIR` |
-| `--main` | branch ref treated as current main | string | `"main"` | `$WORKFLOW_PIN_MAIN` |
-| `--subject` | pin subject to scan before @<sha> (for example, example/provider-workflows) (required) | string | `""` | n/a |
-| `--temp-dir` | scratch directory for the temporary clone | string | `""` | `$CI_TEMP_DIR`, `$RUNNER_TEMP` |
-
 ### `forge-ci validate prerequisites`
 
 run all release-prerequisite validators concurrently and append a summary table, or write it to --checks-file
@@ -5663,7 +5639,6 @@ EXAMPLE:
 | `--server-url` | forge server URL supplied by the runner, whose host the default --git-url names | string | `""` | `$CI_SERVER_URL`, `$FORGEJO_SERVER_URL`, `$FORGEJO_SERVER`, `$GITHUB_SERVER_URL` |
 | `--host-key-type` | host key type to pin: ed25519, ecdsa or rsa | string | `"ed25519"` | `$RELEASE_GIT_HOST_KEY_TYPE` |
 | `--host-key-fingerprint` | expected SSH host key fingerprint, SHA256:<base64> alone, required (a trust anchor, never defaulted; take it from the forge operator, not from the host it verifies) | string | `""` | `$RELEASE_GIT_HOST_KEY_FINGERPRINT` |
-| `--no-sign` | skip final tag signing (intended for tests; production always signs) | bool | `false` | n/a |
 | `--signed` | create a signed final tag; set TAG_RELEASE_SIGNED=false for unsigned annotated test tags | bool | `true` | `$TAG_RELEASE_SIGNED` |
 | `--token-file` | optional HTTP token (environment selection prefers $RELEASE_TOKEN; SSH remotes use the signing key), read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 | `--dry-run` | preview git mutations (changelog commit, push, release tag, checkout) without performing them | bool | `false` | n/a |
@@ -5791,7 +5766,6 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--tag` | final release tag to create (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME` |
-| `--no-sign` | skip GPG signing (intended for tests; production always signs) | bool | `false` | n/a |
 | `--signed` | create a signed tag; set TAG_RELEASE_SIGNED=false for unsigned annotated test tags | bool | `true` | `$TAG_RELEASE_SIGNED` |
 | `--token-file` | token for the tag push (environment selection prefers $RELEASE_TOKEN), read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 | `--dry-run` | preview git mutations (tag create, tag push) without performing them | bool | `false` | n/a |

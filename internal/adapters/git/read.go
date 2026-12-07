@@ -50,8 +50,8 @@ func (r *Repo) RevParse(ctx context.Context, ref string) (string, error) {
 	// match.
 	//
 	// Every caller in this repository that wants the commit already spells
-	// ^{commit} (validate/tags.go, prerequisites.go, changelogrender.go,
-	// pinreachability.go), exactly as they would against git itself. Those
+	// ^{commit} (validate/tags.go, prerequisites.go, changelogrender.go),
+	// exactly as they would against git itself. Those
 	// spellings carry a suffix, so they do not resolve as a tag name here and
 	// fall through to ResolveRevision, which peels them correctly.
 	if tagObj, found, tagErr := r.lookupTagObject(ref); tagErr == nil && found {

@@ -4,8 +4,6 @@
 package validate
 
 import (
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -24,7 +22,7 @@ jobs:
       - *shared
 `)
 
-	values, err := yamlUsesValues(body)
+	values, err := yamlUsesValuesOf(body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,36 +37,9 @@ func TestYAMLScalarAliasBoundary_KeysAndValues(t *testing.T) {
 
 	body := []byte("x-value: &value example/ci/action@first\nx-key: &key uses\njobs:\n  build:\n    steps:\n      - uses: *value\n      - *key: example/ci/action@second\n")
 
-	values, err := yamlUsesValues(body)
+	values, err := yamlUsesValuesOf(body)
 	if err != nil || !slices.Equal(values, []string{"example/ci/action@first", "example/ci/action@second"}) {
 		t.Fatalf("values=%v err=%v", values, err)
-	}
-}
-
-func TestCollectPinReachabilitySHAs_OnlyReadsUsesFields(t *testing.T) {
-	t.Parallel()
-
-	sha := "1111111111111111111111111111111111111111"
-	other := "2222222222222222222222222222222222222222"
-	file := filepath.Join(t.TempDir(), "release.yml")
-
-	body := `# uses: example/ci/action@` + other + `
-env:
-  EXAMPLE: example/ci/action@` + other + `
-jobs:
-  release:
-    uses: example/ci/.github/workflows/release.yml@` + sha + "\n"
-	if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := collectPinReachabilitySHAs([]string{file}, "example/ci")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(got) != 1 || got[0] != sha {
-		t.Fatalf("pins = %v, want [%s]", got, sha)
 	}
 }
 
@@ -199,75 +170,18 @@ func TestPinnedSubjectSHA_DegenerateSubjects(t *testing.T) {
 	}
 }
 
-// TestCollectPinReachabilitySHAs_DeduplicatesAcrossFiles proves the collector
-// reads every file it is given and reports each distinct pin once.
-//
-// The existing collector test passes a single file, so "reads the first file"
-// and "reads all files" are the same behaviour to it, and a duplicate pin and
-// two distinct pins are indistinguishable from one. Both matter to the caller:
-// it refuses when a directory pins the subject at more than one SHA, so
-// collapsing two into one would hide a mixed-pin repository, and reporting the
-// same SHA twice would invent one.
-func TestCollectPinReachabilitySHAs_DeduplicatesAcrossFiles(t *testing.T) {
-	t.Parallel()
-
-	const (
-		first  = "1111111111111111111111111111111111111111"
-		second = "2222222222222222222222222222222222222222"
-	)
-
-	dir := t.TempDir()
-
-	write := func(name, body string) string {
-		path := filepath.Join(dir, name)
-		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
-
-		return path
-	}
-
-	// The same pin twice in one file, the same pin again in a second file,
-	// and one distinct pin that only the second file carries.
-	a := write("a.yml", "jobs:\n  one:\n    uses: example/ci/.github/workflows/x.yml@"+first+
-		"\n  two:\n    uses: example/ci/.github/workflows/y.yml@"+first+"\n")
-	b := write("b.yml", "jobs:\n  three:\n    uses: example/ci/.github/workflows/x.yml@"+first+
-		"\n  four:\n    uses: example/ci/.github/workflows/z.yml@"+second+"\n")
-
-	got, err := collectPinReachabilitySHAs([]string{a, b}, "example/ci")
+// yamlUsesValuesOf keeps the value of every uses: key, for assertions that do
+// not care about lines.
+func yamlUsesValuesOf(data []byte) ([]string, error) {
+	refs, err := yamlUsesRefs(data)
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 
-	if want := []string{first, second}; !slices.Equal(got, want) {
-		t.Errorf("pins = %v, want %v (sorted, deduplicated, and the second file must be read)", got, want)
-	}
-}
-
-// TestCollectPinReachabilitySHAs_ReportsWhichFileFailed keeps the second file
-// distinguishable when it is the broken one. A collector that stopped after the
-// first file would report success here.
-func TestCollectPinReachabilitySHAs_ReportsWhichFileFailed(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-
-	good := filepath.Join(dir, "good.yml")
-	if err := os.WriteFile(good, []byte("jobs:\n  one:\n    uses: example/ci@1111111111111111111111111111111111111111\n"), 0o600); err != nil {
-		t.Fatal(err)
+	values := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		values = append(values, ref.value)
 	}
 
-	bad := filepath.Join(dir, "bad.yml")
-	if err := os.WriteFile(bad, []byte("jobs:\n  - [unclosed\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	_, err := collectPinReachabilitySHAs([]string{good, bad}, "example/ci")
-	if err == nil {
-		t.Fatal("a malformed second file was not reported")
-	}
-
-	if !strings.Contains(err.Error(), "bad.yml") {
-		t.Errorf("err = %v, want it to name bad.yml so the operator knows which file to fix", err)
-	}
+	return values, nil
 }
