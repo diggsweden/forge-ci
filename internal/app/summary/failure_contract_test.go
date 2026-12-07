@@ -34,7 +34,7 @@ func TestSummary_AppendFailureContract(t *testing.T) {
 			name: "Prerequisites",
 			run: func(ctx context.Context, sink ci.SummarySink, _ *strings.Builder) error {
 				return appsummary.Prerequisites(ctx, sink, nil, appsummary.PrerequisitesSummaryInput{
-					TagName: "v2.3.4", ProjectTypes: "npm", JobStatus: "success", Now: fixedNow(),
+					TagName: "v2.3.4", JobStatus: "success", Now: fixedNow(),
 				})
 			},
 			wantReport: []string{"Release request checks passed\n", "- **Tag:** `v2.3.4`\n", "Release preflight completed.\n", "*Generated at: 2026-05-10 14:30:00 UTC*\n"},

@@ -65,12 +65,6 @@ func BuildAndScan(
 		return fmt.Errorf("admin policy requires a vulnerability scanner: %w", errs.ErrPrerequisite)
 	}
 
-	// --cache-to writes during the build, before a scan could refuse it.
-	if in.Build.CachePush {
-		in.Build.CachePush = false
-		_, _ = fmt.Fprintln(out, "Registry cache export disabled for scan-before-publication; cache reads remain enabled.")
-	}
-
 	check := func(scanContext context.Context, directory string) error {
 		return appsecurity.ScanContainer(scanContext, trivy, out, stderr, annot, appsecurity.ScanContainerInput{
 			ImageRef: in.Build.ImageRef, OCILayout: directory, Platform: in.Build.Platform, Severity: in.ScanSeverity, TrivyVersion: in.TrivyVersion,

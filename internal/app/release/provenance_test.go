@@ -361,13 +361,6 @@ func TestGenerateProvenance_GenericProfileRecordsTheCallerWorkflow(t *testing.T)
 	if string(ext["workflow"]) != `"release.yml"` || string(ext["source"]) != `"git+https://git.example/o/r"` {
 		t.Errorf("externalParameters workflow = %s, source = %s", ext["workflow"], ext["source"])
 	}
-
-	forged := input()
-	forged.ExternalParameters = map[string]any{"workflow": "other.yml"}
-
-	if _, err := apprelease.GenerateProvenance(forged); !errors.Is(err, errs.ErrValidation) {
-		t.Errorf("declared workflow extra: err = %v, want ErrValidation", err)
-	}
 }
 
 func TestGenerateProvenance_ForgejoActionsProfileRequiresWorkflow(t *testing.T) {
@@ -384,70 +377,6 @@ func TestGenerateProvenance_ForgejoActionsProfileRequiresWorkflow(t *testing.T) 
 	})
 	if !errors.Is(err, errs.ErrUsage) {
 		t.Fatalf("err = %v, want ErrUsage", err)
-	}
-}
-
-// TestGenerateProvenance_ExternalParameters pins the generic extras path
-// on the release statement: caller-declared parameters land in
-// buildDefinition.externalParameters, and any engine-computed key is
-// reserved — a collision fails rather than overriding a fact.
-func TestGenerateProvenance_ExternalParameters(t *testing.T) {
-	t.Parallel()
-
-	input := func(extras map[string]any) apprelease.ProvenanceInput {
-		return apprelease.ProvenanceInput{
-			Checksums:          strings.NewReader(strings.Repeat("a", 64) + "  app.tar.gz\n"),
-			RepositoryURL:      "https://forge.example/examplescope/example",
-			Ref:                "v1.2.3",
-			SHA:                strings.Repeat("2", 40),
-			BuilderID:          "https://forge.example/examplescope/example/release.yml@v1.2.3",
-			InvocationID:       "https://forge.example/examplescope/example/actions/runs/1",
-			StartedOn:          "2026-06-01T00:00:00Z",
-			ExternalParameters: extras,
-		}
-	}
-
-	t.Run("extras land in externalParameters", func(t *testing.T) {
-		t.Parallel()
-
-		body, err := apprelease.GenerateProvenance(input(map[string]any{"base_input_set": "abc123", "build_group": "core"}))
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		ext := decodeStatement(t, body).Predicate.BuildDefinition.ExternalParameters
-		if string(ext["base_input_set"]) != `"abc123"` || string(ext["build_group"]) != `"core"` {
-			t.Errorf("extras missing from externalParameters: %#v", ext)
-		}
-	})
-
-	// Every key the engine computed is reserved, so a declared document can
-	// never shadow an engine fact. Only "source" was covered, which left the
-	// rule stated once rather than for each key it protects.
-	forgejo := func(extras map[string]any) apprelease.ProvenanceInput {
-		in := input(extras)
-		in.Profile = apprelease.ProvenanceProfileForgejoActions
-		in.Workflow = "release.yml"
-
-		return in
-	}
-
-	for name, testCase := range map[string]struct {
-		build func(map[string]any) apprelease.ProvenanceInput
-		key   string
-	}{
-		"source is computed by the default profile":   {build: input, key: "source"},
-		"ref is computed by the default profile":      {build: input, key: "ref"},
-		"workflow is computed by the forgejo profile": {build: forgejo, key: "workflow"},
-	} {
-		t.Run("refuses to let a caller shadow "+testCase.key, func(t *testing.T) {
-			t.Parallel()
-
-			_, err := apprelease.GenerateProvenance(testCase.build(map[string]any{testCase.key: "shadowed"}))
-			if !errors.Is(err, errs.ErrValidation) {
-				t.Fatalf("%s: err = %v, want ErrValidation", name, err)
-			}
-		})
 	}
 }
 

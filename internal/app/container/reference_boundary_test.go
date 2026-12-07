@@ -55,7 +55,7 @@ func TestSignerMetadataBoundary_PreflightsAllArchitectureBindings(t *testing.T) 
 			require.NoError(t, os.WriteFile("signer-image-dist/canary", []byte("old"), 0o600))
 			before := snapshotContainerTree(t, ".")
 			tool := &fakeSignerImageTool{}
-			_, err = appcontainer.AssembleSignerImageManifest(t.Context(), tool, nil, nil, io.Discard, appcontainer.SignerImageAssembleInput{AuthFile: "auth.json", SourceSHA: strings.Repeat("b", 40), ServerURL: "https://forge.example", Repository: "examplescope/ci-layer", RepositorySuffix: "-signer", TagPrefix: "signer-", Name: "signer-image", Archs: archs})
+			_, err = appcontainer.AssembleSignerImageManifest(t.Context(), tool, nil, nil, io.Discard, appcontainer.SignerImageAssembleInput{AuthFile: "auth.json", SourceSHA: strings.Repeat("b", 40), ServerURL: "https://forge.example", Repository: "examplescope/ci-layer", RepositorySuffix: "-signer", TagName: "signer-" + strings.Repeat("b", 40), Name: "signer-image", Archs: archs})
 			require.ErrorIs(t, err, errs.ErrValidation)
 			require.Empty(t, tool.events)
 			require.Empty(t, tool.mergeDigests)

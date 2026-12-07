@@ -116,7 +116,7 @@ func TestStagedSignerAssembly_PreservesContractAndRejectsBadSibling(t *testing.T
 			sink := fakeoutputsink.New(t)
 
 			input := appcontainer.SignerImageAssembleInput{
-				AuthFile: "auth.json", SourceSHA: strings.Repeat("b", 40), ServerURL: server.URL, Repository: "org/repo", RepositorySuffix: "-signer", TagPrefix: "signer-", Name: "signer-image", RetryAttempts: 1,
+				AuthFile: "auth.json", SourceSHA: strings.Repeat("b", 40), ServerURL: server.URL, Repository: "org/repo", RepositorySuffix: "-signer", TagName: "signer-" + strings.Repeat("b", 40), Name: "signer-image", RetryAttempts: 1,
 				RequiredLabels: []string{"org.opencontainers.image.revision=" + strings.Repeat("b", 40)},
 			}
 			if scenario == "required label" {
@@ -266,7 +266,7 @@ func TestOCIStaging_NeverPublishesAndRemovesFailedScan(t *testing.T) {
 			}
 
 			in := ociInput(t)
-			in.CacheRepo, in.CachePush = "registry.example/cache", true
+			in.CacheRepo = "registry.example/cache"
 
 			err := appcontainer.BuildAndScan(t.Context(), builder, scanner, io.Discard, io.Discard, output.Annotator{}, appcontainer.BuildAndScanInput{Build: in})
 			if failedScan {
@@ -284,14 +284,4 @@ func TestOCIStaging_NeverPublishesAndRemovesFailedScan(t *testing.T) {
 			require.Len(t, scanner.runs, 1)
 		})
 	}
-}
-
-func TestOCIStagingDisablesCache_WritesWithoutScanning(t *testing.T) {
-	t.Parallel()
-
-	builder := &fakeBuilder{}
-	in := ociInput(t)
-	in.CachePush = true
-	require.NoError(t, appcontainer.BuildImage(t.Context(), builder, io.Discard, in))
-	require.False(t, builder.got.CachePush)
 }

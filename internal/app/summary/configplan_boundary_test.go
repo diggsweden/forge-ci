@@ -100,7 +100,7 @@ func TestPrerequisites_ConfigPlanValidationPrecedesGitAndSummary(t *testing.T) {
 	}
 }
 
-func TestPrerequisites_ConfigPlanOptionalAndExplicitOverrides(t *testing.T) {
+func TestPrerequisites_ConfigPlanOptionalAndBuildTypesOverride(t *testing.T) {
 	t.Parallel()
 	plan := prerequisitesConfigPlan(t)
 	invalid := prerequisitesConfigPlan(t)
@@ -125,7 +125,7 @@ func TestPrerequisites_ConfigPlanOptionalAndExplicitOverrides(t *testing.T) {
 		})
 
 		err := appsummary.Prerequisites(t.Context(), sink, nil, appsummary.PrerequisitesSummaryInput{
-			ConfigPlanJSON: tc.raw, ProjectTypes: "python", BuildTypes: "explicit-build", PublishTo: "npmjs", Now: fixedNow(),
+			ConfigPlanJSON: tc.raw, BuildTypes: "explicit-build", Now: fixedNow(),
 		})
 		if tc.bad {
 			require.ErrorIs(t, err, errs.ErrInvalidConfig)
@@ -138,9 +138,9 @@ func TestPrerequisites_ConfigPlanOptionalAndExplicitOverrides(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, 1, attempts)
-		require.Contains(t, summary.String(), "| **Project Types** | python |\n")
+		planned := strings.TrimSpace(tc.raw) != ""
+		require.Contains(t, summary.String(), map[bool]string{false: "| **Project Types** | (unspecified) |\n", true: "| **Project Types** | maven,npm |\n"}[planned])
 		require.Contains(t, summary.String(), "| **Build Types** | explicit-build |\n")
-		require.Contains(t, summary.String(), "| NPM_TOKEN |")
-		require.NotContains(t, summary.String(), "MAVEN_CENTRAL_USERNAME")
+		require.Equal(t, planned, strings.Contains(summary.String(), "MAVEN_CENTRAL_USERNAME"))
 	}
 }

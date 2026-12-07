@@ -54,15 +54,11 @@ type Subject struct {
 
 // Dependency is one resolvedDependencies entry: a package URI and a single
 // named digest (e.g. "gitCommit" for the source, "gomod_h1" for a Go module,
-// "sha256" for a base image). Annotations carry optional, forge-neutral
-// metadata about the input (e.g. role="base-image" for the base a container
-// was built FROM) — the SLSA-standard home for base-image lineage, so no
-// bespoke predicate type is needed.
+// "sha256" for a base image).
 type Dependency struct {
-	URI         string
-	DigestType  string
-	Digest      string
-	Annotations map[string]string
+	URI        string
+	DigestType string
+	Digest     string
 }
 
 // WorkflowExternalParameters is forgejo-ci's historical release provenance
@@ -107,11 +103,6 @@ type Input struct {
 	// base_input_id. Optional; emitted as externalParameters.base_input_id.
 	BaseInputID string
 
-	// ExternalParameters carries caller-declared extra externalParameters
-	// merged into the predicate after every computed key. Computed keys
-	// are reserved — a collision is ErrValidation, never an override.
-	ExternalParameters map[string]any
-
 	// Workflow optionally replaces the generic {source, ref} external
 	// parameters with forgejo-ci's legacy workflow object for release blobs.
 	Workflow *WorkflowExternalParameters
@@ -139,9 +130,8 @@ type Input struct {
 }
 
 type resourceDescriptor struct {
-	URI         string            `json:"uri,omitempty"`
-	Digest      map[string]string `json:"digest,omitempty"`
-	Annotations map[string]string `json:"annotations,omitempty"`
+	URI    string            `json:"uri,omitempty"`
+	Digest map[string]string `json:"digest,omitempty"`
 }
 
 type buildDefinitionJSON struct {
@@ -274,18 +264,11 @@ func buildPredicate(in Input) (predicateJSON, error) {
 		ext["base_input_id"] = in.BaseInputID
 	}
 
-	// Caller-declared extras merge last, with every computed key reserved
-	// — a declared document can never shadow an engine-computed fact.
-	if err := MergeExternalParameters(ext, in.ExternalParameters); err != nil {
-		return predicateJSON{}, err
-	}
-
 	deps := make([]resourceDescriptor, 0, len(in.ResolvedDeps))
 	for _, d := range in.ResolvedDeps {
 		deps = append(deps, resourceDescriptor{
-			URI:         d.URI,
-			Digest:      map[string]string{d.DigestType: d.Digest},
-			Annotations: d.Annotations,
+			URI:    d.URI,
+			Digest: map[string]string{d.DigestType: d.Digest},
 		})
 	}
 

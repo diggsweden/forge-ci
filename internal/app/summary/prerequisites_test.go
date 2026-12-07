@@ -238,7 +238,7 @@ func TestPrerequisites_PublishToTargets(t *testing.T) {
 	err := appsummary.Prerequisites(context.Background(), sink, &fakeGitInfo{}, appsummary.PrerequisitesSummaryInput{
 		TagName:                 "v1.0.0",
 		RefType:                 provider.RefTypeTag,
-		PublishTo:               "maven-central,forge-packages",
+		ConfigPlanJSON:          prerequisitesPlanJSON(t, prerequisitesConfigPlan(t)),
 		HasMavenCentralUsername: true,
 		HasMavenCentralPassword: true,
 		Now:                     fixedNow(),
@@ -258,9 +258,9 @@ func TestPrerequisites_PublishToTargets(t *testing.T) {
 			t.Errorf("missing %q\nfull:\n%s", want, body)
 		}
 	}
-	// NPM not in PublishTo → no NPM rows.
+	// npmjs is not a plan target → no NPM rows.
 	if strings.Contains(body, "NPM_TOKEN") {
-		t.Errorf("NPM_TOKEN should not appear when PublishTo doesn't include npmjs: %s", body)
+		t.Errorf("NPM_TOKEN should not appear when no artifact publishes to npmjs: %s", body)
 	}
 }
 

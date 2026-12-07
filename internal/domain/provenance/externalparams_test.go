@@ -4,7 +4,6 @@
 package provenance_test
 
 import (
-	"encoding/json"
 	"errors"
 	"reflect"
 	"strings"
@@ -106,83 +105,6 @@ func TestMergeExternalParameters_AddsExtrasWithoutOverwritingComputedKeys(t *tes
 			if len(ext) != 0 {
 				t.Errorf("key %q was merged despite being reserved: %#v", key, ext)
 			}
-		}
-	})
-}
-
-// TestBuild_ExternalParametersExtras pins the generic extras path on the
-// statement builder: declared parameters land in externalParameters, and
-// a key the engine computes (source, ref, image, …) is reserved.
-func TestBuild_ExternalParametersExtras(t *testing.T) {
-	t.Parallel()
-
-	base := provenance.Input{
-		Subjects:     []provenance.Subject{{Name: "dist/app.tar.gz", SHA256: "abc"}},
-		BuildType:    provenance.ReleaseBuildType,
-		BuilderID:    "https://example.org/o/r/release.yml@v1",
-		SourceURI:    "git+https://example.org/o/r",
-		Ref:          "v1.2.3",
-		InvocationID: "https://example.org/o/r/actions/runs/1",
-	}
-
-	t.Run("extras land in externalParameters", func(t *testing.T) {
-		t.Parallel()
-
-		in := base
-		in.ExternalParameters = map[string]any{"base_input_set": "abc123", "build_group": "core"}
-
-		stmt, err := provenance.Build(in)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		body, err := stmt.JSON()
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		var decoded struct {
-			Predicate struct {
-				BuildDefinition struct {
-					ExternalParameters map[string]any `json:"externalParameters"`
-				} `json:"buildDefinition"`
-			} `json:"predicate"`
-		}
-		if err := json.Unmarshal(body, &decoded); err != nil {
-			t.Fatal(err)
-		}
-
-		ext := decoded.Predicate.BuildDefinition.ExternalParameters
-		if ext["base_input_set"] != "abc123" || ext["build_group"] != "core" {
-			t.Errorf("extras missing from externalParameters: %#v", ext)
-		}
-
-		if ext["source"] != "git+https://example.org/o/r" || ext["ref"] != "v1.2.3" {
-			t.Errorf("computed parameters disturbed: %#v", ext)
-		}
-	})
-
-	t.Run("computed-key collision fails", func(t *testing.T) {
-		t.Parallel()
-
-		in := base
-		in.ExternalParameters = map[string]any{"source": "shadowed"}
-
-		if _, err := provenance.Build(in); !errors.Is(err, errs.ErrValidation) {
-			t.Fatalf("err = %v, want ErrValidation for reserved-key collision", err)
-		}
-	})
-
-	t.Run("predicate path enforces the same rule", func(t *testing.T) {
-		t.Parallel()
-
-		in := base
-		in.Subjects = nil
-		in.ImageName = "ghcr.io/o/app"
-		in.ExternalParameters = map[string]any{"image": "shadowed"}
-
-		if _, err := provenance.Predicate(in); !errors.Is(err, errs.ErrValidation) {
-			t.Fatalf("err = %v, want ErrValidation for reserved-key collision", err)
 		}
 	})
 }

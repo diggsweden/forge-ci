@@ -132,7 +132,7 @@ func TestPrerequisiteTruthBoundary_NoUnsupportedPasses(t *testing.T) {
 	for _, user := range []bool{false, true} {
 		for _, password := range []bool{false, true} {
 			sink := &fakeSummarySink{}
-			if err := appsummary.Prerequisites(t.Context(), sink, nil, appsummary.PrerequisitesSummaryInput{PublishTo: "maven-central", HasMavenCentralUsername: user, HasMavenCentralPassword: password, Now: fixedNow()}); err != nil {
+			if err := appsummary.Prerequisites(t.Context(), sink, nil, appsummary.PrerequisitesSummaryInput{ConfigPlanJSON: prerequisitesPlanJSON(t, prerequisitesConfigPlan(t)), HasMavenCentralUsername: user, HasMavenCentralPassword: password, Now: fixedNow()}); err != nil {
 				t.Fatal(err)
 			}
 

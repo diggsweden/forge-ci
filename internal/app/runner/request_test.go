@@ -35,7 +35,7 @@ func TestRequest_AsksTheLenderForOneRunnerOfTheArchitecture(t *testing.T) {
 
 	var out strings.Builder
 
-	err := apprunner.Request(t.Context(), lend, &out, apprunner.RequestInput{Arch: "arm64", TTLMinutes: 20, LenderName: "github:acme/lender"})
+	err := apprunner.Request(t.Context(), lend, &out, apprunner.RequestInput{Arch: "arm64", LenderName: "github:acme/lender"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestRequest_WithoutALenderRequestsNothingAndSaysSo(t *testing.T) {
 
 	var out strings.Builder
 
-	err := apprunner.Request(t.Context(), nil, &out, apprunner.RequestInput{Arch: "amd64", TTLMinutes: 20})
+	err := apprunner.Request(t.Context(), nil, &out, apprunner.RequestInput{Arch: "amd64"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,10 +73,8 @@ func TestRequest_RefusesBadInputBeforeAskingTheLender(t *testing.T) {
 	t.Parallel()
 
 	for name, in := range map[string]apprunner.RequestInput{
-		"unknown architecture": {Arch: "riscv64", TTLMinutes: 20, LenderName: "github:acme/lender"},
-		"ttl too short":        {Arch: "amd64", TTLMinutes: 1, LenderName: "github:acme/lender"},
-		"ttl too long":         {Arch: "amd64", TTLMinutes: 181, LenderName: "github:acme/lender"},
-		"nameless lender":      {Arch: "amd64", TTLMinutes: 20},
+		"unknown architecture": {Arch: "riscv64", LenderName: "github:acme/lender"},
+		"nameless lender":      {Arch: "amd64"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -100,7 +98,7 @@ func TestRequest_WrapsTheLendersFailureWithItsName(t *testing.T) {
 
 	lend := &recordingLender{err: errDispatchRefused}
 
-	err := apprunner.Request(t.Context(), lend, &strings.Builder{}, apprunner.RequestInput{Arch: "amd64", TTLMinutes: 20, LenderName: "github:acme/lender"})
+	err := apprunner.Request(t.Context(), lend, &strings.Builder{}, apprunner.RequestInput{Arch: "amd64", LenderName: "github:acme/lender"})
 	if !errors.Is(err, errDispatchRefused) || !strings.Contains(err.Error(), "github:acme/lender") {
 		t.Fatalf("err=%v, want the lender's failure named after the lender", err)
 	}

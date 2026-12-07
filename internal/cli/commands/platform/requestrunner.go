@@ -31,8 +31,6 @@ const (
 	flagLenderRef    = "lender-ref"
 	flagLenderAPIURL = "lender-api-url"
 	flagArch         = "arch"
-
-	defaultTTLMinutes = 20
 )
 
 // lenderSelection is what the flags say about the lender, before a token is
@@ -79,7 +77,7 @@ func requestRunnerCommand(build func(lenderSelection, runcontext.Credential) (le
 				APIURL:   cmd.String(flagLenderAPIURL),
 			}
 
-			in := apprunner.RequestInput{Arch: cmd.String(flagArch), TTLMinutes: defaultTTLMinutes}
+			in := apprunner.RequestInput{Arch: cmd.String(flagArch)}
 
 			if selection.Provider == "" || selection.Provider == lenderNone {
 				return apprunner.Request(ctx, nil, os.Stdout, in)

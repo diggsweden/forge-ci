@@ -45,7 +45,6 @@ type AssembleInput struct {
 	ProjectName              string
 	Version                  string
 	OutputFile               string
-	ReleaseFilesDir          string
 	ReleaseArtifactsDir      string
 	SBOMDir                  string
 	// AcquisitionDir is the fresh producer tree emitted by download-artifacts
@@ -95,7 +94,7 @@ func Assemble(out io.Writer, in AssembleInput) (*domainrelease.Assembly, error) 
 	}
 
 	outputFile := defaultString(in.OutputFile, domainrelease.DefaultAssemblyFile)
-	releaseFilesDir := defaultString(in.ReleaseFilesDir, domainrelease.DefaultReleaseFilesDir)
+	releaseFilesDir := domainrelease.DefaultReleaseFilesDir
 	releaseArtifactsDir := defaultString(in.ReleaseArtifactsDir, domainrelease.DefaultReleaseArtifactsDir)
 
 	sbomDir := defaultString(in.SBOMDir, domainrelease.DefaultSBOMArtifactsDir)

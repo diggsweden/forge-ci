@@ -36,8 +36,6 @@ func setupBuildahIn(t *testing.T, tool appcontainer.BuildahSetupTool, out io.Wri
 
 	_, err := appcontainer.SetupBuildah(context.Background(), tool, nil, fakeoutputsink.New(t), &fakeSummarySink{}, out, appcontainer.SetupBuildahInput{
 		StorageConf: filepath.Join(scratch, "storage.conf"),
-		StorageRoot: filepath.Join(scratch, "root"),
-		TmpDir:      filepath.Join(scratch, "tmp"),
 		RunnerTemp:  scratch,
 	})
 

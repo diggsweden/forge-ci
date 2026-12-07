@@ -49,16 +49,15 @@ func TestPrerequisites_ConfigPlanDuplicateMembers(t *testing.T) {
 				git := &fakeGitInfo{}
 
 				err := appsummary.Prerequisites(t.Context(), sink, git, appsummary.PrerequisitesSummaryInput{
-					ConfigPlanJSON: tc.raw, ProjectTypes: "python", BuildTypes: "explicit", PublishTo: "npmjs",
+					ConfigPlanJSON: tc.raw, BuildTypes: "explicit",
 					TagName: "v1.2.3", CommitSHA: "literal", RefType: provider.RefTypeTag, Now: fixedNow(),
 				})
 				if tc.path == "" {
 					require.NoError(t, err)
 					require.Len(t, git.calls, 4)
 					require.Equal(t, 1, attempts)
-					require.Contains(t, summary.String(), "| **Project Types** | python |")
+					require.Contains(t, summary.String(), "| **Project Types** | maven |")
 					require.Contains(t, summary.String(), "| **Build Types** | explicit |")
-					require.Contains(t, summary.String(), "| NPM_TOKEN |")
 
 					return
 				}

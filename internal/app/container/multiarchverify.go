@@ -4,6 +4,7 @@
 package container
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -20,16 +21,8 @@ import (
 // Native publication admits Linux image configurations on either supported architecture.
 const nativeImageOS = "linux"
 
-func multiarchImageTag(repository, sourceSHA, prefix, tag string) (string, error) {
-	if tag != "" && prefix != "" {
-		return "", fmt.Errorf("tag and tag-prefix are mutually exclusive: %w", errs.ErrUsage)
-	}
-
-	if tag == "" {
-		tag = prefix + sourceSHA
-	}
-
-	ref := repository + ":" + tag
+func multiarchImageTag(repository, sourceSHA, tag string) (string, error) {
+	ref := repository + ":" + cmp.Or(tag, sourceSHA)
 	// Check architecture tags too, before any build or publication.
 	if err := domaincontainer.ValidateManifestTags(repository, []string{ref, ref + "-amd64", ref + "-arm64"}); err != nil {
 		return "", err

@@ -58,8 +58,6 @@ type SetupBuildahInput struct {
 	PrintStore      bool
 	WriteSummary    bool
 	StorageConf     string
-	StorageRoot     string
-	TmpDir          string
 	RunnerTemp      string
 	EnvFile         string
 }
@@ -258,8 +256,8 @@ func setupBuildahPaths(in SetupBuildahInput) (buildahSetupPaths, error) {
 	paths := buildahSetupPaths{
 		RunnerTemp:  runnerTemp,
 		StorageConf: defaultString(in.StorageConf, filepath.Join(runnerTemp, "containers-storage.conf")),
-		StorageRoot: defaultString(in.StorageRoot, filepath.Join(runnerTemp, "containers-storage")),
-		TmpDir:      defaultString(in.TmpDir, filepath.Join(runnerTemp, "container-tmp")),
+		StorageRoot: filepath.Join(runnerTemp, "containers-storage"),
+		TmpDir:      filepath.Join(runnerTemp, "container-tmp"),
 		ProbeDir:    filepath.Join(runnerTemp, "container-storage-probe"),
 	}
 	for _, path := range []*string{&paths.StorageRoot, &paths.StorageConf, &paths.TmpDir} {
@@ -306,9 +304,9 @@ func checkBuildahEnvFile(path string) error {
 
 // buildahStorageBase is the directory Buildah's storage goes under: a new
 // private directory below runnerTemp, or runnerTemp itself when the caller
-// names storage paths, which then must not be shared system temp.
+// names the storage config, which then must not be shared system temp.
 func buildahStorageBase(in SetupBuildahInput, runnerTemp string) (string, error) {
-	if in.StorageConf == "" && in.StorageRoot == "" && in.TmpDir == "" {
+	if in.StorageConf == "" {
 		private, err := os.MkdirTemp(runnerTemp, "forge-ci-buildah-")
 		if err != nil {
 			return "", fmt.Errorf("create a private buildah directory under runner-temp: %w", err)

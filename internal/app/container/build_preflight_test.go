@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
-	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
 	"github.com/diggsweden/forge-ci/internal/testutil/fakeoutputsink"
@@ -81,23 +80,10 @@ func TestUsableImageDigest_EmptyLabelStillRequiresPresence(t *testing.T) {
 	}
 }
 
-func TestBuildImage_SecretGrammarRefusesBeforeBuilder(t *testing.T) {
-	t.Parallel()
-
-	builder := &fakeBuilder{}
-
-	var log bytes.Buffer
-
-	err := appcontainer.BuildImage(t.Context(), builder, &log, appcontainer.BuildImageInput{Context: ".", Mode: domaincontainer.BuildModeLoad, ImageRef: "registry.example/app:tag", Secrets: []string{"id=first,src=fixture", "id=late"}})
-	require.ErrorIs(t, err, errs.ErrUsage)
-	require.Empty(t, builder.got.Context)
-	require.Empty(t, log.String())
-}
-
 func TestSetupBuildah_RefusesPathsOutsideJobBeforeEffects(t *testing.T) {
 	t.Parallel()
 
-	for _, field := range []string{"storage", "config", "temp", "env", "linked parent", "job root", "config escape"} {
+	for _, field := range []string{"config", "env", "linked parent", "job root", "config escape"} {
 		t.Run(field, func(t *testing.T) {
 			t.Parallel()
 			root := t.TempDir()
@@ -112,15 +98,11 @@ func TestSetupBuildah_RefusesPathsOutsideJobBeforeEffects(t *testing.T) {
 
 			switch field {
 			case "config escape":
-				in.StorageRoot = filepath.Join(job, `store\u002f..`)
+				in.StorageConf = filepath.Join(job, `store\u002f..`)
 			case "job root":
-				in.StorageRoot = job
-			case "storage":
-				in.StorageRoot = outside
+				in.StorageConf = job
 			case "config":
 				in.StorageConf = filepath.Join(outside, "keep")
-			case "temp":
-				in.TmpDir = outside
 			case "env":
 				// The runner's own env file may live anywhere, but a link
 				// could send the append to a file it names.
@@ -128,7 +110,7 @@ func TestSetupBuildah_RefusesPathsOutsideJobBeforeEffects(t *testing.T) {
 				in.EnvFile = filepath.Join(job, "env")
 			case "linked parent":
 				require.NoError(t, os.Symlink(outside, filepath.Join(job, "link")))
-				in.StorageRoot = filepath.Join(job, "link", "store")
+				in.StorageConf = filepath.Join(job, "link", "storage.conf")
 			}
 
 			before := snapshotContainerTree(t, root)

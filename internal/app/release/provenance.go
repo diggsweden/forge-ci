@@ -48,11 +48,6 @@ type ProvenanceInput struct {
 	StartedOn     string    // RFC3339 UTC; commit-derived for reproducibility
 	Profile       ProvenanceProfile
 	Workflow      string // forgejo-actions: workflow filename/path; generic: caller workflow, recorded verbatim
-
-	// ExternalParameters are caller-declared extra
-	// buildDefinition.externalParameters. Computed keys are reserved —
-	// a collision is ErrValidation, never an override.
-	ExternalParameters map[string]any
 }
 
 // GenerateProvenance parses the checksums (+ optional go.sum) and builds the
@@ -90,16 +85,15 @@ func GenerateProvenance(in ProvenanceInput) ([]byte, error) {
 	}
 
 	input := provenance.Input{
-		Subjects:           subjects,
-		BuildType:          provenance.ReleaseBuildType,
-		BuilderID:          in.BuilderID,
-		SourceURI:          "git+" + in.RepositoryURL,
-		Ref:                in.Ref,
-		InvocationID:       in.InvocationID,
-		StartedOn:          in.StartedOn,
-		FinishedOn:         in.StartedOn,
-		ResolvedDeps:       deps,
-		ExternalParameters: in.ExternalParameters,
+		Subjects:     subjects,
+		BuildType:    provenance.ReleaseBuildType,
+		BuilderID:    in.BuilderID,
+		SourceURI:    "git+" + in.RepositoryURL,
+		Ref:          in.Ref,
+		InvocationID: in.InvocationID,
+		StartedOn:    in.StartedOn,
+		FinishedOn:   in.StartedOn,
+		ResolvedDeps: deps,
 	}
 
 	if profileErr := applyProvenanceProfile(&input, in); profileErr != nil {

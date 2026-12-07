@@ -20,9 +20,6 @@
         "uri": "docker.io/library/debian:trixie-slim",
         "digest": {
           "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-        },
-        "annotations": {
-          "role": "base-image"
         }
       }
     ]

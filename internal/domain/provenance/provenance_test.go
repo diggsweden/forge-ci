@@ -199,8 +199,7 @@ func TestPredicate_RequiresContext(t *testing.T) {
 
 // TestPredicate_BaseLineage proves base-image lineage is expressed in standard
 // SLSA fields — flavor/base_input_id in externalParameters and the base image
-// as a resolvedDependency annotated role=base-image — so no bespoke predicate
-// type is needed.
+// as a resolvedDependency — so no bespoke predicate type is needed.
 func TestPredicate_BaseLineage(t *testing.T) {
 	t.Parallel()
 
@@ -214,7 +213,7 @@ func TestPredicate_BaseLineage(t *testing.T) {
 		BaseInputID: strings.Repeat("a", 64),
 		ResolvedDeps: []provenance.Dependency{
 			provenance.SourceDependency("https://forge.example/examplescope/ci-layer", "refs/tags/v1.2.3", strings.Repeat("c", 40)),
-			{URI: "docker.io/library/debian:trixie-slim", DigestType: "sha256", Digest: strings.Repeat("b", 64), Annotations: map[string]string{"role": "base-image"}},
+			{URI: "docker.io/library/debian:trixie-slim", DigestType: "sha256", Digest: strings.Repeat("b", 64)},
 		},
 	})
 	if err != nil {
@@ -225,9 +224,8 @@ func TestPredicate_BaseLineage(t *testing.T) {
 		BuildDefinition struct {
 			ExternalParameters   map[string]string `json:"externalParameters"`
 			ResolvedDependencies []struct {
-				URI         string            `json:"uri"`
-				Digest      map[string]string `json:"digest"`
-				Annotations map[string]string `json:"annotations"`
+				URI    string            `json:"uri"`
+				Digest map[string]string `json:"digest"`
 			} `json:"resolvedDependencies"`
 		} `json:"buildDefinition"`
 	}
@@ -244,22 +242,12 @@ func TestPredicate_BaseLineage(t *testing.T) {
 		t.Errorf("externalParameters.base_input_id = %q, want %q", ext["base_input_id"], strings.Repeat("a", 64))
 	}
 
-	var base *struct {
-		URI         string            `json:"uri"`
-		Digest      map[string]string `json:"digest"`
-		Annotations map[string]string `json:"annotations"`
+	deps := got.BuildDefinition.ResolvedDependencies
+	if len(deps) != 2 {
+		t.Fatalf("resolvedDependencies = %d, want the source and the base image", len(deps))
 	}
 
-	for i, dep := range got.BuildDefinition.ResolvedDependencies {
-		if dep.Annotations["role"] == "base-image" {
-			base = &got.BuildDefinition.ResolvedDependencies[i]
-		}
-	}
-
-	if base == nil {
-		t.Fatal("no resolvedDependency annotated role=base-image")
-	}
-
+	base := deps[1]
 	if base.URI != "docker.io/library/debian:trixie-slim" {
 		t.Errorf("base uri = %q", base.URI)
 	}

@@ -145,8 +145,6 @@ func TestSetupBuildah_ChoosesTheDriverItsProbeAccepts(t *testing.T) {
 				ProbeBuild:      true,
 				WriteSummary:    true,
 				StorageConf:     filepath.Join(scratch, "storage.conf"),
-				StorageRoot:     filepath.Join(scratch, "root"),
-				TmpDir:          filepath.Join(scratch, "tmp"),
 				RunnerTemp:      scratch,
 				EnvFile:         envFile,
 			})
@@ -212,8 +210,6 @@ func TestSetupBuildah_InstallsOnlyMissingPackages(t *testing.T) {
 		InstallPackages: true,
 		ProbeBuild:      false,
 		StorageConf:     filepath.Join(scratch, "storage.conf"),
-		StorageRoot:     filepath.Join(scratch, "root"),
-		TmpDir:          filepath.Join(scratch, "tmp"),
 		RunnerTemp:      scratch,
 	})
 	if err != nil {
@@ -356,20 +352,20 @@ func TestSetupBuildah_RejectsUnsafeInputs(t *testing.T) {
 		in       appcontainer.SetupBuildahInput
 		wantText string
 	}{
-		// A package name reaches an apt argv, and a shared storage root
-		// would be reset out from under whatever else is using it.
+		// A package name reaches an apt argv, and a shared storage config
+		// would be rewritten out from under whatever else is using it.
 		"a package name that is not a package name": {
 			in:       appcontainer.SetupBuildahInput{ExtraPackages: "evil;rm", InstallPackages: false},
 			wantText: "unsafe apt package name",
 		},
-		"a storage root shared with the system": {
-			in:       appcontainer.SetupBuildahInput{InstallPackages: false, StorageRoot: "/tmp", RunnerTemp: t.TempDir()},
+		"a storage config shared with the system": {
+			in:       appcontainer.SetupBuildahInput{InstallPackages: false, StorageConf: "/tmp/containers-storage.conf", RunnerTemp: t.TempDir()},
 			wantText: "buildah paths must be below runner-temp",
 		},
 		// An explicit path is reset in place; under shared temp that could be
 		// someone else's directory.
-		"an explicit storage root under shared system temp": {
-			in:       appcontainer.SetupBuildahInput{InstallPackages: false, StorageRoot: "/tmp/containers-storage", RunnerTemp: "/tmp"},
+		"an explicit storage config under shared system temp": {
+			in:       appcontainer.SetupBuildahInput{InstallPackages: false, StorageConf: "/tmp/containers-storage.conf", RunnerTemp: "/tmp"},
 			wantText: "explicit buildah paths need a job-specific runner-temp",
 		},
 	} {

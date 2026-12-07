@@ -328,11 +328,9 @@ func TestAssemble_RejectsExternalSourcesAndLinkedStagingParents(t *testing.T) {
 			case "SBOM inputs":
 				in.SBOMDir = outside
 			case "staging parent":
-				if err := os.Symlink(outside, "linked"); err != nil {
+				if err := os.Symlink(outside, "release-files"); err != nil {
 					t.Fatal(err)
 				}
-
-				in.ReleaseFilesDir = "linked/staged"
 			}
 
 			if _, err := apprelease.Assemble(io.Discard, in); !errors.Is(err, errs.ErrValidation) {

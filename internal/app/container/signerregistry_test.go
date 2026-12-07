@@ -84,7 +84,7 @@ func TestSignerAssembly_UsesAuthenticatedRegistryWithoutBuildah(t *testing.T) {
 	sink := fakeoutputsink.New(t)
 	input := appcontainer.SignerImageAssembleInput{
 		AuthFile: "auth.json", SourceSHA: strings.Repeat("b", 40), ServerURL: "https://source.example",
-		Repository: "org/repo", ImageRepository: repository, TagPrefix: "signer-", Name: "signer-image", RetryAttempts: 1,
+		Repository: "org/repo", ImageRepository: repository, TagName: "signer-" + strings.Repeat("b", 40), Name: "signer-image", RetryAttempts: 1,
 		RequiredLabels: []string{"org.example.revision=" + strings.Repeat("b", 40)}, ManifestOutput: "index.json",
 	}
 	metadata, err := appcontainer.AssembleSignerImageManifest(t.Context(), publisher, sink, nil, io.Discard, input)

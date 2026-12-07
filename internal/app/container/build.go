@@ -35,14 +35,11 @@ type BuildImageInput struct {
 	// runs only the binary of its host's architecture, so a non-empty
 	// Platform must name it: that is what refuses a build whose steps would
 	// run emulated.
-	HostArch  string
-	BuildArgs []string
-	Secrets   []string
-	Labels    []string
+	HostArch string
+	Labels   []string
 
 	SourceDateEpoch string
 	CacheRepo       string
-	CachePush       bool
 
 	Mode      container.BuildOutputMode
 	ImageRef  string
@@ -117,7 +114,6 @@ func stageBuild(ctx context.Context, builder imageBuilder, req container.BuildRe
 		}
 	}()
 
-	req.CachePush = false
 	if err := builder.BuildToLayout(ctx, req, req.OutputDir, out); err != nil {
 		return fmt.Errorf("stage image: %w", err)
 	}
@@ -142,12 +138,9 @@ func buildRequest(in BuildImageInput) container.BuildRequest {
 		Containerfile:   in.Containerfile,
 		Target:          in.Target,
 		Platform:        in.Platform,
-		BuildArgs:       in.BuildArgs,
-		Secrets:         in.Secrets,
 		Labels:          in.Labels,
 		SourceDateEpoch: in.SourceDateEpoch,
 		CacheRepo:       in.CacheRepo,
-		CachePush:       in.CachePush,
 		Mode:            in.Mode,
 		ImageRef:        in.ImageRef,
 		OutputDir:       in.OutputDir,

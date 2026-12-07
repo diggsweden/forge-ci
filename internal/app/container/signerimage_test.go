@@ -312,7 +312,7 @@ func TestStageSignerImageArchNamesTheRetainedDigestWithoutPublication(t *testing
 		ServerURL:        "https://forge.example",
 		Repository:       "Examplescope/CI-Layer",
 		RepositorySuffix: "-signer",
-		TagPrefix:        "signer-" + recipeSHA + "-",
+		TagName:          "signer-" + recipeSHA + "-" + sourceSHA,
 		Name:             "signer-image",
 		Title:            "forgejo-ci signer",
 		RetryAttempts:    2,
@@ -411,7 +411,7 @@ func TestAssembleSignerImageManifest_IndexesTheArchImagesItWasGiven(t *testing.T
 		ServerURL:        "https://forge.example",
 		Repository:       "examplescope/ci-layer",
 		RepositorySuffix: "-signer",
-		TagPrefix:        "signer-",
+		TagName:          "signer-" + sourceSHA,
 		Name:             "signer-image",
 		RetryAttempts:    2,
 		RetryDelay:       time.Nanosecond,
@@ -474,7 +474,7 @@ func TestAssembleSignerImageManifest_RejectsWrongRepositoryRef(t *testing.T) {
 		ServerURL:        "https://forge.example",
 		Repository:       "examplescope/ci-layer",
 		RepositorySuffix: "-signer",
-		TagPrefix:        "signer-",
+		TagName:          "signer-" + strings.Repeat("b", 40),
 		Name:             "signer-image",
 		Archs:            []string{"amd64"},
 	})
@@ -502,7 +502,7 @@ func TestAssembleSignerImageManifest_RejectsWrongPlatformBeforePublication(t *te
 
 			_, err := appcontainer.AssembleSignerImageManifest(t.Context(), tool, nil, nil, io.Discard, appcontainer.SignerImageAssembleInput{
 				AuthFile: "auth.json", SourceSHA: strings.Repeat("b", 40), ServerURL: "https://forge.example",
-				Repository: "examplescope/ci-layer", RepositorySuffix: "-signer", TagPrefix: "signer-", Name: "signer-image",
+				Repository: "examplescope/ci-layer", RepositorySuffix: "-signer", TagName: "signer-" + strings.Repeat("b", 40), Name: "signer-image",
 				Archs: []string{"amd64"}, MetadataDir: "metadata",
 			})
 			if !errors.Is(err, errs.ErrValidation) || !slices.Equal(tool.events, []string{"platform"}) {
@@ -574,7 +574,7 @@ func TestStageSignerImageArchHandsTheBuilderTheWholeRequest(t *testing.T) {
 
 	if _, err := appcontainer.StageSignerImageArch(context.Background(), tool, tool, io.Discard, appcontainer.SignerImageBuildArchInput{
 		AuthFile: "auth.json", Arch: "arm64", HostArch: "arm64", SourceSHA: sourceSHA, ServerURL: "https://forge.example/", Repository: "Examplescope/CI-Layer",
-		RepositorySuffix: "-signer", TagPrefix: "signer-", Name: "signer-image", Title: "forgejo-ci signer",
+		RepositorySuffix: "-signer", TagName: "signer-" + sourceSHA, Name: "signer-image", Title: "forgejo-ci signer",
 		Containerfile: "build/Signer.Containerfile", Context: "build", MetadataDir: "out/meta", RetryAttempts: 1,
 		Target: "runtime", BuildArgs: []string{"VERSION=1.2.3"}, Labels: []string{"org.example.flavor=core"},
 	}); err != nil {
@@ -636,7 +636,7 @@ func TestSignerImage_EachFailureStopsEverythingAfterIt(t *testing.T) {
 
 	archInput := appcontainer.SignerImageBuildArchInput{
 		AuthFile: "auth.json", Arch: "amd64", HostArch: "amd64", SourceSHA: sourceSHA, ServerURL: "https://forge.example", Repository: "examplescope/ci-layer",
-		RepositorySuffix: "-signer", TagPrefix: "signer-", Name: "signer-image", RetryAttempts: 1,
+		RepositorySuffix: "-signer", TagName: "signer-" + sourceSHA, Name: "signer-image", RetryAttempts: 1,
 	}
 
 	for name, tc := range map[string]struct {
@@ -677,7 +677,7 @@ func TestSignerImage_EachFailureStopsEverythingAfterIt(t *testing.T) {
 
 	assembleInput := appcontainer.SignerImageAssembleInput{
 		AuthFile: "auth.json", SourceSHA: sourceSHA, ServerURL: "https://forge.example", Repository: "examplescope/ci-layer",
-		RepositorySuffix: "-signer", TagPrefix: "signer-", Name: "signer-image", RetryAttempts: 1,
+		RepositorySuffix: "-signer", TagName: "signer-" + sourceSHA, Name: "signer-image", RetryAttempts: 1,
 	}
 	all := []string{"platform", "platform", "merge", "raw"}
 

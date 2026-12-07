@@ -113,12 +113,6 @@ func TestMultiarchExplicitTag_RejectsConflictsBeforeRegistryAccess(t *testing.T)
 			require.Empty(t, registry.events)
 		})
 	}
-
-	in, registry := checkedIndexFixture(t)
-	in.TagPrefix = "another-"
-	_, err := appcontainer.AssembleSignerImageManifest(t.Context(), registry, nil, nil, io.Discard, in)
-	require.Error(t, err)
-	require.Empty(t, registry.events)
 }
 
 func TestMultiarchSnapshot_CannotClobberInputsOrMetadata(t *testing.T) {

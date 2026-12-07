@@ -43,7 +43,6 @@ type PrerequisitesSummaryInput struct {
 	CommitSHA                string
 	RefType                  provider.RefType
 	ConfigPlanJSON           string
-	ProjectTypes             string // optional pre-resolved comma list
 	BuildTypes               string // optional pre-resolved comma list
 	ContainerRegistry        string
 	SignArtifacts            bool
@@ -51,8 +50,7 @@ type PrerequisitesSummaryInput struct {
 	JobStatus                domainsummary.Result
 	// Checks are the release-request checks' outcomes from `validate
 	// prerequisites --checks-file`; nil when the checks wrote no file.
-	Checks    *domainsummary.PrerequisiteChecks
-	PublishTo string // "maven-central,npmjs,forge-packages" CSV
+	Checks *domainsummary.PrerequisiteChecks
 	// Forge selects the guide a failed job points at; local or unknown
 	// forges get no link.
 	Forge provider.ForgeAPI
@@ -67,6 +65,11 @@ type PrerequisitesSummaryInput struct {
 	HasNPMToken             bool
 
 	Now time.Time
+
+	// projectTypes and publishTo are CSVs ConfigPlanJSON names, such as
+	// "maven-central,npmjs,forge-packages"; empty without a plan.
+	projectTypes string
+	publishTo    string
 }
 
 // Prerequisites appends the prerequisites validation report to the
@@ -141,17 +144,13 @@ func enrichPrerequisitesFromConfigPlan(in *PrerequisitesSummaryInput) error {
 		}
 	}
 
-	if in.ProjectTypes == "" {
-		in.ProjectTypes = sortedCSV(projectTypes)
-	}
+	in.projectTypes = sortedCSV(projectTypes)
 
 	if in.BuildTypes == "" {
 		in.BuildTypes = sortedCSV(buildTypes)
 	}
 
-	if in.PublishTo == "" {
-		in.PublishTo = sortedCSV(publishTo)
-	}
+	in.publishTo = sortedCSV(publishTo)
 
 	return nil
 }
@@ -267,7 +266,7 @@ func writeConfiguration(builder *strings.Builder, in PrerequisitesSummaryInput) 
 		signing = "Enabled"
 	}
 
-	projectTypes := in.ProjectTypes
+	projectTypes := in.projectTypes
 	if projectTypes == "" {
 		projectTypes = "(unspecified)"
 	}
@@ -311,8 +310,8 @@ func writeSecretsStatus(builder *strings.Builder, in PrerequisitesSummaryInput) 
 		row("RELEASE_GPG_PUBLIC_KEY", "GPG verification", in.HasReleaseGPGPublicKey)
 	}
 
-	if in.PublishTo != "" {
-		targets := parsePublishTargets(in.PublishTo)
+	if in.publishTo != "" {
+		targets := parsePublishTargets(in.publishTo)
 		if slices.Contains(targets, config.PublishMavenCentral) {
 			row("MAVEN_CENTRAL_USERNAME", "Maven Central auth", in.HasMavenCentralUsername)
 			row("MAVEN_CENTRAL_PASSWORD", "Maven Central auth", in.HasMavenCentralPassword)
@@ -423,11 +422,11 @@ func writeValidationResults(builder *strings.Builder, in PrerequisitesSummaryInp
 // Split out from the parent table builder so nestif doesn't trip on
 // the per-target if/else nesting.
 func emitPublishRows(in PrerequisitesSummaryInput, row func(name, status, detail string)) {
-	if in.PublishTo == "" {
+	if in.publishTo == "" {
 		return
 	}
 
-	targets := parsePublishTargets(in.PublishTo)
+	targets := parsePublishTargets(in.publishTo)
 
 	if slices.Contains(targets, config.PublishMavenCentral) {
 		if in.HasMavenCentralUsername && in.HasMavenCentralPassword {
@@ -454,7 +453,7 @@ func emitPublishRows(in PrerequisitesSummaryInput, row func(name, status, detail
 	}
 }
 
-// parsePublishTargets splits the PublishTo CSV and returns a sorted
+// parsePublishTargets splits the publishTo CSV and returns a sorted
 // slice of typed config.PublishTarget values. Empty entries are
 // dropped. Unknown tokens flow through as untyped enum values —
 // validation that they're in config.ValidPublishTargets is the

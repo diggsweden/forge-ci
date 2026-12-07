@@ -68,8 +68,7 @@ type SignerImageBuildArchInput struct {
 	Repository       string
 	RepositorySuffix string // appended to lower(repository) to form the image repo (e.g. "-signer")
 	ImageRepository  string // optional full OCI repository; overrides the derived image destination, not source labels
-	TagPrefix        string // prepended to the source-SHA image tag (e.g. "signer-")
-	TagName          string // explicit index tag; mutually exclusive with TagPrefix
+	TagName          string // explicit index tag; empty is the source SHA
 	Name             string // metadata basename shared with assemble; empty defaults to "image"
 	Title            string // org.opencontainers.image.title label; empty omits the label
 	Containerfile    string
@@ -116,7 +115,6 @@ type SignerImageAssembleInput struct {
 	Repository       string
 	RepositorySuffix string
 	ImageRepository  string
-	TagPrefix        string
 	TagName          string
 	RequiredLabels   []string
 	ManifestOutput   string
@@ -703,7 +701,7 @@ func deriveSignerImageArch(in SignerImageBuildArchInput) (signerImageArchDerived
 	contextDir := defaultSignerString(in.Context, defaultSignerImageContext)
 	metadataDir := defaultSignerString(in.MetadataDir, name+"-arch-"+in.Arch)
 
-	tag, err := multiarchImageTag(imageRepo, in.SourceSHA, in.TagPrefix, in.TagName)
+	tag, err := multiarchImageTag(imageRepo, in.SourceSHA, in.TagName)
 	if err != nil {
 		return signerImageArchDerived{}, err
 	}
@@ -769,7 +767,7 @@ func deriveSignerImageManifestForAdmission(in SignerImageAssembleInput, authRequ
 
 	name := defaultSignerString(in.Name, defaultMultiarchImageName)
 
-	tag, err := multiarchImageTag(imageRepo, in.SourceSHA, in.TagPrefix, in.TagName)
+	tag, err := multiarchImageTag(imageRepo, in.SourceSHA, in.TagName)
 	if err != nil {
 		return signerImageManifestDerived{}, err
 	}
