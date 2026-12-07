@@ -64,8 +64,11 @@ It groups all protected pins by repository before inventory work, preserving
 their union in one pass per package. It cannot be mixed with image-repository or
 keep-digest selectors. All declarations are validated before credentials.
 
-The token is $GITHUB_TOKEN with packages: write for packages linked to the
-repository, or a classic token with read:packages and delete:packages.
+The token is --token-file, else $GH_TOKEN, else on a GitHub runner its
+$GITHUB_TOKEN with packages: write for packages linked to the repository. A
+classic token with read:packages and delete:packages reaches any package of
+the owner. On another forge's runner $GITHUB_TOKEN is that forge's own token
+and is not read: set $GH_TOKEN.
 
 --dry-run is the default: run it, read the list, then pass --dry-run=false.
 
@@ -80,7 +83,7 @@ EXAMPLE:
 			&cli.IntFlag{Name: flagRecentCount, Value: 10, Sources: cli.EnvVars("PACKAGE_RETENTION_RECENT_COUNT"), Usage: "how many of the newest sha-<hex> tagged versions to keep (0 keeps none by recency)"},
 			&cli.IntFlag{Name: flagMaxDelete, Value: 100, Sources: cli.EnvVars("PACKAGE_RETENTION_MAX_DELETE"), Usage: "refuse a package that would lose more versions than this (0 disables the bound)"},
 			dryrun.DeletionFlag("PACKAGE_RETENTION_DRY_RUN"),
-			&cli.StringFlag{Name: flagPackagesTokenFile, Usage: "file holding the GitHub token (default: $GH_TOKEN, then $GITHUB_TOKEN)"},
+			&cli.StringFlag{Name: flagPackagesTokenFile, Usage: "file holding the GitHub token (default: $GH_TOKEN, then a GitHub runner's $GITHUB_TOKEN)"},
 			regflags.UsernameFor("the user the token logs in to ghcr.io as, to read manifests"),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -98,6 +101,10 @@ EXAMPLE:
 			token, err := regflags.FileOrEnv(cmd.String(flagPackagesTokenFile), packageRetentionTokenEnv(os.Getenv)...)
 			if err != nil {
 				return err
+			}
+
+			if strings.TrimSpace(token) == "" {
+				return errs.CredentialRequired(errs.Credential{What: "GitHub Packages token", Flag: flagPackagesTokenFile, Env: "GH_TOKEN"})
 			}
 
 			packages, err := github.NewPackages(nil, token)
