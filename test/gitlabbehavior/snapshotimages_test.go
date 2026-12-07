@@ -158,7 +158,7 @@ source "$1/.forgejo/bin/snapshot-images.sh"
 source "$1/.gitlab/bin/snapshot-images.sh"
 snapshot_gitlab_checkout() { :; }
 snapshot_evidence_tools() { :; }
-snapshot_engine() { printf '%s\n' "$@"; }
+snapshot_engine() { cat >/dev/null; printf '%s\n' "$@"; }
 SNAPSHOT_REGISTRY_USER=user SNAPSHOT_REGISTRY_PASSWORD=fixture
 SNAPSHOT_SERVER=https://forge.example SNAPSHOT_REPOSITORY=team/project
 TRIVY_STAGED_CACHE=/runner/trivy TRIVY_STAGED_MAX_AGE=48h
