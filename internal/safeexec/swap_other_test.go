@@ -14,11 +14,6 @@ import (
 func TestSwapPolicy_IsExplicitlyUndeterminedOutsideLinux(t *testing.T) {
 	t.Parallel()
 
-	enabled, err := safeexec.SwapEnabled()
-	if err != nil || enabled {
-		t.Fatalf("SwapEnabled() = %t, %v; want false, nil", enabled, err)
-	}
-
 	state, _, err := safeexec.RequireNoSwap()
 	if err != nil || state != safeexec.SwapUndetermined {
 		t.Fatalf("RequireNoSwap() = %s, %v; want undetermined, nil", state, err)

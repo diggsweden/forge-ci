@@ -208,8 +208,8 @@ test-smoke *args: (_job "test-smoke" "suite=CLI black-box smoke; execution=nativ
 # Linux-only test files still compile there; nothing cross-built is executed.
 [doc('Compile every build-tagged tier')]
 [group('test')]
-test-tags-compile: (_job "test-tags-compile" "operation=vet; tags=integration,smoke,live; targets=host + Linux reference; execution=compile-only")
-    @for tag in integration smoke live; do \
+test-tags-compile: (_job "test-tags-compile" "operation=vet; tags=integration,smoke,live,swapfixture; targets=host + Linux reference; execution=compile-only")
+    @for tag in integration smoke live swapfixture; do \
         printf 'vet -tags %s\n' "$tag"; \
         go vet -tags "$tag" ./... || exit 1; \
     done

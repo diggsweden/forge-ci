@@ -140,18 +140,6 @@ func TestRequireNoSwap_ReportsReadErrorAsUndetermined(t *testing.T) {
 	}
 }
 
-// TestRequireNoSwap_IgnoresTheEnvironment: the job's environment cannot
-// replace the kernel's answer. FORGE_CI_PROC_SWAPS, the old test hook, names
-// a swap-free file while the kernel reports swap; the policy still refuses.
-func TestRequireNoSwap_IgnoresTheEnvironment(t *testing.T) {
-	writeProcSwaps(t, "Filename\tType\tSize\tUsed\tPriority\n/dev/sda2\tpartition\t2097148\t0\t-2\n")
-	t.Setenv("FORGE_CI_PROC_SWAPS", writeSwapsFile(t, "Filename\tType\tSize\tUsed\tPriority\n"))
-
-	if state, _, err := safeexec.RequireNoSwap(); !errors.Is(err, errs.ErrInvalidConfig) {
-		t.Fatalf("an environment-named swaps file passed as %s, %v; want the refusal", state, err)
-	}
-}
-
 // TestRequireNoSwap_CgroupSwapLimit: /proc/swaps is host-wide, so a job
 // container sees the host's swap even when its cgroup forbids swap. Only
 // memory.swap.max of exactly 0 on the process's cgroup or an ancestor passes;

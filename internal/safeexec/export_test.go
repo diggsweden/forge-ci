@@ -7,6 +7,9 @@ package safeexec
 
 import "testing"
 
+// SwapEnabled exposes the kernel swap reader to the external tests.
+var SwapEnabled = swapEnabled
+
 // UseProcSwapsFixture points the kernel swap reader at path for one test, so
 // tests can exercise kernel semantics without the reported override.
 func UseProcSwapsFixture(t *testing.T, path string) {

@@ -48,16 +48,14 @@ func swapPaths() (string, string) {
 	return procSwapsPath, procSelfCgroupPath
 }
 
-// SwapEnabled reports whether the running kernel has any active swap
-// area, by reading /proc/swaps. /proc/swaps always has a header line;
-// any subsequent line is one active swap.
+// swapEnabled reports whether the running kernel has any active swap area,
+// by reading /proc/swaps. /proc/swaps always has a header line; any
+// subsequent line is one active swap.
 //
-// Returns (false, error) when /proc/swaps cannot be read — restricted
-// containers, hardened sandboxes, exotic kernels. Callers should soft-
-// pass on (false, non-nil err) rather than refuse: claiming swap is
-// off requires positive evidence, and the inverse claim requires
-// positive evidence too.
-func SwapEnabled() (bool, error) {
+// Returns (false, error) when /proc/swaps cannot be read, such as in a
+// restricted container: the state is undetermined, and RequireNoSwap's caller
+// refuses it when swap protection is enforced.
+func swapEnabled() (bool, error) {
 	// Share the regular-file and size guards so a FIFO cannot block the check
 	// or a huge file exhaust memory.
 	swaps, _ := swapPaths()
@@ -167,7 +165,7 @@ func swapDisabledCgroup() (string, bool) {
 // swap can be used; the caller applies the enforce-swap-protection setting
 // to that refusal.
 func RequireNoSwap() (SwapState, string, error) {
-	on, err := SwapEnabled()
+	on, err := swapEnabled()
 	if err != nil {
 		// Not an error of its own: when /proc/swaps isn't readable
 		// (containerless test runs, locked-down jail, /proc not mounted)
