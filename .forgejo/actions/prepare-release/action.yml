@@ -146,7 +146,7 @@ runs:
         # the web host, port 22; the pin is never inferred.
         RELEASE_GIT_URL: ${{ inputs.release-git-url }}
         RELEASE_GIT_HOST_KEY_FINGERPRINT: ${{ inputs.release-git-host-key-fingerprint }}
-        FORGEJO_REF_NAME: ${{ steps.derive-release-context.outputs.release-tag }}
+        RELEASE_TAG: ${{ steps.derive-release-context.outputs.release-tag }}
         SIGNING_EXECUTABLE: ${{ steps.prepare-signing.outputs.signing-executable }}
         TARGET_BRANCH: ${{ inputs.release-branch }}
         INCLUDE_PATHS_FILE: ${{ inputs.include-paths-file }}
@@ -171,7 +171,7 @@ runs:
         # --branch matches the head check in prepare-release.yml; left out,
         # the engine reads RELEASE_BRANCH or BRANCH from the environment.
         "${SIGNING_EXECUTABLE:?}" version commit-changelog-release \
-          --tag "${FORGEJO_REF_NAME}" \
+          --tag "${RELEASE_TAG:?}" \
           --branch "${TARGET_BRANCH:?}" \
           "${git_url[@]}" \
           "${include[@]}"
@@ -180,7 +180,7 @@ runs:
       id: validate-release
       shell: bash
       env:
-        FORGEJO_REF_NAME: ${{ steps.derive-release-context.outputs.release-tag }}
+        RELEASE_TAG: ${{ steps.derive-release-context.outputs.release-tag }}
         RELEASE_REQUEST_SHA_INPUT: ${{ inputs.release-request-sha }}
         RELEASE_REQUEST_EVENT_SHA: ${{ forgejo.sha }}
         SIGNED_RELEASE_SHA: ${{ steps.sign-release.outputs.release-sha }}
@@ -190,7 +190,7 @@ runs:
         expected_release_request_sha=${RELEASE_REQUEST_SHA_INPUT:-${RELEASE_REQUEST_EVENT_SHA:?}}
         release_sha=${SIGNED_RELEASE_SHA:?}
         read -r release_commit release_parent extra_parent < <(git rev-list --parents -n 1 "${release_sha}")
-        release_tag_sha=$(git rev-parse --verify "refs/tags/${FORGEJO_REF_NAME}^{commit}")
+        release_tag_sha=$(git rev-parse --verify "refs/tags/${RELEASE_TAG:?}^{commit}")
         if [ "${release_commit}" != "${release_sha}" ] || \
           [ "${release_parent}" != "${expected_release_request_sha}" ] || \
           [ -n "${extra_parent}" ] || [ "${release_tag_sha}" != "${release_sha}" ]; then

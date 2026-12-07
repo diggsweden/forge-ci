@@ -785,7 +785,6 @@ func Tag() Var {
 	return Var{
 		Concept: "tag",
 		Names: append(ReleaseTag().Names,
-			orchestrated("TAG_NAME"),
 			orchestrated("REF_NAME"),
 			orchestrated("CI_REF_NAME"),
 			forgejoInjected("FORGEJO_REF_NAME"),

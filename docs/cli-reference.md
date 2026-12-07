@@ -2424,7 +2424,7 @@ refused. A --provider local run, as above, has no runners and passes none.
 | `--repository-visibility` | public, private, internal or unknown; unknown requires explicit public-transparency consent | string | `""` | `$REPOSITORY_VISIBILITY` |
 | `--config-plan-json` | typed config-plan JSON (output of 'config parse-artifacts') | string | `""` | `$CONFIG_PLAN_JSON` |
 | `--branch` | git branch the release is being built from | string | `""` | `$BRANCH` |
-| `--tag` | release tag (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | release tag (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 | `--file-pattern` | git pathspecs the version-bump commit stages | string | `""` | `$FILE_PATTERN` |
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--release-publisher` | platform that publishes the release (github-cli, gitlab-cli, …) | string | `""` | `$RELEASE_PUBLISHER` |
@@ -4145,7 +4145,7 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--tag` | tag the release is anchored to (e.g. v1.2.3) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | tag the release is anchored to (e.g. v1.2.3) | string | `""` | `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
 | `--commit` | commit SHA the tag points at | string | `""` | `$CI_COMMIT`, `$CI_COMMIT_SHA`, `$COMMIT_SHA`, `$FORGEJO_SHA`, `$GITHUB_SHA` |
 | `--ref-type` | trigger ref type (tag/branch/…) | string | `""` | `$REF_TYPE`, `$FORGEJO_REF_TYPE`, `$GITHUB_REF_TYPE` |
@@ -5065,7 +5065,7 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--tag` | tag being released (e.g. v1.2.3) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | tag being released (e.g. v1.2.3) | string | `""` | `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 | `--ref-type` | trigger ref type ("tag" required for releases) | string | `""` | `$REF_TYPE`, `$FORGEJO_REF_TYPE`, `$GITHUB_REF_TYPE` |
 | `--ref` | fully-qualified ref (refs/tags/X) for prefix verification | string | `""` | `$REF`, `$FORGEJO_REF`, `$GITHUB_REF` |
 | `--branch` | branch the tag commit must be reachable from | string | `""` | `$BRANCH` |
@@ -5244,7 +5244,7 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--tag` | tag name (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | tag name (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 | `--branch` | branch the tag commit must be reachable from (default: main) | string | `""` | n/a |
 | `--require-head` | require the tag commit to equal origin/<branch> | bool | `false` | n/a |
 
@@ -5260,7 +5260,7 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |
-| `--tag` | final tag or release-request tag to validate (required) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | final tag or release-request tag to validate (required) | string | `""` | `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 | `--pattern` | optional additional anchored regex restriction; cannot widen release-policy | string | `""` | `$RELEASE_TAG_PATTERN` |
 
 #### `forge-ci validate tag signature`
@@ -5274,7 +5274,7 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--tag` | tag name (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG`, `$TAG_NAME`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--tag` | tag name (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG`, `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 | `--release-gpg-public-key` | armored GPG public key to import before verification | string | `""` | `$RELEASE_GPG_PUBLIC_KEY` |
 | `--require-allowlisted-signer` | require the signer to appear in .forge-ci/allowed_signers (SSH) or .forge-ci/allowed_gpg_keys.asc (GPG); missing/empty allowlist or unverifiable signature fails closed | bool | `false` | `$REQUIRE_ALLOWLISTED_SIGNER` |
 | `--require-valid-signature` | fail unless the signature verifies with configured GPG key material or SSH allowed_signers | bool | `false` | `$REQUIRE_VALID_SIGNATURE` |

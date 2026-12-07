@@ -109,8 +109,8 @@ EXAMPLE:
 			&cli.StringFlag{Name: flagImagePlanJSON, Sources: cli.EnvVars("IMAGE_PLAN_JSON"), Usage: "resolved consumer image policy as builds/images JSON; admitted against --image-repository instead of loading artifacts.yml; release images only"},
 			&cli.StringFlag{Name: flagFile, Value: defaultArtifactsFile, Sources: cli.EnvVars("ARTIFACTS_CONFIG"), Usage: "path to the artifacts.yml file declaring the containers; without it and the default file, the root Containerfile is the repository's image"},
 			&cli.StringFlag{Name: flagImageRepository, Sources: cli.EnvVars("IMAGE_REPOSITORY"), Usage: "the one repository the release's images publish to, e.g. ghcr.io/owner/app; empty is the forge's own registry, <server host>/<owner>/<repository>"},
-			// No environment source: the event's ref name, which the tag chain
-			// falls back to, is not the release tag on a release-request push.
+			// Flag only, as in every release-images command: the caller names
+			// the tag the plan is made for.
 			&cli.StringFlag{Name: flagTag, Usage: "release tag the image tags are made of, e.g. v1.2.3; required outside runtime-policy mode"},
 			&cli.StringFlag{Name: flagReleasePlatforms, Sources: cli.EnvVars("RELEASE_PLATFORMS"), Usage: "comma-separated subset of each container's platforms to build; empty builds every declared platform, linux/amd64 when a container declares none"},
 			&cli.StringSliceFlag{Name: flagLabel, Usage: "key=value label every image carries after the standard ones, such as org.opencontainers.image.licenses=MIT (repeatable); a standard provenance label is refused"},

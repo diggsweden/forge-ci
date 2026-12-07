@@ -148,7 +148,7 @@ func TestSelectorConcepts_OrchestratedNameStillWins(t *testing.T) {
 	t.Parallel()
 
 	values := map[string]string{
-		"GITHUB_ACTIONS": "true", "GITHUB_REF_NAME": "main", "TAG_NAME": "v1.2.3", "REF_NAME": "release",
+		"GITHUB_ACTIONS": "true", "GITHUB_REF_NAME": "main", "RELEASE_TAG": "v1.2.3", "REF_NAME": "release",
 	}
 
 	if got := runcontext.Tag().Resolve(env(values)); got != "v1.2.3" {

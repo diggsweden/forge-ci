@@ -221,7 +221,7 @@ func TestReleaseImagesStage_SingleSuffixRequiresExplicitMatchingTag(t *testing.T
 	for _, release := range []string{"", "v1.0.1", "v1.0.0"} {
 		t.Run(release, func(t *testing.T) {
 			fixture := newStageFixture(t)
-			for _, key := range []string{"TAG_NAME", "RELEASE_TAG", "REF_NAME", "CI_REF_NAME", "FORGEJO_REF_NAME", "GITHUB_REF_NAME"} {
+			for _, key := range []string{"RELEASE_TAG", "REF_NAME", "CI_REF_NAME", "FORGEJO_REF_NAME", "GITHUB_REF_NAME"} {
 				t.Setenv(key, "")
 			}
 

@@ -83,7 +83,7 @@ runs:
         CHANGELOG_CONFIG: ${{ inputs.changelog-config }}
         COMMIT_BODY_CONFIG: ${{ inputs.commit-body-config }}
         CHANGELOG_REPOSITORY_URL: ${{ inputs.repository-url }}
-        FORGEJO_REF_NAME: ${{ steps.derive-release-context.outputs.release-tag }}
+        RELEASE_TAG: ${{ steps.derive-release-context.outputs.release-tag }}
         COMMIT_TRAILERS: ${{ steps.derive-release-context.outputs.commit-trailers }}
         TARGET_BRANCH: ${{ inputs.release-branch }}
       run: |
@@ -96,7 +96,7 @@ runs:
         run_forge_ci version render-changelog \
           --branch "${TARGET_BRANCH:?}" \
           --changelog-creator "${CHANGELOG_CREATOR:?}" \
-          --tag "${FORGEJO_REF_NAME:?}" \
+          --tag "${RELEASE_TAG:?}" \
           --repository-url "${CHANGELOG_REPOSITORY_URL:?}" \
           --changelog-config "${CHANGELOG_CONFIG:?}" \
           --commit-body-config "${COMMIT_BODY_CONFIG:?}" \
