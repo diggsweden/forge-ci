@@ -312,39 +312,12 @@ jobs:
       snapshot-publish-stage-plan-json: ${{ steps.plan.outputs.snapshot-publish-stage-plan-json }}
       artifact-transfer-plan-json: ${{ steps.plan.outputs.artifact-transfer-plan-json }}
     steps:
-      - &canonical-context
-        name: Require original canonical success and approved identity
-        shell: /bin/bash --noprofile --norc -peuo pipefail {0}
-        env:
-          ENGINE_REPOSITORY: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          ENGINE_COMMIT: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
-          ENGINE_ORIGIN: ${{ github.server_url }}/${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          RUNTIME_IMAGE: ${{ inputs['runtime-image'] }}
-          PRODUCER_ARTIFACT_ID: ${{ needs.canonical-cli.outputs.artifact-id }}
-          PRODUCER_ARTIFACT_NAME: ${{ needs.canonical-cli.outputs.artifact-name }}
-          PRODUCER_RUN_ID: ${{ needs.canonical-cli.outputs.producer-run-id }}
-          PRODUCER_RUN_ATTEMPT: ${{ needs.canonical-cli.outputs.producer-run-attempt }}
-          PRODUCER_ENGINE_REPOSITORY: ${{ needs.canonical-cli.outputs.engine-repository }}
-          PRODUCER_ENGINE_COMMIT: ${{ needs.canonical-cli.outputs.engine-commit }}
-          CANONICAL_PRODUCER_RESULT: ${{ needs.canonical-cli.result }}
-        run: |
-          fail() { printf 'ERROR: %s\n' "$1" >&2; exit 1; }
-          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || fail "expected GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT to be positive integers, got $GITHUB_RUN_ID and $GITHUB_RUN_ATTEMPT; run this job on GitHub Actions"
-          [[ "$CANONICAL_PRODUCER_RESULT" == success && "$PRODUCER_RUN_ID" == "$GITHUB_RUN_ID" && "$PRODUCER_RUN_ATTEMPT" == "$GITHUB_RUN_ATTEMPT" ]] || fail "expected a successful canonical CLI build from run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT, got result $CANONICAL_PRODUCER_RESULT from run $PRODUCER_RUN_ID attempt $PRODUCER_RUN_ATTEMPT; fix the Setup: build Forge CI job, or see docs/failed-release-recovery.md before a re-run"
-          [[ "$ENGINE_REPOSITORY" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ && "$ENGINE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "expected the engine as owner/name at a 40-hex commit, got $ENGINE_REPOSITORY at $ENGINE_COMMIT; pass the resolver's outputs unchanged"
-          [[ "$PRODUCER_ENGINE_REPOSITORY" == "$ENGINE_REPOSITORY" && "$PRODUCER_ENGINE_COMMIT" == "$ENGINE_COMMIT" ]] || fail "expected the canonical CLI built from $ENGINE_REPOSITORY at $ENGINE_COMMIT, got $PRODUCER_ENGINE_REPOSITORY at $PRODUCER_ENGINE_COMMIT; build the CLI in this run from the commit the uses: line pins"
-          [[ "$PRODUCER_ARTIFACT_ID" =~ ^[1-9][0-9]*$ && "$PRODUCER_ARTIFACT_NAME" == "forge-ci-canonical-linux-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ENGINE_COMMIT" ]] || fail "expected canonical CLI artifact forge-ci-canonical-linux-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ENGINE_COMMIT with a positive id, got $PRODUCER_ARTIFACT_NAME with id $PRODUCER_ARTIFACT_ID; do not edit the delivery outputs, see docs/failed-release-recovery.md before a re-run"
-          [[ "$RUNTIME_IMAGE" =~ ^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$ ]] || fail "expected the runtime image pinned as image@sha256:<64 hex>, got $RUNTIME_IMAGE; pin it by digest in the calling workflow"
-          [[ "$GITHUB_SERVER_URL" =~ ^https://[^/?#@[:space:]]+$ && "$ENGINE_ORIGIN" == "$GITHUB_SERVER_URL/$ENGINE_REPOSITORY" ]] || fail "expected the engine served from $GITHUB_SERVER_URL/$ENGINE_REPOSITORY, got $ENGINE_ORIGIN; run the GitHub layer on github.com"
-          for variable in ENGINE_REPOSITORY ENGINE_COMMIT ENGINE_ORIGIN RUNTIME_IMAGE PRODUCER_ARTIFACT_ID PRODUCER_ARTIFACT_NAME PRODUCER_RUN_ID PRODUCER_RUN_ATTEMPT PRODUCER_ENGINE_REPOSITORY PRODUCER_ENGINE_COMMIT CANONICAL_PRODUCER_RESULT; do
-            printf '%s=%s\n' "$variable" "${!variable}" >>"$GITHUB_ENV"
-          done
       - &canonical-checkout
         name: Checkout only the approved engine before consumer or private steps
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          repository: ${{ env.ENGINE_REPOSITORY }}
-          ref: ${{ env.ENGINE_COMMIT }}
+          repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
+          ref: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           path: _forge_ci_bootstrap
           persist-credentials: false
           submodules: false
@@ -354,6 +327,11 @@ jobs:
         id: canonical-bootstrap
         uses: ./_forge_ci_bootstrap/.github/actions/consume-canonical-cli
         with:
+          engine-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
+          engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
+          runtime-image: ${{ inputs['runtime-image'] }}
+          canonical-delivery-json: >-
+            {"artifact-id":${{ toJSON(needs.canonical-cli.outputs.artifact-id) }},"artifact-name":${{ toJSON(needs.canonical-cli.outputs.artifact-name) }},"producer-run-id":${{ toJSON(needs.canonical-cli.outputs.producer-run-id) }},"producer-run-attempt":${{ toJSON(needs.canonical-cli.outputs.producer-run-attempt) }},"engine-repository":${{ toJSON(needs.canonical-cli.outputs.engine-repository) }},"engine-commit":${{ toJSON(needs.canonical-cli.outputs.engine-commit) }},"result":${{ toJSON(needs.canonical-cli.result) }}}
           tool-profile: runtime # The job container is the approved image.
       # Defense-in-depth gate at the top of the snapshot-release pipeline.
       # Every downstream job depends on setup-snapshot via `needs:`, so
@@ -530,7 +508,6 @@ jobs:
       contents: read
       actions: read
     steps:
-      - *canonical-context
       - *canonical-checkout
       - *canonical-consume
       - name: Generate Snapshot Release Summary

@@ -1,12 +1,25 @@
 # SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
 # SPDX-License-Identifier: CC0-1.0
 name: Consume approved canonical CLI
-description: "Run only from the fresh explicitly pinned ENGINE checkout, before consumer checkout. source build requires job-specific actions read and canonical producer context env; source image requires the admitted RUNTIME_IMAGE."
+description: "Run only from the fresh explicitly pinned ENGINE checkout, before consumer checkout. Its first step is the one admission of the delivery context; source build also requires job-specific actions read."
 inputs:
   source:
-    description: "Where the CLI comes from: build, the artifact the run's canonical build job uploaded, or image, the CLI the pinned runtime image carries. Either is run only when it matches the checksum the pinned engine commit records. Anything but image takes the build path, which refuses without its producer context."
+    description: "Where the CLI comes from: build, the artifact the run's canonical build job uploaded, or image, the CLI the pinned runtime image carries. Either is run only when it matches the checksum the pinned engine commit records. Any other value is refused."
     required: false
     default: build
+  engine-repository:
+    description: "The engine as owner/name, the resolver's forge-ci-repository output unchanged"
+    required: true
+  engine-commit:
+    description: "The engine's 40-hex commit, the resolver's forge-ci-sha output unchanged"
+    required: true
+  runtime-image:
+    description: "The admitted runtime image of this job, pinned as image@sha256:<64 hex>"
+    required: true
+  canonical-delivery-json:
+    description: "The canonical CLI delivery of this run as one JSON object: artifact-id, artifact-name, producer-run-id, producer-run-attempt, engine-repository, engine-commit and result, the build job's result. Empty for source image, which has no producer."
+    required: false
+    default: ""
   tool-profile:
     description: "Literal tool profile of scripts/ci/trusted-runtime-tools.sh for this job: runtime inside the approved image, host on a hosted runner, host-toolchain only for key-free version-file preparation. The calling workflow states it; there is no default."
     required: true
@@ -17,6 +30,22 @@ outputs:
 runs:
   using: composite
   steps:
+    # Shell, before any CLI is trusted: the one admission of the context.
+    - name: Require original canonical success and approved identity
+      shell: /bin/bash --noprofile --norc -peuo pipefail {0}
+      env:
+        FORGE_CI_SOURCE: ${{ inputs.source }}
+        ENGINE_REPOSITORY: ${{ inputs.engine-repository }}
+        ENGINE_COMMIT: ${{ inputs.engine-commit }}
+        RUNTIME_IMAGE: ${{ inputs.runtime-image }}
+        PRODUCER_ARTIFACT_ID: ${{ fromJSON(inputs.canonical-delivery-json || '{}')['artifact-id'] }}
+        PRODUCER_ARTIFACT_NAME: ${{ fromJSON(inputs.canonical-delivery-json || '{}')['artifact-name'] }}
+        PRODUCER_RUN_ID: ${{ fromJSON(inputs.canonical-delivery-json || '{}')['producer-run-id'] }}
+        PRODUCER_RUN_ATTEMPT: ${{ fromJSON(inputs.canonical-delivery-json || '{}')['producer-run-attempt'] }}
+        PRODUCER_ENGINE_REPOSITORY: ${{ fromJSON(inputs.canonical-delivery-json || '{}')['engine-repository'] }}
+        PRODUCER_ENGINE_COMMIT: ${{ fromJSON(inputs.canonical-delivery-json || '{}')['engine-commit'] }}
+        CANONICAL_PRODUCER_RESULT: ${{ fromJSON(inputs.canonical-delivery-json || '{}').result }}
+      run: /bin/bash -p "$GITHUB_ACTION_PATH/../../../scripts/ci/canonical-consumer.sh" gate
     - name: Retain approved engine and admit original delivery context
       if: ${{ inputs.source != 'image' }}
       shell: /bin/bash --noprofile --norc -peuo pipefail {0}

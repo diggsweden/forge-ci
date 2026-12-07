@@ -55,8 +55,18 @@ func TestWorkflowGuard_CanonicalConsumerActionOrder(t *testing.T) {
 		} `yaml:"runs"`
 	}
 	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/actions/consume-canonical-cli/action.yml"), &action))
-	steps := action.Runs.Steps
-	require.Len(t, steps, 6)
+	require.Len(t, action.Runs.Steps, 7)
+
+	// The one admission of the delivery context runs first, for either
+	// source, before the engine is copied or anything is fetched.
+	gate := action.Runs.Steps[0]
+	require.Empty(t, gate.If)
+	require.Equal(t, `/bin/bash -p "$GITHUB_ACTION_PATH/../../../scripts/ci/canonical-consumer.sh" gate`, gate.Run)
+	require.Equal(t, "${{ inputs.source }}", gate.Env["FORGE_CI_SOURCE"])
+	require.Equal(t, "${{ inputs.engine-commit }}", gate.Env["ENGINE_COMMIT"])
+	require.Equal(t, "${{ fromJSON(inputs.canonical-delivery-json || '{}').result }}", gate.Env["CANONICAL_PRODUCER_RESULT"])
+
+	steps := action.Runs.Steps[1:]
 	require.Contains(t, steps[0].Run, " prepare")
 	require.Contains(t, steps[1].Run, "gh api")
 	require.Equal(t, map[string]string{"GH_TOKEN": "${{ github.token }}", "TOOL_PROFILE": "${{ inputs.tool-profile }}"}, steps[1].Env)
@@ -133,7 +143,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 		for _, name := range jobs {
 			job := workflow.Jobs[name]
 			require.Equal(t, "read", job.Permissions["actions"], file+name)
-			require.GreaterOrEqual(t, len(job.Steps), 4)
+			require.GreaterOrEqual(t, len(job.Steps), 3)
 
 			offset := 0
 			if file == "release-orchestrator.yml" && (name == "parse-config" || name == "validate-release-tag") {
@@ -161,15 +171,20 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 				require.Equal(t, "Harden GitHub runner", job.Steps[1].Name)
 			}
 
-			gate, checkout, receive := job.Steps[offset], job.Steps[offset+1], job.Steps[offset+2]
-			require.Contains(t, gate.Run, "CANONICAL_PRODUCER_RESULT")
-			require.Equal(t, "${{ env.ENGINE_COMMIT }}", checkout.With["ref"])
-			require.Equal(t, "${{ env.ENGINE_REPOSITORY }}", checkout.With["repository"])
+			// The engine checkout, then the action whose first step is the
+			// one admission of the delivery context.
+			checkout, receive := job.Steps[offset], job.Steps[offset+1]
+			require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}", checkout.With["ref"])
+			require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", checkout.With["repository"])
 			require.Equal(t, false, checkout.With["persist-credentials"])
 			require.Equal(t, "./_forge_ci_bootstrap/.github/actions/consume-canonical-cli", receive.Uses)
 			require.Equal(t, "canonical-bootstrap", receive.ID)
+			require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}", receive.With["engine-commit"])
+			require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", receive.With["engine-repository"])
+			require.NotEmpty(t, receive.With["runtime-image"])
+			require.NotEmpty(t, receive.With["canonical-delivery-json"])
 
-			for _, step := range job.Steps[offset : offset+3] {
+			for _, step := range job.Steps[offset : offset+2] {
 				require.Empty(t, step.If, "%s/%s consumes the canonical CLI unconditionally", file, name)
 
 				require.NotContains(t, step.Run, "forge-ci ")
@@ -183,7 +198,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 				require.NotContains(t, value, "secrets.")
 			}
 
-			for _, step := range job.Steps[offset+3:] {
+			for _, step := range job.Steps[offset+2:] {
 				if strings.Contains(step.If, "always()") && strings.Contains(step.Run, "forge-ci") {
 					require.Contains(t, step.If, "steps.canonical-bootstrap.outputs.verified == 'true'")
 				}
@@ -195,7 +210,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 	}
 
 	root := readCanonicalConsumerWorkflow(t, "release-orchestrator.yml")
-	require.Equal(t, "${{ needs.canonical-cli.outputs.artifact-id }}", root.Jobs["parse-config"].Steps[1].Env["PRODUCER_ARTIFACT_ID"])
+	require.Contains(t, root.Jobs["parse-config"].Steps[2].With["canonical-delivery-json"], "${{ toJSON(needs.canonical-cli.outputs.artifact-id) }}")
 
 	for _, caller := range []string{"execute-prepare-stage", "execute-publish-stage", "create-release"} {
 		require.Contains(t, root.Jobs[caller].Needs, "canonical-cli")
@@ -243,32 +258,16 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 	require.Equal(t, "${{ !failure() && !cancelled() && (needs.canonical-cli.result == 'success' || needs.canonical-cli.result == 'skipped') }}", pr.Jobs["compose-pr-plan"].If)
 	require.Equal(t, "${{ !failure() && !cancelled() && needs.compose-pr-plan.result == 'success' }}", pr.Jobs["execute-quality-stage"].If)
 
-	// Every job of the route that runs the CLI states the source to its gate,
-	// which keeps the build's producer checks for anything but the image.
+	// Every job of the route that runs the CLI states the source to the
+	// action, whose gate keeps the build's producer checks for anything but
+	// the image.
 	for file, job := range map[string]string{
 		"pullrequest-orchestrator.yml": "compose-pr-plan", "pullrequest-quality-stage.yml": "summarize-quality-stage",
 		"lint-nanolinter.yml": "nanolinter-lint", "lint-megalinter.yml": "megalinter-lint",
 	} {
-		var gate, consume *canonicalConsumerStep
-
 		steps := readCanonicalConsumerWorkflow(t, file).Jobs[job].Steps
-		for index := range steps {
-			switch {
-			case strings.Contains(steps[index].Run, "CANONICAL_PRODUCER_RESULT"):
-				gate = &steps[index]
-			case strings.HasSuffix(steps[index].Uses, "/consume-canonical-cli"):
-				consume = &steps[index]
-			}
-		}
-
-		require.NotNil(t, gate, "%s %s", file, job)
-		require.NotNil(t, consume, "%s %s", file, job)
-		require.Equal(t, "${{ inputs['forge-ci-source'] }}", gate.Env["FORGE_CI_SOURCE"])
-		require.Contains(t, gate.Run, `[[ "$FORGE_CI_SOURCE" == image || "$FORGE_CI_SOURCE" == build ]] || fail "`)
-		require.Contains(t, gate.Run, `[[ "$FORGE_CI_SOURCE" == image ]] || [[ "$CANONICAL_PRODUCER_RESULT" == success && "$PRODUCER_RUN_ID" == "$GITHUB_RUN_ID" && "$PRODUCER_RUN_ATTEMPT" == "$GITHUB_RUN_ATTEMPT" ]] || fail "`)
-		require.Contains(t, gate.Run, `[[ "$FORGE_CI_SOURCE" == image ]] || [[ "$PRODUCER_ENGINE_REPOSITORY" == "$ENGINE_REPOSITORY" && "$PRODUCER_ENGINE_COMMIT" == "$ENGINE_COMMIT" ]] || fail "`)
-		require.Contains(t, gate.Run, `[[ "$FORGE_CI_SOURCE" == image ]] || [[ "$PRODUCER_ARTIFACT_ID" =~`)
-		require.Equal(t, "${{ env.FORGE_CI_SOURCE }}", consume.With["source"])
+		consume := steps[consumeIndex(t, steps)]
+		require.Equal(t, "${{ inputs['forge-ci-source'] }}", consume.With["source"], "%s %s", file, job)
 	}
 
 	// The lint workflows run on the runner and are callable on their own, so
@@ -280,7 +279,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 
 		callee := readCanonicalConsumerWorkflow(t, "lint-"+lint+".yml")
 		require.Contains(t, callee.Jobs, "resolve-bootstrap")
-		require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", callee.Jobs[lint+"-lint"].Steps[gateIndex(t, callee.Jobs[lint+"-lint"].Steps)].Env["ENGINE_REPOSITORY"])
+		require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", callee.Jobs[lint+"-lint"].Steps[consumeIndex(t, callee.Jobs[lint+"-lint"].Steps)].With["engine-repository"])
 		require.NotContains(t, callee.On.Call.Inputs, "forge-ci-repository")
 	}
 
@@ -309,13 +308,13 @@ func TestPullRequest_ReportsFromOneVerifiedJob(t *testing.T) {
 	require.ElementsMatch(t, []string{"resolve-bootstrap", "nanolinter", "megalinter", "swift", "restricted-profile"}, report.Needs)
 	require.Contains(t, report.If, "!cancelled()", "report after a failed check, not after cancellation")
 	require.Empty(t, report.Secrets)
-	require.Len(t, report.Steps, 8)
-	require.Equal(t, "forge-ci report stage-result", report.Steps[3].Run)
+	require.Len(t, report.Steps, 7)
+	require.Equal(t, "forge-ci report stage-result", report.Steps[2].Run)
 
 	// The commit list needs the change's history and nothing else of it: no
 	// file is checked out, no credential stays, and a failed fetch only
 	// leaves the list out.
-	history := report.Steps[4]
+	history := report.Steps[3]
 	require.True(t, strings.HasPrefix(history.Uses, "actions/checkout@"))
 	require.Equal(t, "_pr_history", history.With["path"])
 	require.Equal(t, false, history.With["persist-credentials"])
@@ -323,17 +322,17 @@ func TestPullRequest_ReportsFromOneVerifiedJob(t *testing.T) {
 	require.Contains(t, history.If, "steps.canonical-bootstrap.outputs.verified == 'true'", "after the engine, never before it")
 	require.Empty(t, history.Run)
 
-	profile := report.Steps[5]
+	profile := report.Steps[4]
 	require.Equal(t, "${{ needs.restricted-profile.outputs.report || 'not reported' }}", profile.Env["PROFILE_REPORT"])
 	require.Contains(t, profile.If, "steps.canonical-bootstrap.outputs.verified == 'true'")
 	require.Contains(t, profile.Run, "$GITHUB_STEP_SUMMARY")
-	require.Equal(t, "forge-ci report pr", report.Steps[6].Run)
-	require.Equal(t, "_pr_history", report.Steps[6].Env["PR_COMMITS_CHECKOUT"])
-	require.Contains(t, report.Steps[6].Env["QUALITY_STAGE_RESULT_PATH"], ".ci-results/pr-quality-result.json")
-	require.Contains(t, report.Steps[6].If, "steps.summary.outcome == 'failure'")
-	require.Contains(t, report.Steps[6].If, "steps.canonical-bootstrap.outputs.verified == 'true'")
-	require.Contains(t, report.Steps[7].If, "steps.summary.outcome == 'success'")
-	require.Equal(t, "ci-results-pr-quality", report.Steps[7].With["name"])
+	require.Equal(t, "forge-ci report pr", report.Steps[5].Run)
+	require.Equal(t, "_pr_history", report.Steps[5].Env["PR_COMMITS_CHECKOUT"])
+	require.Contains(t, report.Steps[5].Env["QUALITY_STAGE_RESULT_PATH"], ".ci-results/pr-quality-result.json")
+	require.Contains(t, report.Steps[5].If, "steps.summary.outcome == 'failure'")
+	require.Contains(t, report.Steps[5].If, "steps.canonical-bootstrap.outputs.verified == 'true'")
+	require.Contains(t, report.Steps[6].If, "steps.summary.outcome == 'success'")
+	require.Equal(t, "ci-results-pr-quality", report.Steps[6].With["name"])
 }
 
 func TestReleaseAcquisition_SeparatesSourceFromProducerInventory(t *testing.T) {
@@ -369,125 +368,101 @@ func TestReleaseAcquisition_SeparatesSourceFromProducerInventory(t *testing.T) {
 func TestCanonicalConsumerContext_RefusesBeforeInertEffect(t *testing.T) {
 	t.Parallel()
 
-	for _, file := range []string{"release-orchestrator.yml", "release-prepare-stage.yml"} {
-		workflow := readCanonicalConsumerWorkflow(t, file)
+	for field, values := range map[string][]string{"": {""}, "CANONICAL_PRODUCER_RESULT": {"", "failure", "skipped", "cancelled"}, "PRODUCER_RUN_ID": {"", "122"}, "PRODUCER_RUN_ATTEMPT": {"", "1"}, "PRODUCER_ARTIFACT_ID": {"", "0", "$(touch forbidden)"}, "PRODUCER_ARTIFACT_NAME": {"foreign"}, "PRODUCER_ENGINE_COMMIT": {strings.Repeat("b", 40)}, "ENGINE_COMMIT": {"short"}, "ENGINE_REPOSITORY": {""}, "RUNTIME_IMAGE": {"sdk:latest"}, "FORGE_CI_SOURCE": {"", "images"}} {
+		for _, value := range values {
+			t.Run(field+"/"+value, func(t *testing.T) {
+				t.Parallel()
+				dir := t.TempDir()
 
-		var gate string
+				env := canonicalConsumerContextEnv(dir)
+				if field != "" {
+					env[field] = value
+				}
 
-		for _, job := range workflow.Jobs {
-			if len(job.Steps) > 0 && job.Steps[0].Name == "Require original canonical success and approved identity" {
-				gate = job.Steps[0].Run
+				out, err := runCanonicalGate(t, dir, env)
+				if field == "" {
+					require.NoError(t, err, string(out))
+					require.FileExists(t, filepath.Join(dir, "effect"))
+				} else {
+					require.Error(t, err)
+					// A refusal says what it expected and what to do next.
+					require.Contains(t, string(out), "ERROR: expected ")
+					require.Contains(t, string(out), "; ")
+					require.NoFileExists(t, filepath.Join(dir, "effect"))
+					require.NoFileExists(t, filepath.Join(dir, "environment"))
+				}
 
-				break
-			}
-		}
-
-		require.NotEmpty(t, gate)
-
-		for field, values := range map[string][]string{"": {""}, "CANONICAL_PRODUCER_RESULT": {"", "failure", "skipped", "cancelled"}, "PRODUCER_RUN_ID": {"", "122"}, "PRODUCER_RUN_ATTEMPT": {"", "1"}, "PRODUCER_ARTIFACT_ID": {"", "0", "$(touch forbidden)"}, "PRODUCER_ARTIFACT_NAME": {"foreign"}, "PRODUCER_ENGINE_COMMIT": {strings.Repeat("b", 40)}, "ENGINE_COMMIT": {"short"}, "ENGINE_REPOSITORY": {""}, "RUNTIME_IMAGE": {"sdk:latest"}} {
-			for _, value := range values {
-				t.Run(file+"/"+field+"/"+value, func(t *testing.T) {
-					t.Parallel()
-					dir := t.TempDir()
-
-					env := canonicalConsumerContextEnv(dir)
-					if field != "" {
-						env[field] = value
-					}
-
-					cmd := exec.CommandContext(t.Context(), testBash(t), "-peu", "-o", "pipefail", "-c", gate+"\nprintf private > effect\n")
-
-					cmd.Dir = dir
-					for key, value := range env {
-						cmd.Env = append(cmd.Env, key+"="+value)
-					}
-
-					out, err := cmd.CombinedOutput()
-					if field == "" {
-						require.NoError(t, err, string(out))
-						require.FileExists(t, filepath.Join(dir, "effect"))
-					} else {
-						require.Error(t, err)
-						// A refusal says what it expected and what to do next.
-						require.Contains(t, string(out), "ERROR: expected ")
-						require.Contains(t, string(out), "; ")
-						require.NoFileExists(t, filepath.Join(dir, "effect"))
-						require.NoFileExists(t, filepath.Join(dir, "environment"))
-					}
-
-					require.NoFileExists(t, filepath.Join(dir, "forbidden"))
-				})
-			}
+				require.NoFileExists(t, filepath.Join(dir, "forbidden"))
+			})
 		}
 	}
 }
 
-// TestLintGate_RefusesAnUnapprovedIdentity: the lint jobs have no resolver job
-// in front, so their first step is the only check of the engine repository
-// and commit a caller passed, whichever source the CLI comes from.
+// runCanonicalGate runs the action's gate, the shipped script, and leaves an
+// effect only when it admits the context.
+func runCanonicalGate(t *testing.T, dir string, env map[string]string) ([]byte, error) {
+	t.Helper()
+
+	script := filepath.Join(reporoot.Path(t), "scripts/ci/canonical-consumer.sh")
+	cmd := exec.CommandContext(t.Context(), testBash(t), "-c", `/bin/bash -p "$1" gate && printf private > effect`, "gate", script)
+
+	cmd.Dir = dir
+	for key, value := range env {
+		cmd.Env = append(cmd.Env, key+"="+value)
+	}
+
+	return cmd.CombinedOutput()
+}
+
+// TestLintGate_RefusesAnUnapprovedIdentity: the gate checks the engine
+// repository and commit a caller passed, whichever source the CLI comes from.
 func TestLintGate_RefusesAnUnapprovedIdentity(t *testing.T) {
 	t.Parallel()
 
-	for file, job := range map[string]string{"lint-nanolinter.yml": "nanolinter-lint", "lint-megalinter.yml": "megalinter-lint"} {
-		steps := readCanonicalConsumerWorkflow(t, file).Jobs[job].Steps
-		gate := steps[gateIndex(t, steps)].Run
+	for name, change := range map[string]map[string]string{
+		"image":          {},
+		"build":          {"FORGE_CI_SOURCE": "build"},
+		"unknown source": {"FORGE_CI_SOURCE": "images"},
+		"no source":      {"FORGE_CI_SOURCE": ""},
+		"failed build":   {"FORGE_CI_SOURCE": "build", "CANONICAL_PRODUCER_RESULT": "failure"},
+		"no repository":  {"ENGINE_REPOSITORY": ""},
+		"no owner":       {"ENGINE_REPOSITORY": "engine"},
+		"parent segment": {"ENGINE_REPOSITORY": "approved/.."},
+		"parent owner":   {"ENGINE_REPOSITORY": "../engine"},
+		"three segments": {"ENGINE_REPOSITORY": "approved/engine/extra"},
+		"short commit":   {"ENGINE_COMMIT": "aaaaaaa"},
+		"image by tag":   {"RUNTIME_IMAGE": "registry.invalid/tools:latest"},
+		"plain origin":   {"GITHUB_SERVER_URL": "http://approved.invalid"},
+		"split value":    {"PRODUCER_RUN_ID": "1\nPATH=/tmp"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-		for name, change := range map[string]map[string]string{
-			"image":          {},
-			"build":          {"FORGE_CI_SOURCE": "build"},
-			"unknown source": {"FORGE_CI_SOURCE": "images"},
-			"no source":      {"FORGE_CI_SOURCE": ""},
-			"failed build":   {"FORGE_CI_SOURCE": "build", "CANONICAL_PRODUCER_RESULT": "failure"},
-			"no repository":  {"ENGINE_REPOSITORY": ""},
-			"no owner":       {"ENGINE_REPOSITORY": "engine"},
-			"parent segment": {"ENGINE_REPOSITORY": "approved/.."},
-			"parent owner":   {"ENGINE_REPOSITORY": "../engine"},
-			"three segments": {"ENGINE_REPOSITORY": "approved/engine/extra"},
-			"short commit":   {"ENGINE_COMMIT": "aaaaaaa"},
-			"image by tag":   {"RUNTIME_IMAGE": "registry.invalid/tools:latest"},
-			"another origin": {"ENGINE_ORIGIN": "https://other.invalid/approved/engine"},
-		} {
-			t.Run(file+"/"+name, func(t *testing.T) {
-				t.Parallel()
+			dir := t.TempDir()
+			env := canonicalConsumerContextEnv(dir)
+			env["FORGE_CI_SOURCE"] = "image"
 
-				dir := t.TempDir()
-				env := canonicalConsumerContextEnv(dir)
-				env["FORGE_CI_SOURCE"] = "image"
-
-				// The image source has no producer in the run.
-				if change["FORGE_CI_SOURCE"] != "build" {
-					for _, producer := range []string{"CANONICAL_PRODUCER_RESULT", "PRODUCER_RUN_ID", "PRODUCER_RUN_ATTEMPT", "PRODUCER_ARTIFACT_ID", "PRODUCER_ARTIFACT_NAME", "PRODUCER_ENGINE_REPOSITORY", "PRODUCER_ENGINE_COMMIT"} {
-						env[producer] = ""
-					}
+			// The image source has no producer in the run.
+			if change["FORGE_CI_SOURCE"] != "build" {
+				for _, producer := range []string{"CANONICAL_PRODUCER_RESULT", "PRODUCER_RUN_ID", "PRODUCER_RUN_ATTEMPT", "PRODUCER_ARTIFACT_ID", "PRODUCER_ARTIFACT_NAME", "PRODUCER_ENGINE_REPOSITORY", "PRODUCER_ENGINE_COMMIT"} {
+					env[producer] = ""
 				}
+			}
 
-				maps.Copy(env, change)
+			maps.Copy(env, change)
 
-				// A changed repository keeps its own origin, so the form is what refuses it.
-				if repository, changed := change["ENGINE_REPOSITORY"]; changed {
-					env["ENGINE_ORIGIN"] = "https://approved.invalid/" + repository
-				}
+			out, err := runCanonicalGate(t, dir, env)
+			if name == "image" || name == "build" {
+				require.NoError(t, err, string(out))
+				require.FileExists(t, filepath.Join(dir, "effect"))
 
-				cmd := exec.CommandContext(t.Context(), testBash(t), "-peu", "-o", "pipefail", "-c", gate+"\nprintf private > effect\n")
+				return
+			}
 
-				cmd.Dir = dir
-				for key, value := range env {
-					cmd.Env = append(cmd.Env, key+"="+value)
-				}
-
-				out, err := cmd.CombinedOutput()
-				if name == "image" || name == "build" {
-					require.NoError(t, err, string(out))
-					require.FileExists(t, filepath.Join(dir, "effect"))
-
-					return
-				}
-
-				require.Error(t, err)
-				require.NoFileExists(t, filepath.Join(dir, "effect"))
-				require.NoFileExists(t, filepath.Join(dir, "environment"))
-			})
-		}
+			require.Error(t, err)
+			require.NoFileExists(t, filepath.Join(dir, "effect"))
+			require.NoFileExists(t, filepath.Join(dir, "environment"))
+		})
 	}
 }
 
@@ -496,7 +471,7 @@ func canonicalConsumerContextEnv(dir string) map[string]string {
 
 	return map[string]string{
 		"GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2", "GITHUB_SERVER_URL": "https://approved.invalid",
-		"ENGINE_ORIGIN": "https://approved.invalid/approved/engine", "GITHUB_ENV": filepath.Join(dir, "environment"),
+		"FORGE_CI_SOURCE": "build", "GITHUB_ENV": filepath.Join(dir, "environment"),
 		"CANONICAL_PRODUCER_RESULT": "success", "PRODUCER_RUN_ID": "123", "PRODUCER_RUN_ATTEMPT": "2",
 		"PRODUCER_ARTIFACT_ID": "456", "PRODUCER_ARTIFACT_NAME": "forge-ci-canonical-linux-123-2-" + commit,
 		"ENGINE_REPOSITORY": "approved/engine", "PRODUCER_ENGINE_REPOSITORY": "approved/engine",
@@ -505,17 +480,17 @@ func canonicalConsumerContextEnv(dir string) map[string]string {
 	}
 }
 
-// gateIndex is the step that admits the engine identity before any checkout.
-func gateIndex(t *testing.T, steps []canonicalConsumerStep) int {
+// consumeIndex is the step that runs the canonical consumer action.
+func consumeIndex(t *testing.T, steps []canonicalConsumerStep) int {
 	t.Helper()
 
 	for index := range steps {
-		if strings.Contains(steps[index].Run, "CANONICAL_PRODUCER_RESULT") {
+		if strings.HasSuffix(steps[index].Uses, "/consume-canonical-cli") {
 			return index
 		}
 	}
 
-	t.Fatal("no gate step")
+	t.Fatal("no consumer step")
 
 	return -1
 }

@@ -37,8 +37,13 @@ runtime image (`compose-pr-plan`, `parse-config`,
 with `forge-ci-source: build`; see the next section. The job needs the
 `actions: read` permission to read the artifact's metadata and download it:
 
-- It checks that the producer's run, attempt and engine commit match its
-  own run.
+- Its first step, `canonical-consumer.sh gate`, is the one check of the
+  delivery context, in shell because no CLI is trusted yet: the source is
+  `image` or `build`, the engine is `owner/name` at a 40-hex commit, the
+  runtime image is pinned by digest and, for a build, the producer's run,
+  attempt, artifact name and engine commit match its own run. The job
+  passes the engine identity, its runtime image and the
+  `canonical-delivery-json` object as the action's inputs.
 - It reads the artifact's metadata and checks its ID, name, run, repository,
   source commit, expiry and size (at most 128 MiB).
 - It downloads exactly that artifact ID, from this run, into an empty

@@ -11,12 +11,44 @@
 #                           image holds the build its engine commit records, so
 #                           nothing is compiled and nothing is downloaded but
 #                           the image the administrator already pinned
+# gate                      the one admission of the delivery context, before
+#                           anything else of the action: the source, the
+#                           engine identity, the runtime image and, for a
+#                           build, the original producer of this run; it
+#                           exports the admitted values to the job
 #
 # Either way the launcher runs only bytes that match the checksum the pinned
 # engine commit records, checked again at every invocation.
 set -euo pipefail
 export PATH=/usr/bin:/bin
 [[ $# == 1 ]]
+if [[ "$1" == gate ]]; then
+  fail() {
+    printf 'ERROR: %s\n' "$1" >&2
+    exit 1
+  }
+  admitted=(ENGINE_REPOSITORY ENGINE_COMMIT ENGINE_ORIGIN RUNTIME_IMAGE FORGE_CI_SOURCE PRODUCER_ARTIFACT_ID PRODUCER_ARTIFACT_NAME PRODUCER_RUN_ID PRODUCER_RUN_ATTEMPT PRODUCER_ENGINE_REPOSITORY PRODUCER_ENGINE_COMMIT CANONICAL_PRODUCER_RESULT)
+  for variable in GITHUB_RUN_ID GITHUB_RUN_ATTEMPT GITHUB_SERVER_URL "${admitted[@]}"; do
+    [[ -v "$variable" ]] || printf -v "$variable" '%s' ''
+  done
+  [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || fail "expected GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT to be positive integers, got $GITHUB_RUN_ID and $GITHUB_RUN_ATTEMPT; run this job on GitHub Actions"
+  # The CLI of the pinned runtime image has no producer in this run.
+  [[ "$FORGE_CI_SOURCE" == image || "$FORGE_CI_SOURCE" == build ]] || fail "expected forge-ci-source image or build, got $FORGE_CI_SOURCE; pass the value the plan job reports"
+  [[ "$FORGE_CI_SOURCE" == image ]] || [[ "$CANONICAL_PRODUCER_RESULT" == success && "$PRODUCER_RUN_ID" == "$GITHUB_RUN_ID" && "$PRODUCER_RUN_ATTEMPT" == "$GITHUB_RUN_ATTEMPT" ]] || fail "expected a successful canonical CLI build from run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT, got result $CANONICAL_PRODUCER_RESULT from run $PRODUCER_RUN_ID attempt $PRODUCER_RUN_ATTEMPT; fix the Setup: build Forge CI job, or see docs/failed-release-recovery.md before a re-run"
+  [[ "$ENGINE_REPOSITORY" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ && "$ENGINE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "expected the engine as owner/name at a 40-hex commit, got $ENGINE_REPOSITORY at $ENGINE_COMMIT; pass the resolver's outputs unchanged"
+  [[ "$FORGE_CI_SOURCE" == image ]] || [[ "$PRODUCER_ENGINE_REPOSITORY" == "$ENGINE_REPOSITORY" && "$PRODUCER_ENGINE_COMMIT" == "$ENGINE_COMMIT" ]] || fail "expected the canonical CLI built from $ENGINE_REPOSITORY at $ENGINE_COMMIT, got $PRODUCER_ENGINE_REPOSITORY at $PRODUCER_ENGINE_COMMIT; build the CLI in this run from the commit the uses: line pins"
+  [[ "$FORGE_CI_SOURCE" == image ]] || [[ "$PRODUCER_ARTIFACT_ID" =~ ^[1-9][0-9]*$ && "$PRODUCER_ARTIFACT_NAME" == "forge-ci-canonical-linux-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ENGINE_COMMIT" ]] || fail "expected canonical CLI artifact forge-ci-canonical-linux-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ENGINE_COMMIT with a positive id, got $PRODUCER_ARTIFACT_NAME with id $PRODUCER_ARTIFACT_ID; do not edit the delivery outputs, see docs/failed-release-recovery.md before a re-run"
+  [[ "$RUNTIME_IMAGE" =~ ^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$ ]] || fail "expected the runtime image pinned as image@sha256:<64 hex>, got $RUNTIME_IMAGE; pin it by digest in the calling workflow"
+  [[ "$GITHUB_SERVER_URL" =~ ^https://[^/?#@[:space:]]+$ ]] || fail "expected the engine served from an https origin, got $GITHUB_SERVER_URL; run the GitHub layer on github.com"
+  ENGINE_ORIGIN=$GITHUB_SERVER_URL/$ENGINE_REPOSITORY
+  for variable in "${admitted[@]}"; do
+    [[ "${!variable}" != *[$'\n\r']* ]] || fail "expected $variable on one line, got a line break; pass the delivery outputs unchanged"
+  done
+  for variable in "${admitted[@]}"; do
+    printf '%s=%s\n' "$variable" "${!variable}" >>"${GITHUB_ENV:?}"
+  done
+  exit 0
+fi
 # One message for every way the image can fail to supply the recorded build:
 # no file, a link in its place, or other bytes.
 not_carried() {

@@ -15,16 +15,17 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// A fresh whole-chain attempt has a fresh successful canonical producer. Run
-// each actual shared release boundary shell: one promoter-only positive control
-// cannot show that the remaining receiver jobs admit the new attempt coherently.
+// A fresh whole-chain attempt has a fresh successful canonical producer.
+// Every shared release boundary receives the CLI through the one action,
+// whose gate is the shipped script run here: one promoter-only positive
+// control cannot show that the receivers admit the new attempt coherently.
 func TestSharedReleaseWholeChainCanonicalAdmission(t *testing.T) {
 	for _, file := range []string{"release-orchestrator.yml", "release-prepare-stage.yml", "release-create-github.yml", "release-images-build.yml", "release-images-sign.yml", "release-images-promote.yml", "publish-container.yml"} {
 		var workflow struct {
 			Jobs map[string]struct {
 				Steps []struct {
-					Name string `yaml:"name"`
-					Run  string `yaml:"run"`
+					Uses string         `yaml:"uses"`
+					With map[string]any `yaml:"with"`
 				} `yaml:"steps"`
 			} `yaml:"jobs"`
 		}
@@ -34,55 +35,56 @@ func TestSharedReleaseWholeChainCanonicalAdmission(t *testing.T) {
 
 		for job, definition := range workflow.Jobs {
 			for _, step := range definition.Steps {
-				if step.Name != "Require original canonical success and approved identity" {
-					continue
+				if strings.HasSuffix(step.Uses, "/consume-canonical-cli") {
+					found++
+
+					require.NotEmpty(t, step.With["canonical-delivery-json"], "%s/%s passes its delivery to the gate", file, job)
 				}
-
-				found++
-
-				t.Run(file+"/"+job, func(t *testing.T) {
-					for _, tc := range []struct {
-						name, producer, consumer, artifact, result string
-						accepted                                   bool
-					}{
-						{"original", "1", "1", "1", "success", true},
-						{"whole-chain fresh producer", "2", "2", "2", "success", true},
-						{"failed-job-only stale producer", "1", "2", "1", "success", false},
-						{"rewritten attempt stale artifact", "2", "2", "1", "success", false},
-						{"fresh producer failed", "2", "2", "2", "failure", false},
-					} {
-						t.Run(tc.name, func(t *testing.T) {
-							sha := strings.Repeat("a", 40)
-							output := filepath.Join(t.TempDir(), "env")
-							env := map[string]string{
-								"GITHUB_RUN_ID": "77", "GITHUB_RUN_ATTEMPT": tc.consumer, "GITHUB_SERVER_URL": "https://github.com",
-								"ENGINE_REPOSITORY": "example/engine", "ENGINE_COMMIT": sha, "ENGINE_ORIGIN": "https://github.com/example/engine",
-								"PRODUCER_RUN_ID": "77", "PRODUCER_RUN_ATTEMPT": tc.producer, "PRODUCER_ENGINE_REPOSITORY": "example/engine", "PRODUCER_ENGINE_COMMIT": sha,
-								"PRODUCER_ARTIFACT_ID": "99", "PRODUCER_ARTIFACT_NAME": "forge-ci-canonical-linux-77-" + tc.artifact + "-" + sha,
-								"CANONICAL_PRODUCER_RESULT": tc.result, "RUNTIME_IMAGE": "registry.invalid/runtime@sha256:" + strings.Repeat("c", 64), "GITHUB_ENV": output,
-							}
-
-							cmd := exec.CommandContext(t.Context(), "/bin/bash", "--noprofile", "--norc", "-peuo", "pipefail", "-c", step.Run)
-							for key, value := range env {
-								cmd.Env = append(cmd.Env, key+"="+value)
-							}
-
-							body, err := cmd.CombinedOutput()
-							if tc.accepted {
-								require.NoError(t, err, string(body))
-								trusted, err := os.ReadFile(output)
-								require.NoError(t, err)
-								require.Contains(t, string(trusted), "PRODUCER_RUN_ATTEMPT="+tc.producer+"\n")
-							} else {
-								require.Error(t, err, string(body))
-								require.NoFileExists(t, output)
-							}
-						})
-					}
-				})
 			}
 		}
 
 		require.Positive(t, found, file+" must retain canonical admission")
+	}
+
+	script := filepath.Join(reporoot.Path(t), "scripts/ci/canonical-consumer.sh")
+
+	for _, tc := range []struct {
+		name, producer, consumer, artifact, result string
+		accepted                                   bool
+	}{
+		{"original", "1", "1", "1", "success", true},
+		{"whole-chain fresh producer", "2", "2", "2", "success", true},
+		{"failed-job-only stale producer", "1", "2", "1", "success", false},
+		{"rewritten attempt stale artifact", "2", "2", "1", "success", false},
+		{"fresh producer failed", "2", "2", "2", "failure", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sha := strings.Repeat("a", 40)
+			output := filepath.Join(t.TempDir(), "env")
+			env := map[string]string{
+				"GITHUB_RUN_ID": "77", "GITHUB_RUN_ATTEMPT": tc.consumer, "GITHUB_SERVER_URL": "https://github.com", "FORGE_CI_SOURCE": "build",
+				"ENGINE_REPOSITORY": "example/engine", "ENGINE_COMMIT": sha,
+				"PRODUCER_RUN_ID": "77", "PRODUCER_RUN_ATTEMPT": tc.producer, "PRODUCER_ENGINE_REPOSITORY": "example/engine", "PRODUCER_ENGINE_COMMIT": sha,
+				"PRODUCER_ARTIFACT_ID": "99", "PRODUCER_ARTIFACT_NAME": "forge-ci-canonical-linux-77-" + tc.artifact + "-" + sha,
+				"CANONICAL_PRODUCER_RESULT": tc.result, "RUNTIME_IMAGE": "registry.invalid/runtime@sha256:" + strings.Repeat("c", 64), "GITHUB_ENV": output,
+			}
+
+			cmd := exec.CommandContext(t.Context(), "/bin/bash", "-p", script, "gate")
+			for key, value := range env {
+				cmd.Env = append(cmd.Env, key+"="+value)
+			}
+
+			body, err := cmd.CombinedOutput()
+			if tc.accepted {
+				require.NoError(t, err, string(body))
+				trusted, err := os.ReadFile(output)
+				require.NoError(t, err)
+				require.Contains(t, string(trusted), "PRODUCER_RUN_ATTEMPT="+tc.producer+"\n")
+				require.Contains(t, string(trusted), "ENGINE_ORIGIN=https://github.com/example/engine\n")
+			} else {
+				require.Error(t, err, string(body))
+				require.NoFileExists(t, output)
+			}
+		})
 	}
 }

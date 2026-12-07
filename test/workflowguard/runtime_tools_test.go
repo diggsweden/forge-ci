@@ -73,10 +73,12 @@ func TestWorkflowGuard_TrustedRuntimeToolOwners(t *testing.T) {
 		} `yaml:"runs"`
 	}
 	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/actions/consume-canonical-cli/action.yml"), &action))
-	require.Contains(t, action.Runs.Steps[0].Run, "prepare")
-	require.Contains(t, action.Runs.Steps[1].Run, `/bin/bash -p "$RUNNER_TEMP/forge-ci-approved-engine/scripts/ci/trusted-runtime-tools.sh" "$TOOL_PROFILE" gh api`)
+	// The gate runs no tool but bash; every later step states the profile.
+	require.Contains(t, action.Runs.Steps[0].Run, `canonical-consumer.sh" gate`)
+	require.Contains(t, action.Runs.Steps[1].Run, "prepare")
+	require.Contains(t, action.Runs.Steps[2].Run, `/bin/bash -p "$RUNNER_TEMP/forge-ci-approved-engine/scripts/ci/trusted-runtime-tools.sh" "$TOOL_PROFILE" gh api`)
 
-	for index, step := range action.Runs.Steps {
+	for index, step := range action.Runs.Steps[1:] {
 		if step.Run != "" {
 			require.Equal(t, "${{ inputs.tool-profile }}", step.Env["TOOL_PROFILE"], "action step %d", index)
 		}

@@ -232,26 +232,33 @@ func TestBlobWorkflowConsumerPreparationContext(t *testing.T) {
 				t.Fatalf("%s expected initial and repeat upload from same engine", cell)
 			}
 
-			want := map[string]string{
-				"RUNTIME_IMAGE":     producer["runtime-image"],
-				"ENGINE_CHECKOUT":   "${{ github.workspace }}/_forge_ci_bootstrap",
-				"ENGINE_REPOSITORY": engine, "ENGINE_COMMIT": commit,
-				"ENGINE_ORIGIN":              "https://github.com/" + engine,
-				"CANONICAL_PRODUCER_RESULT":  "${{ needs.canonical.result }}",
-				"PRODUCER_ARTIFACT_ID":       "${{ needs.canonical.outputs.artifact-id }}",
-				"PRODUCER_ARTIFACT_NAME":     "${{ needs.canonical.outputs.artifact-name }}",
-				"PRODUCER_RUN_ID":            "${{ needs.canonical.outputs.producer-run-id }}",
-				"PRODUCER_RUN_ATTEMPT":       "${{ needs.canonical.outputs.producer-run-attempt }}",
-				"PRODUCER_ENGINE_REPOSITORY": producer["engine-repository"],
-				"PRODUCER_ENGINE_COMMIT":     producer["engine-commit"],
+			if job.Env["ENGINE_CHECKOUT"] != "${{ github.workspace }}/_forge_ci_bootstrap" {
+				t.Fatalf("%s ENGINE_CHECKOUT: got %q", cell, job.Env["ENGINE_CHECKOUT"])
 			}
+
+			if len(job.Steps) < 2 {
+				t.Fatalf("%s lost pinned checkout/preparation ordering", cell)
+			}
+
+			// The action's gate admits the delivery; the job passes it whole.
+			receive := job.Steps[1].With
+			want := map[string]string{
+				"runtime-image": producer["runtime-image"], "engine-repository": engine, "engine-commit": commit,
+			}
+
 			for key, value := range want {
-				if value == "" || job.Env[key] != value {
-					t.Fatalf("%s %s: got %q, want %q", cell, key, job.Env[key], value)
+				if value == "" || receive[key] != value {
+					t.Fatalf("%s %s: got %q, want %q", cell, key, receive[key], value)
+				}
+			}
+
+			for _, field := range []string{"artifact-id", "artifact-name", "producer-run-id", "producer-run-attempt", "engine-repository", "engine-commit"} {
+				if !strings.Contains(receive["canonical-delivery-json"], `"`+field+`":${{ toJSON(needs.canonical.outputs.`+field+`) }}`) {
+					t.Fatalf("%s delivery lacks %s", cell, field)
 				}
 			}
 			// Same literal digest grammar as canonical-cli-delivery.sh prepare.
-			if !regexp.MustCompile(`^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$`).MatchString(job.Env["RUNTIME_IMAGE"]) {
+			if !regexp.MustCompile(`^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$`).MatchString(receive["runtime-image"]) {
 				t.Fatalf("%s image fails prepare admission", cell)
 			}
 

@@ -23,25 +23,7 @@ import (
 func TestGitHubRecoveryCanonicalAttemptBoundary(t *testing.T) {
 	t.Parallel()
 
-	var workflow struct {
-		Jobs map[string]struct {
-			Steps []struct {
-				Name string `yaml:"name"`
-				Run  string `yaml:"run"`
-			} `yaml:"steps"`
-		} `yaml:"jobs"`
-	}
-	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/release-images-promote.yml"), &workflow))
-
-	var script string
-
-	for _, step := range workflow.Jobs["promote"].Steps {
-		if step.Name == "Require original canonical success and approved identity" {
-			script = step.Run
-		}
-	}
-
-	require.NotEmpty(t, script)
+	script := filepath.Join(reporoot.Path(t), "scripts/ci/canonical-consumer.sh")
 
 	sha := strings.Repeat("a", 40)
 	for _, tc := range []struct {
@@ -60,8 +42,8 @@ func TestGitHubRecoveryCanonicalAttemptBoundary(t *testing.T) {
 			outputFile := filepath.Join(t.TempDir(), "env")
 
 			env := map[string]string{
-				"GITHUB_RUN_ID": "77", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SERVER_URL": "https://github.com",
-				"ENGINE_REPOSITORY": "example/engine", "ENGINE_COMMIT": sha, "ENGINE_ORIGIN": "https://github.com/example/engine",
+				"GITHUB_RUN_ID": "77", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SERVER_URL": "https://github.com", "FORGE_CI_SOURCE": "build",
+				"ENGINE_REPOSITORY": "example/engine", "ENGINE_COMMIT": sha,
 				"PRODUCER_RUN_ID": "77", "PRODUCER_RUN_ATTEMPT": "1", "PRODUCER_ENGINE_REPOSITORY": "example/engine", "PRODUCER_ENGINE_COMMIT": sha,
 				"PRODUCER_ARTIFACT_ID": "99", "PRODUCER_ARTIFACT_NAME": "forge-ci-canonical-linux-77-1-" + sha,
 				"CANONICAL_PRODUCER_RESULT": "success", "RUNTIME_IMAGE": "registry.invalid/runtime@sha256:" + strings.Repeat("c", 64), "GITHUB_ENV": outputFile,
@@ -70,7 +52,7 @@ func TestGitHubRecoveryCanonicalAttemptBoundary(t *testing.T) {
 				env[tc.key] = tc.value
 			}
 
-			cmd := exec.CommandContext(t.Context(), "/bin/bash", "--noprofile", "--norc", "-peuo", "pipefail", "-c", script)
+			cmd := exec.CommandContext(t.Context(), "/bin/bash", "-p", script, "gate")
 			for key, value := range env {
 				cmd.Env = append(cmd.Env, key+"="+value)
 			}

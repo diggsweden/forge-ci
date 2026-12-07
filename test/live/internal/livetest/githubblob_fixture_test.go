@@ -208,18 +208,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      RUNTIME_IMAGE: @IMAGE@
       ENGINE_CHECKOUT: ${{ github.workspace }}/_forge_ci_bootstrap
-      CANONICAL_PRODUCER_RESULT: ${{ needs.canonical.result }}
-      ENGINE_REPOSITORY: @ENGINE@
-      ENGINE_COMMIT: @COMMIT@
-      ENGINE_ORIGIN: https://github.com/@ENGINE@
-      PRODUCER_ARTIFACT_ID: ${{ needs.canonical.outputs.artifact-id }}
-      PRODUCER_ARTIFACT_NAME: ${{ needs.canonical.outputs.artifact-name }}
-      PRODUCER_RUN_ID: ${{ needs.canonical.outputs.producer-run-id }}
-      PRODUCER_RUN_ATTEMPT: ${{ needs.canonical.outputs.producer-run-attempt }}
-      PRODUCER_ENGINE_REPOSITORY: @ENGINE@
-      PRODUCER_ENGINE_COMMIT: @COMMIT@
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
@@ -229,6 +218,11 @@ jobs:
           persist-credentials: false
       - uses: ./_forge_ci_bootstrap/.github/actions/consume-canonical-cli
         with:
+          engine-repository: @ENGINE@
+          engine-commit: @COMMIT@
+          runtime-image: @IMAGE@
+          canonical-delivery-json: >-
+            {"artifact-id":${{ toJSON(needs.canonical.outputs.artifact-id) }},"artifact-name":${{ toJSON(needs.canonical.outputs.artifact-name) }},"producer-run-id":${{ toJSON(needs.canonical.outputs.producer-run-id) }},"producer-run-attempt":${{ toJSON(needs.canonical.outputs.producer-run-attempt) }},"engine-repository":${{ toJSON(needs.canonical.outputs.engine-repository) }},"engine-commit":${{ toJSON(needs.canonical.outputs.engine-commit) }},"result":${{ toJSON(needs.canonical.result) }}}
           tool-profile: host
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
