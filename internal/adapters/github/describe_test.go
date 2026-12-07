@@ -11,7 +11,8 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
 )
 
-// noEnv is a fixed, empty environment. github.New() reads os.Getenv, and a
+// noEnv is a fixed, empty environment. A Provider without Env reads
+// os.Getenv, and a
 // Forgejo runner sets GITHUB_SERVER_URL for compatibility -- measured: with
 // GITHUB_SERVER_URL=https://forge.example the two tests below failed, one on the
 // issuer and one on PublicFulcioTrusted. The suite's expectations about
@@ -67,7 +68,7 @@ func TestCapabilities_GitHub(t *testing.T) {
 func TestDescribe_GHESUsesInstanceIssuer(t *testing.T) {
 	t.Parallel()
 
-	githubProvider := github.New()
+	githubProvider := &github.Provider{}
 	githubProvider.Env = func(key string) string {
 		if key == "GITHUB_SERVER_URL" {
 			return "https://github.acme.example"
@@ -107,7 +108,7 @@ func TestAdviseToken_GitHub(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			advice, reject := github.New().AdviseToken(tc.token)
+			advice, reject := (&github.Provider{Env: noEnv}).AdviseToken(tc.token)
 			if reject != tc.wantReject {
 				t.Errorf("reject = %v, want %v", reject, tc.wantReject)
 			}

@@ -83,11 +83,6 @@ type Provider struct {
 	ghErr    error
 }
 
-// New returns a Provider that reads from os.Getenv.
-func New() *Provider {
-	return &Provider{Env: os.Getenv}
-}
-
 // Name reports the platform identifier.
 func (p *Provider) Name() provider.ForgeAPI { return provider.ForgeGitHub }
 

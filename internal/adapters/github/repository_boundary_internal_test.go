@@ -28,7 +28,7 @@ func TestGitHubRepositoryBoundary_RefusesBeforeCredentialsOrRequests(t *testing.
 				}
 
 				if key == "GITHUB_SERVER_URL" {
-					return defaultServerURL
+					return PublicServerURL
 				}
 
 				if key == "GITHUB_REPOSITORY" {

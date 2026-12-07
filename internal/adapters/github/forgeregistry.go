@@ -12,10 +12,11 @@ import (
 	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
-const defaultServerURL = "https://github.com"
+// PublicServerURL is github.com, where GHCR and the GitHub package API live.
+const PublicServerURL = "https://github.com"
 
 func requirePublicGitHubRegistries(server string) error {
-	if server == defaultServerURL {
+	if server == PublicServerURL {
 		return nil
 	}
 

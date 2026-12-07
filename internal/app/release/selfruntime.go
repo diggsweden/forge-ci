@@ -20,10 +20,10 @@ import (
 
 const selfRuntimeBody = "Rolling pre-release built from the latest development commit. Not for production; pin a vN.N.N release for an immutable CLI."
 
-// selfRuntimeCLIPublisher is intentionally not a cross-forge provider role.
+// SelfRuntimeCLIPublisher is intentionally not a cross-forge provider role.
 // It is the narrow GitHub operation needed by this repository's own runtime
 // workflow and has no second consumer.
-type selfRuntimeCLIPublisher interface {
+type SelfRuntimeCLIPublisher interface {
 	PublishSelfRuntimeCLI(ctx context.Context, policy domainrelease.SelfRuntimePolicy, repository, sourceRef, targetSHA, body string, spec provider.ReleaseSpec) error
 }
 
@@ -39,7 +39,7 @@ type PublishSelfRuntimeCLIInput struct {
 
 // PublishSelfRuntimeCLI validates the immutable inputs and exact GoReleaser
 // asset set before allowing the GitHub adapter to mutate the rolling channel.
-func PublishSelfRuntimeCLI(ctx context.Context, publisher selfRuntimeCLIPublisher, out io.Writer, in PublishSelfRuntimeCLIInput) error {
+func PublishSelfRuntimeCLI(ctx context.Context, publisher SelfRuntimeCLIPublisher, out io.Writer, in PublishSelfRuntimeCLIInput) error {
 	if !in.Policy.RepositoryAllowed(in.Repository) {
 		return fmt.Errorf("self-runtime CLI publication requires repository %q (got %q): %w", in.Policy.Repository, in.Repository, errs.ErrValidation)
 	}

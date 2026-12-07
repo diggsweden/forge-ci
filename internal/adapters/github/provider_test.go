@@ -22,7 +22,7 @@ func envFunc(m map[string]string) func(string) string {
 func TestProvider_Name(t *testing.T) {
 	t.Parallel()
 
-	p := github.New()
+	p := &github.Provider{Env: noEnv}
 	if got := p.Name(); got != provider.ForgeGitHub {
 		t.Errorf("Name = %q, want %q", got, provider.ForgeGitHub)
 	}

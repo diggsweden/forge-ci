@@ -43,7 +43,7 @@ func TestReleaseSummary_HappyPath(t *testing.T) {
 			"cargo_container_first": "success",
 			"go_container_first":    "failure",
 		}),
-		URLs:       github.New(),
+		URLs:       &github.Provider{Env: func(string) string { return "" }},
 		ServerURL:  "https://github.com",
 		Repository: "owner/repo",
 		Now:        fixedNow(),
@@ -304,7 +304,7 @@ func TestReleaseSummary_MissingStageJSONsDefaultToSkipped(t *testing.T) {
 	err := appsummary.ReleaseSummary(context.Background(), sink, appsummary.ReleaseSummaryInput{
 		ReleaseVersion:      "v1.0.0",
 		CreateReleaseResult: "skipped",
-		URLs:                github.New(),
+		URLs:                &github.Provider{Env: func(string) string { return "" }},
 		ServerURL:           "https://github.com",
 		Repository:          "o/r",
 		Now:                 fixedNow(),

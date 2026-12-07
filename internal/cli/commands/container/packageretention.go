@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/urfave/cli/v3"
@@ -19,6 +20,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
+	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
 const (
@@ -93,7 +95,7 @@ EXAMPLE:
 					regflags.FlagUsername, regflags.EnvUser, errs.ErrUsage)
 			}
 
-			token, err := regflags.FileOrEnv(cmd.String(flagPackagesTokenFile), "GH_TOKEN", "GITHUB_TOKEN")
+			token, err := regflags.FileOrEnv(cmd.String(flagPackagesTokenFile), packageRetentionTokenEnv(os.Getenv)...)
 			if err != nil {
 				return err
 			}
@@ -228,4 +230,17 @@ func ghcrOwnerAndName(repository string) (string, string, error) {
 	}
 
 	return owner, name, nil
+}
+
+// packageRetentionTokenEnv names the variables the GitHub token is read from:
+// $GH_TOKEN, then $GITHUB_TOKEN unless that is another server's runner token.
+// A Forgejo runner injects its own job token as $GITHUB_TOKEN, which must not
+// go to github.com when the configured secret is empty.
+func packageRetentionTokenEnv(env func(string) string) []string {
+	names := []string{"GH_TOKEN"}
+	if !slices.Contains(runcontext.Token().WithheldFrom(github.PublicServerURL, env), "GITHUB_TOKEN") {
+		names = append(names, "GITHUB_TOKEN")
+	}
+
+	return names
 }

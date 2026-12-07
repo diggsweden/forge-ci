@@ -30,7 +30,7 @@ func RepositoryAPIBase(server string, env func(string) string) string {
 		return runnerAPI
 	}
 
-	if key == defaultServerURL {
+	if key == PublicServerURL {
 		return defaultAPIBase
 	}
 

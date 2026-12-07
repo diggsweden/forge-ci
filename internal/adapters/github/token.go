@@ -37,7 +37,7 @@ func (p *Provider) ValidateToken(ctx context.Context, token, repo string) error 
 }
 
 // ValidateBotPermissions runs three best-effort probes against the
-// configured bot token (read from $GITHUB_TOKEN via the env getter).
+// configured bot token (apiToken: $GH_TOKEN, else $GITHUB_TOKEN).
 // Returns ok=true / ok=false per probe rather than failing fast — the
 // use case decides which probe is fatal vs warn-only.
 //
@@ -50,10 +50,7 @@ func (p *Provider) ValidateBotPermissions(ctx context.Context, repo string) (*pr
 		return nil, err
 	}
 
-	get := p.envFunc()
-	token := get("GITHUB_TOKEN")
-
-	headers := apiHeaders(token)
+	headers := apiHeaders(p.apiToken())
 	probe := func(path string) func() error {
 		return func() error {
 			_, err := getJSON(ctx, p.HTTPClient, p.restURL(path), headers)

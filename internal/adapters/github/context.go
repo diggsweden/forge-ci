@@ -51,7 +51,7 @@ func (p *Provider) ResolveContext(_ context.Context) (*provider.EventContext, er
 
 	server := get("GITHUB_SERVER_URL")
 	if server == "" {
-		server = defaultServerURL
+		server = PublicServerURL
 	}
 
 	repoURL := ""

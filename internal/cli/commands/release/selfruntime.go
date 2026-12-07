@@ -9,9 +9,9 @@ import (
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/diggsweden/forge-ci/internal/adapters/github"
 	apprelease "github.com/diggsweden/forge-ci/internal/app/release"
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
+	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	domainrelease "github.com/diggsweden/forge-ci/internal/domain/release"
 )
 
@@ -35,7 +35,17 @@ func publishSelfRuntimeCLICmd() *cli.Command {
 				return err
 			}
 
-			return apprelease.PublishSelfRuntimeCLI(ctx, github.New(), os.Stderr, apprelease.PublishSelfRuntimeCLIInput{
+			forge, err := deps.ProviderWith(cmd, "")
+			if err != nil {
+				return err
+			}
+
+			publisher, err := deps.RoleFrom[apprelease.SelfRuntimeCLIPublisher](forge, "self-runtime CLI publishing")
+			if err != nil {
+				return err
+			}
+
+			return apprelease.PublishSelfRuntimeCLI(ctx, publisher, os.Stderr, apprelease.PublishSelfRuntimeCLIInput{
 				Policy: domainrelease.SelfRuntimePolicy{
 					Repository: cmd.String("allowed-repository"),
 					Branch:     cmd.String("allowed-branch"),
