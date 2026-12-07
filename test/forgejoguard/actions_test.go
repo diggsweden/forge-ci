@@ -5,6 +5,9 @@
 package forgejoguard
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,6 +15,63 @@ import (
 
 	"github.com/goccy/go-yaml/ast"
 )
+
+func TestCheckoutConsumer_RemovesOnlyWorldWriteFromNewFiles(t *testing.T) {
+	t.Parallel()
+
+	const action = ".forgejo/actions/checkout-consumer/action.yml"
+
+	body, ok := mappingValue(actionSteps(t, action)[0], "run").(*ast.LiteralNode)
+	if !ok {
+		t.Fatal("checkout must run a shell step")
+	}
+
+	root := t.TempDir()
+	actionDir := filepath.Join(root, filepath.FromSlash(filepath.Dir(action)))
+	library := filepath.Join(root, ".engine", "bin", "lib-forge-ci.sh")
+
+	for _, dir := range []string{actionDir, filepath.Dir(library)} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	const checkout = `run_forge_ci() {
+  test "$1 $2" = 'platform checkout'
+  printf 'checkout fixture\n' > "$CHECKOUT_REF"
+}
+`
+
+	if err := os.WriteFile(library, []byte(checkout), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		mask string
+		want os.FileMode
+	}{{"0000", 0o664}, {"0077", 0o600}} {
+		t.Run(tc.mask, func(t *testing.T) {
+			t.Parallel()
+
+			file := filepath.Join(t.TempDir(), "config.yml")
+			cmd := exec.CommandContext(t.Context(), testBash(t), "--noprofile", "--norc", "-c", "umask \"$0\"\n"+body.Value.Value, tc.mask)
+			cmd.Env = []string{"GITHUB_ACTION_PATH=" + actionDir, "CHECKOUT_REF=" + file, "CHECKOUT_FETCH_BASE=", "CHECKOUT_OBJECT_FORMAT=sha256"}
+
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("checkout step: %v\n%s", err, out)
+			}
+
+			info, err := os.Stat(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if mode := info.Mode().Perm(); mode != tc.want {
+				t.Errorf("new file mode = %#o, want %#o", mode, tc.want)
+			}
+		})
+	}
+}
 
 // actionSteps returns the steps of the composite action at path.
 func actionSteps(t *testing.T, path string) []ast.Node {

@@ -31,6 +31,9 @@ runs:
         CHECKOUT_OBJECT_FORMAT: ${{ inputs.object-format }}
       run: |
         set -euo pipefail
+        # Don't create world-writable files, even on a runner with umask 0000.
+        # Keep the runner's other restrictions and any shared group access.
+        umask o-w
         # shellcheck source=.engine/bin/lib-forge-ci.sh
         source "${GITHUB_ACTION_PATH}/../../../.engine/bin/lib-forge-ci.sh"
         FORGE_CI_PROVIDER=forgejo run_forge_ci platform checkout \
