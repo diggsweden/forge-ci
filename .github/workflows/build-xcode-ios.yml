@@ -251,7 +251,6 @@ jobs:
           ENABLE_CODE_SIGNING: "false"
           XCCONFIG_BASE64: ${{ secrets.XCCONFIG_BASE64 }}
           EXPORT_OPTIONS_BASE64: ${{ vars[inputs.export-options-var] }}
-          EXPORT_OPTIONS_VAR: ${{ inputs.export-options-var }}
         run: forge-ci build xcode-ios run
 
       - &xcode-upload-ipa-artifact
@@ -334,7 +333,6 @@ jobs:
           PROVISIONING_PROFILE_BASE64: ${{ secrets.PROVISIONING_PROFILE_BASE64 }}
           XCCONFIG_BASE64: ${{ secrets.XCCONFIG_BASE64 }}
           EXPORT_OPTIONS_BASE64: ${{ vars[inputs.export-options-var] }}
-          EXPORT_OPTIONS_VAR: ${{ inputs.export-options-var }}
         run: forge-ci build xcode-ios run
       - *xcode-upload-ipa-artifact
       - *xcode-upload-archive-unsigned-builds

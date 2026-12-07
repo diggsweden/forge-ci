@@ -565,12 +565,11 @@ EXAMPLE:
 | `--destination` | xcodebuild destination | string | `""` | `$DESTINATION` |
 | `--build-number` | CURRENT_PROJECT_VERSION to set | string | `""` | `$BUILD_NUMBER` |
 | `--enable-code-signing` | set up signing and export a signed IPA | bool | `true` | `$ENABLE_CODE_SIGNING` |
-| `--signing-certificate-base64` | base64-encoded P12 signing certificate | string | `""` | `$IOS_SIGNING_CERTIFICATE_BASE64` |
+| `--signing-certificate-file` | file with the base64 text of the P12 signing certificate ("-" stdin; defaults to $IOS_SIGNING_CERTIFICATE_BASE64) | string | `""` | n/a |
 | `--cert-passphrase-file` | file with the certificate passphrase ("-" stdin; defaults to $IOS_SIGNING_CERTIFICATE_PASSPHRASE) | string | `""` | n/a |
-| `--provisioning-profile-base64` | base64-encoded provisioning profile | string | `""` | `$PROVISIONING_PROFILE_BASE64` |
+| `--provisioning-profile-file` | file with the base64 text of the provisioning profile ("-" stdin; defaults to $PROVISIONING_PROFILE_BASE64) | string | `""` | n/a |
 | `--xcconfig-base64` | base64-encoded .xcconfig body (optional) | string | `""` | `$XCCONFIG_BASE64` |
 | `--export-options-base64` | base64-encoded export-options.plist (required for signed export) | string | `""` | `$EXPORT_OPTIONS_BASE64` |
-| `--export-options-var` | env var name shown in error messages when the export options are empty | string | `"EXPORT_OPTIONS_BASE64"` | `$EXPORT_OPTIONS_VAR` |
 
 ## `forge-ci config`
 

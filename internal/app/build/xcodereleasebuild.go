@@ -97,7 +97,6 @@ type XcodeReleaseBuildInput struct {
 	// xcconfig secret + IPA export options.
 	XCConfigBase64      string
 	ExportOptionsBase64 string
-	ExportOptionsVar    string
 }
 
 // XcodeReleaseBuild runs the build-logic core of the iOS release build as one
@@ -166,7 +165,7 @@ func XcodeReleaseBuild(ctx context.Context, sink ci.OutputSink, sec XcodeSecurit
 			return fmt.Errorf("set up code signing: %w", err)
 		}
 
-		exportOptions, err = decodeXcodeExportOptions(XcodeExportIPAInput{ExportOptionsBase64: in.ExportOptionsBase64, ExportOptionsVar: in.ExportOptionsVar})
+		exportOptions, err = decodeXcodeExportOptions(XcodeExportIPAInput{ExportOptionsBase64: in.ExportOptionsBase64})
 		if err != nil {
 			return fmt.Errorf("export IPA: %w", err)
 		}

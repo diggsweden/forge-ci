@@ -18,17 +18,11 @@ import (
 // decodes before any effect.
 type XcodeExportIPAInput struct {
 	ExportOptionsBase64 string // required; empty → error
-	ExportOptionsVar    string // name of the originating env var, for error message
 }
 
 func decodeXcodeExportOptions(in XcodeExportIPAInput) ([]byte, error) {
 	if in.ExportOptionsBase64 == "" {
-		varName := in.ExportOptionsVar
-		if varName == "" {
-			varName = "EXPORT_OPTIONS_BASE64"
-		}
-
-		return nil, fmt.Errorf("export options not found in variable %s: %w", varName, errs.ErrMissingInput)
+		return nil, fmt.Errorf("export options not found: set EXPORT_OPTIONS_BASE64 (--export-options-base64): %w", errs.ErrMissingInput)
 	}
 
 	body, err := decodeMobileSecret(in.ExportOptionsBase64)

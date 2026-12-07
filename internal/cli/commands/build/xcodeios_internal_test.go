@@ -36,7 +36,9 @@ func TestXcodeIOSRun_ResolvesPassphraseFileOnlyWhenSigning(t *testing.T) {
 				"run", "--enable-code-signing=" + strconv.FormatBool(signed),
 				"--artifact-name", "mobile", "--project", "App.xcodeproj",
 				"--scheme", "App\x00", "--configuration", "Release", "--destination", "generic/platform=iOS",
-				"--signing-certificate-base64", "Y2VydA==", "--provisioning-profile-base64", "cHJvZmlsZQ==", "--export-options-base64", "PHBsaXN0Lz4=",
+				"--signing-certificate-file", fsys.WriteFile("cert.p12.b64", []byte("Y2VydA==\n")),
+				"--provisioning-profile-file", fsys.WriteFile("profile.b64", []byte("cHJvZmlsZQ==\n")),
+				"--export-options-base64", "PHBsaXN0Lz4=",
 				"--cert-passphrase-file", fsys.Path("missing-cert-password"),
 			})
 			if signed {
@@ -168,7 +170,7 @@ func TestXcodeIOSRun_CLIInputsReachXcodebuild(t *testing.T) {
 
 // TestXcodeIOSRun_SigningInputsReachTheSecurityCLI covers the other port.
 //
-// The signing material arrives as CLI values and environment variables and has
+// The signing material arrives as files and environment variables and has
 // to reach the macOS keychain unchanged. Nothing at this layer checked that it
 // reached the security CLI at all: with no seam, a signed run could only be
 // tested by making it fail first.
@@ -188,7 +190,9 @@ func TestXcodeIOSRun_SigningInputsReachTheSecurityCLI(t *testing.T) {
 		"run", "--enable-code-signing=true",
 		"--artifact-name", "mobile", "--project", "App.xcodeproj",
 		"--scheme", "App", "--configuration", "Release", "--destination", "generic/platform=iOS",
-		"--signing-certificate-base64", "Y2VydA==", "--provisioning-profile-base64", "cHJvZmlsZQ==",
+		"--signing-certificate-file", fsys.WriteFile("cert.p12.b64", []byte("Y2VydA==\n")),
+		"--provisioning-profile-file", fsys.WriteFile("profile.b64", []byte("cHJvZmlsZQ==\n")),
+
 		"--export-options-base64", "PHBsaXN0Lz4=",
 		"--cert-passphrase-file", fsys.WriteFile("cert-password", []byte("synthetic cert password")),
 	})

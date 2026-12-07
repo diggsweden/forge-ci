@@ -33,26 +33,8 @@ func xcodeExportFixture(t *testing.T) *testfs.Real {
 // caller rather than hard-coded, so a workflow using its own name gets told
 // that name.
 func TestXcodeReleaseBuild_MissingExportOptionsNamesItsVariable(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		varName string
-		want    string
-	}{
-		{
-			name:    "caller-supplied name",
-			varName: "IOS_EXPORT_OPTIONS",
-			want:    "export options not found in variable IOS_EXPORT_OPTIONS",
-		},
-		{
-			name: "no name falls back to the documented default",
-			want: "export options not found in variable EXPORT_OPTIONS_BASE64",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			fsys, in := xcodeReleaseFixture(t)
-			in.ExportOptionsBase64, in.ExportOptionsVar = "", tc.varName
+	fsys, in := xcodeReleaseFixture(t)
+	in.ExportOptionsBase64 = ""
 
-			assertXcodePreflightRefusal(t, fsys, in, errs.ErrMissingInput, tc.want)
-		})
-	}
+	assertXcodePreflightRefusal(t, fsys, in, errs.ErrMissingInput, "export options not found: set EXPORT_OPTIONS_BASE64")
 }

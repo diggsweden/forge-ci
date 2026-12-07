@@ -54,21 +54,27 @@ EXAMPLE:
 			&cli.StringFlag{Name: "destination", Sources: cli.EnvVars("DESTINATION"), Usage: "xcodebuild destination"},
 			&cli.StringFlag{Name: "build-number", Sources: cli.EnvVars("BUILD_NUMBER"), Usage: "CURRENT_PROJECT_VERSION to set"},
 			&cli.BoolFlag{Name: "enable-code-signing", Value: true, Sources: cli.EnvVars("ENABLE_CODE_SIGNING"), Usage: "set up signing and export a signed IPA"},
-			&cli.StringFlag{Name: "signing-certificate-base64", Sources: cli.EnvVars("IOS_SIGNING_CERTIFICATE_BASE64"), Usage: "base64-encoded P12 signing certificate"},
+			&cli.StringFlag{Name: "signing-certificate-file", Usage: "file with the base64 text of the P12 signing certificate (\"-\" stdin; defaults to $IOS_SIGNING_CERTIFICATE_BASE64)"},
 			&cli.StringFlag{Name: "cert-passphrase-file", Usage: "file with the certificate passphrase (\"-\" stdin; defaults to $IOS_SIGNING_CERTIFICATE_PASSPHRASE)"},
-			&cli.StringFlag{Name: "provisioning-profile-base64", Sources: cli.EnvVars("PROVISIONING_PROFILE_BASE64"), Usage: "base64-encoded provisioning profile"},
+			&cli.StringFlag{Name: "provisioning-profile-file", Usage: "file with the base64 text of the provisioning profile (\"-\" stdin; defaults to $PROVISIONING_PROFILE_BASE64)"},
 			&cli.StringFlag{Name: "xcconfig-base64", Sources: cli.EnvVars("XCCONFIG_BASE64"), Usage: "base64-encoded .xcconfig body (optional)"},
 			&cli.StringFlag{Name: "export-options-base64", Sources: cli.EnvVars("EXPORT_OPTIONS_BASE64"), Usage: "base64-encoded export-options.plist (required for signed export)"},
-			&cli.StringFlag{Name: "export-options-var", Value: "EXPORT_OPTIONS_BASE64", Sources: cli.EnvVars("EXPORT_OPTIONS_VAR"), Usage: "env var name shown in error messages when the export options are empty"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			var certPassphrase string
+			var certBase64, certPassphrase, profileBase64 string
 
 			if cmd.Bool("enable-code-signing") {
 				var err error
 
-				certPassphrase, err = secret.Resolve(cmd.String("cert-passphrase-file"), "IOS_SIGNING_CERTIFICATE_PASSPHRASE")
-				if err != nil {
+				if certBase64, err = secret.Resolve(cmd.String("signing-certificate-file"), "IOS_SIGNING_CERTIFICATE_BASE64"); err != nil {
+					return err
+				}
+
+				if certPassphrase, err = secret.Resolve(cmd.String("cert-passphrase-file"), "IOS_SIGNING_CERTIFICATE_PASSPHRASE"); err != nil {
+					return err
+				}
+
+				if profileBase64, err = secret.Resolve(cmd.String("provisioning-profile-file"), "PROVISIONING_PROFILE_BASE64"); err != nil {
 					return err
 				}
 			}
@@ -86,12 +92,11 @@ EXAMPLE:
 					Destination:         cmd.String("destination"),
 					BuildNumber:         cmd.String("build-number"),
 					EnableCodeSigning:   cmd.Bool("enable-code-signing"),
-					CertBase64:          cmd.String("signing-certificate-base64"),
+					CertBase64:          certBase64,
 					CertPassphrase:      certPassphrase,
-					PPBase64:            cmd.String("provisioning-profile-base64"),
+					PPBase64:            profileBase64,
 					XCConfigBase64:      cmd.String("xcconfig-base64"),
 					ExportOptionsBase64: cmd.String("export-options-base64"),
-					ExportOptionsVar:    cmd.String("export-options-var"),
 				})
 			})
 		},
