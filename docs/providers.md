@@ -136,7 +136,8 @@ one), and every forge API call of the command uses that one result:
    ones: `GITHUB_SERVER_URL`, else `https://github.com`; `CI_SERVER_URL`,
    else `https://gitlab.com`; `FORGEJO_SERVER_URL` or `FORGEJO_SERVER`, with
    no default. The repository is `REPOSITORY` or `CI_REPO`, else the forge's
-   own name. Another forge's server variable never counts.
+   own name: `GITHUB_REPOSITORY`, `CI_PROJECT_PATH`, or `FORGEJO_REPOSITORY`
+   or `FORGEJO_REPO`. Another forge's server variable never counts.
 5. With `--provider local`, the run's own target: the runner's names on a
    runner, the whole neutral chain off one.
 

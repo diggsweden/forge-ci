@@ -69,12 +69,25 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | Forgejo | variable `FORGE_CI_REPOSITORY` | the `forge-ci-repository` input, now required |
 | Forgejo | `forgejo-repo` of the `prepare-release` action | none: delete it; the engine reads the run's own repository |
 | Forgejo | `assemble-release-dist` action | none: `sign-and-publish-release.yml` joins the release files and images in its `handoff` job |
+| Forgejo | `registry` of the `registry-login` action, empty meant the server's host | the same input, now required |
+| Forgejo | output `all-found` (`true`) of `verify-base-container-images.yml` | `found`: `all`, `none` or `some` |
 | GitHub | `project-type` of `pullrequest-orchestrator.yml` | none: delete it; `nanolinter-image` names the flavour |
 | GitHub | `project-type` of `release-snapshot-orchestrator.yml` (also the `--project-type` flag of `plan snapshot-release`) | none: delete it; the plan reads it from `artifacts.yml` |
 | GitHub | `publish-container.yml`, `promote-stage.yml` (and `container release-images direct-plan`) | none: call `release-orchestrator.yml`, which builds, signs and promotes the images |
 | GitLab | `request-allowed-signers` | `release-request-allowed-signers` |
 | GitLab | `request-tag` (`publish-maven-central`) | `release-request-tag` |
 | CLI | `--forge-ci-binary-ref`, `FORGE_CI_BINARY_REF` | `--forge-ci-sha`, `FORGE_CI_SHA` |
+| CLI | `--release-version` (`release notes`, `report release`), `--release-tag` (`container release-images`), `--version` (`release sbom-bundle`); `RELEASE_VERSION`, `TAG_NAME` | `--tag`, `RELEASE_TAG` |
+| CLI | `--release-commit`, `RELEASE_COMMIT` | `--release-sha`, `RELEASE_SHA` |
+| CLI | `--release-repository` (`plan snapshot-release`, `report snapshot-release`) | the global `--repository` |
+| CLI | `--plan` | `--image-plan` |
+| CLI | `--enforce-lint` and the other `--enforce-<check>` flags | `--enforce <check>=true\|false`, repeatable |
+| CLI | `--enforce-namespace` | `--required-namespace` |
+| CLI | `--attempts` (`build go download`, `build cargo fetch`) | `--retry-attempts` |
+| CLI | `release validate-tag`, `release validate-{assembly,dist,published,request}` | `validate release-tag`, `validate {assembly,dist,published,release-request}` |
+| CLI | output `all_found` of `container base-images verify` | `found`: `all`, `none` or `some` |
+| CLI | `--debug-allow-swap`, `FORGE_CI_PROC_SWAPS` | none: removed |
+| CLI | `PRUNE_DIRS`, `UPLOAD_DIST_PRUNE`, `UPLOAD_DIST_PATH` | none: pass `--prune-dirs` and `--dist-dir` |
 | A fork's own pipeline | variable `RUNTIME_IMAGE_NAMESPACE` | `FORGE_CI_IMAGE_NAMESPACE` |
 | A fork's own pipeline | variable `FORGE_CI_REPOSITORY` (Self Runtime Container) | `FORGE_CI_PRERELEASE_REPOSITORY` |
 
