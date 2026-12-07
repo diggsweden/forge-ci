@@ -242,6 +242,27 @@ func TestLoginCmd_TakesTheRegistryOnlyFromRegistry(t *testing.T) {
 	}
 }
 
+// Login publishes the auth file it wrote as the auth-file step output, the
+// default path included, so a later step can read it.
+func TestLoginCmd_PublishesTheAuthFileItWrote(t *testing.T) {
+	env := ghaenv.Setup(t)
+	env.Setenv("FORGE_CI_PROVIDER", "local")
+	env.Setenv("REGISTRY_TOKEN", "s3cret")
+
+	authFile := filepath.Join(t.TempDir(), "default-auth.json")
+	env.Setenv("REGISTRY_AUTH_FILE", authFile)
+
+	if err := cliroot.Run(context.Background(), containercmd.New(), []string{
+		"container", "login", "--registry", "registry.example.com", "--registry-username", "ci",
+	}); err != nil {
+		t.Fatalf("login: %v", err)
+	}
+
+	if got := env.Output("auth-file"); got != authFile {
+		t.Errorf("auth-file output = %q, want %q", got, authFile)
+	}
+}
+
 // Runtime planning admits native platforms against the layer's runner
 // inputs: a label list with commas is one value, and an arm64 leg whose image
 // build runner input is empty is refused with no output.

@@ -123,7 +123,7 @@ EXAMPLES:
 					return err
 				}
 
-				if err := publishAuthFilePath(ctx, cmd, dep, authFile); err != nil {
+				if err := publishAuthFilePath(ctx, cmd, dep, loginPath); err != nil {
 					return err
 				}
 
