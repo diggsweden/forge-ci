@@ -338,7 +338,7 @@ alone. Each `action.yml` documents its own inputs and outputs.
 | Action | Does |
 |---|---|
 | `setup-forge-ci` | Downloads the layer's binary, verifies it against the recorded checksum and puts it on the job `PATH`. The first step of a consumer job that calls `forge-ci` itself. |
-| `check-l3-isolation` | The pull-request gate over the consumer's workflow directory, whose release workflows it finds itself: no signing secret in any job but the calls of the layer's signer workflows, a prepare job that calls `prepare-release.yml` with every secret the signer takes, its `release-tag`, `release-sha` and `artifacts-config` passed to the signer as bare `needs` expressions, the digest hand-off, one commit across every reference, and the signer image, the key digest and the transparency-log setting written out as literals. |
+| `check-l3-isolation` | The pull-request gate over the consumer's workflow directory, whose release workflows it finds itself: no signing secret in any job but the calls of the layer's signer workflows, a prepare job that calls `prepare-release.yml` with every secret the signer takes, its `release-tag`, `release-sha` and `artifacts-config` passed to the signer as bare `needs` expressions, `release-request-sha` as the bare event commit `${{ forgejo.sha }}`, the digest hand-off, one commit across every reference, and the signer image, the key digest and the transparency-log setting written out as literals. |
 | `check-restricted-profile` | The pull-request check for what an OpenShift restricted job profile refuses in the consumer's workflow files and Containerfiles, whatever the lint engine; see [Restricted job profiles](admin-policy.md#restricted-job-profiles). |
 | `checkout-consumer` | Checks the consumer out without Node and without persisted credentials. |
 | `setup-toolchain` | Installs the consumer's pinned tools with mise, verified and cache-aware. |
@@ -1990,8 +1990,9 @@ The boundary is these properties together:
   bump; a commit that edits the declaration itself is refused.
 - **The caller passes the prepare job's outputs.** Pass the signer
   `${{ needs.prepare.outputs.artifacts-config }}`, `release-tag` and
-  `release-sha` as bare expressions; `check-l3-isolation` refuses anything
-  else.
+  `release-sha` as bare expressions, and `release-request-sha` as
+  `${{ forgejo.sha }}`, the commit of the request the release runs for;
+  `check-l3-isolation` refuses anything else.
 - **The hand-off is unsigned.** The signer refuses a signature, bundle or
   provenance statement that arrives with the build's `dist/`; it writes those
   itself.

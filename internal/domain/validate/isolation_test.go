@@ -536,6 +536,9 @@ func TestCheckIsolation_ReleaseCallSiteInvariants(t *testing.T) {
 		bound   = "${{ needs.prepare.outputs.artifacts-config }}"
 		mustUse = "must take release-tag from a job that calls the layer's prepare-release.yml"
 		leak    = `job "prepare" references signing secret "RELEASE_GPG_PRIVATE_KEY"`
+
+		requestSHA   = "      release-request-sha: ${{ forgejo.sha }}\n"
+		requestBound = "must pass release-request-sha from forgejo.sha"
 	)
 
 	cfg := validate.IsolationConfig{SigningSecrets: []string{"RELEASE_GPG_PRIVATE_KEY"}}
@@ -551,9 +554,10 @@ func TestCheckIsolation_ReleaseCallSiteInvariants(t *testing.T) {
 	}
 
 	dotWith := "      release-tag: ${{ needs.prepare.outputs.release-tag }}\n      release-sha: ${{ needs.prepare.outputs.release-sha }}\n" +
-		"      artifacts-config: " + bound + "\n      dist-digest: ${{ needs.build.outputs.dist-digest }}\n"
+		"      artifacts-config: " + bound + "\n      dist-digest: ${{ needs.build.outputs.dist-digest }}\n" + requestSHA
 	bracketWith := "      release-tag: ${{ needs.prepare.outputs['release-tag'] }}\n      release-sha: ${{ needs.prepare.outputs[\"release-sha\"] }}\n" +
-		"      artifacts-config: ${{ needs.prepare.outputs['artifacts-config'] }}\n      dist-digest: ${{ needs.build.outputs['dist-digest'] }}\n"
+		"      artifacts-config: ${{ needs.prepare.outputs['artifacts-config'] }}\n      dist-digest: ${{ needs.build.outputs['dist-digest'] }}\n" +
+		"      release-request-sha: ${{github.sha}}\n"
 	safeSteps := "      - run: test -n \"${{ secrets.RELEASE_GPG_PRIVATE_KEY }}\"\n      - uses: org/forge-ci/checkout-consumer@0123456789abcdef0123456789abcdef01234567\n        with:\n          persist-credentials: false\n"
 	digestOutput := "    outputs:\n      dist-digest: ${{ steps.d.outputs.digest }}\n"
 	declaration := func(value string) string {
@@ -670,6 +674,32 @@ func TestCheckIsolation_ReleaseCallSiteInvariants(t *testing.T) {
 		"dist-digest built around an output": {
 			body: base(remote, called, strings.Replace(dotWith, "${{ needs.build.outputs.dist-digest }}", "${{ needs.build.outputs.dist-digest || 'sha256:abc' }}", 1), digestOutput),
 			want: []string{"must pass dist-digest from needs.<job>.outputs.<name>"},
+		},
+		// The request commit is the event's: the signer checks the release
+		// commit against it, so no job's output may choose it.
+		"no release-request-sha": {
+			body: base(remote, called, strings.Replace(dotWith, requestSHA, "", 1), digestOutput),
+			want: []string{requestBound},
+		},
+		"release-request-sha from a job output": {
+			body: base(remote, called, strings.Replace(dotWith, "${{ forgejo.sha }}", "${{ needs.prepare.outputs.release-request-sha }}", 1), digestOutput),
+			want: []string{requestBound},
+		},
+		"release-request-sha as a literal": {
+			body: base(remote, called, strings.Replace(dotWith, "${{ forgejo.sha }}", "0123456789abcdef0123456789abcdef01234567", 1), digestOutput),
+			want: []string{requestBound},
+		},
+		"release-request-sha with a fallback": {
+			body: base(remote, called, strings.Replace(dotWith, "${{ forgejo.sha }}", "${{ inputs.sha || forgejo.sha }}", 1), digestOutput),
+			want: []string{requestBound},
+		},
+		"release-request-sha from another event field": {
+			body: base(remote, called, strings.Replace(dotWith, "${{ forgejo.sha }}", "${{ forgejo.event.after }}", 1), digestOutput),
+			want: []string{requestBound},
+		},
+		"release-request-sha in another case": {
+			body: base(remote, called, dotWith+"      Release-Request-SHA: 0123456789abcdef0123456789abcdef01234567\n", digestOutput),
+			want: []string{`passes "Release-Request-SHA"; the input is spelled release-request-sha`},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

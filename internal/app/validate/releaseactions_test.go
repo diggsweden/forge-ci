@@ -205,11 +205,11 @@ func TestIsolation_ReleaseImagesArePinned(t *testing.T) {
 		"a digest-pinned service":             {jobs: job("    services:\n      db:\n        image: docker.io/library/postgres:17" + digest + "\n")},
 		"fxA: a container at latest": {
 			jobs: job("    container:\n      image: docker.io/evil/anything:latest\n"),
-			want: `line=23::job "extra" runs in image docker.io/evil/anything:latest: ` + refuse,
+			want: `line=24::job "extra" runs in image docker.io/evil/anything:latest: ` + refuse,
 		},
 		"fxA: a service at latest": {
 			jobs: job("    services:\n      db:\n        image: docker.io/evil/svc:latest\n"),
-			want: `line=24::job "extra" starts service "db" from image docker.io/evil/svc:latest: ` + refuse,
+			want: `line=25::job "extra" starts service "db" from image docker.io/evil/svc:latest: ` + refuse,
 		},
 		"a short digest":                 {jobs: job("    container: docker.io/library/alpine@sha256:abc\n"), want: `runs in image docker.io/library/alpine@sha256:abc`},
 		"a container by string at a tag": {jobs: job("    container: alpine:3\n"), want: `job "extra" runs in image alpine:3`},

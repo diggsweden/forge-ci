@@ -116,6 +116,7 @@ const forgejoIsolationCleanWorkflow = `jobs:
       release-sha: ${{ needs.prepare.outputs.release-sha }}
       artifacts-config: ${{ needs.prepare.outputs.artifacts-config }}
       dist-digest: ${{ needs.build-and-release.outputs.dist-digest }}
+      release-request-sha: ${{ forgejo.sha }}
     secrets:
       COSIGN_SIGNING_KEY: ${{ secrets.COSIGN_SIGNING_KEY }}
       GPG_SIGNING_KEY: ${{ secrets.GPG_SIGNING_KEY }}
@@ -593,6 +594,7 @@ const otherSubjectWorkflow = `jobs:
       release-sha: ${{ needs.prepare.outputs.release-sha }}
       artifacts-config: ${{ needs.prepare.outputs.artifacts-config }}
       dist-digest: ${{ needs.build-and-release.outputs.dist-digest }}
+      release-request-sha: ${{ forgejo.sha }}
 %[1]s    secrets:
       COSIGN_SIGNING_KEY: ${{ secrets.COSIGN_SIGNING_KEY }}
       GPG_SIGNING_KEY: ${{ secrets.GPG_SIGNING_KEY }}
@@ -1260,7 +1262,7 @@ func TestIsolation_SecretJobsOfTheSecondReview(t *testing.T) {
 			jobs: "  publish-extra:\n    needs: [build-and-release]\n    env:\n      TOKEN: ${{ secrets.PACKAGE_PUBLISH_TOKEN }}\n    steps:\n      - run: |\n" +
 				"          curl -fsSL \"$FORGEJO_SERVER/$FORGEJO_REPO/archive/main.tar.gz\" | tar xz\n" +
 				"          \"$FORGE_CI_BIN\" platform checkout\n          git submodule update --init\n          ./forge-sync/publish.sh\n",
-			want: []string{`line=24::job "publish-extra" references secret "PACKAGE_PUBLISH_TOKEN" and runs a run: step (line 26)`, refuse},
+			want: []string{`line=25::job "publish-extra" references secret "PACKAGE_PUBLISH_TOKEN" and runs a run: step (line 27)`, refuse},
 		},
 		"fxE": {
 			jobs: "  build:\n    env:\n      X: ${{ secrets[format('{0}_TOKEN', 'PACKAGE_PUBLISH')] }}\n      Y: ${{ secrets['PACKAGE_PUBLISH_TOKEN'] }}\n" +

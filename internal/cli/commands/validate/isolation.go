@@ -47,9 +47,10 @@ the caller's commands. A call
 of sign-and-publish-release.yml must take release-tag, release-sha and
 artifacts-config from a call of prepare-release.yml, and dist-digest from a
 job that declares the output it names, each as the bare
-${{ needs.<job>.outputs.<name> }} expression under its exact key; the
-prepare call must pass every secret the sign call takes. The jobs are read
-from the sign call, never named.
+${{ needs.<job>.outputs.<name> }} expression under its exact key, and
+release-request-sha as the bare event commit, ${{ forgejo.sha }} or
+${{ github.sha }}; the prepare call must pass every secret the sign call
+takes. The jobs are read from the sign call, never named.
 
 A local reusable workflow a release workflow calls (uses:
 ./.forgejo/workflows/...), directly or through another, runs in the

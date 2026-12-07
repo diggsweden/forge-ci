@@ -44,7 +44,8 @@ type IsolationViolation struct {
 //  3. a call of sign-and-publish-release.yml that does not take release-tag,
 //     release-sha and artifacts-config from a call of prepare-release.yml,
 //     and dist-digest from a job that declares that output, each as the bare
-//     ${{ needs.<job>.outputs.<name> }} expression;
+//     ${{ needs.<job>.outputs.<name> }} expression, and release-request-sha
+//     as the bare event commit, ${{ forgejo.sha }} or ${{ github.sha }};
 //  4. a step that runs forge-ci platform checkout or release validate-tag
 //     with another token than the job's own;
 //  5. any actions/checkout step that does not set persist-credentials: false
@@ -260,7 +261,7 @@ func inheritViolations(jobs map[string]yaml.Node) []IsolationViolation {
 // release-tag, release-sha and artifacts-config from one call of
 // prepare-release.yml, and dist-digest from a job that declares the output
 // it names, each as the bare ${{ needs.<job>.outputs.<name> }} expression
-// under its exact key. The jobs are read from the sign job, never named by
+// under its exact key, and release-request-sha from the event. The jobs are read from the sign job, never named by
 // the caller, so the check follows whatever the workflow calls them.
 func releaseCallViolations(jobs map[string]yaml.Node) []IsolationViolation {
 	var violations []IsolationViolation
@@ -273,6 +274,7 @@ func releaseCallViolations(jobs map[string]yaml.Node) []IsolationViolation {
 
 		violations = append(violations, releaseIdentityViolations(jobs, name, &sign)...)
 		violations = append(violations, distDigestViolations(jobs, name, &sign)...)
+		violations = append(violations, requestSHAViolations(name, &sign)...)
 	}
 
 	return violations
@@ -373,6 +375,29 @@ func prepareCallSiteViolations(prepareJob string, prepare *yaml.Node, signJob st
 // built around, a value of the caller's choosing; a key that differs only in
 // case is a second spelling a reader can miss.
 func boundInputViolations(sign *yaml.Node, signJob, input, job, output string) []IsolationViolation {
+	return exactInputViolations(sign, signJob, input,
+		func(expr string) bool { return isNeedOutput(expr, job, output) },
+		fmt.Sprintf("needs.%s.outputs.%s", job, output))
+}
+
+// requestSHAInput is the sign job's input naming the release-request commit,
+// and eventSHAPattern the one value it may take: the commit of the event the
+// release workflow runs for. The signer checks the release commit is the
+// single child of it, so it must be the independent fact from the event, never
+// a value a job of the caller's, prepare's included, put in an output.
+const requestSHAInput = "release-request-sha"
+
+var eventSHAPattern = regexp.MustCompile(`^\$\{\{\s*(?:forgejo|github)\.sha\s*\}\}$`)
+
+// requestSHAViolations refuses a sign job that does not pass
+// release-request-sha as the bare event commit under its exact key.
+func requestSHAViolations(signJob string, sign *yaml.Node) []IsolationViolation {
+	return exactInputViolations(sign, signJob, requestSHAInput, eventSHAPattern.MatchString, "forgejo.sha")
+}
+
+// exactInputViolations refuses a sign job that passes input under a key in
+// another case, or as a value accept refuses; source names what it takes.
+func exactInputViolations(sign *yaml.Node, signJob, input string, accept func(string) bool, source string) []IsolationViolation {
 	var violations []IsolationViolation
 
 	with := mappingValue(sign, "with")
@@ -385,10 +410,10 @@ func boundInputViolations(sign *yaml.Node, signJob, input, job, output string) [
 		}
 	}
 
-	if !isNeedOutput(scalarValue(mappingValue(with, input)), job, output) {
+	if !accept(scalarValue(mappingValue(with, input))) {
 		violations = append(violations, IsolationViolation{
 			Line: sign.Line,
-			Msg:  fmt.Sprintf("sign job %q must pass %s from needs.%s.outputs.%s, as that expression alone", signJob, input, job, output),
+			Msg:  fmt.Sprintf("sign job %q must pass %s from %s, as that expression alone", signJob, input, source),
 		})
 	}
 
