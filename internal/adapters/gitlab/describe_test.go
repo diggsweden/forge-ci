@@ -46,7 +46,7 @@ func TestDescribe_GitLab_SelfHostedIssuer(t *testing.T) {
 // TestCapabilities_GitLab asserts the whole struct, from a fixed environment.
 //
 // Two things were wrong with checking four fields individually. It read
-// gitlab.New(), whose Env is os.Getenv, so CI_SERVER_URL from whatever shell
+// a Provider whose Env was os.Getenv, so CI_SERVER_URL from whatever shell
 // or runner the suite happened to run in decided PublicFulcioTrusted — the one
 // field here that is not a constant. And a capability added to the struct
 // defaults to false, so the matrix could gain a field this adapter silently

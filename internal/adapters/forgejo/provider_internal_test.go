@@ -12,7 +12,7 @@ import (
 )
 
 // TestHTTPClient_DefaultIsBounded guards the production path: when no
-// client is injected (forgejo.New()), the Gitea SDK must NOT fall back
+// client is injected (a zero Provider), the Gitea SDK must NOT fall back
 // to its unbounded &http.Client{} default. An unbounded client lets a
 // slow/hung Forgejo server stall a release step forever, so the bound
 // is a hard requirement, not a nicety. The bound lives in the transport,
@@ -20,7 +20,7 @@ import (
 func TestHTTPClient_DefaultIsBounded(t *testing.T) {
 	t.Parallel()
 
-	client := New().httpClient()
+	client := (&Provider{}).httpClient()
 	if client.Timeout != 0 {
 		t.Errorf("default forgejo client Timeout = %v, want 0: a whole-request Timeout cuts a moving file body off", client.Timeout)
 	}

@@ -31,31 +31,6 @@ const (
 	ReleaseJobCreateRelease = "create-release"
 )
 
-// ReleaseJobOutputs names every job id the release summary reads, with the
-// outputs it reads of each (none for a job read only for its result): the
-// reads of ApplyJobResults, recorded by running its reader.
-func ReleaseJobOutputs() map[string][]string {
-	read := map[string][]string{}
-
-	var in ReleaseSummaryInput
-
-	_ = in.applyNeeds(
-		func(job string) string {
-			if _, seen := read[job]; !seen {
-				read[job] = nil
-			}
-
-			return ""
-		},
-		func(job, name string) string {
-			read[job] = append(read[job], name)
-
-			return ""
-		})
-
-	return read
-}
-
 // ApplyJobResults fills the job results, stage plans and stage results from
 // the orchestrator's job-results map, the needs fields named above. A job
 // the map does not name stays empty, as a job that did not report. An empty
@@ -76,8 +51,8 @@ func (in *ReleaseSummaryInput) ApplyJobResults(raw string) error {
 }
 
 // applyNeeds fills the summary from a job's result and its named outputs.
-// It is the one list of what the summary reads: ReleaseJobOutputs records
-// the jobs and outputs by running it.
+// It is the one list of what the summary reads; the orchestrator guard
+// records the jobs and outputs by running it.
 func (in *ReleaseSummaryInput) applyNeeds(result func(job string) string, output func(job, name string) string) error {
 	in.SetupResult = result(ReleaseJobSetup)
 	in.PlanResult = result(ReleaseJobPlan)

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
 // SPDX-License-Identifier: EUPL-1.2 OR GPL-3.0-or-later
 
-package workflowguard
+package summary
 
 import (
 	"regexp"
@@ -10,11 +10,78 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 
-	appsummary "github.com/diggsweden/forge-ci/internal/app/summary"
 	domainsummary "github.com/diggsweden/forge-ci/internal/domain/summary"
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
 )
+
+// releaseJobOutputs names every job id the release summary reads, with the
+// outputs it reads of each (none for a job read only for its result), by
+// running applyNeeds, the summary's one reader, with a recorder.
+func releaseJobOutputs() map[string][]string {
+	read := map[string][]string{}
+
+	var in ReleaseSummaryInput
+
+	_ = in.applyNeeds(
+		func(job string) string {
+			if _, seen := read[job]; !seen {
+				read[job] = nil
+			}
+
+			return ""
+		},
+		func(job, name string) string {
+			read[job] = append(read[job], name)
+
+			return ""
+		})
+
+	return read
+}
+
+// workflowNode parses a workflow with its anchors and aliases expanded.
+func workflowNode(body []byte) (*yaml.Node, error) {
+	var value map[string]any
+	if err := yaml.Unmarshal(body, &value); err != nil {
+		return nil, err
+	}
+
+	data, err := yaml.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+
+	return doc.Content[0], nil
+}
+
+func mappingChild(node *yaml.Node, key string) *yaml.Node {
+	if node == nil || node.Kind != yaml.MappingNode {
+		return nil
+	}
+
+	for i := 0; i < len(node.Content); i += 2 {
+		if node.Content[i].Value == key {
+			return node.Content[i+1]
+		}
+	}
+
+	return nil
+}
+
+func scalarChild(node *yaml.Node, key string) string {
+	if child := mappingChild(node, key); child != nil && child.Kind == yaml.ScalarNode {
+		return child.Value
+	}
+
+	return ""
+}
 
 // TestReleaseSummary_JobResultsMatchOrchestrator pins the job ids and outputs
 // `report release` reads from JOB_RESULTS to the orchestrator: the map names
@@ -25,7 +92,7 @@ import (
 func TestReleaseSummary_JobResultsMatchOrchestrator(t *testing.T) {
 	t.Parallel()
 
-	doc, err := effectiveWorkflow(reporoot.ReadFile(t, ".github/workflows/release-orchestrator.yml"))
+	doc, err := workflowNode(reporoot.ReadFile(t, ".github/workflows/release-orchestrator.yml"))
 	require.NoError(t, err)
 
 	jobs := mappingChild(doc, "jobs")
@@ -66,7 +133,7 @@ func TestReleaseSummary_JobResultsMatchOrchestrator(t *testing.T) {
 	parsed, err := domainsummary.ParseJobNeeds([]byte(rendered))
 	require.NoError(t, err)
 
-	outputs := appsummary.ReleaseJobOutputs()
+	outputs := releaseJobOutputs()
 
 	want := map[string]domainsummary.JobNeed{}
 
@@ -94,7 +161,7 @@ func TestReleaseSummary_JobResultsMatchOrchestrator(t *testing.T) {
 		if uses := scalarChild(job, "uses"); declared == nil {
 			require.True(t, strings.HasPrefix(uses, "./.github/workflows/"), "%s declares no outputs and calls no local workflow", id)
 
-			callee, err := effectiveWorkflow(reporoot.ReadFile(t, strings.TrimPrefix(uses, "./")))
+			callee, err := workflowNode(reporoot.ReadFile(t, strings.TrimPrefix(uses, "./")))
 			require.NoError(t, err)
 
 			declared = mappingChild(mappingChild(mappingChild(callee, "on"), "workflow_call"), "outputs")

@@ -25,7 +25,7 @@ func envFunc(m map[string]string) func(string) string {
 func TestProvider_Name(t *testing.T) {
 	t.Parallel()
 
-	if got := gitlab.New().Name(); got != provider.ForgeGitLab {
+	if got := (&gitlab.Provider{}).Name(); got != provider.ForgeGitLab {
 		t.Errorf("Name = %q", got)
 	}
 }

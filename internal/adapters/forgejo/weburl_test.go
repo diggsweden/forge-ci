@@ -12,7 +12,7 @@ import (
 func TestWebURLs_PointAtTheForgeSpecificPaths(t *testing.T) {
 	t.Parallel()
 
-	provider := forgejo.New()
+	provider := &forgejo.Provider{}
 
 	if got := provider.ReleaseWebURL("https://forge.example", "owner/repo", "v1.0.0"); got != "https://forge.example/owner/repo/releases/tag/v1.0.0" {
 		t.Errorf("ReleaseWebURL = %q", got)

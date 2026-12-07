@@ -27,7 +27,7 @@ func envMap(m map[string]string) func(string) string {
 func TestName_IsForgejo(t *testing.T) {
 	t.Parallel()
 
-	if got := forgejo.New().Name(); got != provider.ForgeForgejo {
+	if got := (&forgejo.Provider{}).Name(); got != provider.ForgeForgejo {
 		t.Errorf("Name() = %q, want forgejo", got)
 	}
 }
@@ -110,7 +110,7 @@ func TestDescribe_ReportsDisplayNameAndServerURL(t *testing.T) {
 func TestCapabilities_AdvertisesReleaseAssetsButNotSARIF(t *testing.T) {
 	t.Parallel()
 
-	caps := forgejo.New().Capabilities()
+	caps := (&forgejo.Provider{}).Capabilities()
 	if caps.SARIFUpload {
 		t.Error("Forgejo must not advertise SARIFUpload (no Code Scanning)")
 	}
@@ -209,7 +209,7 @@ func TestValidateToken_StatusKeepsItsExitClass(t *testing.T) {
 func TestValidateToken_EmptyToken(t *testing.T) {
 	t.Parallel()
 
-	err := forgejo.New().ValidateToken(context.Background(), "", "owner/repo")
+	err := (&forgejo.Provider{}).ValidateToken(context.Background(), "", "owner/repo")
 	if !errors.Is(err, errs.ErrPermissionDenied) {
 		t.Errorf("empty token should be permission-denied, got %v", err)
 	}
@@ -288,7 +288,7 @@ func TestCreateRelease_CreatesAndUploadsAssets(t *testing.T) {
 func TestCreateRelease_EmptyTag(t *testing.T) {
 	t.Parallel()
 
-	err := forgejo.New().CreateRelease(context.Background(), "owner/repo", provider.ReleaseSpec{})
+	err := (&forgejo.Provider{}).CreateRelease(context.Background(), "owner/repo", provider.ReleaseSpec{})
 	if !errors.Is(err, errs.ErrUsage) {
 		t.Errorf("empty tag should be usage error, got %v", err)
 	}
@@ -433,7 +433,7 @@ func TestPublishRelease_CreatesMissingRelease(t *testing.T) {
 func TestPublishRelease_EmptyTag(t *testing.T) {
 	t.Parallel()
 
-	err := forgejo.New().PublishRelease(context.Background(), "owner/repo", provider.ReleaseSpec{})
+	err := (&forgejo.Provider{}).PublishRelease(context.Background(), "owner/repo", provider.ReleaseSpec{})
 	if !errors.Is(err, errs.ErrUsage) {
 		t.Errorf("empty tag should be usage error, got %v", err)
 	}

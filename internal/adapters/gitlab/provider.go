@@ -55,11 +55,6 @@ type Provider struct {
 // headerPrivateToken is the GitLab API auth header this adapter sets.
 const headerPrivateToken = "PRIVATE-TOKEN"
 
-// New returns a Provider that reads from os.Getenv.
-func New() *Provider {
-	return &Provider{Env: os.Getenv}
-}
-
 // Name reports the platform identifier.
 func (p *Provider) Name() provider.ForgeAPI { return provider.ForgeGitLab }
 

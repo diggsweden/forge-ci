@@ -12,7 +12,7 @@ import (
 func TestWebURLs_PointAtTheForgeSpecificPaths(t *testing.T) {
 	t.Parallel()
 
-	provider := gitlab.New()
+	provider := &gitlab.Provider{}
 	if got := provider.ReleaseWebURL("https://gitlab.com", "owner/repo", "v1.0.0"); got != "https://gitlab.com/owner/repo/-/releases/v1.0.0" {
 		t.Errorf("ReleaseWebURL = %q", got)
 	}

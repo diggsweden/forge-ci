@@ -70,11 +70,6 @@ type Provider struct {
 	Repository string
 }
 
-// New returns a Provider that reads from os.Getenv.
-func New() *Provider {
-	return &Provider{Env: os.Getenv}
-}
-
 // defaultHTTPClient returns a client backed by the retry transport and
 // bounded by httpretry.NewClient. An ordinary request is capped at
 // FORGE_CI_HTTP_TIMEOUT (default 30s) of total wall time, retries and

@@ -235,17 +235,10 @@ func localForgeHint() string {
 	return "outside a CI job no forge is detected; pass " + strings.Join(parts, "; ")
 }
 
-// Build produces a *Deps wired for the detected platform. Most CLI actions
-// should use With so sink close errors are propagated consistently.
+// buildWithSummaryLog produces a *Deps wired for the detected platform.
 //
 // Errors are pre-wrapped with "init deps:" so every CLI Action can
-// simply `return err` without restating the context — the wrap
-// belongs to Build's contract (its job IS to init deps), not to each
-// of the 40+ subcommands.
-func Build(ctx context.Context) (*Deps, error) {
-	return buildWithSummaryLog(ctx, nil, os.Stdout)
-}
-
+// simply `return err` without restating the context.
 func buildWithSummaryLog(ctx context.Context, cmd *cli.Command, summaryLog io.Writer) (*Deps, error) {
 	d, err := buildInternal(ctx, cmd, summaryLog)
 	if err != nil {
@@ -255,24 +248,16 @@ func buildWithSummaryLog(ctx context.Context, cmd *cli.Command, summaryLog io.Wr
 	return d, nil
 }
 
-// WithFormat builds Deps, runs fn, and closes any sink resources.
+// withFormat builds Deps, runs fn, and closes any sink resources.
 // When format resolves to JSON the OutputSink is replaced by a
 // jsonsink writing to the supplied stdout writer (defaults to
 // os.Stdout when nil); other formats keep the platform-detected sink
 // so workflows still write to $GITHUB_OUTPUT.
 //
 // Close errors are returned when fn succeeds so CI output flush
-// failures cannot be hidden.
-//
-// CLI Actions use FromCmd, which reads the format from the root flag
-// and forwards here. WithFormat is also the primitive for non-CLI
-// callers (tests, library use) that already know the format.
-func WithFormat(ctx context.Context, format output.Format, stdout io.Writer, fn func(*Deps) error) error {
-	return withFormat(ctx, nil, format, stdout, os.Stderr, fn)
-}
-
-// withFormat builds for cmd, the invocation whose root flags state the
-// overrides and target; nil states none.
+// failures cannot be hidden. CLI Actions reach it through FromCmd.
+// cmd is the invocation whose root flags state the overrides and
+// target; nil states none.
 func withFormat(ctx context.Context, cmd *cli.Command, format output.Format, stdout, stderr io.Writer, fn func(*Deps) error) (err error) {
 	var summaryLog io.Writer = os.Stdout
 	if format == output.FormatJSON {
@@ -312,8 +297,8 @@ func withFormat(ctx context.Context, cmd *cli.Command, format output.Format, std
 	return fn(d)
 }
 
-// FromCmd resolves the root format flag from cmd and forwards to
-// WithFormat. The standard entry point for CLI Actions.
+// FromCmd resolves the root format flag from cmd and builds Deps in that
+// format for fn. The standard entry point for CLI Actions.
 func FromCmd(ctx context.Context, cmd *cli.Command, fn func(*Deps) error) error {
 	format, err := OutputFormat(cmd)
 	if err != nil {

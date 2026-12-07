@@ -182,7 +182,7 @@ func TestDeleteTag_RejectsRefWithoutTag(t *testing.T) {
 	t.Parallel()
 
 	// A digest-pinned ref (no tag) cannot be untagged.
-	err := forgejo.New().DeleteTag(context.Background(), "forge.example/examplescope/myapp@sha256:"+
+	err := (&forgejo.Provider{}).DeleteTag(context.Background(), "forge.example/examplescope/myapp@sha256:"+
 		"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 	if !errors.Is(err, errs.ErrUsage) {
 		t.Errorf("ref without a tag should be a usage error, got %v", err)

@@ -277,7 +277,7 @@ func TestReleaseSummary_GitLabURLs(t *testing.T) {
 
 	err := appsummary.ReleaseSummary(context.Background(), sink, appsummary.ReleaseSummaryInput{
 		ReleaseVersion: "v1.0.0",
-		URLs:           gitlab.New(),
+		URLs:           (&gitlab.Provider{}),
 		ServerURL:      "https://gitlab.com",
 		Repository:     "group/proj",
 		Now:            fixedNow(),
