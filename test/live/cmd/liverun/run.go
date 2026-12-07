@@ -48,18 +48,35 @@ type launcher struct {
 	sv                 *supervisor
 }
 
-// failure is a step that ends the run with status; the step has said why.
-type failure struct{ status int }
+// failure ends the launcher with status. Its message, when it has one, is
+// what the launcher says; else the step has said why.
+type failure struct {
+	status  int
+	message string
+}
 
-func (f failure) Error() string { return "exit status " + strconv.Itoa(f.status) }
+func (f failure) Error() string {
+	if f.message != "" {
+		return f.message
+	}
 
-// statusOf is the exit status err ends the run with.
-func statusOf(err error) int {
+	return "exit status " + strconv.Itoa(f.status)
+}
+
+// ended says why err ends the launcher, unless said, and returns the exit
+// status: a failure's, else 1.
+func (l *launcher) ended(err error) int {
 	if f, ok := errors.AsType[failure](err); ok {
+		if f.message != "" {
+			_, _ = fmt.Fprintln(l.stderr, f.message)
+		}
+
 		return f.status
 	}
 
-	return exitStatus(err)
+	_, _ = fmt.Fprintf(l.stderr, "live: %v\n", err)
+
+	return 1
 }
 
 // command is a command of the launcher's, in the repository, with the
@@ -92,7 +109,7 @@ func withEnv(env []string, settings ...string) []string {
 // run runs a command in the foreground.
 func (l *launcher) run(command *exec.Cmd) error {
 	if err := l.sv.foreground(command); err != nil {
-		return failure{exitStatus(err)}
+		return failure{status: exitStatus(err)}
 	}
 
 	return nil
@@ -119,11 +136,7 @@ func (l *launcher) preflight(args []string, extra ...string) *exec.Cmd {
 func (l *launcher) live(profile, scenario string) int {
 	status, err := l.liveRun(profile, scenario)
 	if err != nil {
-		if _, ok := errors.AsType[failure](err); !ok {
-			_, _ = fmt.Fprintf(l.stderr, "live: %v\n", err)
-		}
-
-		return statusOf(err)
+		return l.ended(err)
 	}
 
 	return status
@@ -140,9 +153,7 @@ func (l *launcher) liveRun(profile, scenario string) (int, error) {
 	// its first lab effect, before it. It writes nothing to the lab.
 	preflight := os.Getenv("FORGE_CI_LIVE_PREFLIGHT")
 	if preflight != "" && preflight != "1" {
-		_, _ = fmt.Fprintln(l.stderr, "live: FORGE_CI_LIVE_PREFLIGHT must be 1 or unset")
-
-		return 0, failure{2}
+		return 0, failure{status: 2, message: "live: FORGE_CI_LIVE_PREFLIGHT must be 1 or unset"}
 	}
 
 	// The live tools' Go command is built once for the run: every check,
@@ -180,8 +191,8 @@ func (l *launcher) liveRun(profile, scenario string) (int, error) {
 	return l.suites(run)
 }
 
-// liveRun is what one run has learned before its suite runs.
-type liveRun struct {
+// runFacts is what one run has learned before its suite runs.
+type runFacts struct {
 	profile, scenario       string
 	preflight               bool
 	testTimeout, report     string
@@ -196,8 +207,8 @@ type liveRun struct {
 // admit preflights the run before anything is built: the watchdog, the
 // contract, a prepared directory, the rows a pattern selects, the host
 // tools, the disk and the run's scope.
-func (l *launcher) admit(profile, scenario string) (*liveRun, error) {
-	run := &liveRun{selection: selection{others: scenario}}
+func (l *launcher) admit(profile, scenario string) (*runFacts, error) {
+	run := &runFacts{selection: selection{others: scenario}}
 
 	var err error
 	if run.testTimeout, err = l.output(l.preflight([]string{"test-timeout"})); err != nil {
@@ -245,12 +256,12 @@ func (l *launcher) admit(profile, scenario string) (*liveRun, error) {
 	if err := l.run(l.preflight([]string{"full-release-headroom"})); err != nil {
 		_, _ = fmt.Fprintln(l.stderr, "FORGE_CI_LIVE_BLOCKED full-release-headroom")
 
-		return nil, failure{2}
+		return nil, failure{status: 2}
 	}
 
 	scope, err := l.output(l.preflight([]string{"run-scope"}))
 	if err != nil {
-		return nil, failure{2}
+		return nil, failure{status: 2}
 	}
 
 	fields := strings.Fields(scope)
@@ -275,19 +286,16 @@ func (l *launcher) admitPrepared() error {
 		return nil
 	}
 
-	git := func(args ...string) string {
-		command := l.command("git", append([]string{"-C", l.repo}, args...))
-
-		var out bytes.Buffer
-
-		command.Stdout = &out
-		_ = l.sv.foreground(command)
-
-		return strings.TrimRight(out.String(), "\n")
+	// A tree git cannot read is not taken for a clean one.
+	head, err := l.output(l.command("git", []string{"-C", l.repo, "rev-parse", "--verify", "HEAD"}))
+	if err != nil {
+		return errUnreadableTree
 	}
 
-	head := git("rev-parse", "--verify", "HEAD")
-	tree := git("status", "--porcelain", "--untracked-files=all")
+	tree, err := l.output(l.command("git", []string{"-C", l.repo, "status", "--porcelain", "--untracked-files=all"}))
+	if err != nil {
+		return errUnreadableTree
+	}
 
 	if err := l.run(l.preflight([]string{"prepared-source", prepared, head, tree})); err != nil {
 		return err
@@ -295,15 +303,17 @@ func (l *launcher) admitPrepared() error {
 
 	env, err := os.ReadFile(filepath.Join(prepared, "prepared.env")) //nolint:gosec // The operator's prepared directory.
 	if err != nil {
-		_, _ = fmt.Fprintf(l.stderr, "live: %v\n", err)
-
-		return failure{1}
+		return err
 	}
 
 	sum := sha256.Sum256(env)
 
 	return os.Setenv("FORGE_CI_LIVE_PREPARED_ENV_SHA256", hex.EncodeToString(sum[:]))
 }
+
+// errUnreadableTree refuses a prepared run whose commit or tree git could
+// not say.
+var errUnreadableTree = failure{status: 2, message: "live: FORGE_CI_LIVE_PREPARED needs the commit and the tree state of a git checkout"}
 
 // focusedSelection asks Go what a pattern of a prepared run selects. A
 // pattern normally selects a lane: many rows of the Go tables, which run
@@ -330,7 +340,7 @@ func (l *launcher) focusedSelection(scenario string) (selection, error) {
 	ask := func(args []string, extra ...string) (string, error) {
 		out, err := l.output(l.preflight(args, extra...))
 		if err != nil {
-			return "", failure{2}
+			return "", failure{status: 2}
 		}
 
 		return out, nil
@@ -397,7 +407,7 @@ var lockName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 // unlinked; this process alone holds them, through the suite's cleanup,
 // and no child inherits them. A preflight writes nothing to the lab, so it
 // takes no lock and may run beside another run.
-func (l *launcher) lock(run *liveRun) ([]*os.File, error) {
+func (l *launcher) lock(run *runFacts) ([]*os.File, error) {
 	if run.preflight {
 		_, _ = fmt.Fprintln(l.stdout, "live: preflight: each scenario stops at its admission; nothing is written to the lab")
 
@@ -427,7 +437,7 @@ func takeLocks(dir, scope, endpoint, account string, stderr io.Writer) ([]*os.Fi
 	if held {
 		_, _ = fmt.Fprintf(stderr, "live: another live run holds %s; wait for it to finish\n", live)
 
-		return nil, failure{2}
+		return nil, failure{status: 2}
 	}
 
 	if !shared {
@@ -439,7 +449,7 @@ func takeLocks(dir, scope, endpoint, account string, stderr io.Writer) ([]*os.Fi
 
 		_, _ = fmt.Fprintf(stderr, "live: the %s lab account %q cannot name a lock\n", endpoint, account)
 
-		return nil, failure{2}
+		return nil, failure{status: 2}
 	}
 
 	accountLock := filepath.Join(dir, "live-"+endpoint+"-"+account+".lock")
@@ -456,7 +466,7 @@ func takeLocks(dir, scope, endpoint, account string, stderr io.Writer) ([]*os.Fi
 
 		_, _ = fmt.Fprintf(stderr, "live: another %s live run as %s holds %s; wait for it to finish, or run as another lab account\n", endpoint, account, accountLock)
 
-		return nil, failure{2}
+		return nil, failure{status: 2}
 	}
 
 	return []*os.File{lock, own}, nil
@@ -482,12 +492,10 @@ func makePrivateDir(dir string) error {
 
 // newRunDir makes the run's directory, as livetest.LiveRunDir names it, and
 // prunes the old ones beside it.
-func (l *launcher) newRunDir(run *liveRun) error {
+func (l *launcher) newRunDir(run *runFacts) error {
 	dir, err := livetest.LiveRunDir(os.Getenv, time.Now())
 	if err != nil {
-		_, _ = fmt.Fprintf(l.stderr, "live: %v\n", err)
-
-		return failure{2}
+		return failure{status: 2, message: "live: " + err.Error()}
 	}
 
 	if err := pruneRunDirs(filepath.Dir(dir), time.Now()); err != nil {
@@ -545,7 +553,7 @@ func goBuild(flags ...string) []string {
 // product is built here, outside the tests, and handed over by path: a
 // suite that compiles its own binary proves something about the source it
 // happened to see, not about the artifact the release flow produces.
-func (l *launcher) build(run *liveRun) error {
+func (l *launcher) build(run *runFacts) error {
 	arch, err := l.output(l.preflight([]string{"runner-arch"}))
 	if err != nil {
 		return err
@@ -617,7 +625,7 @@ func (l *launcher) buildBinaries(arch string) error {
 
 // compileSuites compiles the suites into the state directory and records
 // the packages that have tests.
-func (l *launcher) compileSuites(run *liveRun) error {
+func (l *launcher) compileSuites(run *runFacts) error {
 	// Run the compiled suites directly: the go test driver's signal handling
 	// can terminate a test before its cancellation-aware cleanup runs.
 	if err := makePrivateDir(l.stateFile("tests")); err != nil {
@@ -673,7 +681,7 @@ func (l *launcher) exportBinaries() error {
 // header is the head of the run's log: when and what ran, the inputs a
 // consumer recipe was given, so the run can be repeated from its log, the
 // preflight report and the rows left out.
-func header(run *liveRun, getenv func(string) string) string {
+func header(run *runFacts, getenv func(string) string) string {
 	var out strings.Builder
 
 	fmt.Fprintf(&out, "started_at=%s\nsource_commit=%s\nprofile=%s\nprovider=%s\nendpoints=%s\nscenario=%q\n",
@@ -703,7 +711,7 @@ func header(run *liveRun, getenv func(string) string) string {
 
 // suites writes the log's header, runs the suites under the log and
 // classifies the run.
-func (l *launcher) suites(run *liveRun) (int, error) {
+func (l *launcher) suites(run *runFacts) (int, error) {
 	run.startedAt = time.Now().UTC().Format("2006-01-02T15:04:05Z")
 
 	commit := l.command("git", []string{"-C", l.repo, "rev-parse", "--verify", "HEAD"})
@@ -823,7 +831,13 @@ func (l *launcher) suiteBinary(pkg string) string {
 // execSuite runs a package's compiled suite once, in the package's
 // directory, its output to the log, and returns its status. A rerun keeps
 // its job logs in rerun/ under the run's.
-func (l *launcher) execSuite(run *liveRun, log *runLog, pkg string, rerun bool, args []string) int {
+func (l *launcher) execSuite(run *runFacts, log *runLog, pkg string, rerun bool, args []string) int {
+	if _, err := os.Stat(pkg); err != nil {
+		_, _ = fmt.Fprintf(log, "live: cannot run the suite of %s: %v\n", pkg, err)
+
+		return 1
+	}
+
 	flags := append([]string{"-test.paniconexit0", "-test.count=1", "-test.timeout=" + run.testTimeout, "-test.v"}, args...)
 
 	command := exec.CommandContext(context.Background(), l.suiteBinary(pkg), flags...) //nolint:gosec // G204: the run's own compiled suite.
@@ -832,10 +846,6 @@ func (l *launcher) execSuite(run *liveRun, log *runLog, pkg string, rerun bool, 
 
 	if rerun {
 		command.Env = withEnv(os.Environ(), "FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR="+os.Getenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR")+"/rerun")
-	}
-
-	if _, err := os.Stat(pkg); err != nil {
-		return 1
 	}
 
 	return l.sv.runSuite(command)

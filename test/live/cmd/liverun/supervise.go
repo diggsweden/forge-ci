@@ -28,18 +28,19 @@ type supervisor struct {
 	pending     syscall.Signal
 	suite       *os.Process
 	exit        func(int)
+	// signals and pipe are the channels the supervisor is notified on.
+	signals, pipe chan os.Signal
 }
 
 func newSupervisor(cleanup func()) *supervisor {
-	sv := &supervisor{cleanups: []func(){cleanup}, exit: os.Exit}
+	sv := &supervisor{cleanups: []func(){cleanup}, exit: os.Exit, signals: make(chan os.Signal, 4), pipe: make(chan os.Signal, 1)}
 
-	signals := make(chan os.Signal, 4)
-	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	signal.Notify(sv.signals, os.Interrupt, syscall.SIGTERM)
 	// A log reader gone must fail a write, not end the launcher.
-	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
+	signal.Notify(sv.pipe, syscall.SIGPIPE)
 
 	go func() {
-		for received := range signals {
+		for received := range sv.signals {
 			if sig, ok := received.(syscall.Signal); ok {
 				sv.signal(sig)
 			}
@@ -47,6 +48,14 @@ func newSupervisor(cleanup func()) *supervisor {
 	}()
 
 	return sv
+}
+
+// stop ends the supervisor's notifications, as launch ends: a launcher
+// called in-process leaves no handler behind.
+func (sv *supervisor) stop() {
+	signal.Stop(sv.signals)
+	signal.Stop(sv.pipe)
+	close(sv.signals)
 }
 
 // onCleanup adds a cleanup, run before the ones already added.

@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -159,8 +158,10 @@ fi
 exit "${FAKE_GO_TEST_STATUS:-0}"
 `
 
-// liveRun is one offline invocation of the launcher with its owned state.
+// e2eRun is one offline invocation of the launcher with its owned state.
 type e2eRun struct {
+	// repo is the launcher's repository: this one unless a test names one.
+	repo         string
 	evidenceRoot string
 	stateHome    string
 	argvFile     string
@@ -209,6 +210,7 @@ func newRun(t *testing.T, extraEnv ...string) e2eRun {
 		"PATH=" + fakeDir + string(os.PathListSeparator) + testenv.GNUPath(t,
 			"bash", "sed", "install", "find", "sha256sum") + string(os.PathListSeparator) + hostDir,
 		"HOME=" + t.TempDir(),
+		"GIT_CONFIG_NOSYSTEM=1",
 		"XDG_STATE_HOME=" + run.stateHome,
 		"TMPDIR=" + t.TempDir(),
 		"LC_ALL=C",
@@ -253,7 +255,12 @@ func (run e2eRun) exec(t *testing.T, args ...string) (string, string, int) {
 	ctx, cancel := context.WithTimeout(t.Context(), liveCommandBound)
 	defer cancel()
 
-	command := exec.CommandContext(ctx, buildTool(t, "liverun"), append([]string{"--repo=" + reporoot.Path(t), "--state=" + state}, args...)...)
+	repo := run.repo
+	if repo == "" {
+		repo = reporoot.Path(t)
+	}
+
+	command := exec.CommandContext(ctx, buildTool(t, "liverun"), append([]string{"--repo=" + repo, "--state=" + state}, args...)...)
 	command.Env = run.env
 
 	var out, errOut strings.Builder
@@ -759,6 +766,7 @@ func TestLauncher_ARefusedPatternIsAUsageError(t *testing.T) {
 	t.Parallel()
 
 	run := newRun(t, "FORGE_CI_LIVE_PREPARED="+preparedDir(t), "FAKE_FOCUSED_ROWS_REFUSED=1")
+	run.checkout(t)
 
 	stdout, stderr, status := run.exec(t, "focused", "^TestTrial$/^no-such-lane$")
 	if status != 2 || !strings.Contains(stderr, "selects no row") {
@@ -854,6 +862,7 @@ func TestLauncher_RunsNothingOnAPreparedDirectoryOfAnotherCommit(t *testing.T) {
 	t.Parallel()
 	dir := preparedDir(t)
 	run := newRun(t, "FORGE_CI_LIVE_PREPARED="+dir, "FAKE_PREPARED_REFUSES=1", "FAKE_GO_TEST_OUTPUT="+fakeSuiteOutput)
+	head := run.checkout(t)
 
 	stdout, stderr, status := run.exec(t, "focused", "TestFake")
 	if status != 2 {
@@ -861,17 +870,77 @@ func TestLauncher_RunsNothingOnAPreparedDirectoryOfAnotherCommit(t *testing.T) {
 	}
 
 	calls := run.goCalls(t)
-	prepared := regexp.MustCompile(`^preflight prepared-source ` + regexp.QuoteMeta(dir) + ` [0-9a-f]{40}( |$)`)
-
-	if !slices.ContainsFunc(calls, prepared.MatchString) {
-		t.Errorf("the preflight was not given the directory and the commit:\n%s", strings.Join(calls, "\n"))
+	if want := "preflight prepared-source " + dir + " " + head + " ?? untracked"; !slices.Contains(calls, want) {
+		t.Errorf("the preflight was not given %q:\n%s", want, strings.Join(calls, "\n"))
 	}
+
+	requireNothingBuilt(t, calls)
+}
+
+// A prepared run outside a git checkout is refused: a tree git cannot read
+// is not a clean one.
+func TestLauncher_RefusesAPreparedRunOutsideAGitCheckout(t *testing.T) {
+	t.Parallel()
+	run := newRun(t, "FORGE_CI_LIVE_PREPARED="+preparedDir(t))
+	run.repo = t.TempDir()
+
+	stdout, stderr, status := run.exec(t, "focused", "TestFake")
+	if status != 2 || !strings.Contains(stderr, "FORGE_CI_LIVE_PREPARED needs the commit and the tree state of a git checkout") {
+		t.Fatalf("status %d\nstdout:\n%s\nstderr:\n%s", status, stdout, stderr)
+	}
+
+	calls := run.goCalls(t)
+	if slices.ContainsFunc(calls, func(call string) bool { return strings.HasPrefix(call, "preflight prepared-source") }) {
+		t.Errorf("the preflight checked a tree git could not read:\n%s", strings.Join(calls, "\n"))
+	}
+
+	requireNothingBuilt(t, calls)
+}
+
+func requireNothingBuilt(t *testing.T, calls []string) {
+	t.Helper()
 
 	if slices.ContainsFunc(calls, func(call string) bool {
 		return strings.HasPrefix(call, "build") || strings.HasPrefix(call, "test") || strings.HasPrefix(call, "suite")
 	}) {
 		t.Errorf("the refused run built or ran something:\n%s", strings.Join(calls, "\n"))
 	}
+}
+
+// checkout makes the run's repository a git checkout of one commit and an
+// untracked file, with the run's environment, and returns the commit.
+func (run *e2eRun) checkout(t *testing.T) string {
+	t.Helper()
+
+	run.repo = t.TempDir()
+	if err := os.WriteFile(filepath.Join(run.repo, "tracked"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var head string
+
+	for _, args := range [][]string{
+		{"init", "--quiet", "--initial-branch=main"},
+		{"add", "tracked"},
+		{"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "test"},
+		{"rev-parse", "--verify", "HEAD"},
+	} {
+		command := exec.CommandContext(t.Context(), "git", append([]string{"-C", run.repo}, args...)...)
+		command.Env = run.env
+
+		out, err := command.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+
+		head = strings.TrimSpace(string(out))
+	}
+
+	if err := os.WriteFile(filepath.Join(run.repo, "untracked"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	return head
 }
 
 // The command line is the script's: a usage error is 2 and says how.
@@ -964,5 +1033,23 @@ func TestLauncher_HostedGitHubTrialRunsGoOffline(t *testing.T) {
 				t.Errorf("go was handed %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+// A package directory gone before its suite runs fails the run, and the
+// log says why.
+func TestLauncher_AMissingPackageDirectoryFailsInTheLog(t *testing.T) {
+	t.Parallel()
+
+	missing := filepath.Join(t.TempDir(), "gone")
+	run := newRun(t, "FAKE_GO_PACKAGE="+missing)
+
+	stdout, stderr, status := run.exec(t, "full")
+	if status != 1 {
+		t.Fatalf("status %d\nstdout:\n%s\nstderr:\n%s", status, stdout, stderr)
+	}
+
+	if _, log := run.logFile(t); !strings.Contains(log, "live: cannot run the suite of "+missing+": ") {
+		t.Errorf("the log does not say why the suite did not run:\n%s", log)
 	}
 }

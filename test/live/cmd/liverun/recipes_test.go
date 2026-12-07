@@ -4,7 +4,6 @@
 package main
 
 import (
-	"errors"
 	"maps"
 	"strings"
 	"testing"
@@ -83,18 +82,10 @@ func TestPlanDemo_GitLabMergeRequest(t *testing.T) {
 		"a release setting":            {words: []string{"job-archive=/abs/job.tar", "version=0.2.0"}},
 	} {
 		_, err := planDemo("gitlab", "myapp", append([]string{"event=pull-request"}, refused.words...), shell(refused.shell...))
-		if err == nil || !strings.Contains(err.Error(), "a GitLab merge request demo takes") || refusalStatus(err) != 2 {
+		if err == nil || !strings.Contains(err.Error(), "a GitLab merge request demo takes") || statusOf(err) != 2 {
 			t.Errorf("%s: not refused: %v", name, err)
 		}
 	}
-}
-
-func refusalStatus(err error) int {
-	if r, ok := errors.AsType[refusal](err); ok {
-		return r.status
-	}
-
-	return 0
 }
 
 // A GitLab lifecycle demo runs the lifecycle, public, and refuses to start

@@ -59,6 +59,7 @@ func launch(args []string, stdout, stderr io.Writer) int {
 	}
 
 	sv := newSupervisor(func() { _ = os.RemoveAll(state) }) //nolint:gosec // G703: the run's own state directory, named by its caller.
+	defer sv.stop()
 	defer sv.cleanup()
 
 	ln := &launcher{repo: repo, state: state, goBin: goCommand(), stdout: stdout, stderr: stderr, sv: sv}

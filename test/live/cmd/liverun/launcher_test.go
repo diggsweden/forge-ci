@@ -118,7 +118,7 @@ func TestHeader_RecordsTheRunAndTheInputsSet(t *testing.T) {
 		"LAB_ENDPOINTS": "forgejo", "FORGE_CI_LIVE_CONSUMER": "/absolute/consumer", "FORGE_CI_LIVE_CONSUMER_SETTINGS": "version=0.2.0\nCI_JOB_IMAGE=x",
 		"FORGE_CI_LIVE_SET": "full", "FORGE_CI_LIVE_AFTER": "medium",
 	}
-	run := &liveRun{
+	run := &runFacts{
 		profile: "focused", scenario: "^TestTrial$", preflight: true, providerScope: "forgejo", startedAt: "2026-12-06T00:00:00Z",
 		sourceCommit: "unavailable", report: "live preflight: report", selection: selection{leftOut: []string{"FORGE_CI_LIVE_LEFT_OUT row: why"}},
 	}
@@ -130,6 +130,15 @@ func TestHeader_RecordsTheRunAndTheInputsSet(t *testing.T) {
 	if got := header(run, func(name string) string { return env[name] }); got != want {
 		t.Errorf("header:\n%s\nwant:\n%s", got, want)
 	}
+}
+
+// statusOf is the status a failure carries, else 0.
+func statusOf(err error) int {
+	if f, ok := errors.AsType[failure](err); ok {
+		return f.status
+	}
+
+	return 0
 }
 
 func TestReadClassification(t *testing.T) {

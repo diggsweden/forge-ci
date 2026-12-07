@@ -5,7 +5,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -78,16 +77,9 @@ func (env *environment) apply() error {
 	return nil
 }
 
-// refusal is a recipe's refusal of its words: the message and exit status.
-type refusal struct {
-	message string
-	status  int
-}
-
-func (r refusal) Error() string { return r.message }
-
+// refuse is a recipe's refusal of its words: a usage error.
 func refuse(format string, args ...any) error {
-	return refusal{fmt.Sprintf(format, args...), 2}
+	return failure{status: 2, message: fmt.Sprintf(format, args...)}
 }
 
 // The forges a recipe names, and the trial event both recipes treat
@@ -320,7 +312,7 @@ func missingArchive(env *environment) string {
 func (l *launcher) demo(forge, name string, words []string) int {
 	plan, err := planDemo(forge, name, words, os.Getenv)
 	if err != nil {
-		return l.refused(err)
+		return l.ended(err)
 	}
 
 	checkout := plan.checkout
@@ -525,13 +517,13 @@ func gitLabLifecycleScenario(settings string) (string, error) {
 func (l *launcher) consumer(forge, repo, event string, words []string) int {
 	plan, err := planConsumer(forge, repo, event, words, os.Getenv)
 	if err != nil {
-		return l.refused(err)
+		return l.ended(err)
 	}
 
 	if plan.check != nil {
 		if plan.scenario, err = plan.check(plan.env.get("FORGE_CI_LIVE_CONSUMER_SETTINGS")); err != nil {
 			// As the live tools' Go command said it through go run.
-			return l.refused(refusal{"live preflight: " + err.Error(), 1})
+			return l.ended(failure{status: 1, message: "live preflight: " + err.Error()})
 		}
 	}
 
@@ -546,18 +538,6 @@ func (l *launcher) consumer(forge, repo, event string, words []string) int {
 	}
 
 	return l.github(true, []string{"-parallel=2", "-v", "-run=" + plan.scenario})
-}
-
-func (l *launcher) refused(err error) int {
-	if r, ok := errors.AsType[refusal](err); ok {
-		_, _ = fmt.Fprintln(l.stderr, r.message)
-
-		return r.status
-	}
-
-	_, _ = fmt.Fprintf(l.stderr, "live: %v\n", err)
-
-	return 1
 }
 
 // github runs the hosted GitHub trial with go test, inside Forge Lab's
