@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	gitdomain "github.com/diggsweden/forge-ci/internal/domain/git"
@@ -61,9 +62,25 @@ func SameRunCandidate(tag, other string) bool {
 	return a != nil && b != nil && a[1] == b[1] && a[2] == b[2]
 }
 
+// The runtime promotion policy's own tags, besides release tags and their
+// aliases: the weekly tag and the commit tags.
+const (
+	RuntimeWeeklyTag    = "weekly"
+	RuntimeSHATagPrefix = "sha-"
+)
+
+// IsRuntimePolicyTag reports whether the runtime promotion policy gives tag a
+// meaning of its own: an exact release tag (v1.2.3), a release alias (v1,
+// 1.2), latest, weekly or a sha- commit tag.
+func IsRuntimePolicyTag(tag string) bool {
+	_, release := version.ParseSemverTag(tag)
+
+	return release || version.IsReleaseAlias(tag) || tag == "latest" || tag == RuntimeWeeklyTag || strings.HasPrefix(tag, RuntimeSHATagPrefix)
+}
+
 // RuntimePublicationBranch resolves the one branch selected by publication
 // policy. The GitHub alias policy moves a tag named after the branch, so a
-// branch whose tag would be a release alias (v1, 1.2) or latest is refused.
+// branch whose tag the policy gives another meaning is refused.
 func RuntimePublicationBranch(branch string) (string, error) {
 	if branch == "" {
 		branch = "main"
@@ -73,8 +90,8 @@ func RuntimePublicationBranch(branch string) (string, error) {
 		return "", fmt.Errorf("runtime publication branch must be a valid Git branch name: %w", errs.ErrValidation)
 	}
 
-	if tag := RefTag(branch); version.IsReleaseAlias(tag) || tag == "latest" {
-		return "", fmt.Errorf("runtime publication branch %q would move the release alias %q; publish from a branch named otherwise: %w", branch, tag, errs.ErrValidation)
+	if tag := RefTag(branch); IsRuntimePolicyTag(tag) {
+		return "", fmt.Errorf("runtime publication branch %q would move the policy tag %q; publish from a branch named otherwise: %w", branch, tag, errs.ErrValidation)
 	}
 
 	return branch, nil

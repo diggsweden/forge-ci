@@ -29,7 +29,9 @@ who can change the workflow that receives them.
 
 Forgejo rejects a wrong ref before planning, checks it again before signing,
 and verifies that the built commit is still the selected branch's head before
-promotion. These settings do not change which projects or languages can use
+promotion. A branch whose image tag the promotion policy already gives a
+meaning is refused: a release tag or alias (`v1.2.3`, `v1`), `latest`,
+`weekly` or a `sha-` commit tag. These settings do not change which projects or languages can use
 the runtime images. A separate tooling publisher keeps its own reviewed
 publication branch and pinned Forge CI commit.
 

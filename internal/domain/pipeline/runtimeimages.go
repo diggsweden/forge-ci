@@ -125,13 +125,13 @@ func runtimePromotionTags(in RuntimeImagesInput, branch string) ([]string, error
 		return nil, fmt.Errorf("runtime channel and source build stamp must be supplied together: %w", errs.ErrInvalidConfig)
 	}
 
-	tags := []string{"sha-" + in.SourceSHA}
+	tags := []string{domaincontainer.RuntimeSHATagPrefix + in.SourceSHA}
 	if in.ReleaseTag != "" {
 		tags = append(tags, in.ReleaseTag)
 		tags = append(tags, version.ReleaseAliases(in.ReleaseTag, in.ReleaseTag)...)
 	} else {
 		if in.Weekly {
-			tags = append(tags, "weekly")
+			tags = append(tags, domaincontainer.RuntimeWeeklyTag)
 		}
 
 		if in.Channel != "" {
@@ -161,7 +161,7 @@ func githubRuntimeAliases(in RuntimeImagesInput, branch string, tags []string) [
 	}
 
 	if !in.Weekly {
-		tags = append(tags, "sha-"+provider.ShortSHA(in.SourceSHA))
+		tags = append(tags, domaincontainer.RuntimeSHATagPrefix+provider.ShortSHA(in.SourceSHA))
 	}
 
 	return tags

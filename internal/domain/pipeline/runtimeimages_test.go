@@ -126,7 +126,6 @@ func TestGitHubRuntimeAliasCompatibility(t *testing.T) {
 	}{
 		{name: "branch", branch: "release/runtime", want: []string{"release-runtime", "sha-aaaaaaa"}},
 		{name: "weekly", branch: "main", weekly: true, want: []string{"weekly", "main"}},
-		{name: "duplicate", branch: "weekly", weekly: true, want: []string{"weekly"}},
 		{name: "channel", branch: "main", channel: "v0.90.0-pre", want: []string{"v0.90.0-pre", "v0.90.0-pre-20261126-120000", "main", "sha-aaaaaaa"}},
 		{name: "stable", release: "v1.2.3", want: []string{"v1.2.3", "v1.2", "v1"}},
 		{name: "prerelease", release: "v1.2.3-rc.1", want: []string{"v1.2.3-rc.1"}},
@@ -156,4 +155,12 @@ func TestGitHubRuntimeAliasCompatibility(t *testing.T) {
 			require.Equal(t, tc.want, plan.Publications[0].PromotionTags)
 		})
 	}
+
+	// A branch named like a tag the policy moves on its own, weekly here,
+	// would move that tag on every branch publication.
+	in := runtimePolicy()
+	in.AliasPolicy, in.Weekly, in.PublicationBranch, in.Ref = "github", true, "weekly", "refs/heads/weekly"
+
+	_, err := pipeline.PlanRuntimeImages(in)
+	require.ErrorContains(t, err, "policy tag")
 }
