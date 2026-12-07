@@ -13,7 +13,7 @@ import (
 
 func gatherExportsCmd() *cli.Command {
 	return &cli.Command{Name: "gather-exports", Usage: "validate and join pre-manifest export trees without overwriting any top-level path",
-		Flags: []cli.Flag{&cli.StringSliceFlag{Name: "source", Required: true, Usage: "export tree to join (repeatable); no two trees may share a top-level path"}, &cli.StringFlag{Name: flagPath, Required: true, Usage: "destination directory, created if absent; a top-level path that already exists there is refused"}, &cli.BoolFlag{Name: "allow-missing", Usage: "skip a --source that does not exist instead of failing"}, &cli.BoolFlag{Name: "enabled", Value: true, Usage: "--enabled=false gathers nothing and exits 0"}},
+		Flags: []cli.Flag{&cli.StringSliceFlag{Name: "source", Usage: "export tree to join (repeatable); no two trees may share a top-level path; none at all only with --allow-missing"}, &cli.StringFlag{Name: flagPath, Required: true, Usage: "destination directory, created if absent; a top-level path that already exists there is refused"}, &cli.BoolFlag{Name: "allow-missing", Usage: "skip a --source that does not exist instead of failing"}, &cli.BoolFlag{Name: "enabled", Value: true, Usage: "--enabled=false gathers nothing and exits 0"}},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return apprelease.GatherExports(ctx, apprelease.GatherExportsInput{Sources: cmd.StringSlice("source"), Destination: cmd.String(flagPath), Enabled: cmd.Bool("enabled"), AllowMissing: cmd.Bool("allow-missing")})
 		},

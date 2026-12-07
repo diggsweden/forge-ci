@@ -104,7 +104,9 @@ func gatherExportTreesAdmitted(ctx context.Context, in GatherExportsInput, desti
 		return nil
 	}
 
-	if len(in.Sources) == 0 || in.Destination == "" {
+	// With AllowMissing every source may be absent, so none at all is the
+	// same gather: the destination alone.
+	if (len(in.Sources) == 0 && !in.AllowMissing) || in.Destination == "" {
 		return fmt.Errorf("export sources and destination required: %w", errs.ErrUsage)
 	}
 

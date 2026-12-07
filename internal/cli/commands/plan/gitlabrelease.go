@@ -33,6 +33,9 @@ const (
 	flagProjectTypeOutput = "project-type-output"
 	flagPackagesOutput    = "packages-output"
 	flagBaseStages        = "base-stages"
+	flagHandoffsDir       = "handoffs-dir"
+	flagHandoffTrees      = "handoff-trees-output"
+	flagVersionHandoffs   = "version-handoffs-output"
 )
 
 // gitlabReleasePipelineCmd plans the GitLab release child from the
@@ -71,6 +74,17 @@ func gitlabReleasePipelineCmd() *cli.Command {
                           promote, a child's parent job, and one gate.
    --packages-output      the directories of the npm projects the release publishes
                           to the project's package registry, one a line.
+   --handoff-trees-output with --handoffs-dir, the trees the release files job
+                          gathers, one a line as <tree><tab><path>: each
+                          planned build's dist and image-context, then each
+                          planned SBOM job's dist. A planned build or SBOM job
+                          that handed no directory on under --handoffs-dir,
+                          or one of another family that did, is refused.
+   --version-handoffs-output
+                          with --handoffs-dir, the hand-off directories of
+                          the planned version jobs that handed one on, one a
+                          line; a version hand-off of another family is
+                          refused.
 
    Without --file and without .forge-ci/artifacts.yml the release has no
    planned bump and no family; a file named by --file must exist. With
@@ -98,6 +112,9 @@ EXAMPLE:
 			&cli.StringFlag{Name: flagProjectTypeOutput, Usage: "file to write --family's version project type to"},
 			&cli.StringFlag{Name: flagBaseStages, Usage: "the policy's base image graph: stages separated by spaces, each <flavor> for a root or <flavor>[+<flavor>...]:<parent> for the children of one parent built by an earlier stage"},
 			&cli.StringFlag{Name: flagPackagesOutput, Usage: "file to write the directories of the npm projects published to forge-packages to, one a line"},
+			&cli.StringFlag{Name: flagHandoffsDir, Usage: "directory holding the family jobs' hand-offs (_release-bump-<family>, _release-build-<family>, _release-sbom-<family>)"},
+			&cli.StringFlag{Name: flagHandoffTrees, Usage: "file to write the planned build and SBOM hand-off trees to, one a line as <tree><tab><path>"},
+			&cli.StringFlag{Name: flagVersionHandoffs, Usage: "file to write the planned version jobs' hand-off directories to, one a line"},
 		},
 		Action: planGitLabRelease,
 	}
@@ -147,7 +164,7 @@ func planGitLabRelease(ctx context.Context, cmd *cli.Command) error {
 		}
 	}
 
-	if cmd.String(flagOutput) == "" && cmd.String(flagJobNamesOutput) == "" {
+	if cmd.String(flagOutput) == "" && cmd.String(flagJobNamesOutput) == "" && cmd.String(flagHandoffsDir) == "" {
 		return nil
 	}
 
@@ -157,8 +174,13 @@ func planGitLabRelease(ctx context.Context, cmd *cli.Command) error {
 // requireGitLabReleaseOutputs refuses a command that names no output, and
 // one whose --family does not go with an output of that family.
 func requireGitLabReleaseOutputs(cmd *cli.Command) error {
-	if cmd.String(flagOutput) == "" && cmd.String(flagPrepareOutput) == "" && cmd.String(flagArtifactsOutput) == "" && cmd.String(flagJobNamesOutput) == "" && cmd.String(flagProjectTypeOutput) == "" && cmd.String(flagPackagesOutput) == "" {
-		return fmt.Errorf("name at least one of --%s, --%s, --%s, --%s, --%s and --%s: %w", flagOutput, flagPrepareOutput, flagArtifactsOutput, flagJobNamesOutput, flagProjectTypeOutput, flagPackagesOutput, errs.ErrUsage)
+	handoffOutput := cmd.String(flagHandoffTrees) != "" || cmd.String(flagVersionHandoffs) != ""
+	if cmd.String(flagOutput) == "" && cmd.String(flagPrepareOutput) == "" && cmd.String(flagArtifactsOutput) == "" && cmd.String(flagJobNamesOutput) == "" && cmd.String(flagProjectTypeOutput) == "" && cmd.String(flagPackagesOutput) == "" && !handoffOutput {
+		return fmt.Errorf("name at least one of --%s, --%s, --%s, --%s, --%s, --%s, --%s and --%s: %w", flagOutput, flagPrepareOutput, flagArtifactsOutput, flagJobNamesOutput, flagProjectTypeOutput, flagPackagesOutput, flagHandoffTrees, flagVersionHandoffs, errs.ErrUsage)
+	}
+
+	if (cmd.String(flagHandoffsDir) == "") == handoffOutput {
+		return fmt.Errorf("--%s goes with --%s or --%s: %w", flagHandoffsDir, flagHandoffTrees, flagVersionHandoffs, errs.ErrUsage)
 	}
 
 	familyOutput := cmd.String(flagArtifactsOutput) != "" || cmd.String(flagProjectTypeOutput) != ""
@@ -225,7 +247,42 @@ func writeReleaseFamilies(cmd *cli.Command, plans appconfig.ReleaseStagePlans) e
 	}
 
 	if path := cmd.String(flagJobNamesOutput); path != "" {
-		return writeLines(path, families.JobNames())
+		if err := writeLines(path, families.JobNames()); err != nil {
+			return err
+		}
+	}
+
+	return writeHandoffs(cmd, families)
+}
+
+// writeHandoffs writes the hand-offs under --handoffs-dir that the planned
+// family jobs left, refusing those of jobs the plan does not run.
+func writeHandoffs(cmd *cli.Command, families gitlabpipeline.ReleaseFamilies) error {
+	root := cmd.String(flagHandoffsDir)
+
+	if path := cmd.String(flagVersionHandoffs); path != "" {
+		dirs, err := families.VersionHandoffs(root)
+		if err != nil {
+			return err
+		}
+
+		if err := writeLines(path, dirs); err != nil {
+			return err
+		}
+	}
+
+	if path := cmd.String(flagHandoffTrees); path != "" {
+		handoffs, err := families.GatherHandoffs(root)
+		if err != nil {
+			return err
+		}
+
+		lines := make([]string, 0, len(handoffs))
+		for _, handoff := range handoffs {
+			lines = append(lines, handoff.Tree+"\t"+handoff.Path)
+		}
+
+		return writeLines(path, lines)
 	}
 
 	return nil

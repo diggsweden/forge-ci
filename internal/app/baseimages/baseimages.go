@@ -81,9 +81,36 @@ type BaseImageVerifyExistingInput struct {
 	CosignPublicKey    string
 }
 
+// BaseStageFound says how many of a stage's flavors have a final tag that
+// exists and verifies, which decides what promoting the stage does: all is
+// reused, none is signed and promoted, and some is a promotion that stopped
+// between two tags, promoted again without signing.
+type BaseStageFound string
+
+// The BaseStageFound values.
+const (
+	BaseStageFoundAll  BaseStageFound = "all"
+	BaseStageFoundNone BaseStageFound = "none"
+	BaseStageFoundSome BaseStageFound = "some"
+)
+
+// baseStageFound classifies a stage by its flavors' final tags.
+func baseStageFound(found, missing int) BaseStageFound {
+	switch {
+	case missing == 0:
+		return BaseStageFoundAll
+	case found == 0:
+		return BaseStageFoundNone
+	default:
+		return BaseStageFoundSome
+	}
+}
+
 // BaseImageVerifyExistingResult reports which final base tags exist and verify.
 type BaseImageVerifyExistingResult struct {
-	AllFound           bool
+	AllFound bool
+	// Found is how many of the flavors were found: all, none or some.
+	Found              BaseStageFound
 	AllImagesJSON      string
 	MissingFlavorsJSON string
 	// ParentBasesJSON maps each found and verified flavor to its {ref,input_id}

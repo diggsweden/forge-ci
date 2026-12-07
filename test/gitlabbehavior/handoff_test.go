@@ -140,53 +140,60 @@ func requireMode(t *testing.T, path string, mode os.FileMode) {
 	}
 }
 
-// "Build: release files" gathers exactly the planned build and SBOM jobs'
-// hand-offs: a planned job that handed nothing on, or files from a job the
-// plan does not run, stops the release before the declaring build runs. An
-// SBOM job's dist/ is laid into the release files' dist/.
-func TestGitLabBehavior_ReleaseFilesGatherExactlyThePlannedFamilies(t *testing.T) {
+// "Build: release files" gathers the trees the engine names from the
+// plan's hand-offs (gitlabpipeline.ReleaseFamilies.GatherHandoffs), each
+// into its own tree, and a refusal of the hand-offs stops it before the
+// declaring build runs. Without a planned family both trees are still made.
+func TestGitLabBehavior_ReleaseFilesGatherThePlannedHandoffs(t *testing.T) {
 	t.Parallel()
 
 	script := filepath.Join(reporoot.Path(t), ".gitlab", "bin", "release.sh")
 
 	for name, scenario := range map[string]struct {
-		handoffs []string
-		refusal  string
+		trees, want string
+		refused     bool
 	}{
-		"as planned":                  {handoffs: []string{"build-java", "sbom-rust"}},
-		"a planned build is gone":     {handoffs: []string{"sbom-rust"}, refusal: `the plan runs "Build: java", which handed nothing on`},
-		"a planned SBOM is gone":      {handoffs: []string{"build-java"}, refusal: `the plan runs "Build: rust SBOM", which handed nothing on`},
-		"an unplanned family's files": {handoffs: []string{"build-java", "sbom-rust", "build-node"}, refusal: `"Build: node" handed files on, but the plan does not run it`},
-		"an unplanned SBOM's files":   {handoffs: []string{"build-java", "sbom-rust", "sbom-go"}, refusal: `"Build: go SBOM" handed files on, but the plan does not run it`},
+		"as planned": {
+			trees: "dist\t/p/_release-build-java/dist\nimage-context\t/p/_release-build-java/image-context\ndist\t/p/_release-sbom-rust/dist\n",
+			want: "engine release gather-exports --allow-missing --path dist --source /p/_release-build-java/dist --source /p/_release-sbom-rust/dist\n" +
+				"engine release gather-exports --allow-missing --path image-context --source /p/_release-build-java/image-context\n",
+		},
+		"no family": {
+			want: "engine release gather-exports --allow-missing --path dist\nengine release gather-exports --allow-missing --path image-context\n",
+		},
+		"refused": {refused: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			dir := t.TempDir()
-			for _, job := range scenario.handoffs {
-				if err := os.Mkdir(filepath.Join(dir, "_release-"+job), 0o700); err != nil {
-					t.Fatal(err)
-				}
-			}
-
+			work := t.TempDir()
 			ctx := commandContext(t)
 
 			command := exec.CommandContext(ctx, componentBash(t), "--noprofile", "--norc", "-eu", "-c",
-				`source "$1"; rc_engine() { printf 'engine %s\n' "$*"; }; rc_planned_jobs() { printf 'Prepare: version (java)\nBuild: java\nBuild: rust SBOM\n' >"$1"; }; rc_gather_families`,
+				`source "$1"; rc_engine() { printf 'engine %s\n' "$*"; }
+rc_release_plan() {
+  [ "$*" = "--handoffs-dir $CI_PROJECT_DIR --handoff-trees-output $RC_WORK/handoff-trees" ] || { echo "plan $*"; return 1; }
+  [ -z "${REFUSE-}" ] || return 1
+  printf "$TREES" >"$RC_WORK/handoff-trees"
+}; rc_gather_families`,
 				"gather", script)
-			command.Env = []string{"PATH=/usr/bin:/bin", "CI_PROJECT_DIR=" + dir, "RC_WORK=" + t.TempDir()}
+			command.Env = []string{"PATH=/usr/bin:/bin", "CI_PROJECT_DIR=/p", "RC_WORK=" + work, "TREES=" + scenario.trees}
+
+			if scenario.refused {
+				command.Env = append(command.Env, "REFUSE=1")
+			}
 
 			out, err := command.CombinedOutput()
-			if scenario.refusal == "" {
-				if err != nil || !strings.Contains(string(out), "--source "+dir+"/_release-sbom-rust/dist") {
-					t.Fatalf("gather refused the planned hand-offs: %v\n%s", err, out)
+			if scenario.refused {
+				if err == nil || strings.Contains(string(out), "gather-exports") {
+					t.Fatalf("gather went on: %v\n%s", err, out)
 				}
 
 				return
 			}
 
-			if err == nil || !strings.Contains(string(out), scenario.refusal) || strings.Contains(string(out), "gather-exports") {
-				t.Fatalf("gather went on: %v\n%s", err, out)
+			if err != nil || string(out) != scenario.want {
+				t.Fatalf("gather = %v:\n%s\nwant:\n%s", err, out, scenario.want)
 			}
 		})
 	}

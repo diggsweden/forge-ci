@@ -242,6 +242,7 @@ func TestReleaseBranchInput_MustBeABranchName(t *testing.T) {
 
 // runReleasePrepare runs rc_prepare_release with inert engine and git
 // functions under hostile branch variables, returning its combined output.
+// The engine names the version hand-offs of FAKE_VERSION_FAMILIES.
 func runReleasePrepare(t *testing.T, script, input string, extraEnv ...string) (string, error) {
 	t.Helper()
 
@@ -264,7 +265,7 @@ func runReleasePrepareIn(t *testing.T, dir, script, input string, extraEnv ...st
 	ctx := commandContext(t)
 
 	command := exec.CommandContext(ctx, componentBash(t), "--noprofile", "--norc", "-c",
-		`set -eu; source "$1"; rc_engine() { printf 'engine %s\n' "$*"; local previous='' arg path; for arg in "$@"; do if [ "$previous" = --paths-file ]; then : >"$arg"; for path in ${FAKE_BUMP_PATHS:-}; do printf '%s\n' "$path" >>"$arg"; done; fi; previous=$arg; done; }; git() { printf 'git %s\n' "$*"; }; rc_release_context; rc_request_checkout() { rc_engine validate tag commit --branch "${RC_RELEASE_BRANCH}"; }; rc_prepare_release`,
+		`set -eu; source "$1"; rc_engine() { printf 'engine %s\n' "$*"; local previous='' arg path; for arg in "$@"; do if [ "$previous" = --paths-file ]; then : >"$arg"; for path in ${FAKE_BUMP_PATHS:-}; do printf '%s\n' "$path" >>"$arg"; done; fi; if [ "$previous" = --version-handoffs-output ]; then : >"$arg"; for path in ${FAKE_VERSION_FAMILIES:-}; do printf '%s\n' "$CI_PROJECT_DIR/_release-bump-$path" >>"$arg"; done; fi; previous=$arg; done; }; git() { printf 'git %s\n' "$*"; }; rc_release_context; rc_request_checkout() { rc_engine validate tag commit --branch "${RC_RELEASE_BRANCH}"; }; rc_prepare_release`,
 		"branch-guard", script)
 	command.Dir = dir
 	command.Env = []string{
@@ -304,7 +305,8 @@ func TestReleasePrepare_PassesTheGitURLOnlyWhenGiven(t *testing.T) {
 // version job's patch with the digest that job reported, which the engine
 // checks and joins, and commits the paths the engine says it wrote beside the
 // changelog, not whatever else the checkout holds, such as commit-msg.txt.
-// Without a version job it hands no patch.
+// Without a version job it hands no patch. Which hand-offs are the plan's
+// the engine says (gitlabpipeline.ReleaseFamilies.VersionHandoffs).
 func TestReleasePrepare_AppliesOnlyAVerifiedVersionBump(t *testing.T) {
 	t.Parallel()
 
@@ -339,13 +341,14 @@ func TestReleasePrepare_AppliesOnlyAVerifiedVersionBump(t *testing.T) {
 		dir := t.TempDir()
 		handoffs(t, dir, map[string]string{"java": digestOf(patches["java"]), "node": digestOf(patches["node"])})
 
-		output, err := runReleasePrepareIn(t, dir, script, "", "FAKE_BUMP_PATHS=services/backend/pom.xml packages/frontend/package.json")
+		output, err := runReleasePrepareIn(t, dir, script, "", "FAKE_BUMP_PATHS=services/backend/pom.xml packages/frontend/package.json", "FAKE_VERSION_FAMILIES=java node")
 		if err != nil {
 			t.Fatalf("prepare did not run: %v\n%s", err, output)
 		}
 
 		for _, want := range []string{
-			"engine plan gitlab-release-pipeline --base-stages  --prepare-plan-output " + dir + "/prepare-plan.json",
+			"engine plan gitlab-release-pipeline --base-stages  --prepare-plan-output " + dir + "/prepare-plan.json" +
+				" --handoffs-dir " + dir + " --version-handoffs-output " + dir + "/version-handoffs",
 			"engine version bump-plan --prepare-stage-plan-json  --version 1.2.3 --release-policy stable" +
 				" --patch " + dir + "/_release-bump-java/version-bump.patch --patch-sha256 " + digestOf(patches["java"]) +
 				" --patch " + dir + "/_release-bump-node/version-bump.patch --patch-sha256 " + digestOf(patches["node"]) +

@@ -64,7 +64,7 @@ func VerifyExistingBaseImages(ctx context.Context, resolver baseImageRegistry, v
 		return BaseImageVerifyExistingResult{}, err
 	}
 
-	return BaseImageVerifyExistingResult{AllFound: len(missing) == 0, AllImagesJSON: allImagesJSON, MissingFlavorsJSON: missingJSON, ParentBasesJSON: parentsJSON}, nil
+	return BaseImageVerifyExistingResult{AllFound: len(missing) == 0, Found: baseStageFound(len(existing), len(missing)), AllImagesJSON: allImagesJSON, MissingFlavorsJSON: missingJSON, ParentBasesJSON: parentsJSON}, nil
 }
 
 // verifyExistingBaseImages returns the final tags that exist and verify, and

@@ -109,9 +109,9 @@ rc_engine() {
   *'base-images validate '*)
     if grep -q 'base-images promote ' "${ENGINE_LOG}"; then found=all; fi
     case "${found}" in
-    all) printf 'ALL_FOUND=true\nPARENT_BASES_JSON={"tools":{},"debug":{}}\n' >>"${CI_OUTPUT}" ;;
-    some) printf 'ALL_FOUND=false\nPARENT_BASES_JSON={"tools":{}}\n' >>"${CI_OUTPUT}" ;;
-    none) printf 'ALL_FOUND=false\nPARENT_BASES_JSON={}\n' >>"${CI_OUTPUT}" ;;
+    all) printf 'FOUND=all\nPARENT_BASES_JSON={"tools":{},"debug":{}}\n' >>"${CI_OUTPUT}" ;;
+    some) printf 'FOUND=some\nPARENT_BASES_JSON={"tools":{}}\n' >>"${CI_OUTPUT}" ;;
+    none) printf 'FOUND=none\nPARENT_BASES_JSON={}\n' >>"${CI_OUTPUT}" ;;
     esac
     ;;
   *'base-images declared-inputs '*) echo '[]' ;;

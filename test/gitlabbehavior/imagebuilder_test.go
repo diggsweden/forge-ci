@@ -690,16 +690,14 @@ var everyReleaseFamily = gitlabpipeline.ReleaseFamilies{
 }
 
 // The release's labels input admits key=value lines only, each value a
-// single line without the quote that ends the literal it is assigned to,
-// and both release components admit the same.
+// single line without the quote that ends the literal it is assigned to.
+// release-jobs.yml admits the same (TestGitLabChildSpecs_DeclareTheParentsInputsAlike).
 func TestReleaseLabelsInput_AdmitsKeyValueLines(t *testing.T) {
 	t.Parallel()
 
 	outer, _ := gitlabrender.InputSpec(t, "templates/release.yml")["labels"]["regex"].(string)
-	inner, _ := gitlabrender.InputSpec(t, "templates/release-jobs.yml")["labels"]["regex"].(string)
-
-	if outer == "" || outer != inner {
-		t.Fatalf("release.yml labels regex %q, release-jobs.yml %q; want one and the same", outer, inner)
+	if outer == "" {
+		t.Fatal("release.yml declares no labels regex")
 	}
 
 	admit := regexp.MustCompile(outer)

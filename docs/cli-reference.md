@@ -1164,7 +1164,8 @@ EXAMPLE:
 validate existing immutable final base-image tags and report missing flavors
 
 ```
-Outputs all_found, all_images_json and missing_flavors_json. With
+Outputs all_found, found (all, none or some of the flavors),
+all_images_json and missing_flavors_json. With
 --auth-file it also outputs parent_bases_json, an object that maps each found
 flavor to the {ref,input_id} parent projection of the digest its signature,
 SBOM and lineage verified on: the same projection authenticate-promoted prints
@@ -2482,6 +2483,17 @@ Plans the release's version bump and builds from the declaration, as
                           promote, a child's parent job, and one gate.
    --packages-output      the directories of the npm projects the release publishes
                           to the project's package registry, one a line.
+   --handoff-trees-output with --handoffs-dir, the trees the release files job
+                          gathers, one a line as <tree><tab><path>: each
+                          planned build's dist and image-context, then each
+                          planned SBOM job's dist. A planned build or SBOM job
+                          that handed no directory on under --handoffs-dir,
+                          or one of another family that did, is refused.
+   --version-handoffs-output
+                          with --handoffs-dir, the hand-off directories of
+                          the planned version jobs that handed one on, one a
+                          line; a version hand-off of another family is
+                          refused.
 
    Without --file and without .forge-ci/artifacts.yml the release has no
    planned bump and no family; a file named by --file must exist. With
@@ -2512,6 +2524,9 @@ EXAMPLE:
 | `--project-type-output` | file to write --family's version project type to | string | `""` | n/a |
 | `--base-stages` | the policy's base image graph: stages separated by spaces, each <flavor> for a root or <flavor>[+<flavor>...]:<parent> for the children of one parent built by an earlier stage | string | `""` | n/a |
 | `--packages-output` | file to write the directories of the npm projects published to forge-packages to, one a line | string | `""` | n/a |
+| `--handoffs-dir` | directory holding the family jobs' hand-offs (_release-bump-<family>, _release-build-<family>, _release-sbom-<family>) | string | `""` | n/a |
+| `--handoff-trees-output` | file to write the planned build and SBOM hand-off trees to, one a line as <tree><tab><path> | string | `""` | n/a |
+| `--version-handoffs-output` | file to write the planned version jobs' hand-off directories to, one a line | string | `""` | n/a |
 
 ### `forge-ci plan gitlab-snapshot-pipeline`
 
@@ -3686,7 +3701,7 @@ validate and join pre-manifest export trees without overwriting any top-level pa
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--source` | export tree to join (repeatable); no two trees may share a top-level path (required) | string | `""` | n/a |
+| `--source` | export tree to join (repeatable); no two trees may share a top-level path; none at all only with --allow-missing | string | `""` | n/a |
 | `--path` | destination directory, created if absent; a top-level path that already exists there is refused (required) | string | `""` | n/a |
 | `--allow-missing` | skip a --source that does not exist instead of failing | bool | `false` | n/a |
 | `--enabled` | --enabled=false gathers nothing and exits 0 | bool | `true` | n/a |

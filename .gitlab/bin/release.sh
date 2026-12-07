@@ -250,25 +250,25 @@ rc_bump_version() {
 
 rc_prepare_release() {
   rc_request_checkout
-  local file family bump digest
+  local file bump digest
   local -a include=() patches=()
   git -c core.hooksPath=/dev/null checkout -b "${RC_RELEASE_BRANCH}"
   for file in CHANGELOG.md commit-msg.txt; do
     rc_require_regular_file "${CI_PROJECT_DIR}/_release-render/${file}"
     cp --remove-destination -- "${CI_PROJECT_DIR}/_release-render/${file}" "${file}"
   done
-  # No build tool runs here: the engine checks each family's patch against its
-  # job's digest, admits them only as version substitutions of the plan's
-  # project files, applies them, and writes the changelog copies and the
-  # other types' version files itself.
-  for family in java node rust; do
-    bump="${CI_PROJECT_DIR}/_release-bump-${family}"
-    if [ ! -e "${bump}" ] && [ ! -L "${bump}" ]; then continue; fi
+  # No build tool runs here: the engine names the planned version jobs'
+  # hand-offs, checks each family's patch against its job's digest, admits
+  # them only as version substitutions of the plan's project files, applies
+  # them, and writes the changelog copies and the other types' version files
+  # itself.
+  rc_release_plan --prepare-plan-output "${RC_WORK}/prepare-plan.json" \
+    --handoffs-dir "${CI_PROJECT_DIR}" --version-handoffs-output "${RC_WORK}/version-handoffs"
+  while IFS= read -r bump; do
     rc_require_regular_file "${bump}/digest" || return
     digest=$(head -c 64 -- "${bump}/digest")
     patches+=(--patch "${bump}/version-bump.patch" --patch-sha256 "${digest}")
-  done
-  rc_release_plan --prepare-plan-output "${RC_WORK}/prepare-plan.json"
+  done <"${RC_WORK}/version-handoffs"
   # The engine names the paths it wrote besides the root changelog, and the
   # release commit carries those alone.
   rc_engine version bump-plan --prepare-stage-plan-json "$(cat -- "${RC_WORK}/prepare-plan.json")" --version "${RELEASE_VERSION:?}" \
@@ -342,43 +342,24 @@ rc_planned_jobs() {
   rc_release_plan --job-names-output "$1"
 }
 
-# rc_gather_families lays every family build's dist/ and image-context/,
-# and every SBOM job's dist/, into the release files job's, refusing a path
-# two of them, or the checkout, both hold. The hand-offs must be exactly the
-# planned build and SBOM jobs', so a child that diverged from the plan
-# cannot skip a build or an SBOM. The build commands then run with no family.
+# rc_gather_families lays the planned family builds' dist/ and
+# image-context/, and the planned SBOM jobs' dist/, into the release files
+# job's, refusing a path two of them, or the checkout, both hold. The engine
+# holds the hand-offs to exactly the planned build and SBOM jobs', so a child
+# that diverged from the plan cannot skip a build or an SBOM, and names each
+# tree to gather. The build commands then run with no family.
 rc_gather_families() {
-  local tree family job name planned handoff
-  local -a sources
-  rc_planned_jobs "${RC_WORK:?}/planned-jobs" || return
-  for job in build sbom; do
-    for family in java node go rust android; do
-      planned=false handoff="${CI_PROJECT_DIR}/_release-${job}-${family}"
-      name="Build: ${family}"
-      if [ "${job}" = sbom ]; then name="Build: ${family} SBOM"; fi
-      if grep -qxF "${name}" "${RC_WORK}/planned-jobs"; then planned=true; fi
-      if [ "${planned}" = true ] && { [ ! -d "${handoff}" ] || [ -L "${handoff}" ]; }; then
-        echo "ERROR: the plan runs \"${name}\", which handed nothing on." >&2
-        return 1
-      fi
-      if [ "${planned}" = false ] && { [ -e "${handoff}" ] || [ -L "${handoff}" ]; }; then
-        echo "ERROR: \"${name}\" handed files on, but the plan does not run it." >&2
-        return 1
-      fi
-    done
-  done
-  for tree in dist image-context; do
-    sources=()
-    for family in java node go rust android; do
-      sources+=(--source "${CI_PROJECT_DIR}/_release-build-${family}/${tree}")
-    done
-    if [ "${tree}" = dist ]; then
-      for family in go rust; do
-        sources+=(--source "${CI_PROJECT_DIR}/_release-sbom-${family}/dist")
-      done
-    fi
-    rc_engine release gather-exports --allow-missing --path "${tree}" "${sources[@]}" || return
-  done
+  local tree path
+  local -a dist_sources=() context_sources=()
+  rc_release_plan --handoffs-dir "${CI_PROJECT_DIR}" --handoff-trees-output "${RC_WORK:?}/handoff-trees" || return
+  while IFS=$'\t' read -r tree path; do
+    case "${tree}" in
+    dist) dist_sources+=(--source "${path}") ;;
+    image-context) context_sources+=(--source "${path}") ;;
+    esac
+  done <"${RC_WORK}/handoff-trees"
+  rc_engine release gather-exports --allow-missing --path dist "${dist_sources[@]}" || return
+  rc_engine release gather-exports --allow-missing --path image-context "${context_sources[@]}" || return
   export FORGE_CI_BUILD_FAMILY='' FORGE_CI_ARTIFACTS=''
 }
 
@@ -1335,10 +1316,10 @@ rc_base_publish() {
 # rc_base_verified looks for the stage's final tags with the registry
 # credential and verifies signature, SBOM and lineage of each one found
 # against the pinned key, the declared inputs $1 and this project's release
-# workflow. It sets rc_base_found to all, none or some, and writes the
-# verified projections to parent-bases.json.
+# workflow. It sets rc_base_found to how many the engine found, all, none
+# or some, and writes the verified projections to parent-bases.json.
 rc_base_verified() {
-  local outputs="${RC_WORK:?}/base-verified.env" auth="${RC_WORK}/registry-auth.json" all projections
+  local outputs="${RC_WORK:?}/base-verified.env" auth="${RC_WORK}/registry-auth.json" projections
   : >"${outputs}"
   rc_base_login "${auth}" || return
   CI_OUTPUT="${outputs}" rc_engine container base-images validate --auth-file "${auth}" \
@@ -1348,11 +1329,9 @@ rc_base_verified() {
     --cosign-public-key-path trusted.pub \
     --cosign-public-key-sha256 "${RC_PUBLIC_KEY_SHA256:?}" || return
   rm -f -- "${auth}"
-  all=$(rc_output "${outputs}" ALL_FOUND) || return
   projections=$(rc_output "${outputs}" PARENT_BASES_JSON) || return
   printf '%s\n' "${projections}" >parent-bases.json
-  rc_base_found=some
-  if [ "${all}" = true ]; then rc_base_found=all; elif [ "${projections}" = '{}' ]; then rc_base_found=none; fi
+  rc_base_found=$(rc_output "${outputs}" FOUND) || return
 }
 
 # rc_base_promote signs the stage's candidates and promotes them, the one
