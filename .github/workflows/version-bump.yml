@@ -254,8 +254,8 @@ jobs:
           WORKING_DIRECTORY: ${{ inputs['working-directory'] }}
           GRADLE_VERSION_FILE: ${{ inputs['gradle-version-file'] }}
           XCODE_VERSION_FILE: ${{ inputs['xcode-version-file'] }}
-        run: |
-          VERSION="${{ steps.relctx.outputs.version }}" forge-ci version bump
+          VERSION: ${{ steps.relctx.outputs.version }}
+        run: forge-ci version bump
       - name: Verify native version changes
         if: ${{ contains(fromJSON('["maven","npm","cargo"]'), inputs['project-type']) }}
         env:

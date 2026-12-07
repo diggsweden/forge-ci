@@ -59,12 +59,19 @@ jobs:
           ENGINE_COMMIT: ${{ inputs.engine-commit }}
           RUNTIME_IMAGE: ${{ inputs.runtime-image }}
           RECEIVE_RUNTIME_IMAGE: ${{ inputs.receive-runtime-image || inputs.runtime-image }}
+          # The --user of both container jobs below: the runner's user in
+          # group 0, never root.
+          CONTAINER_USER: ${{ vars.CI_CONTAINER_USER || '1001:0' }}
         run: |
           set -euo pipefail
           [[ "$ENGINE_REPOSITORY" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$ ]]
           [[ "$ENGINE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
           [[ "$RUNTIME_IMAGE" =~ ^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$ ]]
           [[ "$RECEIVE_RUNTIME_IMAGE" =~ ^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$ ]]
+          [[ "$CONTAINER_USER" =~ ^[1-9][0-9]*:0$ ]] || {
+            printf 'ERROR: CI_CONTAINER_USER must be UID:0, a UID other than 0 in group 0, got %q; set it to the runner user, for example 1001:0\n' "$CONTAINER_USER" >&2
+            exit 1
+          }
   canonical-build:
     name: "Setup: build Forge CI"
     needs: canonical-admit

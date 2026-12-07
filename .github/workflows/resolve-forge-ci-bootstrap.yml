@@ -3,7 +3,8 @@
 name: Resolve forge-ci bootstrap revision
 # The first job of every reusable workflow that runs forge-ci: it names the
 # repository and the commit that serve the engine and admits every runtime
-# image the caller's container jobs run, before any of them starts. The
+# image the caller's container jobs run, and the user they run it as, before
+# any of them starts. The
 # repository and the commit are the ones GitHub records for this workflow
 # file, which the caller's `uses:` line pins, and never an input or a
 # variable: one pin names the engine. An image is admitted only as a digest.
@@ -70,12 +71,19 @@ jobs:
             exit 1
           fi
           printf 'repository=%s\ncommit=%s\n' "$REPOSITORY" "$COMMIT" >>"$GITHUB_OUTPUT"
-      - name: Admit the runtime images
+      - name: Admit the runtime images and the container user
         id: admit
         env:
           IMAGES: ${{ inputs.images }}
+          # Every container job passes this same expression to --user; a
+          # value that is not the runner's user in group 0 stops the run here.
+          CONTAINER_USER: ${{ vars.CI_CONTAINER_USER || '1001:0' }}
         run: |
           set -euo pipefail
+          if [[ ! "$CONTAINER_USER" =~ ^[1-9][0-9]*:0$ ]]; then
+            printf 'ERROR: CI_CONTAINER_USER must be UID:0, a UID other than 0 in group 0, got %q; set it to the runner user, for example 1001:0\n' "$CONTAINER_USER" >&2
+            exit 1
+          fi
           # The digest form canonical delivery's receivers admit.
           pinned='^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$'
           refused=0

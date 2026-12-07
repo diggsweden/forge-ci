@@ -96,7 +96,7 @@ works.
   Forgejo is the exception: it runs its root default image as
   `65532:65532`. Its GitHub workflows run their job containers as the
   runner's user, `CI_CONTAINER_USER` or `1001:0`, which owns the job's
-  workspace (see
+  workspace and must be a non-root UID in group 0 (see
   [GitHub container jobs](runtime-images.md#github-container-jobs)).
 
 ### What operators set

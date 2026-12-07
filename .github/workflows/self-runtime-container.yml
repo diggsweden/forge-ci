@@ -143,10 +143,12 @@ jobs:
           name: engine-cli
           path: engine-cli
       - name: Stage prebuilt forge-ci
+        env:
+          RUNTIME_ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           mkdir -p cli-prebuilt
-          bash scripts/ci/engine-binary.sh stage '${{ matrix.arch }}' engine-cli cli-prebuilt/forge-ci
+          bash scripts/ci/engine-binary.sh stage "$RUNTIME_ARCH" engine-cli cli-prebuilt/forge-ci
       - name: Ensure buildah + podman
         run: bash scripts/bootstrap/install-buildah.sh
       - name: Log in to GHCR (read build cache)
@@ -174,10 +176,11 @@ jobs:
       - name: Verify baked forge-ci runs
         env:
           RUNTIME_TAG: ${{ matrix.name }}:verify
+          RUNTIME_ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           podman run --rm "localhost/$RUNTIME_TAG" cat /usr/local/bin/forge-ci >"$RUNNER_TEMP/baked-forge-ci"
-          bash scripts/ci/engine-binary.sh verify '${{ matrix.arch }}' "$RUNNER_TEMP/baked-forge-ci"
+          bash scripts/ci/engine-binary.sh verify "$RUNTIME_ARCH" "$RUNNER_TEMP/baked-forge-ci"
           podman run --rm "localhost/$RUNTIME_TAG" forge-ci --version
   publish-arch:
     name: Build publication layout (${{ matrix.name }} - ${{ matrix.arch }})
@@ -214,7 +217,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p cli-prebuilt
-          bash scripts/ci/engine-binary.sh stage '${{ matrix.arch }}' engine-cli cli-prebuilt/forge-ci
+          bash scripts/ci/engine-binary.sh stage "$RUNTIME_ARCH" engine-cli cli-prebuilt/forge-ci
           sudo install -m0755 cli-prebuilt/forge-ci /usr/local/bin/forge-ci
       - name: Ensure buildah + podman
         run: bash scripts/bootstrap/install-buildah.sh

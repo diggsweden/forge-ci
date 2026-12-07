@@ -85,7 +85,7 @@ func TestCanonicalBuilderAdmission_BeforeExecution(t *testing.T) {
 			dir := t.TempDir()
 			cmd := exec.CommandContext(t.Context(), testBash(t), "-c", admit.Run+"\nprintf private > effect\n")
 			cmd.Dir = dir
-			cmd.Env = []string{"ENGINE_REPOSITORY=approved/engine", "ENGINE_COMMIT=" + strings.Repeat("c", 40), "RECEIVE_RUNTIME_IMAGE=" + scenario.receiver}
+			cmd.Env = []string{"ENGINE_REPOSITORY=approved/engine", "ENGINE_COMMIT=" + strings.Repeat("c", 40), "RECEIVE_RUNTIME_IMAGE=" + scenario.receiver, "CONTAINER_USER=1001:0"}
 
 			if !scenario.omitBuilder {
 				cmd.Env = append(cmd.Env, "RUNTIME_IMAGE="+scenario.builder)

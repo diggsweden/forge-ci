@@ -175,8 +175,12 @@ Group 0 keeps the image's own files, such as `/opt/job-tools`, writable for
 that UID. Give your own container jobs in the runtime images the same line.
 Set the repository or organization variable `CI_CONTAINER_USER` only on
 self-hosted runners whose user is not UID 1001, to that UID with group 0,
-for example `1000:0` (`id -u` on the runner); a runner whose user is root
-sets `0:0`. GitHub's rule that a container runs as root applies to Docker
+for example `1000:0` (`id -u` on the runner). The first job of every
+workflow admits the variable before any container starts and stops the run
+on anything but `UID:0` with a UID other than 0: no root, no other group and
+no further options. A runner whose user is root is not supported; run it as
+a non-root user in group 0, as a restricted pool does
+([admin policy, R1](admin-policy.md)). GitHub's rule that a container runs as root applies to Docker
 container actions, not to job containers.
 
 ### Running as an arbitrary UID

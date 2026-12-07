@@ -204,7 +204,7 @@ func TestBootstrapResolver_AdmitsOnlyDigests(t *testing.T) {
 			t.Parallel()
 
 			cmd := exec.CommandContext(t.Context(), testBash(t), "--noprofile", "--norc", "-c", script)
-			cmd.Env = []string{"PATH=/usr/bin:/bin", "IMAGES=" + tc.images}
+			cmd.Env = []string{"PATH=/usr/bin:/bin", "IMAGES=" + tc.images, "CONTAINER_USER=1001:0"}
 
 			out, err := cmd.CombinedOutput()
 			if tc.say == "" {

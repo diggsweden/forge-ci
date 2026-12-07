@@ -298,7 +298,7 @@ jobs:
             elapsed=$((elapsed + interval))
           done
           printf '::error::Runtime images for %s not available after %ds of polling.\n' "$IMAGE_TAG" "$timeout" >&2
-          printf '::error::Re-run this job after Self Runtime Container completes for commit %s.\n' "${{ github.sha }}" >&2
+          printf '::error::Re-run this job after Self Runtime Container completes for commit %s.\n' "$GITHUB_SHA" >&2
           exit 1
 
   release:
