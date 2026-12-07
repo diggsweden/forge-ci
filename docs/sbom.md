@@ -126,7 +126,7 @@ jobs:
 |---|---|---|---|
 | **Build** | `build` | Ecosystem-native CycloneDX tooling | Resolved dependency metadata; scope depends on ecosystem, target and features |
 | Analyzed (artifact) | `analyzed-artifact` | Syft scanning the built JAR, tgz or binary after the build; not generated for Gradle Android APK/AAB | Good, inferred from artifact contents |
-| Analyzed (container) | `analyzed-container` | Syft scanning the pushed container image in `publish-container.yml` | Good, inferred from image layers |
+| Analyzed (container) | `analyzed-container` | Syft scanning the pushed container image in `release-images-build.yml` | Good, inferred from image layers |
 | Design / Deployed / Runtime | — | Not generated; require non-CI information (architecture, live infra, runtime agents) | n/a |
 
 ### Build-layer scope
@@ -234,7 +234,7 @@ Called directly, not from the release orchestrator, each builder workflow,
 
 ### Container scanning is derived, not separately gated
 
-Container SBOM scanning (`analyzed-container` layer) is **derived** from source-artifact `sboms`. `publish-container.yml` runs syft on the pushed image if and only if any of the container's source artifacts (`from: [a, b, …]`) has `analyzed-container` in its effective sboms. With the default `sboms: all` on a buildable artifact, that's always true.
+Container SBOM scanning (`analyzed-container` layer) is **derived** from source-artifact `sboms`. `release-images-build.yml` runs syft on the pushed image if and only if any of the container's source artifacts (`from: [a, b, …]`) has `analyzed-container` in its effective sboms. With the default `sboms: all` on a buildable artifact, that's always true.
 
 To omit the analyzed-container **SBOM**, set the source artifact's `sboms` to
 exclude `analyzed-container` (e.g. `sboms: build,analyzed-artifact`). This does

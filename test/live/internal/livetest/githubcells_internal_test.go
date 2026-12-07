@@ -411,7 +411,7 @@ func TestGitHubCellRunsKeepTheRunsOneVisibility(t *testing.T) {
 
 // The cells' kaniko job image is published as the organization's GHCR
 // package, labelled with the session's engine repository, which
-// publish-container.yml admits it by, for the hosted runners' architecture.
+// release-images-build.yml admits it by, for the hosted runners' architecture.
 // It is refused before any build without the session's context or the
 // registry credential, whose token is never printed.
 func TestGitHub_KanikoJobTarget(t *testing.T) {

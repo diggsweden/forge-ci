@@ -47,7 +47,7 @@ alternative, see the
   its own `test` job, `cargo test --workspace`; add feature combinations there.
 - `github/release-workflow.yml`: standard signed `release-request/vX.Y.Z`-driven
   release; the orchestrator creates the final `vX.Y.Z` tag after preparation,
-  then dispatches `sbom-cargo` per artefact and `publish-container` per container.
+  then dispatches `sbom-cargo` per artefact and `release-images-build` for the containers.
   When `extract.binary` is set, each container's compiled binary is uploaded
   as `${name}-binaries-${arch}` per platform leg and aggregated into the
   GitHub Release.

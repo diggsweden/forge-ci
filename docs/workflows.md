@@ -67,6 +67,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | GitHub | secret `container-registry-password` of `release-snapshot-orchestrator.yml` | `registry-password` |
 | Forgejo | variable `FORGE_CI_REPOSITORY` | the `forge-ci-repository` input, now required |
 | GitHub | `project-type` of `pullrequest-orchestrator.yml` | none: delete it; `nanolinter-image` names the flavour |
+| GitHub | `publish-container.yml`, `promote-stage.yml` (and `container release-images direct-plan`) | none: call `release-orchestrator.yml`, which builds, signs and promotes the images |
 | GitLab | `request-allowed-signers` | `release-request-allowed-signers` |
 | GitLab | `request-tag` (`publish-maven-central`) | `release-request-tag` |
 | CLI | `--forge-ci-binary-ref`, `FORGE_CI_BINARY_REF` | `--forge-ci-sha`, `FORGE_CI_SHA` |

@@ -677,16 +677,11 @@ npm install @your-github-org/my-package
 
 ## Container Registries
 
-The orchestrator uses `ghcr.io`, with `GITHUB_TOKEN` for registry authentication.
-Direct image calls supply an explicit `image-repository`.
-Other destinations can use the `registry-username` input and `registry-password`
-secret on `publish-container.yml`'s call site. Credentials must authorize writes
-to the chosen destination.
-
-Direct callers select image signing explicitly. The job fragments below use
-`sign-image: true` and `sign-method: sigstore`; with the default
-`enable-slsa: true`, they also attach signed provenance. The registry must
-support the OCI and cosign operations used by the workflow. See
+The release orchestrator builds, signs and publishes every image to `ghcr.io`,
+with `GITHUB_TOKEN` for registry authentication. Signing follows the
+configured [signing method](verification.md#choosing-a-method); with the
+default `enable-slsa: true`, the image also gets signed provenance. The
+registry must support the OCI and cosign operations used by the workflow. See
 [container attestation and verification](verification.md#container-image-attestation--verification).
 
 ### GitHub Container Registry (ghcr.io)
@@ -712,110 +707,38 @@ The shared release plan uses one repository and distinct container tag suffixes.
 
 **Namespace security:**
 
-The exact `image-repository` is bound to the plan, admitted layouts and checkpoint
+The exact image repository is bound to the plan, admitted layouts and checkpoint
 at each boundary. It is a lowercase OCI repository without a tag or digest.
-Registry credentials must authorize this destination.
-
-**Custom namespace (direct component use only):**
-
-These caller job fragments assume source repository `source-org/my-app` and a
-`build-maven` job that uploads `maven-build-artifacts`. Adjust the source and
-destination names together for your project. For the custom GHCR destination,
-configure `REGISTRY_USER` as a variable and `REGISTRY_TOKEN` as a secret
-authorized to publish under `my-custom-org`.
-
-A direct caller supplies what the release orchestrator supplies: the
-canonical CLI of the same run. `canonical-cli-bootstrap.yml` builds it from
-the full engine commit in a pinned Go builder image (the image the
-orchestrator's `canonical-builder-image` input takes); the host build legs
-of `publish-container.yml` receive it, and its other jobs run in the
-`runtime-image` and `runtime-image-full` digests. Tags are refused there.
-
-```yaml
-jobs:
-  canonical-cli:
-    permissions:
-      contents: read
-      actions: read
-    uses: diggsweden/forge-ci/.github/workflows/canonical-cli-bootstrap.yml@PIN_FORGE_CI_SHA # v0.90.0
-    with:
-      runtime-image: <go-builder-image>@sha256:<digest>
-      receive-runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:<digest>
-  publish-container:
-    needs: [build-maven, canonical-cli]
-    uses: diggsweden/forge-ci/.github/workflows/publish-container.yml@PIN_FORGE_CI_SHA # v0.90.0
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      actions: read
-    with:
-      release-sha: ${{ github.sha }}
-      source-ref: ${{ github.ref_name }}
-      source-ref-type: ${{ github.ref_type }}
-      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:<digest>
-      runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime@sha256:<digest>
-      canonical-delivery-json: >-
-        {"artifact-id":"${{ needs.canonical-cli.outputs.artifact-id }}","artifact-name":"${{ needs.canonical-cli.outputs.artifact-name }}","producer-run-id":"${{ needs.canonical-cli.outputs.producer-run-id }}","producer-run-attempt":"${{ needs.canonical-cli.outputs.producer-run-attempt }}","engine-repository":"${{ needs.canonical-cli.outputs.engine-repository }}","engine-commit":"${{ needs.canonical-cli.outputs.engine-commit }}","result":"${{ needs.canonical-cli.result }}"}
-      container-file: Containerfile
-      artifact-types: maven
-      image-repository: ghcr.io/my-custom-org/my-app
-      registry-username: ${{ vars.REGISTRY_USER }}
-      use-ci-token: false
-      sign-image: true
-      sign-method: sigstore
-    secrets:
-      registry-password: ${{ secrets.REGISTRY_TOKEN }}
-```
 
 **Pull image:**
 
 ```bash
 # Replace v1.0.0 with the tag emitted by your workflow.
-podman pull ghcr.io/my-custom-org/my-app:v1.0.0
+podman pull ghcr.io/OWNER/REPO_NAME:v1.0.0
 ```
 
-### Docker Hub
+### Other registries
 
-Requires a Docker Hub access token. Configure `DOCKERHUB_USERNAME` as a
-repository or organization variable and `DOCKERHUB_TOKEN` as a secret.
-
-The release orchestrator publishes containers to GHCR. For Docker Hub, call
-`publish-container.yml` directly, as in the custom-namespace example above,
-with the `canonical-cli` job and every input it shows. Change only these
-lines of the `publish-container` job:
+To release to a registry besides GHCR, such as Docker Hub or a registry you
+run, the promotion ladder copies the signed release image, with its
+evidence, to the named production stage on that registry. Set these on the
+release orchestrator call:
 
 ```yaml
     with:
-      # ...the other inputs as in the custom-namespace example
-      image-repository: docker.io/dockerhub-org/my-app
-      registry-username: ${{ vars.DOCKERHUB_USERNAME }}
-      use-ci-token: false
-    secrets:
-      registry-password: ${{ secrets.DOCKERHUB_TOKEN }}
-```
-
-**Image naming:**
-
-```text
-docker.io/dockerhub-org/my-app:v1.0.0
-```
-
-### Custom Registry
-
-Configure `REGISTRY_USER` as a variable and `REGISTRY_TOKEN` as a secret
-authorized for the destination. Use the custom-namespace example above with
-the exact destination repository:
-
-```yaml
-    with:
-      # ...the other inputs as in the custom-namespace example
-      image-repository: registry.example.com/source-org/my-app
+      promote-release-registry: registry.example.com
+      promote-release-repo: registry.example.com
       registry-username: ${{ vars.REGISTRY_USER }}
-      use-ci-token: false
     secrets:
-      registry-password: ${{ secrets.REGISTRY_TOKEN }}
+      PROMOTE_RELEASE_REGISTRY_PASSWORD: ${{ secrets.REGISTRY_TOKEN }}
 ```
+
+`promote-release-repo` is a prefix: each image keeps its source path beneath
+it, so `ghcr.io/OWNER/REPO_NAME` lands at
+`registry.example.com/OWNER/REPO_NAME`. Configure `REGISTRY_USER` as a
+variable and `REGISTRY_TOKEN` as a secret authorized to push there. Docker
+Hub takes `docker.io` as both values; it accepts two-level names only, so
+its namespace must match the GitHub owner.
 
 ---
 

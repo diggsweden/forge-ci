@@ -64,7 +64,6 @@ promotion policy. ` + "`container ledger validate`" + ` re-checks a ledger
 offline; every registry write goes through this group.`,
 		Commands: []*cli.Command{
 			releaseImagesPlanCmd(),
-			releaseImagesDirectPlanCmd(),
 			releaseImagesBuildCmd(),
 			releaseImagesFetchBuildInputsCmd(),
 			releaseImagesPublishCmd(),

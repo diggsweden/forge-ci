@@ -80,13 +80,6 @@ func declaredJobSecretReferences() map[string]map[string][]string {
 			"resolve-bootstrap":  nil,
 			"generate-changelog": {"github.token"},
 		},
-		"publish-container.yml": {
-			"resolve-bootstrap": nil,
-			"prep":              nil,
-			"shared-build":      {"secrets.CODE_SCANNING_TOKEN", "secrets.FORGE_CI_BUILD_SECRETS_JSON", "secrets['registry-password']", "secrets['registry-read-password']"},
-			"shared-sign":       {"secrets.RELEASE_COSIGN_PASSPHRASE", "secrets.RELEASE_COSIGN_PRIVATE_KEY", "secrets['registry-password']"},
-			"shared-promote":    {"secrets['registry-password']"},
-		},
 		"release-images-build.yml": {
 			"resolve-bootstrap": nil,
 			"plan":              {"github.token"},
@@ -130,9 +123,6 @@ func declaredJobSecretReferences() map[string]map[string][]string {
 			"build":           nil,
 			"publish":         {"github.token", "secrets.registry-password"},
 			"collect":         nil,
-		},
-		"promote-stage.yml": {
-			"shared-promote": {"secrets['registry-password']", "secrets['stage-registry-password']"},
 		},
 		"validate-release-prerequisites.yml": {
 			"resolve-bootstrap": nil,

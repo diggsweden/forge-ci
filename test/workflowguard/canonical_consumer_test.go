@@ -130,7 +130,6 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 		"release-orchestrator.yml":          {"parse-config", "validate-release-tag", "release-summary"},
 		"release-prepare-stage.yml":         {"prepare-version-files", "version-bump", "summarize-prepare-stage"},
 		"release-create-github.yml":         {"sign-release-gpg", "create-release"},
-		"publish-container.yml":             {"prep"},
 		"base-image-lifecycle.yml":          {"build"},
 		"snapshot-images.yml":               {"build"},
 		"release-snapshot-orchestrator.yml": {"setup-snapshot", "snapshot-release-summary"},

@@ -735,7 +735,7 @@ func TestInstallerResolvers_EveryPlatformAndAliasHasAPinnedAsset(t *testing.T) {
 	}
 }
 
-// An installer runs in one step and its tool in a later one: publish-container
+// An installer runs in one step and its tool in a later one: the image build
 // installs trivy before the image scan. An exported PATH ends with the step, so
 // the shared helper also records the directory in $GITHUB_PATH, which GitHub and
 // Forgejo prepend to every later step's PATH.

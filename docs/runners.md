@@ -329,7 +329,7 @@ a GitHub-hosted label and never falls back to another input.
 | Input | Default | Selects |
 |---|---|---|
 | `runs-on` | `["ubuntu-26.04"]` | ordinary jobs: builds, lint, plans, SBOMs, changelogs, summaries |
-| `build-runs-on-linux-amd64` | `["ubuntu-26.04"]` | the linux/amd64 legs of `publish-container.yml` and `snapshot-images.yml`; each leg reads the input of its own arch, so a missing or empty one fails the leg instead of falling back |
+| `build-runs-on-linux-amd64` | `["ubuntu-26.04"]` | the linux/amd64 legs of `release-images-build.yml` and `snapshot-images.yml`; each leg reads the input of its own arch, so a missing or empty one fails the leg instead of falling back |
 | `build-runs-on-linux-arm64` | `["ubuntu-26.04-arm"]` | the linux/arm64 legs of the same image builds |
 | `runs-on-darwin-arm64` | `["macos-26"]` | the Xcode build, signed or not, and the Swift lint jobs |
 

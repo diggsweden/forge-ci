@@ -462,7 +462,7 @@ func validateCargoBuildMode(a Artifact) []string {
 // validateContainer enforces container-level invariants: name present,
 // a declared platforms names a platform, every From entry resolves to a
 // known artifact, and at most one
-// artifact-first dep per compiled-native ecosystem (publish-container.yml
+// artifact-first dep per compiled-native ecosystem (the image plan
 // carries exactly one *-artifact-name slot per language, so two
 // artifact-first deps from the same ecosystem would collide).
 func validateContainer(ct Container, artifactNames map[string]bool, artifactByName map[string]Artifact) []string {

@@ -1550,19 +1550,6 @@ emit public evidence inputs from one plan-bound image ledger
 | `--ledger` | release-image ledger holding exactly the one image (required) | string | `""` | n/a |
 | `--image` | planned image name whose ledger entry is described (required) | string | `""` | n/a |
 
-#### `forge-ci container release-images direct-plan`
-
-plan native image builds and source-bound publication
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--policy-json` | one JSON object of the publish-container build and evidence inputs (name, container-file, platforms, sign-method, ...); unknown keys are refused (required) | string | `""` | n/a |
-| `--image-repository` | full destination OCI repository the image publishes to (required) | string | `""` | n/a |
-| `--release-tag` | trigger ref name: a release tag such as v1.2.3, or the branch or tag a source-bound publication is scoped to (required) | string | `""` | n/a |
-| `--ref-type` | trigger ref type, tag or branch; only a release tag plans a release | string | `"tag"` | n/a |
-| `--release-sha` | full source commit SHA the images are built from (required) | string | `""` | n/a |
-| `--release-platforms` | comma-separated subset of the container's platforms this run builds; empty plans every declared platform | string | `""` | `$RELEASE_PLATFORMS` |
-
 #### `forge-ci container release-images fetch-inputs`
 
 fetch the pinned parents of planned builds without running consumer code

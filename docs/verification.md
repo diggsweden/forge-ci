@@ -1240,7 +1240,7 @@ that coupling.
 
 ### Containerfile secrets: caller responsibility
 
-`publish-container.yml` does not expose registry layer caching. **A Containerfile
+The release image build does not expose registry layer caching. **A Containerfile
 that writes a secret to an image layer publishes that secret.** Buildah supports
 explicitly declared build-secret mounts:
 
@@ -1413,7 +1413,7 @@ who owns them, and migration from legacy consumer opt-outs.
 | **Build SBOM** generation (cyclonedx) | Required by each artifact's default `sboms: all` | Exclude `build` in that artifact's `sboms`, or pass `enable-build-sbom: false` to a directly called builder |
 | **Container vulnerability scan** (trivy, CRITICAL with or without a fixed package by default; HIGH reported) | Required for exported/published OCI layouts | Reviewed `.trivyignore.yaml` exceptions with reason and expiry and `scan-severity` select findings; administrator policy controls blocking. There is no consumer switch to skip execution. |
 | **Application tests** in Go, Maven, npm, Cargo and Gradle/Android build gates | Required invocation (npm only when a test script exists) | Legacy `skip-tests: true` is refused. Administrator report-only policy permits only recognized test findings; setup, compilation and packaging errors stay blocking. Inspect native reports for actual test execution. |
-| **Artifact-presence verification** in publish-container | Required | Drop the `from:` entry in artifacts.yml so the verify step is skipped |
+| **Artifact-presence verification** in the release image build | Required | Drop the `from:` entry in artifacts.yml so the verify step is skipped |
 | **JVM reproducibility settings** (Maven `outputTimestamp`, Gradle archive task settings, checked statically) | Required invocation, report-only findings by default | Explicit `enforce-reproducible-builds: true` blocks missing settings; there is no per-artifact execution opt-out |
 | **Cargo lockfile + toolchain pin** | Required | None. `Cargo.lock` and either `rust-toolchain.toml` or `rust-toolchain` are mandatory for every Cargo artifact |
 | **Published release readback** (`validate published`, the last step of each forge's `Publish: release` job) | Required for a published and for a draft release. A published release is read with the run's read-only token. A draft, which a forge hides from that token, is read with `RELEASE_TOKEN`, which created it (GitHub `release-draft: true`, Forgejo any `release-draft` but `false`; GitLab has no drafts) | None. A release that is not visible, a planned release file missing from the forge, or one of another size where the forge reports one (GitHub and Forgejo; GitLab reports none, so the name alone is compared), or of another SHA-256 digest where the forge reports one (GitHub alone: the release APIs of Forgejo and GitLab report no digest, so a file of the same size with other bytes is not found there), or a file GitHub reports without a SHA-256 digest, fails the run |

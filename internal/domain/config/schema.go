@@ -192,16 +192,15 @@ type Container struct {
 	Target        string   `yaml:"target,omitempty"`
 	Platforms     string   `yaml:"platforms,omitempty"`
 	// ImageName replaces the image repository derived from the repository and
-	// Name, as publish-container's image-name input does: a path under the
-	// registry or a full repository. TagSuffix follows the release tag.
+	// Name: a path under the registry or a full repository. TagSuffix
+	// follows the release tag.
 	// Together they let several containers share one image repository as
 	// tag variants (v1.2.3, v1.2.3-distroless).
 	ImageName string `yaml:"image-name,omitempty"`
 	TagSuffix string `yaml:"tag-suffix,omitempty"`
 	// EnableSLSA uses pointer-bool so the planner can distinguish "unset"
-	// (nil) from "explicitly false": it defaults to true (per the
-	// publish-container.yml input default), but an explicit `false` must
-	// reach the workflow as a per-container override. There is no scan
+	// (nil) from "explicitly false": it defaults to true, but an explicit
+	// `false` must reach the workflow as a per-container override. There is no scan
 	// toggle: every exported or published layout is scanned.
 	EnableSLSA *bool `yaml:"enable-slsa,omitempty"`
 	// ScanSeverity is this container's scan blocking threshold: a level, or

@@ -69,7 +69,7 @@ func TestDerive_DefaultsSBOMsAndContainerFields(t *testing.T) {
 }
 
 // TestDerive_ProjectsNativeArtifactsOntoContainers covers the Go and Cargo
-// fields a container derives from its dependencies. publish-container.yml
+// fields a container derives from its dependencies. release-images-build.yml
 // downloads a prebuilt binary only when the matching *-artifact-name is set,
 // so a container-first dependency must leave its slot empty (the binary is
 // compiled inside the Containerfile), and an artifact-first one must fill it

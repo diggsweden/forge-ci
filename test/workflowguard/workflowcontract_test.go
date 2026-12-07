@@ -69,7 +69,7 @@ func TestWorkflowFiles_UseYMLExtension(t *testing.T) {
 // one repo-internal workflow to another exists in the called workflow's
 // `inputs:` declaration. This is the static-analysis-style guard that
 // would have caught (for example) `release-publish-stage.yml` passing
-// `sign-image: ...` to `publish-container.yml` before the input was
+// `sign-image: ...` to a reusable image workflow before the input was
 // declared, or a rename of a reusable workflow's input silently
 // breaking every caller until the next production release.
 //
@@ -599,16 +599,6 @@ func jobNeeds(job eventJob) []string {
 func TestPromoteWorkflow_ResolvesDryRunAsBoolean(t *testing.T) {
 	t.Parallel()
 
-	body, err := os.ReadFile(filepath.Join(reporoot.Path(t), ".github", "workflows", "promote-stage.yml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	text := string(body)
-	if !strings.Contains(text, `dry-run: ${{ inputs['dry-run'] }}`) {
-		t.Fatal("public promotion must forward the typed boolean to the shared engine")
-	}
-
 	shared := string(reporoot.ReadFile(t, ".github/workflows/release-images-promote.yml"))
 	if !strings.Contains(shared, `--dry-run="$DRY_RUN"`) {
 		t.Fatal("shared promotion must pass an explicit resolved boolean")
@@ -864,7 +854,7 @@ func TestWorkflowGuard_ReleaseRecoveryAndIdentityContracts(t *testing.T) {
 		t.Fatal("self release must use a request-scoped concurrency group distinct from the reusable workflow")
 	}
 
-	publish := readWorkflow("publish-container.yml")
+	publish := readWorkflow("release-images-build.yml")
 	for _, forbidden := range []string{
 		`GITHUB_REF_NAME: ${{ github.ref_name }}`,
 		`REF_NAME: ${{ github.ref_name }}`,
@@ -877,7 +867,7 @@ func TestWorkflowGuard_ReleaseRecoveryAndIdentityContracts(t *testing.T) {
 
 	for _, want := range []string{
 		`RELEASE_SHA: ${{ inputs['release-sha'] }}`,
-		`RELEASE_TAG: ${{ inputs['source-ref'] }}`,
+		`RELEASE_TAG: ${{ inputs['release-tag'] }}`,
 		`--release-tag "$RELEASE_TAG"`,
 	} {
 		if !strings.Contains(publish, want) {

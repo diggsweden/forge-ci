@@ -187,7 +187,7 @@
             "type": "string",
             "pattern": "^[A-Z_][A-Z0-9_]*$"
           },
-          "description": "Names of BuildKit secrets to forward into the Containerfile build as `--mount=type=secret,id=<lowercased-name>` mounts. Values come from the FORGE_CI_BUILD_SECRETS_JSON envelope packed by the caller workflow; the publish-container materialize step writes them to mode-0600 tmpfiles for the duration of the build. Unlike build-args, these values are NEVER recorded in SLSA provenance attestations — use this for any secret consumed at build time (private package tokens, build-time API keys). See https://github.com/diggsweden/forge-ci/blob/main/docs/artifacts-reference.md for the full caller recipe."
+          "description": "Names of BuildKit secrets to forward into the Containerfile build as `--mount=type=secret,id=<lowercased-name>` mounts. Values come from the FORGE_CI_BUILD_SECRETS_JSON envelope packed by the caller workflow; the release image build writes them to mode-0600 tmpfiles for the duration of the build. Unlike build-args, these values are NEVER recorded in SLSA provenance attestations — use this for any secret consumed at build time (private package tokens, build-time API keys). See https://github.com/diggsweden/forge-ci/blob/main/docs/artifacts-reference.md for the full caller recipe."
         },
         "extract": {
           "type": "object",

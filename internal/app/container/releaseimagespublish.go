@@ -401,10 +401,6 @@ func validateReleaseImagePublication(in PublishReleaseImagesInput) error {
 		return fmt.Errorf("build-only validation refuses registry credentials: %w", errs.ErrUsage)
 	}
 
-	if in.Plan.Publication != nil && (in.Plan.Publication.SHA != in.ReleaseSHA || in.Plan.Publication.Scope() != in.ReleaseTag) {
-		return fmt.Errorf("publication scope and source commit differ from admitted plan: %w", errs.ErrValidation)
-	}
-
 	if err := ValidateNativeReleaseImagesPlan(in.Plan); err != nil {
 		return err
 	}

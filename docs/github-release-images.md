@@ -1,52 +1,30 @@
 # GitHub shared release images
 
-The release orchestrator and `publish-container.yml` use one native lifecycle:
+The release orchestrator runs one native lifecycle:
 `release-images-build.yml` → `release-images-sign.yml` →
 `release-images-promote.yml`. Builds export OCI layouts without registry-write
 or signing authority. The aggregate publisher admits **all** declared layouts
 before publishing any candidate. Mandatory internal inventories and vulnerability
 reports are independent of optional public SPDX/CycloneDX output.
 
-## Direct image API
+## Image build
 
-`publish-container.yml` requires the full `release-sha`, original `source-ref`
-and `source-ref-type` (`branch` or `tag`), exact `image-repository`, digest-pinned runtime images and
-`canonical-delivery-json`; the engine commit is the one its `uses:` line pins.
-Canonical delivery carries the original successful producer's artifact ID/name,
-run ID/attempt and engine repository/commit. It is verified before the CLI runs.
+`release-images-build.yml` plans every image from `artifacts.yml` at the full
+`release-sha`, for the exact `image-repository` and release tag. Canonical
+delivery carries the original successful producer's artifact ID/name, run
+ID/attempt and engine repository/commit. It is verified before the CLI runs.
 
 Build policy includes `container-file`, `context`, `target`, `platforms`, literal
-`build-args`, explicit build-secret names and `binary-paths`. Binary paths name
-regular files in the retained runtime image; extraction does not rebuild a stage.
-Outputs use separate `<name>-binaries-<arch>` artifacts and disjoint layout roots.
-Producer artifacts carry their names and working directories into the shared
-context restorer. Explicit `context-artifact` requires its independently supplied
-`context-digest`.
+`build-args`, explicit build-secret names and binary extraction paths. Binary
+paths name regular files in the retained runtime image; extraction does not
+rebuild a stage. Outputs use separate `<name>-binaries-<arch>` artifacts and
+disjoint layout roots. Producer artifacts carry their names and working
+directories into the shared context restorer.
 
 Linux amd64 and arm64 run natively with Buildah or admitted digest-pinned Kaniko.
 Kaniko refuses build secrets. Parent-fetch credentials are confined to the fetch
 job; consumer execution receives verified secret-free inputs, never registry
 credentials. Publisher and signing credentials remain in their own jobs.
-
-Semver tags use release planning. Other tags and branches use source-publication
-planning: immutable `source-<full-commit>-<ref-identity>` finals and matching staging
-candidates, with the sanitized original ref as the admitted moving pointer.
-The plan retains source ref/type and full commit; each native consumer checks the
-independently retained source SHA. Reserved release/staging/source pointer names
-are refused, and so is a name shaped like a release alias, such as `v1`, `v1.2`
-or `2`, or the `latest` channel, with or without an image's suffix: a stable
-release moves those tags.
-Publish from `v1-maintenance` or `release/v1` instead. Provenance retains the original git ref independently of ledger scope.
-
-`push-image: false` still admits and scans the complete native layout set via
-`release-images publish --dry-run`. It retains scan reports and separate
-binaries without publication, a publication ledger, signing or promotion.
-
-Current outputs are the planned `image-reference`, `publication-scope`, published
-`image-digests`, and verified `checkpoint-artifact`/`checkpoint-digest`.
-The planned reference does not imply publication; successful workflow completion
-is required. Named promotion takes the checkpoint and independently retained
-digest, source repository and scope (`release-tag`), and canonical delivery.
 
 ## Checkpoint and signing order
 
@@ -61,9 +39,7 @@ bytes without regenerating dependency metadata.
 
 Each image has explicit signing, SLSA and analyzed-SBOM controls, including
 recursive signing. Requested signing failures block promotion. Explicit unsigned
-policy succeeds without loading a signing key. Direct image-only calls generate
-provenance from their actual ledger and exact source commit timestamp; they do
-not claim a file-signing checkpoint.
+policy succeeds without loading a signing key.
 
 Producer-context digests computed after download prove copy integrity, not
 independent producer authentication. Independently supplied context digests and

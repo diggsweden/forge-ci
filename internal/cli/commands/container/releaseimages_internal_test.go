@@ -36,7 +36,7 @@ func TestReleaseImagesGroup_ExposesBoundaryCommands(t *testing.T) {
 		require.Empty(t, cmd.Aliases)
 	}
 
-	require.ElementsMatch(t, []string{"plan", "direct-plan", "build", "fetch-inputs", "publish", "describe", "import", "sign", "promote", "rollback", "cleanup"}, found)
+	require.ElementsMatch(t, []string{"plan", "build", "fetch-inputs", "publish", "describe", "import", "sign", "promote", "rollback", "cleanup"}, found)
 }
 
 func TestReleaseImagesSign_ExplicitUnsignedNeedsNoCredentialsOrLedger(t *testing.T) {

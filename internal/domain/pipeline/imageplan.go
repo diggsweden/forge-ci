@@ -87,10 +87,6 @@ type imagePlanIndex struct {
 }
 
 func validateImageBuildPlan(plan ReleaseImagesPlan, expectedRepository, releaseTag string) error {
-	if err := validatePublicationPlan(plan, releaseTag); err != nil {
-		return err
-	}
-
 	if !domaincontainer.ValidRepositoryName(expectedRepository) || len(plan.Images) == 0 || len(plan.Builds) == 0 {
 		return fmt.Errorf("image build plan needs one explicit repository and nonempty images/builds: %w", errs.ErrInvalidConfig)
 	}

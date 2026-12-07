@@ -95,8 +95,7 @@ workflow takes the engine commit from GitHub's record of its `uses:` line
 such record, and the layer stops there with exit 78. [Engine delivery](engine-delivery.md)
 describes each path. A direct caller of a leaf workflow that needs the
 canonical CLI adds a `canonical-cli` job of its own, as the
-[publish-container example](publishing.md#github-container-registry-ghcrio)
-shows.
+[lint workflows](components.md#lint-nanolinteryml-default) show.
 
 A person installs the CLI from a GitHub release and verifies `checksums.sha256`
 against its Sigstore bundle, as [verification](verification.md) describes.
@@ -131,8 +130,7 @@ Container destinations follow OCI rules:
 - `CONTAINER_NAME` / `--name` adds a subpath unless it equals the repository
   name after lowercasing.
 
-A source name such as `.github` is not a valid OCI component. Direct calls to
-`publish-container.yml` always supply an explicit `image-repository`. The
+A source name such as `.github` is not a valid OCI component. The
 [CLI reference](cli-reference.md) has the `container ref resolve` and
 `container validate namespace` commands that check a name.
 
@@ -238,7 +236,7 @@ them differ too. The [GitHub](github.md), [GitLab](gitlab.md) and
 | Plan-driven fan-out from `artifacts.yml` | `release-build-stage.yml` | generated child pipeline | none: the consumer's workflow is the plan |
 | Run-artifact transport | one ZIP blob per artifact | the runner's native `artifacts:` and `needs:` | each file through the artifact API |
 | Linux image builder | Buildah on the host (default) or Kaniko in a Docker action | Buildah (default) or Kaniko | Buildah (default) or Kaniko |
-| Image build, scan, ledger | `publish-container.yml` | native `release` image jobs; consumer `build` commands produce the release files | `release-images.yml` |
+| Image build, scan, ledger | `release-images-build.yml` | native `release` image jobs; consumer `build` commands produce the release files | `release-images.yml` |
 | Release preparation, signed tag | `release-prepare-stage.yml` | `release` component | `prepare-release.yml` |
 | Release branch | `branch` input, required | `release-branch` input, the project's default branch by default | `release-branch` input, the repository's default branch by default |
 | Version bump in project files | `version-bump.yml` | `release` component, planned from `artifacts.yml`: key-free version job a family, text verification, signed commit with the changelog | `prepare-release.yml`, planned from `artifacts.yml`: key-free version job a family, text verification, signed commit with the changelog |

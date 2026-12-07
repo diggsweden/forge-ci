@@ -45,7 +45,7 @@ var SBOMFilePatterns = []string{
 
 // AnalyzedContainerSBOMPattern matches the per-platform image SBOMs,
 // <name>-<version>-<sha>-analyzed-container-<platform>-sbom.<format>.json,
-// that land in ./sbom-artifacts/ from publish-container.yml.
+// that land in ./sbom-artifacts/ from release-images-build.yml.
 const AnalyzedContainerSBOMPattern = "*-analyzed-container-*-sbom.*.json"
 
 // ChecksumsFile is the canonical filename for the SHA256 manifest.
@@ -57,7 +57,7 @@ const ChecksumsFile = "checksums.sha256"
 const DefaultReleaseArtifactsDir = "./release-artifacts"
 
 // DefaultSBOMArtifactsDir is the cwd-relative directory containing
-// publish-container SBOMs (one per architecture / per container).
+// release-images-build.yml SBOMs (one per architecture / per container).
 // Mirrors $SBOM_DIR.
 const DefaultSBOMArtifactsDir = "./sbom-artifacts"
 

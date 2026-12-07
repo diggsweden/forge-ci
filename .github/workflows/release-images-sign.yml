@@ -8,14 +8,12 @@ on:
       runtime-image: {type: string, required: true}
       release-sha: {type: string, required: true}
       release-tag: {type: string, required: true}
-      source-ref: {type: string, default: ''}
       image-repository: {type: string, required: true}
       image-matrix: {type: string, required: true}
       publication-artifact: {type: string, required: true}
       publication-digest: {type: string, required: true}
-      file-checkpoint-artifact: {type: string, default: ''}
-      file-checkpoint-digest: {type: string, default: ''}
-      image-only: {type: boolean, default: false}
+      file-checkpoint-artifact: {type: string, required: true}
+      file-checkpoint-digest: {type: string, required: true}
       sign-artifacts: {type: boolean, required: true}
       config-plan-json: {type: string, required: true}
       cosign-public-key: {type: string, default: ''}
@@ -77,7 +75,6 @@ jobs:
         name: Admit release event context
         run: forge-ci validate event-context
       - name: Verify completed release file checkpoint
-        if: ${{ !inputs['image-only'] }}
         env:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT: ${{ inputs['file-checkpoint-artifact'] }}
@@ -94,7 +91,6 @@ jobs:
           forge-ci artifact download --name "$ARTIFACT" --dir downloaded-publication
           forge-ci validate dist --dist-dir downloaded-publication --manifest-root dist --expected-digest "$DIGEST" --stage-dir checkpoint/dist
       - name: Reuse exact file-checkpoint image provenance attachment
-        if: ${{ !inputs['image-only'] }}
         working-directory: checkpoint
         env:
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
@@ -105,26 +101,6 @@ jobs:
           forge-ci release provenance --image-ledger dist/release-images.json --image-repository "$IMAGE_REPOSITORY" \
             --image-checkpoint files --image-checkpoint-digest "$FILE_CHECKPOINT_DIGEST" \
             --ref-name "$RELEASE_TAG" --source-sha "$RELEASE_SHA" --output dist/slsa-provenance.intoto.json
-      - name: Checkout exact image-only release source for its epoch
-        if: ${{ inputs['image-only'] }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          RELEASE_SHA: ${{ inputs['release-sha'] }}
-        run: |
-          [[ "$RELEASE_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || { printf 'ERROR: expected release-sha as a full lowercase commit, got %q; pass the release commit the prepare stage reports\n' "$RELEASE_SHA" >&2; exit 1; }
-          forge-ci platform checkout --ref "$RELEASE_SHA" --path source
-      - name: Generate image-only provenance with source-bound epoch
-        if: ${{ inputs['image-only'] }}
-        working-directory: source
-        env:
-          IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
-          RELEASE_TAG: ${{ inputs['release-tag'] }}
-          RELEASE_SHA: ${{ inputs['release-sha'] }}
-          SOURCE_REF: ${{ inputs['source-ref'] || inputs['release-tag'] }}
-        run: |
-          forge-ci release provenance --dist-dir ../checkpoint/dist --image-ledger ../checkpoint/dist/release-images.json \
-            --image-repository "$IMAGE_REPOSITORY" --image-ledger-tag "$RELEASE_TAG" --ref-name "${SOURCE_REF:-$RELEASE_TAG}" --source-sha "$RELEASE_SHA" \
-            --started-on-commit "$RELEASE_SHA" --output ../checkpoint/dist/slsa-provenance.intoto.json
       - name: Retain verified checkpoint identity
         id: handoff
         env:

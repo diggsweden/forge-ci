@@ -174,6 +174,7 @@ func TestSharedReleaseCheckpointAndMutationGraph(t *testing.T) {
 	promote := orchestrator.Jobs["promote-images"]
 	require.Contains(t, promote.Needs, "sign-images")
 	require.Contains(t, promote.If, "needs.sign-images.result == 'success'")
+	require.NotContains(t, promote.If, "always()")
 	require.Equal(t, "release", promote.With["stage"])
 	require.NotContains(t, promote.With, "stage-repo")
 	require.Contains(t, promote.With["ladder"], "!fromJson(needs.parse-config.outputs['release-plan-json']).policy.prerelease")
@@ -241,21 +242,6 @@ func TestSharedReleaseCheckpointAndMutationGraph(t *testing.T) {
 			require.Equal(t, "${{ matrix['enable-slsa'] }}", step.Env["ENABLE_SLSA"])
 		}
 	}
-
-	var direct struct {
-		Jobs map[string]struct {
-			Needs []string `yaml:"needs"`
-			If    string   `yaml:"if"`
-		} `yaml:"jobs"`
-	}
-	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/publish-container.yml"), &direct))
-	require.Contains(t, direct.Jobs["shared-promote"].Needs, "shared-sign")
-
-	for _, job := range []string{"shared-sign", "shared-promote"} {
-		require.Contains(t, direct.Jobs[job].If, "inputs['push-image']")
-		require.NotContains(t, direct.Jobs[job].If, "always()")
-		require.NotContains(t, direct.Jobs[job].If, "failure()")
-	}
 }
 
 func TestPublicPromotionRoutesVerifiedCheckpointsWithoutLegacyMutation(t *testing.T) {
@@ -269,16 +255,13 @@ func TestPublicPromotionRoutesVerifiedCheckpointsWithoutLegacyMutation(t *testin
 			Needs []string          `yaml:"needs"`
 		} `yaml:"jobs"`
 	}
-	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/promote-stage.yml"), &workflow))
-	shared := workflow.Jobs["shared-promote"]
+	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/release-orchestrator.yml"), &workflow))
+	shared := workflow.Jobs["promote-images"]
 	require.Equal(t, "./.github/workflows/release-images-promote.yml", shared.Uses)
-	require.Len(t, workflow.Jobs, 1)
-	require.NotContains(t, workflow.Jobs, "promote")
-	require.NotContains(t, string(reporoot.ReadFile(t, ".github/workflows/promote-stage.yml")), "forge-ci container ledger")
-
-	for _, input := range []string{"checkpoint-artifact", "checkpoint-digest", "image-repository", "canonical-delivery-json"} {
-		require.Equal(t, "${{ inputs['"+input+"'] }}", shared.With[input])
-	}
+	require.NotContains(t, string(reporoot.ReadFile(t, ".github/workflows/release-images-promote.yml")), "forge-ci container ledger")
+	require.Equal(t, "${{ needs.sign-images.outputs.artifact-name }}", shared.With["checkpoint-artifact"])
+	require.Equal(t, "${{ needs.sign-images.outputs.digest }}", shared.With["checkpoint-digest"])
+	require.Equal(t, "${{ needs.parse-config.outputs.image-repository }}", shared.With["image-repository"])
 }
 
 func TestSharedBuildOnlyScansWithoutPublicationAuthority(t *testing.T) {
@@ -354,68 +337,40 @@ func TestSourcePublicationConsumersReceiveIndependentWorkflowSHA(t *testing.T) {
 	}
 }
 
-func TestImageProvenanceCheckpointBranchesAndPublicOutputs(t *testing.T) {
+func TestImageProvenanceReusesTheFileCheckpoint(t *testing.T) {
 	t.Parallel()
 
 	var signer struct {
 		Jobs map[string]struct {
 			Steps []struct {
-				Name             string            `yaml:"name"`
-				If               string            `yaml:"if"`
-				Run              string            `yaml:"run"`
-				WorkingDirectory string            `yaml:"working-directory"`
-				Env              map[string]string `yaml:"env"`
+				Name string            `yaml:"name"`
+				If   string            `yaml:"if"`
+				Run  string            `yaml:"run"`
+				Env  map[string]string `yaml:"env"`
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
 	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/release-images-sign.yml"), &signer))
 
-	reused, generated := 0, 0
+	reused := 0
 
 	for _, step := range signer.Jobs["checkpoint"].Steps {
 		if !strings.Contains(step.Run, "forge-ci release provenance") {
 			continue
 		}
 
-		if strings.Contains(step.Run, "--image-checkpoint files") {
-			reused++
+		reused++
 
-			require.Equal(t, "${{ !inputs['image-only'] }}", step.If)
-			require.Contains(t, step.Run, `--image-checkpoint-digest "$FILE_CHECKPOINT_DIGEST"`)
-			require.Equal(t, "${{ inputs['file-checkpoint-digest'] }}", step.Env["FILE_CHECKPOINT_DIGEST"])
-			require.NotContains(t, step.Run, "--started-on")
-		} else {
-			generated++
-
-			require.Equal(t, "${{ inputs['image-only'] }}", step.If)
-			require.Equal(t, "source", step.WorkingDirectory)
-			require.Contains(t, step.Run, `--started-on-commit "$RELEASE_SHA"`)
-			require.Contains(t, step.Run, `--source-sha "$RELEASE_SHA"`)
-		}
-
+		require.Empty(t, step.If)
+		require.Contains(t, step.Run, "--image-checkpoint files")
+		require.Contains(t, step.Run, `--image-checkpoint-digest "$FILE_CHECKPOINT_DIGEST"`)
+		require.Equal(t, "${{ inputs['file-checkpoint-digest'] }}", step.Env["FILE_CHECKPOINT_DIGEST"])
+		require.NotContains(t, step.Run, "--started-on")
 		require.NotContains(t, step.Run, "--method")
 		require.NotContains(t, step.Run, "--key")
 	}
 
 	require.Equal(t, 1, reused)
-	require.Equal(t, 1, generated)
-
-	var direct struct {
-		On struct {
-			Call struct {
-				Outputs map[string]struct {
-					Value string `yaml:"value"`
-				} `yaml:"outputs"`
-			} `yaml:"workflow_call"`
-		} `yaml:"on"`
-		Jobs map[string]struct {
-			Outputs map[string]string `yaml:"outputs"`
-		} `yaml:"jobs"`
-	}
-	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/publish-container.yml"), &direct))
-	require.Equal(t, "${{ steps.plan.outputs.image-reference }}", direct.Jobs["prep"].Outputs["image-reference"])
-	require.Equal(t, "${{ jobs.prep.outputs.image-reference }}", direct.On.Call.Outputs["image-reference"].Value)
-	require.Contains(t, direct.On.Call.Outputs["image-digests"].Value, "jobs.shared-build.outputs.image-digests")
 }
 
 // The image publish job uploads every container scan to Code Scanning, one

@@ -264,7 +264,7 @@ func TestValidate_AndroidBuildTypesUseExactTokens(t *testing.T) {
 }
 
 // TestValidate_RejectsMultipleArtifactFirstCargoDepsForOneContainer
-// mirrors the equivalent Go test. publish-container.yml exposes one
+// mirrors the equivalent Go test. The image plan carries one
 // `cargo-artifact-name` slot per container; two artifact-first cargo
 // deps would collide on it, so the validator rejects this shape at
 // config-parse time.

@@ -121,15 +121,7 @@ ceiling to its own role. For GHCR under the caller repository, map
 `github.actor`. Only publication, signing and promotion jobs request package
 write permission; authentication requests read permission and builders have none.
 
-## Verified image contexts and registry reads
-
-A direct caller of `publish-container.yml` can pass `context-artifact` and
-`context-digest` together. The producer computes the digest using
-`forge-ci release dist-digest --dist-dir image-context --manifest-root .`, exposes
-it as a job output, then uploads the same tree with `--include-hidden` and
-`--verify-readback`. Use `artifact-types: ''` for this complete context route.
-Planning rejects an incomplete pair. Each native builder privately stages and
-verifies the original artifact before overlaying `source/`; there is no relay.
+## Registry reads
 
 For external registries, `registry-password` is publication-only. Private parent
 or cache reads additionally require `registry-read-username` and the separate
@@ -383,7 +375,7 @@ image.
 
 ### Linux image builders
 
-`publish-container.yml` and `snapshot-images.yml` take `image-builder` and
+`release-images-build.yml` and `snapshot-images.yml` take `image-builder` and
 `image-builder-job-image`; empty, they use the `CI_IMAGE_BUILDER` variables
 above, with Buildah as the default. Buildah runs on the hosted runner. Kaniko
 runs in a Docker container action on that runner, in an image built from
@@ -549,7 +541,7 @@ A signed `release-request/vX.Y.Z` tag starts `release-orchestrator.yml`:
    the run keeps it that long. A later approval fails the promotion; see
    [failed release recovery](failed-release-recovery.md).
    Promotion never rebuilds or re-signs; it retains journals and immutable
-   destination evidence. Direct callers use `promote-stage.yml` with a checkpoint.
+   destination evidence.
 
 The default `release-policy: stable` accepts stable requests only. Select
 `release-policy: stable-prerelease` for complete signed beta/RC releases;

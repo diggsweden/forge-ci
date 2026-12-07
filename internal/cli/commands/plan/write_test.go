@@ -71,7 +71,7 @@ func TestPlanWrite_CreatesAndMergesScopes(t *testing.T) {
 	require.Equal(t, "dist/", plan["release assemble-dist"]["dist-dir"])
 }
 
-// A value may hold commas. publish-container.yml records the scan's
+// A value may hold commas. release-images-build.yml records the scan's
 // severity list and the OCI labels this way; split on commas, the second
 // half became a pair without '=' and the release image build failed.
 func TestPlanWrite_KeepsCommasInAValue(t *testing.T) {

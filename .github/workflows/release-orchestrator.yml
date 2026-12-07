@@ -554,7 +554,7 @@ jobs:
           REPOSITORY_VISIBILITY: ${{ toJSON(github.event.repository.private) == 'true' && 'private' || (toJSON(github.event.repository.private) == 'false' && 'public' || 'unknown') }}
           CHANGELOG_CREATOR: ${{ inputs['changelog-creator'] }}
           CHANGELOG_SKIP_VERSION_BUMP: ${{ inputs['changelog-skip-version-bump'] }}
-          # The platforms publish-container builds, so the publish stage
+          # The platforms release-images-build builds, so the publish stage
           # expects only their per-architecture artifacts.
           RELEASE_PLATFORMS: ${{ vars.RELEASE_PLATFORMS }}
 

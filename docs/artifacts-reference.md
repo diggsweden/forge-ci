@@ -880,7 +880,7 @@ Containers reference artifacts via the `from:` field and are built after all art
 #### `enable-slsa`
 
 - **Type:** `boolean`
-- **Description:** Generate SLSA build-provenance attestation for this container. The per-container value propagates through the typed plan to `publish-container.yml`; set to `false` to opt this specific image out of provenance.
+- **Description:** Generate SLSA build-provenance attestation for this container. The per-container value propagates through the typed plan to `release-images-build.yml`; set to `false` to opt this specific image out of provenance.
 - **Default:** `true`
 - **Requires:** on GitHub, release artifact signing enabled and `sign.method: sigstore` or `sign.method: kms`. With signing off the image is published unsigned and without provenance; with signing on and `gpg` the release is refused before any build. To keep GPG signatures on the release files, add [`sign.files-method: gpg`](#signfiles-method) beside the Cosign method. Keyless Sigstore also requires `id-token: write`; the orchestrator supplies workflow permissions.
 - **Example:** `enable-slsa: true`
@@ -1043,26 +1043,6 @@ containers:
       build-args:
         RUST_VERSION: "1.94"
         DEBIAN_VARIANT: bookworm-slim
-  ```
-
-- **Direct caller equivalent** (when invoking `publish-container.yml` directly, bypassing the orchestrator):
-
-  ```yaml
-  uses: diggsweden/forge-ci/.github/workflows/publish-container.yml@PIN_FORGE_CI_SHA # v0.90.0
-  with:
-    runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:PIN_BASE_IMAGE_DIGEST # v0.90.0 digest
-    runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime@sha256:PIN_FULL_IMAGE_DIGEST # v0.90.0 digest
-    release-sha: ${{ github.sha }}
-    source-ref: ${{ github.ref_name }}
-    source-ref-type: ${{ github.ref_type }}
-    image-repository: ghcr.io/my-org/my-svc
-    # canonical-cli-bootstrap.yml runs in this same workflow; see publishing.md
-    canonical-delivery-json: >-
-      {"artifact-id":"${{ needs.canonical-cli.outputs.artifact-id }}","artifact-name":"${{ needs.canonical-cli.outputs.artifact-name }}","producer-run-id":"${{ needs.canonical-cli.outputs.producer-run-id }}","producer-run-attempt":"${{ needs.canonical-cli.outputs.producer-run-attempt }}","engine-repository":"${{ needs.canonical-cli.outputs.engine-repository }}","engine-commit":"${{ needs.canonical-cli.outputs.engine-commit }}","result":"${{ needs.canonical-cli.result }}"}
-    artifact-types: cargo
-    build-args: |
-      RUST_VERSION=1.94
-      DEBIAN_VARIANT=bookworm-slim
   ```
 
 #### `build-secrets`
@@ -1635,7 +1615,7 @@ consuming build, or publish it before consuming it. A Maven reactor may be
 declared once as `project-type: maven`, `build-type: application`,
 `working-directory: .`, with an application container referencing that artifact.
 
-`publish-container.yml` downloads and unpacks outputs into its build workspace.
+`release-images-build.yml` downloads and unpacks outputs into its build workspace.
 A Maven or Gradle artifact is restored in its `working-directory`, so its jar
 is under `<working-directory>/target/` or `<working-directory>/build/libs/` as
 on Forgejo and GitLab. The npm package is unpacked at the repository root,

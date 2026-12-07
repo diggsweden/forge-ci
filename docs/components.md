@@ -44,7 +44,7 @@ Every file in `.github/workflows/` that can be called with `workflow_call`:
 | Bootstrap | `resolve-forge-ci-bootstrap.yml`, `canonical-cli-bootstrap.yml` | The first jobs of the workflows that run forge-ci: admit the engine commit and the runtime image digests, and build the canonical CLI |
 | Build leaves | `build-maven.yml`, `build-npm.yml`, `build-go.yml`, `build-cargo.yml`, `build-gradle-app.yml`, `build-gradle-android.yml`, `build-xcode-ios.yml` | Direct-call building blocks |
 | SBOM leaves | `sbom-go.yml`, `sbom-cargo.yml` | Direct-call container-first SBOM building blocks |
-| Publish and promotion leaves | `publish-maven-github.yml`, `publish-maven-central.yml`, `publish-container.yml`, `base-image-lifecycle.yml`, `publish-apple-appstore.yml`, `publish-google-play.yml`, `publish-snapshot-npm.yml`, `promote-stage.yml` | Direct-call privileged building blocks; trigger constraint below applies. The [base lifecycle](github.md#consumer-owned-base-images) handles one cold stage, a root or siblings of one parent, with consumer-owned graph and reuse policy. |
+| Publish and promotion leaves | `publish-maven-github.yml`, `publish-maven-central.yml`, `base-image-lifecycle.yml`, `publish-apple-appstore.yml`, `publish-google-play.yml`, `publish-snapshot-npm.yml` | Direct-call privileged building blocks; trigger constraint below applies. The [base lifecycle](github.md#consumer-owned-base-images) handles one cold stage, a root or siblings of one parent, with consumer-owned graph and reuse policy. |
 | Quality and security leaves | `lint-nanolinter.yml`, `lint-megalinter.yml`, `lint-swift.yml`, `security-openssf-scorecard.yml` | Lint-engine and Swift jobs are selected by the PR orchestrator; Scorecard requires a separate caller |
 | Release and validation leaves | `version-bump.yml`, `generate-changelog.yml`, `release-create-github.yml`, `validate-release-prerequisites.yml` | Direct-call release building blocks; trigger constraint applies where secrets are handled |
 | Repository build/release support | `build-cli.yml`, `release-binary.yml` | Used by this repository's self-runtime and self-release pipelines; not general project build workflows |
@@ -99,7 +99,7 @@ with:
 
 The internal `release-images-build.yml` helper supplies the shared GitHub
 plan/fetch/native-build/aggregate-publication boundary for the release
-orchestrator and eligible direct image-only calls. Its `canonical-delivery-json`
+orchestrator. Its `canonical-delivery-json`
 is the original canonical producer's output object plus `result`; the helper
 verifies run, attempt, engine and artifact identity before consuming the CLI.
 It supports GHCR job-token authentication and separate external registry
@@ -110,7 +110,7 @@ and named-stage promotion with recovery journals: one stage, or with
 `production` in turn, each its own job with its own environment
 (`staging-environment`, `production-environment`) and journal. See
 [the integration boundary](flows.md#github-shared-release-integration-boundary)
-and [the direct image API](github-release-images.md#direct-image-api).
+and [the shared image lifecycle](github-release-images.md).
 
 ```yaml
 jobs:
@@ -134,28 +134,6 @@ jobs:
       artifact-source: npm-build-artifacts
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-node-24@sha256:<digest>
 
-  build-container:
-    needs: [build-npm, canonical-cli]
-    uses: diggsweden/forge-ci/.github/workflows/publish-container.yml@PIN_FORGE_CI_SHA # v0.90.0
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      actions: read
-    with:
-      release-sha: ${{ github.sha }}
-      source-ref: ${{ github.ref_name }}
-      source-ref-type: ${{ github.ref_type }}
-      image-repository: ghcr.io/my-org/my-app
-      # The canonical CLI of this run: the admitted image digests and the
-      # delivery of a canonical-cli-bootstrap.yml job in the same run (see
-      # publish-container.yml below).
-      canonical-delivery-json: >-
-        {"artifact-id":"${{ needs.canonical-cli.outputs.artifact-id }}","artifact-name":"${{ needs.canonical-cli.outputs.artifact-name }}","producer-run-id":"${{ needs.canonical-cli.outputs.producer-run-id }}","producer-run-attempt":"${{ needs.canonical-cli.outputs.producer-run-attempt }}","engine-repository":"${{ needs.canonical-cli.outputs.engine-repository }}","engine-commit":"${{ needs.canonical-cli.outputs.engine-commit }}","result":"${{ needs.canonical-cli.result }}"}
-      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:<digest>
-      runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime@sha256:<digest>
-      container-file: Containerfile
-      artifact-types: npm
 ```
 
 ### Build Workflows
@@ -345,32 +323,6 @@ with:
   settings-path: ".mvn/settings.xml"
 ```
 
-### Container Workflows
-
-#### `publish-container.yml`
-Production container builds with full security features. Supports multiple registries.
-Native builds, aggregate admission/publication, checkpoint/signing and promotion
-use the [shared image lifecycle](github-release-images.md). Direct callers run
-`canonical-cli-bootstrap.yml` first and forward its original delivery coordinates.
-```yaml
-uses: diggsweden/forge-ci/.github/workflows/publish-container.yml@PIN_FORGE_CI_SHA # v0.90.0
-with:
-  release-sha: ${{ github.sha }}
-  source-ref: ${{ github.ref_name }}
-  source-ref-type: ${{ github.ref_type }}
-  image-repository: ghcr.io/my-org/my-app
-  runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:<digest>
-  runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime@sha256:<digest>
-  canonical-delivery-json: >-
-    {"artifact-id":"${{ needs.canonical-cli.outputs.artifact-id }}","artifact-name":"${{ needs.canonical-cli.outputs.artifact-name }}","producer-run-id":"${{ needs.canonical-cli.outputs.producer-run-id }}","producer-run-attempt":"${{ needs.canonical-cli.outputs.producer-run-attempt }}","engine-repository":"${{ needs.canonical-cli.outputs.engine-repository }}","engine-commit":"${{ needs.canonical-cli.outputs.engine-commit }}","result":"${{ needs.canonical-cli.result }}"}
-  container-file: "Containerfile"
-  context: "."
-  artifact-types: maven
-  platforms: "linux/amd64,linux/arm64"
-  enable-slsa: true
-  enable-analyzed-container-sbom: true   # CycloneDX SBOM of the built image
-```
-
 ### Other Components
 
 #### `version-bump.yml`
@@ -480,13 +432,24 @@ commit of the `uses:` line from GitHub.
 With `forge-ci-source: image`, as above, a direct call needs none of the
 `canonical-*` inputs: the lint job takes the CLI out of `runtime-image` and
 checks it against the commit of the `uses:` line. Without it, the default,
-a direct call is a canonical receiver like `publish-container.yml`: a
-`canonical-cli` job in your workflow builds the CLI of the run from the engine
-commit (`canonical-cli-bootstrap.yml`), and the lint job receives it before
-the checkout. The [GHCR example in publishing.md](publishing.md#github-container-registry-ghcrio)
-shows the `canonical-cli` producer. The lint receiver takes its seven
-`canonical-*` fields individually; image publication takes the same coordinates
-as `canonical-delivery-json`.
+a direct call is a canonical receiver: a `canonical-cli` job in your workflow
+builds the CLI of the run from the engine commit
+(`canonical-cli-bootstrap.yml`, in the pinned Go builder image the
+orchestrator's `canonical-builder-image` input takes), and the lint job
+receives it before the checkout. The lint receiver takes its seven
+`canonical-*` fields individually.
+
+```yaml
+jobs:
+  canonical-cli:
+    permissions:
+      contents: read
+      actions: read
+    uses: diggsweden/forge-ci/.github/workflows/canonical-cli-bootstrap.yml@PIN_FORGE_CI_SHA # v0.90.0
+    with:
+      runtime-image: <go-builder-image>@sha256:<digest>
+      receive-runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:<digest>
+```
 
 **Flavour image.** The examples pin a flavour of
 `ghcr.io/itiquette/nanolinter` by digest. Replace `PIN_DIGEST` with the digest your registry serves for the

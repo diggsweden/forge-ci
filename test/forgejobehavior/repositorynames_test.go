@@ -49,20 +49,3 @@ func TestBootstrapRepositoryNames_MatchAdapterAddressing(t *testing.T) {
 		}
 	}
 }
-
-func TestPublishContainerUsesExplicitRepository(t *testing.T) {
-	t.Parallel()
-
-	plan := jobStep(t, ".github/workflows/publish-container.yml", "prep", "Plan shared native publication")
-	for _, repository := range []string{"ghcr.io/custom/image", "registry.example/team/app__tools--worker"} {
-		t.Run(repository, func(t *testing.T) {
-			t.Parallel()
-			box, env := engineSandbox(t, "publish-container", nil)
-
-			got := box.run(plan.Run, append(env, "FORGE_CI_PROVIDER=local", "FORGE_CI_RUNNER=github", "GITHUB_OUTPUT="+box.outputs, `DIRECT_POLICY={"container-file":"Containerfile","context":".","platforms":"linux/amd64"}`, "IMAGE_REPOSITORY="+repository, "RELEASE_TAG=v1.2.3", "REF_TYPE=tag", "RELEASE_SHA="+strings.Repeat("a", 40), "RELEASE_PLATFORMS=")...)
-			if got.status != 0 || !strings.Contains(box.output(), "image-reference="+repository+":v1.2.3\n") {
-				t.Fatalf("status=%d output=%s stderr=%s", got.status, box.output(), got.stderr)
-			}
-		})
-	}
-}

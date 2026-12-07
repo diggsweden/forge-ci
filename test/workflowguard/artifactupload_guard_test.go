@@ -160,7 +160,7 @@ func auditUploadArtifactPaths(t *testing.T, fileName string, body []byte) []stri
 
 				// Fixed outputs produced in these jobs' temporary filesystems.
 				// Do not generalize this exception to arbitrary absolute trees.
-				if path == "" || (path == "/tmp/digests/*" && (fileName == "publish-container.yml" || fileName == "self-runtime-container.yml")) {
+				if path == "" || (path == "/tmp/digests/*" && fileName == "self-runtime-container.yml") {
 					continue
 				}
 

@@ -190,8 +190,8 @@ type containerDepScan struct {
 // scanContainerDeps walks one container's From list and returns the set
 // of project types seen, whether any depended-on artifact emits an
 // analyzed-container SBOM, and the first Go / Cargo artifact-first
-// dep's name (if any). One slot per ecosystem because publish-container.yml
-// carries one *-artifact-name input per language.
+// dep's name (if any). One slot per ecosystem because the image plan
+// carries one *-artifact-name per language.
 func scanContainerDeps(from []string, byName map[string]*Artifact) containerDepScan {
 	scan := containerDepScan{typesSeen: map[projecttype.Type]bool{}}
 

@@ -156,7 +156,7 @@ func githubEngineRepository(prefix string) string { return prefix + "forge-ci" }
 // GitHubKanikoJobTarget is where `preflight publish-image kaniko-job github`
 // publishes the kaniko job image of the hosted GitHub cells, as
 // <source>\t<repository>\t<architecture>. The source is the URL of the
-// hosted session's engine repository, which publish-container.yml requires
+// hosted session's engine repository, which release-images-build.yml requires
 // as the image's source label; the repository is the organization's GHCR
 // package forge-ci-live-kaniko-job; the architecture is that of the hosted
 // runners the cells build on. It needs the session's context and the

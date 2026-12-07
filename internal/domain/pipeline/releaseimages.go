@@ -122,9 +122,8 @@ func (image ReleaseImage) ChannelTag(releaseTag string) string {
 // ReleaseImagesPlan is the build matrix (container × architecture) and the
 // publication matrix (one entry per container) of a release.
 type ReleaseImagesPlan struct {
-	Publication *ImagePublication   `json:"publication,omitempty"`
-	Builds      []ReleaseImageBuild `json:"builds"`
-	Images      []ReleaseImage      `json:"images"`
+	Builds []ReleaseImageBuild `json:"builds"`
+	Images []ReleaseImage      `json:"images"`
 }
 
 // PlanReleaseImages turns the declared containers into the release-images

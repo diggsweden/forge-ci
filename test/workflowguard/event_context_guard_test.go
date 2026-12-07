@@ -111,7 +111,7 @@ func TestPrivilegedWorkflows_HaveEventContextGuard(t *testing.T) {
 				"contain a `forge-ci validate event-context` step:\n%s\n"+
 				"Add the guard right after `Install forge-ci binary` (plain "+
 				"runners) or right after `Harden runner` (container-runtime jobs "+
-				"with forge-ci pre-baked). See publish-container.yml for the "+
+				"with forge-ci pre-baked). See release-images-sign.yml for the "+
 				"canonical shape.",
 			strings.Join(lines, "\n"),
 		)

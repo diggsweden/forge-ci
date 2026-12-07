@@ -293,22 +293,6 @@ func TestImageOnlyProvenanceCLIRequiresSourceEpochAndGeneratesDeterministically(
 	require.Contains(t, string(first), "ghcr.io/gh/source@sha256:"+strings.Repeat("b", 64))
 	require.Error(t, imageProvenanceCLI(t, append(args, "--started-on-commit", strings.Repeat("f", 40), "--output", "unknown.json")...))
 	require.NoFileExists(t, "unknown.json")
-	// The workflow runs generation inside its exact source checkout, beside
-	// checkpoint/dist. Exercise its actual relative paths and epoch flag.
-	require.NoError(t, os.MkdirAll("checkpoint", 0o700))
-	require.NoError(t, os.Rename("dist", "checkpoint/dist"))
-	require.NoError(t, os.Mkdir("source", 0o700))
-	require.NoError(t, os.Rename(".git", "source/.git"))
-	t.Chdir("source")
-
-	environment := make([]string, 0, 4)
-	environment = append(environment, "IMAGE_REPOSITORY=ghcr.io/gh/source", "RELEASE_TAG=v1.2.3", "RELEASE_SHA="+sha)
-	require.NoError(t, runImageProvenanceWorkflowStep(t, "Generate image-only provenance with source-bound epoch", environment...))
-
-	workflowBytes, err := os.ReadFile("../checkpoint/dist/slsa-provenance.intoto.json")
-	require.NoError(t, err)
-	require.Equal(t, first, workflowBytes)
-	require.Error(t, runImageProvenanceWorkflowStep(t, "Generate image-only provenance with source-bound epoch", append(environment, "RELEASE_SHA="+strings.Repeat("f", 40))...))
 }
 
 func TestImageSignerWorkflowExplicitUnsignedNeedsNoSigningInputs(t *testing.T) {

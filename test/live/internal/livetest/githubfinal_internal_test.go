@@ -32,12 +32,13 @@ import (
 )
 
 // The tree's workflows all have events the frozen roster of
-// FinalGitHubCommit admits; the tree has since dropped slsa-attestor.yml.
-func TestFinalRuntimeAll45EventsAndInertPush(t *testing.T) {
+// FinalGitHubCommit admits; the tree has since dropped slsa-attestor.yml,
+// publish-container.yml and promote-stage.yml.
+func TestFinalRuntimeAll43EventsAndInertPush(t *testing.T) {
 	root := reporoot.Path(t)
 	files, err := filepath.Glob(filepath.Join(root, ".github/workflows/*.yml"))
 	require.NoError(t, err)
-	require.Len(t, files, 45)
+	require.Len(t, files, 43)
 
 	for _, file := range files {
 		body, err := os.ReadFile(file)

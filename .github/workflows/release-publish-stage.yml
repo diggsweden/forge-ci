@@ -88,7 +88,7 @@ on:
         default: ""
         type: string
       sign-artifacts:
-        description: "Whether to sign release artifacts (forwarded to publish-container for image signing). When true AND sign.method is sigstore or kms in config-plan, the pushed image is signed with cosign; sign.files-method never signs an image."
+        description: "Whether to sign release artifacts (through the image-signing-enabled output, the release orchestrator's image signing switch). When true AND sign.method is sigstore or kms in config-plan, the pushed image is signed with cosign; sign.files-method never signs an image."
         required: false
         default: false
         type: boolean

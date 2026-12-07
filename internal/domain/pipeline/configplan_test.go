@@ -254,7 +254,7 @@ func TestNewConfigPlan_AndroidReleaseNameDoesNotUseSubstringMatching(t *testing.
 // TestNewConfigPlan_CargoArtifactNameOnContainer pins the Go/Cargo
 // symmetry for the container `from:` referent — when a container
 // consumes an artifact-first cargo artifact, the planner exposes its
-// upload name via Container.CargoArtifactName so publish-container.yml
+// upload name via Container.CargoArtifactName so release-images-build.yml
 // can `actions/download-artifact` it into the build context. Missing
 // this slot would mean the documented artifact-first cargo → container
 // path silently no-ops (the container build sees no binary).

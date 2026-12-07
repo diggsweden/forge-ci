@@ -20,7 +20,7 @@ import (
 // whose gate is the shipped script run here: one promoter-only positive
 // control cannot show that the receivers admit the new attempt coherently.
 func TestSharedReleaseWholeChainCanonicalAdmission(t *testing.T) {
-	for _, file := range []string{"release-orchestrator.yml", "release-prepare-stage.yml", "release-create-github.yml", "release-images-build.yml", "release-images-sign.yml", "release-images-promote.yml", "publish-container.yml"} {
+	for _, file := range []string{"release-orchestrator.yml", "release-prepare-stage.yml", "release-create-github.yml", "release-images-build.yml", "release-images-sign.yml", "release-images-promote.yml"} {
 		var workflow struct {
 			Jobs map[string]struct {
 				Steps []struct {

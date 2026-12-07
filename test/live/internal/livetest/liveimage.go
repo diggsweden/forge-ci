@@ -148,7 +148,7 @@ func (image LiveImage) Publish(ctx context.Context, stdout, stderr io.Writer) er
 }
 
 // forGitHub is image for the hosted cells: the source label
-// publish-container.yml admits it by, the GHCR repository and the hosted
+// release-images-build.yml admits it by, the GHCR repository and the hosted
 // runners' architecture, from the session.
 func (image LiveImage) forGitHub(getenv func(string) string) (LiveImage, error) {
 	target, err := GitHubKanikoJobTarget(getenv)

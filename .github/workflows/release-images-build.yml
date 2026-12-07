@@ -28,16 +28,6 @@ on:
       artifacts-config:
         type: string
         default: .forge-ci/artifacts.yml
-      image-plan-json:
-        description: Optional admitted shared builds/images plan; leave artifacts-config empty when using it.
-        type: string
-        default: ''
-      context-artifact:
-        type: string
-        default: ''
-      context-digest:
-        type: string
-        default: ''
       artifact-name:
         type: string
         default: release-images
@@ -152,12 +142,9 @@ jobs:
         working-directory: source
         env:
           DECLARATION: ${{ inputs['artifacts-config'] }}
-          IMAGE_PLAN_JSON: ${{ inputs['image-plan-json'] }}
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
           RELEASE_TAG: ${{ inputs['release-tag'] }}
-          CONTEXT_ARTIFACT: ${{ inputs['context-artifact'] }}
           RELEASE_PLATFORMS: ${{ vars.RELEASE_PLATFORMS }}
-          CONTEXT_DIGEST: ${{ inputs['context-digest'] }}
           RUNNER_AMD64: ${{ inputs['build-runs-on-linux-amd64'] }}
           RUNNER_ARM64: ${{ inputs['build-runs-on-linux-arm64'] }}
           REGISTRY_USER: ${{ github.actor }}
@@ -332,15 +319,6 @@ jobs:
       - *event-context
       - *source-checkout
       - *download-plan
-      - name: Restore explicit verified context
-        if: ${{ inputs['context-artifact'] != '' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CONTEXT_ARTIFACT: ${{ inputs['context-artifact'] }}
-          CONTEXT_DIGEST: ${{ inputs['context-digest'] }}
-        run: |
-          forge-ci artifact download --name "$CONTEXT_ARTIFACT" --dir explicit-context
-          forge-ci validate dist --dist-dir explicit-context --manifest-root . --expected-digest "$CONTEXT_DIGEST" --overlay-dir source
       - name: Restore producer context
         if: ${{ fromJSON(needs.plan.outputs.builds-by-name)[matrix.name][matrix.arch]['context-inputs'] }}
         env:

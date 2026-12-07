@@ -171,7 +171,7 @@ func TestPredicate_Golden(t *testing.T) {
 	// (cosign binds the image subject), with an image external parameter.
 	body, err := provenance.Predicate(provenance.Input{
 		BuildType:    provenance.ContainerBuildType,
-		BuilderID:    "https://github.com/diggsweden/forge-ci/.github/workflows/publish-container.yml@refs/tags/v1.2.3",
+		BuilderID:    "https://github.com/diggsweden/forge-ci/.github/workflows/release-images-sign.yml@refs/tags/v1.2.3",
 		SourceURI:    "git+https://github.com/diggsweden/forge-ci",
 		Ref:          "refs/tags/v1.2.3",
 		ImageName:    "ghcr.io/examplescope/app",

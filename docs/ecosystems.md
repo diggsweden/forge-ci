@@ -40,7 +40,7 @@ container handoff.
 source ─┬─▶ sbom-<lang>.yml ─▶ Build SBOM (manifest-derived)
         │   (no compile, reads Cargo.lock / go.sum)
         │
-        └─▶ publish-container.yml
+        └─▶ release-images-build.yml
               ├─ Containerfile builder stage compiles the binary
               ├─ runtime stage receives the binary
               └─ optional `extract.binary` re-uses the compile to
@@ -371,8 +371,8 @@ opt-in.
 | SBOM: build layer (artifact-first) | ✅ | inline `cargo cyclonedx` in `build-cargo.yml` | Same generator as `sbom-cargo.yml`; emitted as a per-artifact upload alongside the binaries. |
 | SBOM: build layer (container-first) | ✅ | `sbom-cargo.yml` | Lockfile-derived (reads `Cargo.lock`); runs in publish stage as a sibling of the container build. |
 | SBOM: analyzed-artifact | ✅ (artifact-first) / conditional (container-first) | syft scan of binaries | Artifact-first: scans `dist/<goos>-<goarch>/...`. Container-first: scans extracted binaries when the container declares `extract.binary`. |
-| SBOM: analyzed-container | ✅ | `publish-container.yml` (syft) | Standard for all containers; derived from `sboms` |
-| Container build | ✅ | `publish-container.yml` | Native split-runner multi-arch (no QEMU) |
+| SBOM: analyzed-container | ✅ | `release-images-build.yml` (syft) | Standard for all containers; derived from `sboms` |
+| Container build | ✅ | `release-images-build.yml` | Native split-runner multi-arch (no QEMU) |
 | Multi-arch (linux variants) | ✅ | split-runner matrix | linux/amd64 → `ubuntu-26.04`, linux/arm64 → `ubuntu-26.04-arm`, merged into one manifest list |
 | Multi-arch artifact-first (linux x86 + arm) | ✅ | `build-cargo.yml` with `platforms: linux/amd64,linux/arm64` | The `runtime-rust-stable` image installs `aarch64-unknown-linux-gnu` target + `gcc-aarch64-linux-gnu` cross-linker. |
 | Multi-arch artifact-first (macOS / Windows) | partial | runtime image extension required | The mapping table accepts darwin/windows triples; the default runtime image does not install osxcross / mingw-w64. Adopters extend the image or use a host runner with the right toolchain. |
@@ -382,8 +382,8 @@ opt-in.
 | Single-crate | ✅ | Same workflows; bump-version `[package].version` | |
 | Version-bump (Cargo.toml + Cargo.lock) | ✅ | `forge-ci version bump --project-type cargo --version 1.2.3` | `cargo update --workspace` syncs the lockfile; an existing `Cargo.lock` it cannot refresh fails the bump |
 | Release prerequisite checks | ✅ | `validate-release-prerequisites.yml` | Cargo.lock + toolchain pin; validation runs in the Rust runtime when Cargo artifacts are present |
-| Publish: container to ghcr | ✅ | `publish-container.yml` | SLSA provenance + scan + analyzed-container SBOM |
-| Publish: container to other OCI registries | ✅ | `publish-container.yml` | Signed SLSA provenance is portable, subject to OCI/cosign registry compatibility. It requires pushed images, enabled SLSA and artifact signing with `sign.method: sigstore` or `kms`. |
+| Publish: container to ghcr | ✅ | `release-images-build.yml` | SLSA provenance + scan + analyzed-container SBOM |
+| Publish: container to other OCI registries | ✅ | `release-images-promote.yml` (promotion to `promote-release-repo`) | Signed SLSA provenance is portable, subject to OCI/cosign registry compatibility. It requires pushed images, enabled SLSA and artifact signing with `sign.method: sigstore` or `kms`. |
 | Publish: crates.io (libraries) | ❌ | — | No crates.io publisher is provided |
 | Standalone binary release (no container, GitHub Release attach) | ✅ (artifact-first) | `build-cargo.yml` + `release-create-github.yml` | Binaries land in `dist/`, get checksummed, SBOM'd, signed, and attached to the GitHub Release. |
 | macOS binary distribution | partial | requires darwin runtime image | Mapping table covers `darwin/amd64`, `darwin/arm64`. Default runtime image is Linux; adopters needing darwin extend it or run a separate workflow on a macOS runner. |
@@ -454,8 +454,8 @@ Without either variable, JVM trust is left as it is.
 | Test | release build + external PR gate | `build-maven.yml` + caller's `test.yml` | Library builds explicitly run `mvn test`; application `mvn package` runs the normal test lifecycle. Recognized assertion failures follow administrator enforcement; `skip-tests: true` is refused. |
 | SBOM: build layer | ✅ | `build-maven.yml` via cyclonedx-maven-plugin | A separate `makeAggregateBom` invocation follows the selected build lifecycle. See [Build tools](sbom.md#per-language-build-tools). |
 | SBOM: analyzed-artifact | ✅ | syft scan of the produced `.jar` | Detects bundled dependencies (fat jars) the build-layer SBOM may miss. |
-| SBOM: analyzed-container | ✅ | `publish-container.yml` (syft) | Standard for containers wrapping Maven artifacts. |
-| Container build (wrapping the jar) | ✅ | `publish-container.yml` (artifact-first → container) | The jar is restored at `<working-directory>/target`; the Containerfile `COPY`s it in. See [Use the built artifact in the image](#use-the-built-artifact-in-the-image). |
+| SBOM: analyzed-container | ✅ | `release-images-build.yml` (syft) | Standard for containers wrapping Maven artifacts. |
+| Container build (wrapping the jar) | ✅ | `release-images-build.yml` (artifact-first → container) | The jar is restored at `<working-directory>/target`; the Containerfile `COPY`s it in. See [Use the built artifact in the image](#use-the-built-artifact-in-the-image). |
 | Multi-arch container (same jar) | ✅ | split-runner matrix | The JAR is platform-agnostic; the runtime base image is what differs per arch. |
 | Build reproducibility | prerequisite check | `validate jvm-reproducibility` checks `<project.build.outputTimestamp>` in pom.xml | Missing settings are `reproducible-builds` findings: they are reported without blocking by default; explicit `enforce-reproducible-builds: true` makes them fail validation. |
 | Multi-module Maven (parent + children) | ✅ | one Maven artifact entry pointing at parent POM | Inheritance handles children; `mvn package` at the parent builds everything. |
@@ -500,8 +500,8 @@ Without either variable, JVM trust is left as it is.
 | Test | release-build gate + external PR gate | `build-npm.yml` + caller's test job | The release build runs a configured `npm test` under administrator enforcement. Only recognized assertion failures can continue under a report-only policy; unknown failures remain blocking. An absent script is explicitly reported as skipped, never executed. |
 | SBOM: build layer | ✅ | `@cyclonedx/cyclonedx-npm` via `npx` | Runs after the application build and before pack. See [Build tools](sbom.md#per-language-build-tools). |
 | SBOM: analyzed-artifact | ✅ | syft scan of the packed `.tgz` | Reports dependencies detectable in the shipped tarball. |
-| SBOM: analyzed-container | ✅ | `publish-container.yml` (syft) | Standard for containers wrapping NPM artifacts. |
-| Container build (wrapping the tarball) | ✅ | `publish-container.yml` (artifact-first → container) | The packed package is unpacked at the repository root; the Containerfile `COPY`s its files, such as `dist/`, into the runtime image. See [Use the built artifact in the image](#use-the-built-artifact-in-the-image). |
+| SBOM: analyzed-container | ✅ | `release-images-build.yml` (syft) | Standard for containers wrapping NPM artifacts. |
+| Container build (wrapping the tarball) | ✅ | `release-images-build.yml` (artifact-first → container) | The packed package is unpacked at the repository root; the Containerfile `COPY`s its files, such as `dist/`, into the runtime image. See [Use the built artifact in the image](#use-the-built-artifact-in-the-image). |
 | Multi-arch container (same tarball) | ✅ | split-runner matrix | Node tarballs are platform-agnostic; native add-ons require their own multi-arch wheels (not handled here). |
 | Build reproducibility | ✅ | npm ≥ 10 (npm/cli#3536 fix) | Runtime image pins Node 24 LTS; uses npm 10+. `package-lock.json` checked in is required. |
 | Library shape (no build script) | ✅ | `npm pack` produces the publishable tarball directly | Matches scoped npm-package conventions. |
@@ -555,8 +555,8 @@ Without either variable, JVM trust is left as it is.
 | Test | mandatory release-build invocation + external PR gate | separate Gradle test invocation before selected packaging tasks + caller's `test.yml` | Packaging task overrides do not remove the test invocation. Inspect Gradle outcomes: cached, up-to-date and `NO-SOURCE` tasks do not prove physical test execution. |
 | SBOM: build layer | ✅ | cyclonedx-gradle-plugin via init script | A separate SBOM invocation follows the selected tasks. See [Build tools](sbom.md#per-language-build-tools). |
 | SBOM: analyzed-artifact | ✅ | syft scan of produced jars | |
-| SBOM: analyzed-container | ✅ | `publish-container.yml` (syft) | |
-| Container build (wrapping the jar) | ✅ | `publish-container.yml` | |
+| SBOM: analyzed-container | ✅ | `release-images-build.yml` (syft) | |
+| Container build (wrapping the jar) | ✅ | `release-images-build.yml` | |
 | Multi-arch container | ✅ | split-runner matrix | The JAR is platform-agnostic. |
 | Build reproducibility | prerequisite check | `validate jvm-reproducibility` checks `preserveFileTimestamps = false` AND `reproducibleFileOrder = true` on `AbstractArchiveTask` | Missing either setting is a `reproducible-builds` finding (report-only by default; blocking with explicit `enforce-reproducible-builds: true`); supports both Kotlin and Groovy DSL forms. |
 | Gradle wrapper required | ✅ | `gradlew` checked in | Pinned-version wrapper guarantees the same Gradle across CI and developer machines. |
@@ -696,8 +696,8 @@ for every other ecosystem, the pattern is fixed by the deliverable shape.
 | Build flags / ldflags | ✅ `config.build-tags`, `config.ldflags`, `-trimpath` default | Set in Containerfile's `RUN go build`. |
 | Build SBOM | ✅ `build-go.yml` runs `forge-ci sbom build --project-type go` (cyclonedx-gomod) | ✅ `sbom-go.yml` runs the same, in the publish stage |
 | SBOM: analyzed-artifact | ✅ syft on each per-arch binary | partial, only when `extract.binary` is set |
-| SBOM: analyzed-container | ✅ when wrapped in a container and requested by `sboms` | ✅ `publish-container.yml` (syft on pushed image) |
-| Container image | optional; `publish-container.yml` downloads `<name>-go-build-artifacts` into the build context's `dist/` and the Containerfile COPYs the binary in | ✅ primary deliverable |
+| SBOM: analyzed-container | ✅ when wrapped in a container and requested by `sboms` | ✅ `release-images-build.yml` (syft on pushed image) |
+| Container image | optional; `release-images-build.yml` downloads `<name>-go-build-artifacts` into the build context's `dist/` and the Containerfile COPYs the binary in | ✅ primary deliverable |
 | Binary extraction (CI artifact) | n/a (binaries already are the artifact) | ✅ `containers[].extract.binary` re-extracts the compiled binary as a separate CI artifact alongside the image |
 | Multi-binary per container | n/a (one artifact = one binary) | ✅ `extract.binary.names: [a, b]` |
 | Reproducibility | ✅ `-trimpath` + `SOURCE_DATE_EPOCH`-derived ldflags (`-X main.date={{.CommitDate}}`); Go module/build cache | Container image timestamps are pinned by Buildah; binary flags and timestamps are Containerfile-owned |
@@ -718,7 +718,7 @@ for every other ecosystem, the pattern is fixed by the deliverable shape.
 | Need macOS/Windows binaries? | ✅ artifact-first builds them | ❌ container-first is Linux-only |
 | Need CI to build a multi-arch container with the compiled binary? | ✅ artifact-first cross-compiles in CI, container layer just COPYs | ✅ container-first compiles per-arch in the runtime; uses split-runner matrix |
 | Want a single `go build` step you can also run locally without a container builder? | ✅ matches `go build` directly | ❌ requires a container build to compile |
-| Sigstore-keyless OIDC signing on the binary? | ✅ release-create-github + `sign.method: sigstore` | ✅ `publish-container.yml` signs the image, not the binary |
+| Sigstore-keyless OIDC signing on the binary? | ✅ release-create-github + `sign.method: sigstore` | ✅ `release-images-sign.yml` signs the image, not the binary |
 
 #### Caller responsibilities
 

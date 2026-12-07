@@ -14,27 +14,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func TestDirectPublisherUsesOnlySharedNativeLifecycle(t *testing.T) {
-	t.Parallel()
-
-	var workflow struct {
-		Jobs map[string]struct {
-			Uses string            `yaml:"uses"`
-			With map[string]string `yaml:"with"`
-		} `yaml:"jobs"`
-	}
-	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/publish-container.yml"), &workflow))
-	require.Len(t, workflow.Jobs, 5)
-
-	for job, helper := range map[string]string{"shared-build": "build", "shared-sign": "sign", "shared-promote": "promote"} {
-		require.Equal(t, "./.github/workflows/release-images-"+helper+".yml", workflow.Jobs[job].Uses)
-	}
-
-	for _, input := range []string{"context-artifact", "context-digest", "release-sha", "image-repository"} {
-		require.Equal(t, "${{ inputs['"+input+"'] }}", workflow.Jobs["shared-build"].With[input])
-	}
-}
-
 // A Containerfile that rebuilds an artifact forge-ci built, and one that names
 // an image without its registry, are each warned about by one engine command.
 // Each forge runs both where the checkout is: in the lint job of a pull

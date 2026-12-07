@@ -11,19 +11,6 @@
   "build-cli.yml jobs.build": [
     "id-token: write"
   ],
-  "promote-stage.yml jobs.shared-promote": [
-    "packages: write"
-  ],
-  "publish-container.yml jobs.shared-build": [
-    "packages: write"
-  ],
-  "publish-container.yml jobs.shared-promote": [
-    "packages: write"
-  ],
-  "publish-container.yml jobs.shared-sign": [
-    "id-token: write",
-    "packages: write"
-  ],
   "publish-maven-github.yml jobs.publish-maven-github": [
     "packages: write"
   ],

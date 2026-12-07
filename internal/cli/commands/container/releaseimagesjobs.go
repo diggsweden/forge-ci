@@ -499,9 +499,5 @@ func readReleaseImagesPlanFile(cmd *cli.Command) (pipeline.ReleaseImagesPlan, er
 		return pipeline.ReleaseImagesPlan{}, err
 	}
 
-	if plan.Publication != nil && plan.Publication.SHA != cmd.String(flagReleaseSHA) {
-		return pipeline.ReleaseImagesPlan{}, fmt.Errorf("publication source SHA differs from this job: %w", errs.ErrValidation)
-	}
-
 	return plan, appcontainer.ValidateNativeReleaseImagesPlan(plan)
 }

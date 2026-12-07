@@ -1272,7 +1272,7 @@ Every cell builds its images with Buildah on the hosted runner, the
 layer's default, but one: hello-cargo-container's release with kaniko
 (`CI_IMAGE_BUILDER=kaniko`), for a self-hosted pool without user
 namespaces. GitHub's runners pull the kaniko job image themselves, and
-`publish-container.yml` admits it only when its source label names the
+`release-images-build.yml` admits it only when its source label names the
 engine repository the layer runs from, the session's `<prefix>forge-ci`.
 So the run names one, `kaniko-job-image=<digest reference>`, which goes to
 that cell alone as its consumer's `CI_IMAGE_BUILDER_JOB_IMAGE`; a medium or
