@@ -51,7 +51,9 @@ func TestResolveForgeMavenRegistry_GitLabReleasePackageToken(t *testing.T) {
 func TestResolveForgeMavenRegistry_GitLab_MissingProjectID(t *testing.T) {
 	t.Parallel()
 
-	p := &gitlab.Provider{Env: func(k string) string { return map[string]string{"CI_SERVER_URL": "https://gl", "CI_API_V4_URL": "https://gl/api/v4"}[k] }}
+	p := &gitlab.Provider{Env: func(k string) string {
+		return map[string]string{"CI_SERVER_URL": "https://gl", "CI_API_V4_URL": "https://gl/api/v4"}[k]
+	}}
 	if _, err := p.ResolveForgeMavenRegistry(); !errors.Is(err, errs.ErrUsage) {
 		t.Errorf("missing CI_PROJECT_ID should be ErrUsage, got %v", err)
 	}
