@@ -106,7 +106,7 @@ func validateNamespaceCmd() *cli.Command {
 		Usage: "verify an image lives in the allowed namespace of the registry it is pushed to",
 		Description: `EXAMPLE:
    forge-ci container validate namespace --image-name ghcr.io/owner/app \
-     --repository org/app --registry ghcr.io --enforce-namespace org`,
+     --repository org/app --registry ghcr.io --required-namespace org`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:     flagImageName,
@@ -118,12 +118,12 @@ func validateNamespaceCmd() *cli.Command {
 				Name:     "registry",
 				Required: true,
 				Sources:  cli.EnvVars("CONTAINER_REGISTRY"),
-				Usage:    "registry hostname the image is pushed to; the image must be under its --enforce-namespace",
+				Usage:    "registry hostname the image is pushed to; the image must be under its --required-namespace",
 			},
 			&cli.StringFlag{
-				Name:     "enforce-namespace",
+				Name:     "required-namespace",
 				Required: true,
-				Sources:  cli.EnvVars("ENFORCE_NAMESPACE"),
+				Sources:  cli.EnvVars("REQUIRED_NAMESPACE"),
 				Usage:    "required namespace prefix (e.g. the owner) the image name must start with",
 			},
 			&cli.StringFlag{
@@ -142,7 +142,7 @@ func validateNamespaceCmd() *cli.Command {
 				ImageName:               cmd.String(flagImageName),
 				Repository:              repository,
 				Registry:                cmd.String("registry"),
-				EnforceNamespace:        cmd.String("enforce-namespace"),
+				RequiredNamespace:       cmd.String("required-namespace"),
 				ExpectedImageRepository: cmd.String(flagExpectedImageRepository),
 			})
 			if err != nil {

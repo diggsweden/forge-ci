@@ -291,7 +291,7 @@ jobs:
         run: |
           forge-ci container validate namespace --image-name "$NAMESPACE/forge-ci-runtime" \
             --expected-image-repository "$NAMESPACE/forge-ci-runtime" \
-            --registry ghcr.io --enforce-namespace "$GITHUB_REPOSITORY_OWNER"
+            --registry ghcr.io --required-namespace "$GITHUB_REPOSITORY_OWNER"
       - name: Install publication tools
         run: |
           set -euo pipefail

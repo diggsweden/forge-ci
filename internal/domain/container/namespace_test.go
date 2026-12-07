@@ -25,37 +25,37 @@ func TestValidateNamespace_AcceptsOnlyTheOwnersPrefixAndItsSubpaths(t *testing.T
 		{
 			name: "exact prefix",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "ghcr.io/myorg/myrepo",
-				Repository:       "myorg/myrepo",
-				Registry:         "ghcr.io",
-				EnforceNamespace: "myorg",
+				ImageName:         "ghcr.io/myorg/myrepo",
+				Repository:        "myorg/myrepo",
+				Registry:          "ghcr.io",
+				RequiredNamespace: "myorg",
 			},
 		},
 		{
 			name: "with -suffix",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "ghcr.io/myorg/myrepo-api",
-				Repository:       "myorg/myrepo",
-				Registry:         "ghcr.io",
-				EnforceNamespace: "myorg",
+				ImageName:         "ghcr.io/myorg/myrepo-api",
+				Repository:        "myorg/myrepo",
+				Registry:          "ghcr.io",
+				RequiredNamespace: "myorg",
 			},
 		},
 		{
 			name: "with /subpath",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "ghcr.io/myorg/myrepo/frontend",
-				Repository:       "myorg/myrepo",
-				Registry:         "ghcr.io",
-				EnforceNamespace: "myorg",
+				ImageName:         "ghcr.io/myorg/myrepo/frontend",
+				Repository:        "myorg/myrepo",
+				Registry:          "ghcr.io",
+				RequiredNamespace: "myorg",
 			},
 		},
 		{
 			name: "deeper subpath",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "ghcr.io/myorg/myrepo/sub/path",
-				Repository:       "myorg/myrepo",
-				Registry:         "ghcr.io",
-				EnforceNamespace: "myorg",
+				ImageName:         "ghcr.io/myorg/myrepo/sub/path",
+				Repository:        "myorg/myrepo",
+				Registry:          "ghcr.io",
+				RequiredNamespace: "myorg",
 			},
 		},
 
@@ -63,40 +63,40 @@ func TestValidateNamespace_AcceptsOnlyTheOwnersPrefixAndItsSubpaths(t *testing.T
 		{
 			name: "wrong owner",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "ghcr.io/evil/myrepo",
-				Repository:       "myorg/myrepo",
-				Registry:         "ghcr.io",
-				EnforceNamespace: "myorg",
+				ImageName:         "ghcr.io/evil/myrepo",
+				Repository:        "myorg/myrepo",
+				Registry:          "ghcr.io",
+				RequiredNamespace: "myorg",
 			},
 			wantErr: true, wantViolation: true,
 		},
 		{
 			name: "wrong repo",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "ghcr.io/myorg/different",
-				Repository:       "myorg/myrepo",
-				Registry:         "ghcr.io",
-				EnforceNamespace: "myorg",
+				ImageName:         "ghcr.io/myorg/different",
+				Repository:        "myorg/myrepo",
+				Registry:          "ghcr.io",
+				RequiredNamespace: "myorg",
 			},
 			wantErr: true, wantViolation: true,
 		},
 		{
 			name: "sibling-suffix-then-subpath is rejected",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "ghcr.io/myorg/myrepo-evil/payload",
-				Repository:       "myorg/myrepo",
-				Registry:         "ghcr.io",
-				EnforceNamespace: "myorg",
+				ImageName:         "ghcr.io/myorg/myrepo-evil/payload",
+				Repository:        "myorg/myrepo",
+				Registry:          "ghcr.io",
+				RequiredNamespace: "myorg",
 			},
 			wantErr: true, wantViolation: true,
 		},
 		{
 			name: "missing repo segment",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "ghcr.io/myorg",
-				Repository:       "myorg/myrepo",
-				Registry:         "ghcr.io",
-				EnforceNamespace: "myorg",
+				ImageName:         "ghcr.io/myorg",
+				Repository:        "myorg/myrepo",
+				Registry:          "ghcr.io",
+				RequiredNamespace: "myorg",
 			},
 			wantErr: true, wantViolation: true,
 		},
@@ -107,38 +107,38 @@ func TestValidateNamespace_AcceptsOnlyTheOwnersPrefixAndItsSubpaths(t *testing.T
 		{
 			name: "docker.io is enforced",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "docker.io/anyone/anything",
-				Repository:       "myorg/myrepo",
-				Registry:         "docker.io",
-				EnforceNamespace: "myorg",
+				ImageName:         "docker.io/anyone/anything",
+				Repository:        "myorg/myrepo",
+				Registry:          "docker.io",
+				RequiredNamespace: "myorg",
 			},
 			wantErr: true, wantViolation: true,
 		},
 		{
 			name: "registry.gitlab.com is enforced — valid subpath",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "registry.gitlab.com/group/project/image",
-				Repository:       "group/project",
-				Registry:         "registry.gitlab.com",
-				EnforceNamespace: "group",
+				ImageName:         "registry.gitlab.com/group/project/image",
+				Repository:        "group/project",
+				Registry:          "registry.gitlab.com",
+				RequiredNamespace: "group",
 			},
 		},
 		{
 			name: "an image on another registry than the pushed one",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "ghcr.io/myorg/myrepo",
-				Repository:       "myorg/myrepo",
-				Registry:         "harbor.example.gov",
-				EnforceNamespace: "myorg",
+				ImageName:         "ghcr.io/myorg/myrepo",
+				Repository:        "myorg/myrepo",
+				Registry:          "harbor.example.gov",
+				RequiredNamespace: "myorg",
 			},
 			wantErr: true, wantViolation: true,
 		},
 		{
 			name: "an empty registry",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "ghcr.io/myorg/myrepo",
-				Repository:       "myorg/myrepo",
-				EnforceNamespace: "myorg",
+				ImageName:         "ghcr.io/myorg/myrepo",
+				Repository:        "myorg/myrepo",
+				RequiredNamespace: "myorg",
 			},
 			wantErr: true,
 		},
@@ -147,10 +147,10 @@ func TestValidateNamespace_AcceptsOnlyTheOwnersPrefixAndItsSubpaths(t *testing.T
 		{
 			name: "multi-segment repository's short name is used",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "ghcr.io/myorg/myrepo",
-				Repository:       "diggsweden/myorg/myrepo",
-				Registry:         "ghcr.io",
-				EnforceNamespace: "myorg",
+				ImageName:         "ghcr.io/myorg/myrepo",
+				Repository:        "diggsweden/myorg/myrepo",
+				Registry:          "ghcr.io",
+				RequiredNamespace: "myorg",
 			},
 		},
 
@@ -158,19 +158,19 @@ func TestValidateNamespace_AcceptsOnlyTheOwnersPrefixAndItsSubpaths(t *testing.T
 		{
 			name: "self-hosted registry — valid namespace",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "harbor.example.gov/myorg/myrepo",
-				Repository:       "myorg/myrepo",
-				Registry:         "harbor.example.gov",
-				EnforceNamespace: "myorg",
+				ImageName:         "harbor.example.gov/myorg/myrepo",
+				Repository:        "myorg/myrepo",
+				Registry:          "harbor.example.gov",
+				RequiredNamespace: "myorg",
 			},
 		},
 		{
 			name: "self-hosted registry — namespace violation caught",
 			in: container.ValidateNamespaceInput{
-				ImageName:        "harbor.example.gov/evil/myrepo",
-				Repository:       "myorg/myrepo",
-				Registry:         "harbor.example.gov",
-				EnforceNamespace: "myorg",
+				ImageName:         "harbor.example.gov/evil/myrepo",
+				Repository:        "myorg/myrepo",
+				Registry:          "harbor.example.gov",
+				RequiredNamespace: "myorg",
 			},
 			wantErr: true, wantViolation: true,
 		},
@@ -213,10 +213,10 @@ func TestValidateNamespace_EmptyRepositoryFailsClosed(t *testing.T) {
 			t.Parallel()
 
 			err := container.ValidateNamespace(container.ValidateNamespaceInput{
-				ImageName:        image,
-				Repository:       "",
-				Registry:         "ghcr.io",
-				EnforceNamespace: "myorg",
+				ImageName:         image,
+				Repository:        "",
+				Registry:          "ghcr.io",
+				RequiredNamespace: "myorg",
 			})
 			if !errors.Is(err, errs.ErrInvalidConfig) {
 				t.Errorf("error = %v, want ErrInvalidConfig", err)
@@ -240,7 +240,7 @@ func TestValidateNamespace_RegistryCaseDoesNotSkipEnforcement(t *testing.T) {
 
 			in := container.ValidateNamespaceInput{
 				Registry:   tc.registry,
-				Repository: "owner/app", EnforceNamespace: "owner",
+				Repository: "owner/app", RequiredNamespace: "owner",
 				ImageName: "ghcr.io/owner/app",
 			}
 			if err := container.ValidateNamespace(in); err != nil {
@@ -296,7 +296,7 @@ func TestValidateNamespace_ExplicitMappingStaysWithinPublicationPolicy(t *testin
 			t.Parallel()
 
 			err := container.ValidateNamespace(container.ValidateNamespaceInput{
-				Registry: "ghcr.io", EnforceNamespace: "Org", Repository: "Org/.github",
+				Registry: "ghcr.io", RequiredNamespace: "Org", Repository: "Org/.github",
 				ExpectedImageRepository: tc.expected, ImageName: tc.image,
 			})
 			if (err == nil) != tc.accepted {
@@ -314,10 +314,10 @@ func TestValidateNamespace_OwnerCaseIsIgnored(t *testing.T) {
 	t.Parallel()
 
 	in := container.ValidateNamespaceInput{
-		ImageName:        "ghcr.io/myorg/myrepo",
-		Repository:       "MyOrg/MyRepo",
-		Registry:         "ghcr.io",
-		EnforceNamespace: "MyOrg",
+		ImageName:         "ghcr.io/myorg/myrepo",
+		Repository:        "MyOrg/MyRepo",
+		Registry:          "ghcr.io",
+		RequiredNamespace: "MyOrg",
 	}
 	if err := container.ValidateNamespace(in); err != nil {
 		t.Fatalf("ValidateNamespace() = %v, want nil for a mixed-case owner against the lowercased image", err)
@@ -343,7 +343,7 @@ func TestValidateNamespace_TreatsDotsInTheRepositoryLiterally(t *testing.T) {
 	t.Parallel()
 
 	in := container.ValidateNamespaceInput{
-		Registry: "ghcr.io", Repository: "myorg/my.repo", EnforceNamespace: "myorg",
+		Registry: "ghcr.io", Repository: "myorg/my.repo", RequiredNamespace: "myorg",
 	}
 
 	in.ImageName = "ghcr.io/myorg/my.repo"
@@ -371,7 +371,7 @@ func TestValidateNamespace_NamesWhichInputIsMissing(t *testing.T) {
 			want: "enforced namespace (owner)",
 		},
 		"no repository": {
-			in:   container.ValidateNamespaceInput{Registry: "ghcr.io", EnforceNamespace: "myorg", ImageName: "ghcr.io/myorg/app"},
+			in:   container.ValidateNamespaceInput{Registry: "ghcr.io", RequiredNamespace: "myorg", ImageName: "ghcr.io/myorg/app"},
 			want: "repository to check",
 		},
 	} {
@@ -408,7 +408,7 @@ func TestValidateNamespace_EnforcesTheRegistryPushedTo(t *testing.T) {
 
 			err := container.ValidateNamespace(container.ValidateNamespaceInput{
 				ImageName: tc.image, Repository: "myorg/app", Registry: tc.registry,
-				EnforceNamespace: "myorg",
+				RequiredNamespace: "myorg",
 			})
 
 			if !tc.wantViolation {

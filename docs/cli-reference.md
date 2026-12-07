@@ -1997,14 +1997,14 @@ verify an image lives in the allowed namespace of the registry it is pushed to
 ```
 EXAMPLE:
    forge-ci container validate namespace --image-name ghcr.io/owner/app \
-     --repository org/app --registry ghcr.io --enforce-namespace org
+     --repository org/app --registry ghcr.io --required-namespace org
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--image-name` | image ref (registry/owner/name) whose namespace is checked (required) | string | `""` | `$IMAGE_NAME` |
-| `--registry` | registry hostname the image is pushed to; the image must be under its --enforce-namespace (required) | string | `""` | `$CONTAINER_REGISTRY` |
-| `--enforce-namespace` | required namespace prefix (e.g. the owner) the image name must start with (required) | string | `""` | `$ENFORCE_NAMESPACE` |
+| `--registry` | registry hostname the image is pushed to; the image must be under its --required-namespace (required) | string | `""` | `$CONTAINER_REGISTRY` |
+| `--required-namespace` | required namespace prefix (e.g. the owner) the image name must start with (required) | string | `""` | `$REQUIRED_NAMESPACE` |
 | `--expected-image-repository` | explicit allowed OCI repository base, constrained to the enforced registry/namespace; set independently of image-name for source names requiring a mapping | string | `""` | `$EXPECTED_IMAGE_REPOSITORY` |
 
 #### `forge-ci container validate rebuilds`

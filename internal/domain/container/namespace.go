@@ -21,10 +21,10 @@ const DefaultRegistry = "ghcr.io"
 
 // ValidateNamespaceInput is the input for ValidateNamespace.
 type ValidateNamespaceInput struct {
-	ImageName        string // resolved image (e.g. "<registry>/owner/repo[-suffix|/sub]")
-	Repository       string // "owner/repo"
-	Registry         string // the image's registry, e.g. "ghcr.io"
-	EnforceNamespace string // expected owner segment under the registry
+	ImageName         string // resolved image (e.g. "<registry>/owner/repo[-suffix|/sub]")
+	Repository        string // "owner/repo"
+	Registry          string // the image's registry, e.g. "ghcr.io"
+	RequiredNamespace string // expected owner segment under the registry
 	// ExpectedImageRepository is an explicit publication base for source names
 	// that cannot be represented literally in OCI. It must remain below the
 	// enforced registry/namespace and must come from the publication policy,
@@ -33,7 +33,7 @@ type ValidateNamespaceInput struct {
 }
 
 // ValidateNamespace enforces the namespace policy for the configured
-// registry: an image must live at <registry>/<EnforceNamespace>/<repo-short>,
+// registry: an image must live at <registry>/<RequiredNamespace>/<repo-short>,
 // optionally with a single "-suffix" segment OR a "/subpath" — but not both,
 // since the combined shape (e.g. "<registry>/org/repo-evil/payload") would let
 // a sibling top-level package masquerade as a subpath.
@@ -57,7 +57,7 @@ func ValidateNamespace(in ValidateNamespaceInput) error {
 	// different fixes -- the enforced owner is deployment policy, the
 	// repository comes from the run -- and a single message naming both left
 	// the operator to guess which was missing.
-	if in.EnforceNamespace == "" {
+	if in.RequiredNamespace == "" {
 		return fmt.Errorf("the enforced namespace (owner) for registry %q is empty: %w", in.Registry, errs.ErrInvalidConfig)
 	}
 
@@ -98,7 +98,7 @@ func expectedNamespaceRepository(in ValidateNamespaceInput) (string, error) {
 	}
 
 	if in.ExpectedImageRepository != "" {
-		namespace := strings.ToLower(in.Registry + "/" + in.EnforceNamespace + "/")
+		namespace := strings.ToLower(in.Registry + "/" + in.RequiredNamespace + "/")
 		if !ValidRepositoryName(in.ExpectedImageRepository) || !strings.HasPrefix(in.ExpectedImageRepository, namespace) {
 			return "", fmt.Errorf("expected image repository must be a canonical OCI repository below the enforced registry/namespace: %w", errs.ErrInvalidConfig)
 		}
@@ -106,7 +106,7 @@ func expectedNamespaceRepository(in ValidateNamespaceInput) (string, error) {
 		return in.ExpectedImageRepository, nil
 	}
 
-	expected := strings.ToLower(fmt.Sprintf("%s/%s/%s", in.Registry, in.EnforceNamespace, source.Name()))
+	expected := strings.ToLower(fmt.Sprintf("%s/%s/%s", in.Registry, in.RequiredNamespace, source.Name()))
 	if !ValidRepositoryName(expected) {
 		return "", fmt.Errorf("source name cannot form an OCI publication base; set expected-image-repository explicitly: %w", errs.ErrInvalidConfig)
 	}
