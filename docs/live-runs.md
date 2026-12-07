@@ -2335,8 +2335,8 @@ report on this one.
 
 **What is set** on the scratch repository:
 
-- `CI_RUNNER_LABEL` and `FORGE_CI_REPOSITORY`, the layer's own variables,
-  and for a release `RELEASE_REGISTRY_USER`, the user of the registry token:
+- `CI_RUNNER_LABEL`, the layer's own variable, and for a release
+  `RELEASE_REGISTRY_USER`, the user of the registry token:
   the scratch repository's owner, or the external registry's user below.
 - For a release, the image repository on the lab's own registry, under the
   scratch repository's owner, wherever the consumer names its

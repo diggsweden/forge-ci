@@ -185,7 +185,6 @@ func runForgejoSnapshot(t *testing.T, root string, private bool) {
 
 	trialRuntime := map[string]string{
 		layerRunnerVariable: runnerLabelsJSON(t, scenario.label), containerRunnerVariable: runnerLabelsJSON(t, containerLabel),
-		"FORGE_CI_REPOSITORY": scenario.layer.Repository,
 	}
 	if !files {
 		trialRuntime["SERVICE_IMAGE_REPOSITORY"] = image

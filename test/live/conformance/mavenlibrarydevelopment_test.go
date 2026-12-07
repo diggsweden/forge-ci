@@ -86,7 +86,6 @@ func TestForgejoMavenReactorConsumer_Development(t *testing.T) {
 	}
 
 	livetest.SetRepoVariable(t, target, repo, layerRunnerVariable, runnerLabelsJSON(t, livetest.RunnerLabel(t, target)))
-	livetest.SetRepoVariable(t, target, repo, "FORGE_CI_REPOSITORY", layer.Repository)
 	livetest.SetRepoSecret(t, target, repo, "DEVELOPMENT_REGISTRY_TOKEN", target.Token)
 	head := consumer.PushChange(t, repo, "development", main)
 	run := livetest.WaitForConsumerRun(t, target, repo, "development.yml", "push", "")

@@ -384,7 +384,7 @@ func runForgejoConsumerTrial(t *testing.T, root string, releaseCase forgejoRelea
 
 	// The layer's own variables, then the consumer's names for the lab's
 	// facts, then the caller's. One name has one source.
-	variables := map[string]string{layerRunnerVariable: runnerLabelsJSON(t, scenario.label), "FORGE_CI_REPOSITORY": scenario.layer.Repository}
+	variables := map[string]string{layerRunnerVariable: runnerLabelsJSON(t, scenario.label)}
 	if os.Getenv("FORGE_CI_LIVE_NPM_APPLICATION_IMAGE") != "" {
 		variables["NPM_APPLICATION_REGISTRY"] = strings.TrimRight(target.BaseURL(), "/") + "/api/packages/" + target.Owner + "/npm/"
 	}

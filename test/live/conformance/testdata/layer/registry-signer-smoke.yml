@@ -7,10 +7,6 @@
 # and one text file, sets the release secrets there and pushes the request
 # tag. One image, one platform, one base: the smallest release that builds an
 # image in a job and takes it through the registry, the ledger and the signer.
-#
-# No call passes forge-ci-repository. The other fixtures write it out, as
-# the examples do; this one leaves it to the FORGE_CI_REPOSITORY variable,
-# so the layer's other way of finding its own files runs too.
 name: Forgejo layer registry and signer smoke
 
 on:
@@ -29,6 +25,7 @@ jobs:
     uses: OWNER/forge-ci/.forgejo/workflows/prepare-release.yml@PIN_FORGE_CI_SHA
     with:
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
+      forge-ci-repository: RENDER_FORGE_CI_REPOSITORY
       forge-ci-sha: PIN_FORGE_CI_SHA
       signer-image: RENDER_SIGNER_IMAGE
       bot-name: Layer acceptance
@@ -246,6 +243,7 @@ jobs:
     with:
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
       signer-runs-on: ${{ vars.CI_RUNNER_LABEL }}
+      forge-ci-repository: RENDER_FORGE_CI_REPOSITORY
       forge-ci-sha: PIN_FORGE_CI_SHA
       signer-image: RENDER_SIGNER_IMAGE
       cosign-public-key: ${{ vars.COSIGN_PUBLIC_KEY }}
@@ -278,6 +276,7 @@ jobs:
       build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL }}
       build-runs-on-linux-arm64: ${{ vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL }}
       signer-runs-on: ${{ vars.CI_RUNNER_LABEL }}
+      forge-ci-repository: RENDER_FORGE_CI_REPOSITORY
       forge-ci-sha: PIN_FORGE_CI_SHA
       signer-image: RENDER_SIGNER_IMAGE
       cosign-public-key: ${{ vars.COSIGN_PUBLIC_KEY }}
@@ -299,6 +298,7 @@ jobs:
     uses: OWNER/forge-ci/.forgejo/workflows/verify-base-container-images.yml@PIN_FORGE_CI_SHA
     with:
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
+      forge-ci-repository: RENDER_FORGE_CI_REPOSITORY
       forge-ci-sha: PIN_FORGE_CI_SHA
       signer-image: RENDER_SIGNER_IMAGE
       cosign-public-key: ${{ vars.COSIGN_PUBLIC_KEY }}

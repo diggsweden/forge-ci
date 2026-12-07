@@ -92,7 +92,7 @@ func runForgejoConsumerDevelopment(t *testing.T, acceptance developmentAcceptanc
 
 			developmentImage := image
 			runtime := map[string]string{
-				layerRunnerVariable: runnerLabelsJSON(t, label), "FORGE_CI_REPOSITORY": layer.Repository,
+				layerRunnerVariable:      runnerLabelsJSON(t, label),
 				acceptance.imageVariable: image,
 			}
 

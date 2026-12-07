@@ -73,7 +73,7 @@ func runForgejoNPMApplicationDevelopment(t *testing.T, root string, private bool
 	variables, err := livetest.MergeConsumerVariables(plan.Variables, map[string]string{
 		"CI_IMAGE_BUILDER": builder.Builder, "CI_IMAGE_BUILDER_JOB_IMAGE": jobImage,
 		layerRunnerVariable: runnerLabelsJSON(t, livetest.RunnerLabel(t, target)), containerRunnerVariable: runnerLabelsJSON(t, label),
-		"FORGE_CI_REPOSITORY": layer.Repository, "SERVICE_IMAGE_REPOSITORY": registry + "/" + strings.ToLower(livetest.RepoSlug(target, repo)), "DEVELOPMENT_REGISTRY_USERNAME": target.CredentialUsername,
+		"SERVICE_IMAGE_REPOSITORY": registry + "/" + strings.ToLower(livetest.RepoSlug(target, repo)), "DEVELOPMENT_REGISTRY_USERNAME": target.CredentialUsername,
 	})
 	if err != nil {
 		t.Fatal(err)

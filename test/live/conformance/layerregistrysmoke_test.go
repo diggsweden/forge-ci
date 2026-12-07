@@ -116,9 +116,6 @@ func runLayerRegistrySignerSmoke(t *testing.T, private bool) {
 	livetest.AddDeployKey(t, target, repo, "livetest release bot", keys.sshPublic)
 	livetest.SetRepoVariable(t, target, repo, containerRunnerVariable, runnerLabelsJSON(t, privileged))
 	livetest.SetRepoVariable(t, target, repo, "COSIGN_PUBLIC_KEY", keys.cosignPublic)
-	// The fixture names the serving repository in no call, so this is how
-	// each called workflow finds the layer's files.
-	livetest.SetRepoVariable(t, target, repo, "FORGE_CI_REPOSITORY", scenario.layer.Repository)
 
 	for secret, value := range map[string]string{
 		"RELEASE_SSH_SIGNING_KEY":    keys.sshPrivate,
