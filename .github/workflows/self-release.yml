@@ -89,7 +89,7 @@ jobs:
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           repository: ${{ vars.FORGE_CI_TESTSUITE_REPOSITORY || 'diggsweden/forge-ci-blackbox-tests' }}
-          ref: 2c0aecf86de0fb8099c709dde34a8242dd49f9de
+          ref: 47bc8e1c1184db5d167f43cabef7f381da995c87
           path: forge-ci-blackbox-tests
           persist-credentials: false
       - name: Set up Go
