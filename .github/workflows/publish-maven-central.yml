@@ -46,7 +46,7 @@ on:
         default: false
         type: boolean
       version:
-        description: "Expected immutable version for exported Gradle publications"
+        description: "Release tag as the release names it (e.g. v1.2.3), used as given: the expected immutable version of exported Gradle publications"
         required: false
         default: ""
         type: string
@@ -150,7 +150,9 @@ jobs:
           esac
       - name: Validate immutable publication version
         if: ${{ inputs['project-type'] != 'maven' && !inputs.snapshot }}
-        run: forge-ci validate tag release-guard --tag "v${VERSION#v}"
+        env:
+          RELEASE_TAG: ${{ inputs.version }}
+        run: forge-ci validate tag release-guard --tag "${RELEASE_TAG:?the version input names the release tag and is required here}"
       - name: Checkout repository
         env:
           GITHUB_TOKEN: ${{ github.token }}

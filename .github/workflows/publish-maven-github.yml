@@ -40,7 +40,7 @@ on:
         required: true
         type: string
       version:
-        description: "Release version: the expected immutable version of exported Gradle publications, and the release attach-pattern uploads to"
+        description: "Release tag as the release names it (e.g. v1.2.3), used as given: the expected immutable version of exported Gradle publications, and the release attach-pattern uploads to"
         required: false
         default: ""
         type: string
@@ -140,8 +140,8 @@ jobs:
       - name: Validate exported publication version before downloading
         if: ${{ (inputs['package-type'] == 'gradle' || inputs['package-type'] == 'gradle-android') && !inputs.snapshot }}
         env:
-          VERSION: ${{ inputs.version }}
-        run: forge-ci validate tag release-guard --tag "v${VERSION#v}"
+          RELEASE_TAG: ${{ inputs.version }}
+        run: forge-ci validate tag release-guard --tag "${RELEASE_TAG:?the version input names the release tag and is required here}"
       - name: Validate npm tag before downloading artifacts
         if: ${{ inputs['package-type'] == 'npm' }}
         env:
@@ -197,9 +197,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ATTACH_PATTERN: ${{ inputs['attach-pattern'] }}
           # The release's own tag: this run's ref is the release request.
-          VERSION: ${{ inputs.version }}
+          RELEASE_TAG: ${{ inputs.version }}
           WORKING_DIRECTORY: ${{ inputs['working-directory'] }}
-        run: forge-ci release attachments upload --tag "v${VERSION#v}"
+        run: forge-ci release attachments upload --tag "${RELEASE_TAG:?the version input names the release tag and is required here}"
       - name: Generate publish summary
         env:
           PACKAGE_TYPE: ${{ inputs['package-type'] }}
