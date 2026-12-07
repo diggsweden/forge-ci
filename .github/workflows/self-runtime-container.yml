@@ -154,10 +154,9 @@ jobs:
       - name: Log in to GHCR (read build cache)
         if: ${{ github.event_name != 'pull_request' }}
         env:
-          CONTAINER_REGISTRY: ghcr.io
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-        run: ./cli-prebuilt/forge-ci container login
+        run: ./cli-prebuilt/forge-ci container login --registry ghcr.io
       - name: Build runtime image
         env:
           BUILD_CONTEXT: .
@@ -223,10 +222,9 @@ jobs:
         run: bash scripts/bootstrap/install-buildah.sh
       - name: Log in to GHCR (read build cache)
         env:
-          CONTAINER_REGISTRY: ghcr.io
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-        run: forge-ci container login
+        run: forge-ci container login --registry ghcr.io
       - name: Build and smoke-test the exact publication layout
         env:
           BUILD_CACHE_REPO: ${{ needs.image-coordinates.outputs.build-cache-repo }}
@@ -303,14 +301,13 @@ jobs:
           install_cosign
       - name: Authenticate publication
         env:
-          CONTAINER_REGISTRY: ghcr.io
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           export DOCKER_CONFIG="$RUNNER_TEMP/runtime-docker"
           install -d -m 700 "$DOCKER_CONFIG"
-          forge-ci container login
+          forge-ci container login --registry ghcr.io
           printf 'DOCKER_CONFIG=%s\n' "$DOCKER_CONFIG" >>"$GITHUB_ENV"
       - name: Scan and publish layouts, verify baked CLIs and smoke receipts
         env:
