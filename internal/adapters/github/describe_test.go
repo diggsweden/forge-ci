@@ -12,8 +12,8 @@ import (
 )
 
 // noEnv is a fixed, empty environment. A Provider without Env reads
-// os.Getenv, and a
-// Forgejo runner sets GITHUB_SERVER_URL for compatibility -- measured: with
+// os.Getenv, and a Forgejo runner sets GITHUB_SERVER_URL for compatibility --
+// measured: with
 // GITHUB_SERVER_URL=https://forge.example the two tests below failed, one on the
 // issuer and one on PublicFulcioTrusted. The suite's expectations about
 // github.com must not depend on which forge happens to run it.

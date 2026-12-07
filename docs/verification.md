@@ -746,9 +746,9 @@ visibility from its event context; direct plan callers can pass
 `--repository-visibility`. Missing visibility never means public. OpenPGP and
 disabled signing do not contact a transparency log and need no such consent.
 
-Standalone GitHub container publishing and the KMS attestor apply the same
-preflight through `forge-ci validate signing-privacy` before signing. Their
-`transparency-log` input is empty by default: public repositories resolve it to
+The GitHub base-image lifecycle applies the same preflight through
+`forge-ci validate signing-privacy` before signing. Its `transparency-log`
+input is empty by default: public repositories resolve it to
 `public`, while private/unknown repositories must explicitly choose. Required
 signing or provenance is never silently disabled. Standalone local signing
 commands retain their explicit operator-controlled signing configuration.

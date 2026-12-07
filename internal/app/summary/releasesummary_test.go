@@ -43,7 +43,7 @@ func TestReleaseSummary_HappyPath(t *testing.T) {
 			"cargo_container_first": "success",
 			"go_container_first":    "failure",
 		}),
-		URLs:       &github.Provider{Env: func(string) string { return "" }},
+		URLs:       githubURLs(),
 		ServerURL:  "https://github.com",
 		Repository: "owner/repo",
 		Now:        fixedNow(),
@@ -304,7 +304,7 @@ func TestReleaseSummary_MissingStageJSONsDefaultToSkipped(t *testing.T) {
 	err := appsummary.ReleaseSummary(context.Background(), sink, appsummary.ReleaseSummaryInput{
 		ReleaseVersion:      "v1.0.0",
 		CreateReleaseResult: "skipped",
-		URLs:                &github.Provider{Env: func(string) string { return "" }},
+		URLs:                githubURLs(),
 		ServerURL:           "https://github.com",
 		Repository:          "o/r",
 		Now:                 fixedNow(),
@@ -418,4 +418,10 @@ func TestReleaseSummary_NamedJobsReplaceTheStageTargets(t *testing.T) {
 	if strings.Contains(body, "Build: Maven") {
 		t.Errorf("named jobs must replace the fixed rows:\n%s", body)
 	}
+}
+
+// githubURLs builds GitHub's web URLs with an empty environment, so the host
+// runner's variables cannot change them.
+func githubURLs() *github.Provider {
+	return &github.Provider{Env: func(string) string { return "" }}
 }

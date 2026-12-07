@@ -23,7 +23,7 @@ var notRunnerVariables = map[string]bool{"GITHUB_TOKEN": true, "GITHUB_REPO": tr
 // The release orchestrator passed the derived tag as GITHUB_REF_NAME; the
 // planner read release-request/vX.Y.Z instead, and every GitHub release was a
 // draft that was not marked latest. A value meant for the engine goes under a
-// name the runner does not own (TAG_NAME, REF_NAME).
+// name the runner does not own (RELEASE_TAG).
 func TestWorkflows_SetNoRunnerOwnedVariable(t *testing.T) {
 	t.Parallel()
 

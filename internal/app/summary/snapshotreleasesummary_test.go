@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/diggsweden/forge-ci/internal/adapters/github"
 	appsummary "github.com/diggsweden/forge-ci/internal/app/summary"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/projecttype"
@@ -33,7 +32,7 @@ func TestSnapshotReleaseSummary_NPMHappyPath(t *testing.T) {
 		BuildStageJSON:        stageResultJSON(t, "dev-build", map[string]string{"npm": "success"}),
 		PublishStageJSON:      stageResultJSON(t, "dev-publish", map[string]string{"containers": "success", "npm": "success"}),
 		SnapshotArtifactsJSON: `{"npm_package_name":"my-pkg","npm_package_version":"0.0.0-dev.abc"}`,
-		URLs:                  &github.Provider{Env: func(string) string { return "" }},
+		URLs:                  githubURLs(),
 		ServerURL:             "https://github.com",
 		Now:                   fixedNow(),
 	})
@@ -82,7 +81,7 @@ func TestSnapshotReleaseSummary_ShowsBuildAndSBOMRows(t *testing.T) {
 			"go_container_first": "success",
 			"sbom":               "success",
 		}),
-		URLs:      &github.Provider{Env: func(string) string { return "" }},
+		URLs:      githubURLs(),
 		ServerURL: "https://github.com",
 		Now:       fixedNow(),
 	})
@@ -111,7 +110,7 @@ func TestSnapshotReleaseSummary_NPMAlreadyExistsNote(t *testing.T) {
 		ProjectType:           projecttype.NPM,
 		PublishStageJSON:      stageResultJSON(t, "dev-publish", map[string]string{"containers": "success", "npm": "success"}),
 		SnapshotArtifactsJSON: `{"npm_package_name":"x","npm_package_version":"0.0.0-dev","npm_publish_status":"already-exists"}`,
-		URLs:                  &github.Provider{Env: func(string) string { return "" }},
+		URLs:                  githubURLs(),
 		ServerURL:             "https://github.com",
 		Now:                   fixedNow(),
 	})
@@ -137,7 +136,7 @@ func TestSnapshotReleaseSummary_NonNPMProjectHidesNPMSections(t *testing.T) {
 	err := appsummary.SnapshotReleaseSummary(context.Background(), sink, &bytes.Buffer{}, appsummary.SnapshotReleaseSummaryInput{
 		ProjectType:      projecttype.Go,
 		PublishStageJSON: stageResultJSON(t, "dev-publish", map[string]string{"containers": "success"}),
-		URLs:             &github.Provider{Env: func(string) string { return "" }},
+		URLs:             githubURLs(),
 		ServerURL:        "https://github.com",
 		Now:              fixedNow(),
 	})
@@ -174,7 +173,7 @@ func TestSnapshotReleaseSummary_RendersBuildInformationAndResources(t *testing.T
 		RunURL:                "https://example.com/run/1",
 		PublishStageJSON:      stageResultJSON(t, "dev-publish", map[string]string{"npm": "success"}),
 		SnapshotArtifactsJSON: `{"npm_package_name":"@org/pkg","npm_package_version":"1.0.0-dev","npm_publish_status":"published"}`,
-		URLs:                  &github.Provider{Env: func(string) string { return "" }},
+		URLs:                  githubURLs(),
 		ServerURL:             "https://github.com",
 		Now:                   fixedNow(),
 	})
@@ -208,7 +207,7 @@ func TestSnapshotReleaseSummary_NPMNotPublishedFallback(t *testing.T) {
 	err := appsummary.SnapshotReleaseSummary(context.Background(), sink, &bytes.Buffer{}, appsummary.SnapshotReleaseSummaryInput{
 		ProjectType:      projecttype.NPM,
 		PublishStageJSON: stageResultJSON(t, "dev-publish", map[string]string{"npm": "failure"}),
-		URLs:             &github.Provider{Env: func(string) string { return "" }},
+		URLs:             githubURLs(),
 		ServerURL:        "https://github.com",
 		Now:              fixedNow(),
 	})

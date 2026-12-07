@@ -55,9 +55,6 @@ type Renderer struct {
 	Forge provider.ForgeAPI
 }
 
-// New returns a default renderer.
-func New() *Renderer { return &Renderer{} }
-
 // RenderFull writes the full changelog to outputPath using backend.
 func (r *Renderer) RenderFull(ctx context.Context, backend, config, tag, history, outputPath, repositoryURL string) error {
 	switch backend {
