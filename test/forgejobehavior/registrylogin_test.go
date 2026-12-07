@@ -71,6 +71,30 @@ func TestForgejoBehavior_RegistryLogin(t *testing.T) {
 	}
 }
 
+// An empty registry input is this forge's own registry: the action names the
+// host of the server URL itself, since the engine never derives a registry
+// from one.
+func TestForgejoBehavior_RegistryLoginDefaultsToTheForgesHost(t *testing.T) {
+	t.Parallel()
+	script := actionStep(t, "registry-login", "login")
+
+	box := newSandbox(t, "registry-login")
+	env := append(installRecordingFakes(box),
+		"REGISTRY_LOGIN_TOKEN=token", "REGISTRY_LOGIN_REGISTRY=", "REGISTRY_LOGIN_TOOL=buildah", "REGISTRY_LOGIN_USERNAME=", "REGISTRY_LOGIN_AUTHFILE=",
+		"REGISTRY_LOGIN_CREATE_AUTHFILE=false", "REGISTRY_LOGIN_EXPORT_ENV=false",
+		"REGISTRY_LOGIN_SERVER=https://forgejo.invalid:8443/", "REGISTRY_LOGIN_REPOSITORY=fixture-owner/fixture-repo",
+	)
+
+	got := box.run(script, env...)
+	if got.status != 0 {
+		t.Fatalf("status %d stdout %q stderr %q", got.status, got.stdout, got.stderr)
+	}
+
+	if argv := box.argv(); len(argv) < 4 || argv[2] != "--registry" || argv[3] != "forgejo.invalid:8443" {
+		t.Fatalf("argv = %q, want --registry forgejo.invalid:8443", argv)
+	}
+}
+
 // A caller that gives only the credential gets a credentials file of its own
 // job: under the runner's temporary directory, readable by its owner alone.
 // The shared file in HOME, which every later step and, on a runner that keeps

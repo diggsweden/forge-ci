@@ -78,13 +78,16 @@ runs:
           echo "ERROR: registry-login: missing token" >&2
           exit 1
         fi
+        # An empty registry is this forge's own: the host of its server URL.
+        registry_login_registry=${REGISTRY_LOGIN_REGISTRY:-${REGISTRY_LOGIN_SERVER#*://}}
+        registry_login_registry=${registry_login_registry%/}
         registry_login_token=${REGISTRY_LOGIN_TOKEN}
         export -n registry_login_token
         unset REGISTRY_LOGIN_TOKEN
         # shellcheck source=.engine/bin/lib-forge-ci.sh
         source "${GITHUB_ACTION_PATH}/../../../.engine/bin/lib-forge-ci.sh"
         printf '%s' "${registry_login_token}" | FORGE_CI_PROVIDER=forgejo run_forge_ci container login \
-          --registry "${REGISTRY_LOGIN_REGISTRY}" \
+          --registry "${registry_login_registry}" \
           --server-url "${REGISTRY_LOGIN_SERVER}" \
           --repository "${REGISTRY_LOGIN_REPOSITORY}" \
           --registry-username "${REGISTRY_LOGIN_USERNAME}" \

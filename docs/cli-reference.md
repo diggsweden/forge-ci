@@ -1178,6 +1178,8 @@ write registry credentials to the shared OCI auth config used by docker, podman,
 Writes {"auths":{...}} to $REGISTRY_AUTH_FILE / $DOCKER_CONFIG/config.json /
 ~/.docker/config.json (first that applies). The password is read from a file or
 stdin or $REGISTRY_PASSWORD — never argv — and the file is written 0600.
+The registry is --registry ($CONTAINER_REGISTRY); empty or unset is the
+default, never the host of a server URL.
 
 EXAMPLES:
    echo "$TOKEN" | forge-ci container login --registry ghcr.io --registry-username "$GITHUB_ACTOR" --registry-password-file -
@@ -1186,7 +1188,7 @@ EXAMPLES:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--registry` | registry host (e.g. ghcr.io, forge.example), or an image repository on it | string | `"ghcr.io"` | `$CONTAINER_REGISTRY` |
+| `--registry` | registry host (e.g. ghcr.io, forge.example), or an image repository on it; empty is the default | string | `"ghcr.io"` | `$CONTAINER_REGISTRY` |
 | `--registry-username` | registry username; empty is the --repository owner on the forge's own registry (--server-url's host) and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
 | `--auth-file` | override the auth config path (default: $REGISTRY_AUTH_FILE, else $DOCKER_CONFIG/config.json, else ~/.docker/config.json) | string | `""` | n/a |

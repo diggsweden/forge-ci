@@ -75,12 +75,14 @@ func loginCmd() *cli.Command {
 		Description: `Writes {"auths":{...}} to $REGISTRY_AUTH_FILE / $DOCKER_CONFIG/config.json /
 ~/.docker/config.json (first that applies). The password is read from a file or
 stdin or $REGISTRY_PASSWORD — never argv — and the file is written 0600.
+The registry is --registry ($CONTAINER_REGISTRY); empty or unset is the
+default, never the host of a server URL.
 
 EXAMPLES:
    echo "$TOKEN" | forge-ci container login --registry ghcr.io --registry-username "$GITHUB_ACTOR" --registry-password-file -
    forge-ci container login --registry forge.example --registry-username bot   # password from $REGISTRY_TOKEN / $REGISTRY_PASSWORD`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagRegistry, Value: domaincontainer.DefaultRegistry, Sources: cli.EnvVars("CONTAINER_REGISTRY"), Usage: "registry host (e.g. ghcr.io, forge.example), or an image repository on it"},
+			&cli.StringFlag{Name: flagRegistry, Value: domaincontainer.DefaultRegistry, Sources: cli.EnvVars("CONTAINER_REGISTRY"), Usage: "registry host (e.g. ghcr.io, forge.example), or an image repository on it; empty is the default"},
 			regflags.UsernameFor("registry username; empty is the --repository owner on the forge's own registry (--server-url's host) and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD"),
 			regflags.PasswordFile(),
 			&cli.StringFlag{Name: flagAuthFile, Usage: "override the auth config path (default: $REGISTRY_AUTH_FILE, else $DOCKER_CONFIG/config.json, else ~/.docker/config.json)"},
@@ -90,7 +92,7 @@ EXAMPLES:
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
-				registry, err := registryForLogin(cmd.String(flagRegistry), cienv.ServerURLOf(cmd), cmd.IsSet(flagRegistry))
+				registry, err := registryForLogin(cmd.String(flagRegistry))
 				if err != nil {
 					return err
 				}
@@ -169,13 +171,12 @@ func publishAuthFilePath(ctx context.Context, cmd *cli.Command, dep *deps.Deps, 
 	return nil
 }
 
-func registryForLogin(registry, serverURL string, registrySet bool) (string, error) {
+// registryForLogin is the registry a login writes credentials for: the
+// --registry given, else the default. It never follows a server URL, so a
+// login on a GitHub runner goes to ghcr.io and not to github.com; a job that
+// logs in to its forge's own registry names that host.
+func registryForLogin(registry string) (string, error) {
 	registry = strings.TrimSpace(registry)
-
-	serverURL = strings.TrimSpace(serverURL)
-	if serverURL != "" && (!registrySet || registry == "") {
-		return registryHostFromServerURL(serverURL)
-	}
 
 	// A host, a URL or an image repository on the registry all name it, as
 	// they do for every other registry flag of the engine.
@@ -209,15 +210,6 @@ func loginUser(username, repository, registry, serverURL string) (string, error)
 	}
 
 	return user, nil
-}
-
-func registryHostFromServerURL(raw string) (string, error) {
-	host, err := domaincontainer.RegistryHost(raw)
-	if err != nil {
-		return "", fmt.Errorf("container login: --server-url: %w", err)
-	}
-
-	return host, nil
 }
 
 func authFileForLogin(authFile string, create bool) (string, error) {

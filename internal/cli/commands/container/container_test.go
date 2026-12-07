@@ -6,9 +6,11 @@ package container_test
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -174,6 +176,56 @@ func TestLoginCmd_OnGitLabWithoutAnOutputFile_StillSucceeds(t *testing.T) {
 	want := base64.StdEncoding.EncodeToString([]byte("ci:s3cret"))
 	if !strings.Contains(string(data), want) {
 		t.Errorf("auth file does not carry the credential\ngot: %s", data)
+	}
+}
+
+// Login writes credentials for --registry or the default, never for the
+// host of a server URL: on a GitHub runner without --registry it logs in to
+// ghcr.io, not to the runner's github.com, and so it does with --server-url
+// or an empty --registry. A forge's own registry is named with --registry.
+func TestLoginCmd_TakesTheRegistryOnlyFromRegistry(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		host string
+	}{
+		{name: "runner env only", args: []string{"container", "login"}, host: "ghcr.io"},
+		{name: "empty registry", args: []string{"container", "login", "--registry", ""}, host: "ghcr.io"},
+		{name: "server url", args: []string{"container", "login", "--server-url", "https://forge.example:8443"}, host: "ghcr.io"},
+		{name: "explicit registry", args: []string{"container", "login", "--registry", "forge.example:8443"}, host: "forge.example:8443"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := ghaenv.Setup(t)
+			env.Setenv("FORGE_CI_PROVIDER", "local")
+			env.Setenv("GITHUB_SERVER_URL", "https://github.com")
+			env.Setenv("GITHUB_REPOSITORY", "owner/app")
+			env.Setenv("CONTAINER_REGISTRY", "")
+			env.Setenv("REGISTRY_TOKEN", "s3cret")
+
+			authFile := filepath.Join(t.TempDir(), "auth.json")
+			args := append(slices.Clone(tc.args), "--registry-username", "ci", "--auth-file", authFile)
+
+			if err := cliroot.Run(context.Background(), containercmd.New(), args); err != nil {
+				t.Fatalf("login: %v", err)
+			}
+
+			var config struct {
+				Auths map[string]json.RawMessage `json:"auths"`
+			}
+
+			data, err := os.ReadFile(authFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if err := json.Unmarshal(data, &config); err != nil {
+				t.Fatal(err)
+			}
+
+			if _, ok := config.Auths[tc.host]; !ok || len(config.Auths) != 1 {
+				t.Errorf("auths = %s, want only %s", data, tc.host)
+			}
+		})
 	}
 }
 

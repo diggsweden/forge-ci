@@ -587,7 +587,7 @@ func TestRegistryForLogin_ReducesARepositoryToItsHost(t *testing.T) {
 		"https://forge.example:8443":     "forge.example:8443",
 		"forge.example:8443/owner/app":   "forge.example:8443",
 	} {
-		got, err := registryForLogin(registry, "https://forge.example:8443", true)
+		got, err := registryForLogin(registry)
 		require.NoError(t, err, registry)
 		require.Equal(t, want, got, registry)
 	}
