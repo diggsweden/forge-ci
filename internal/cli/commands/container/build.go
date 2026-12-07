@@ -13,6 +13,7 @@ import (
 
 	"github.com/diggsweden/forge-ci/internal/adapters/trivy"
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
+	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/planfile"
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
@@ -70,12 +71,18 @@ func runBuild(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
+	tempRoot, err := cienv.TempRoot("")
+	if err != nil {
+		return err
+	}
+
 	return deps.FromCmd(ctx, cmd, func(*deps.Deps) error {
 		return appcontainer.BuildAndScan(ctx, builder, trivy.New(), os.Stderr, os.Stderr, deps.Annotator(cmd),
 			appcontainer.BuildAndScanInput{
 				Build:        buildInput,
 				ScanSeverity: security.DefaultContainerBlockSeverity,
 				TrivyVersion: cmd.String("trivy-version"),
+				TempRoot:     tempRoot,
 			})
 	})
 }

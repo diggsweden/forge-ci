@@ -268,7 +268,7 @@ func TestOCIStaging_NeverPublishesAndRemovesFailedScan(t *testing.T) {
 			in := ociInput(t)
 			in.CacheRepo = "registry.example/cache"
 
-			err := appcontainer.BuildAndScan(t.Context(), builder, scanner, io.Discard, io.Discard, output.Annotator{}, appcontainer.BuildAndScanInput{Build: in})
+			err := appcontainer.BuildAndScan(t.Context(), builder, scanner, io.Discard, io.Discard, output.Annotator{}, appcontainer.BuildAndScanInput{TempRoot: t.TempDir(), Build: in})
 			if failedScan {
 				require.ErrorIs(t, err, os.ErrPermission)
 				require.NoDirExists(t, in.OutputDir)

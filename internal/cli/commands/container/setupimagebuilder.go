@@ -56,7 +56,7 @@ EXAMPLE:
 			&cli.BoolFlag{Name: "print-store", Sources: cli.EnvVars("CONTAINER_STORAGE_PRINT_STORE"), Usage: "print selected buildah storage details after setup"},
 			&cli.BoolFlag{Name: "summary", Sources: cli.EnvVars("CONTAINER_STORAGE_SUMMARY"), Usage: "append selected storage details to the step summary"},
 			&cli.StringFlag{Name: "storage-conf", Sources: cli.EnvVars("CONTAINERS_STORAGE_CONF"), Usage: "containers storage config path (default: $RUNNER_TEMP/containers-storage.conf)"},
-			&cli.StringFlag{Name: flagTempDir, Sources: cienv.TempDir(), Usage: "existing scratch parent for a private storage directory; job-specific when storage overrides are set (required)"},
+			&cli.StringFlag{Name: flagTempDir, Sources: cienv.TempDir(), Usage: "existing scratch parent for a private storage directory; job-specific when storage overrides are set"},
 			&cli.StringFlag{Name: "env-file", Sources: cli.EnvVars("FORGEJO_ENV", "GITHUB_ENV"), Usage: "runner env file receiving CONTAINERS_STORAGE_CONF and TMPDIR"},
 			&cli.BoolFlag{Name: "require-job-image", Usage: "require a digest-pinned job image for either backend (GitLab release policy)"},
 			&cli.StringFlag{Name: flagImageBuilder, Value: imageBuilderBuildah, Sources: cli.EnvVars(envImageBuilder), Usage: imageBuilderUsage},
@@ -66,20 +66,30 @@ EXAMPLE:
 			regflags.AuthFile(regflags.AuthFileOpts{Usage: "registry auth file for Kaniko job-image inspection"}),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			buildahInput, err := setupBuildahInput(cmd)
+			if err != nil {
+				return err
+			}
+
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
 				return appcontainer.SetupImageBuilder(ctx, buildah.New(), apt.New(), ociregistry.WithAuthFile(cmd.String(flagAuthFile)), dep.OutputSink, dep.SummarySink, os.Stderr, appcontainer.SetupImageBuilderInput{
 					Builder: cmd.String(flagImageBuilder), JobImage: cmd.String("job-image"),
-					EngineRepository: cmd.String("engine-repository"), Arch: cmd.String("arch"), Buildah: setupBuildahInput(cmd), RequireJobImage: cmd.Bool("require-job-image"),
+					EngineRepository: cmd.String("engine-repository"), Arch: cmd.String("arch"), Buildah: buildahInput, RequireJobImage: cmd.Bool("require-job-image"),
 				})
 			})
 		},
 	}
 }
 
-func setupBuildahInput(cmd *cli.Command) appcontainer.SetupBuildahInput {
+func setupBuildahInput(cmd *cli.Command) (appcontainer.SetupBuildahInput, error) {
+	runnerTemp, err := cienv.TempRoot(cmd.String(flagTempDir))
+	if err != nil {
+		return appcontainer.SetupBuildahInput{}, err
+	}
+
 	return appcontainer.SetupBuildahInput{
 		ExtraPackages: cmd.String("extra-packages"), InstallPackages: cmd.Bool("install-packages"),
 		ProbeBuild: cmd.Bool("probe-build"), PrintStore: cmd.Bool("print-store"), WriteSummary: cmd.Bool("summary"),
-		StorageConf: cmd.String("storage-conf"), RunnerTemp: cmd.String(flagTempDir), EnvFile: cmd.String("env-file"),
-	}
+		StorageConf: cmd.String("storage-conf"), RunnerTemp: runnerTemp, EnvFile: cmd.String("env-file"),
+	}, nil
 }

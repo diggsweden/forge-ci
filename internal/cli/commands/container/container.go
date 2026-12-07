@@ -40,7 +40,6 @@ import (
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/jobuser"
-	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
 // flagRegistry is the shared flag name for the registry host, named once so the
@@ -246,7 +245,12 @@ func authFileForLogin(authFile string, create bool) (string, error) {
 		return authFile, nil
 	}
 
-	tmp, err := os.CreateTemp(runnerTempDir(), "registry-auth.*.json")
+	tempRoot, err := cienv.TempRoot("")
+	if err != nil {
+		return "", err
+	}
+
+	tmp, err := os.CreateTemp(tempRoot, "registry-auth.*.json")
 	if err != nil {
 		return "", fmt.Errorf("container login: create isolated auth file: %w", err)
 	}
@@ -279,10 +283,6 @@ func defaultRegistryAuthFile() (string, error) {
 	}
 
 	return filepath.Join(home, ".docker", "config.json"), nil
-}
-
-func runnerTempDir() string {
-	return runcontext.TempRoot(os.Getenv)
 }
 
 func maybeExportRegistryAuthFile(export bool, envFile, authFile string) error {

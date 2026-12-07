@@ -112,7 +112,7 @@ func TestContainerFreshness_NoOldEvidenceOrPartialPublication(t *testing.T) {
 				ctx = enforcingVulnerabilities(ctx)
 			}
 
-			err := appsecurity.ScanContainer(ctx, scanner, &out, &out, output.Annotator{}, appsecurity.ScanContainerInput{ImageRef: "registry.invalid/owner/image:tag", JSONFile: raw, SARIFFile: sarif, GitLabReportFile: gitlab})
+			err := appsecurity.ScanContainer(ctx, scanner, &out, &out, output.Annotator{}, appsecurity.ScanContainerInput{TempRoot: t.TempDir(), ImageRef: "registry.invalid/owner/image:tag", JSONFile: raw, SARIFFile: sarif, GitLabReportFile: gitlab})
 			want := errs.ErrMalformedInput
 
 			switch mode {
@@ -191,7 +191,7 @@ func TestScanFreshness_InvalidPathsPreservePreviousReports(t *testing.T) {
 
 				return 0, nil
 			}}
-			err := appsecurity.ScanContainer(t.Context(), scanner, io.Discard, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{ImageRef: "image", JSONFile: raw, SARIFFile: report, GitLabReportFile: filepath.Join(root, "g")})
+			err := appsecurity.ScanContainer(t.Context(), scanner, io.Discard, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{TempRoot: t.TempDir(), ImageRef: "image", JSONFile: raw, SARIFFile: report, GitLabReportFile: filepath.Join(root, "g")})
 			require.ErrorIs(t, err, errs.ErrUsage)
 			require.Empty(t, scanner.calls)
 
@@ -218,7 +218,7 @@ func TestScanFreshness_UnsupportedSeverityPreservesReports(t *testing.T) {
 	}}
 
 	for _, severity := range []string{"INVALID", "HIGH,", "HIGH\nLOW"} {
-		err := appsecurity.ScanContainer(t.Context(), scanner, io.Discard, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{ImageRef: "image", Severity: severity, JSONFile: raw, SARIFFile: filepath.Join(root, "s"), GitLabReportFile: filepath.Join(root, "g")})
+		err := appsecurity.ScanContainer(t.Context(), scanner, io.Discard, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{TempRoot: t.TempDir(), ImageRef: "image", Severity: severity, JSONFile: raw, SARIFFile: filepath.Join(root, "s"), GitLabReportFile: filepath.Join(root, "g")})
 		require.ErrorIs(t, err, errs.ErrUsage)
 	}
 
@@ -238,6 +238,6 @@ func TestScanFreshness_SupportedSeverityIsNormalised(t *testing.T) {
 
 		return 0, os.WriteFile(scanOutput(args), []byte(`{"ArtifactName":"clean-native-report"}`), 0600)
 	}}
-	require.NoError(t, appsecurity.ScanContainer(t.Context(), scanner, io.Discard, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{ImageRef: "image", Severity: "unknown, low,medium,HIGH,critical", JSONFile: filepath.Join(root, "raw.json"), SARIFFile: filepath.Join(root, "sarif"), GitLabReportFile: filepath.Join(root, "gitlab")}))
+	require.NoError(t, appsecurity.ScanContainer(t.Context(), scanner, io.Discard, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{TempRoot: t.TempDir(), ImageRef: "image", Severity: "unknown, low,medium,HIGH,critical", JSONFile: filepath.Join(root, "raw.json"), SARIFFile: filepath.Join(root, "sarif"), GitLabReportFile: filepath.Join(root, "gitlab")}))
 	require.Len(t, scanner.calls, 1)
 }

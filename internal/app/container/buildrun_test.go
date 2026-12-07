@@ -71,6 +71,7 @@ func TestBuildAndScan_ScansTheExportedLayout(t *testing.T) {
 	in := ociInput(t)
 
 	if err := appcontainer.BuildAndScan(context.Background(), builder, scanner, io.Discard, io.Discard, output.Annotator{}, appcontainer.BuildAndScanInput{
+		TempRoot:     t.TempDir(),
 		Build:        in,
 		ScanSeverity: "CRITICAL,HIGH",
 	}); err != nil {
@@ -97,7 +98,8 @@ func TestBuildAndScan_StampsTheScanWithTheBuildEpoch(t *testing.T) {
 	in.SourceDateEpoch = "1700000000"
 
 	if err := appcontainer.BuildAndScan(t.Context(), &fakeBuilder{}, &fakeTrivy{}, io.Discard, io.Discard, output.Annotator{}, appcontainer.BuildAndScanInput{
-		Build: in,
+		TempRoot: t.TempDir(),
+		Build:    in,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +121,8 @@ func TestBuildAndScan_InPlaceModesAreNotScanned(t *testing.T) {
 	scanner := &fakeTrivy{}
 
 	err := appcontainer.BuildAndScan(context.Background(), &fakeBuilder{}, scanner, io.Discard, io.Discard, output.Annotator{}, appcontainer.BuildAndScanInput{
-		Build: appcontainer.BuildImageInput{Context: ".", Containerfile: "Containerfile", Mode: container.BuildModeLoad, ImageRef: "app:test"},
+		TempRoot: t.TempDir(),
+		Build:    appcontainer.BuildImageInput{Context: ".", Containerfile: "Containerfile", Mode: container.BuildModeLoad, ImageRef: "app:test"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -163,7 +166,7 @@ func TestBuildAndScan_ForwardsTheExactRequestedSeverity(t *testing.T) {
 			if err := appcontainer.BuildAndScan(context.Background(),
 				&fakeBuilder{}, scanner,
 				io.Discard, io.Discard, output.Annotator{},
-				appcontainer.BuildAndScanInput{Build: ociInput(t), ScanSeverity: tc.requested},
+				appcontainer.BuildAndScanInput{TempRoot: t.TempDir(), Build: ociInput(t), ScanSeverity: tc.requested},
 			); err != nil {
 				t.Fatal(err)
 			}
@@ -190,7 +193,7 @@ func TestBuildAndScan_RefusesAnUnsupportedSeverity(t *testing.T) {
 	err := appcontainer.BuildAndScan(context.Background(),
 		&fakeBuilder{}, scanner,
 		io.Discard, io.Discard, output.Annotator{},
-		appcontainer.BuildAndScanInput{Build: ociInput(t), ScanSeverity: "CRITICAL,SEVERE"},
+		appcontainer.BuildAndScanInput{TempRoot: t.TempDir(), Build: ociInput(t), ScanSeverity: "CRITICAL,SEVERE"},
 	)
 	if err == nil {
 		t.Fatal("an unsupported severity reached the scan")

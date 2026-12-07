@@ -29,6 +29,9 @@ type TrivyOps interface {
 
 // ScanContainerInput drives ScanContainer.
 type ScanContainerInput struct {
+	// TempRoot is the scratch root the command resolved; the raw report is
+	// written in a private directory below it. Required.
+	TempRoot string
 	// SourceDateEpoch is $SOURCE_DATE_EPOCH as the command read it, for
 	// the derived reports' timestamp; empty uses the wall clock.
 	SourceDateEpoch string
@@ -146,7 +149,7 @@ func ScanContainer(
 		return err
 	}
 
-	workDir, err := prepareScanReports(jsonPath, sarifPath, gitlabPath)
+	workDir, err := prepareScanReports(in.TempRoot, jsonPath, sarifPath, gitlabPath)
 	if err != nil {
 		return err
 	}

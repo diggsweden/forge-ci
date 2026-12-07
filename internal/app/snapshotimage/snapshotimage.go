@@ -320,6 +320,9 @@ type PublishInput struct {
 	// SourceDateEpoch is $SOURCE_DATE_EPOCH as the command read it, for the
 	// scan reports' timestamp; empty uses the wall clock.
 	SourceDateEpoch string
+	// TempRoot is the scratch root the command resolved, for the scans'
+	// private work directories.
+	TempRoot string
 }
 
 // Publish verifies the entire native platform set, then records configured
@@ -354,7 +357,7 @@ func Publish(ctx context.Context, registry appcontainer.StagedSignerRegistry, sc
 			return err
 		}
 
-		if err := appsecurity.ScanContainer(ctx, scanner, out, out, annot, appsecurity.ScanContainerInput{SourceDateEpoch: in.SourceDateEpoch, ImageRef: im.ImageRepository + ":" + im.Tag, OCILayout: layout, Platform: platform, Severity: im.Severity, JSONFile: filepath.Join(dir, "trivy.json"), SARIFFile: filepath.Join(dir, "trivy.sarif"), GitLabReportFile: filepath.Join(dir, "gitlab.json")}); err != nil {
+		if err := appsecurity.ScanContainer(ctx, scanner, out, out, annot, appsecurity.ScanContainerInput{TempRoot: in.TempRoot, SourceDateEpoch: in.SourceDateEpoch, ImageRef: im.ImageRepository + ":" + im.Tag, OCILayout: layout, Platform: platform, Severity: im.Severity, JSONFile: filepath.Join(dir, "trivy.json"), SARIFFile: filepath.Join(dir, "trivy.sarif"), GitLabReportFile: filepath.Join(dir, "gitlab.json")}); err != nil {
 			return err
 		}
 

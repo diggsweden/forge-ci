@@ -150,6 +150,7 @@ func TestScanContainer_FailsWhenFindingsAtThreshold(t *testing.T) {
 	var log bytes.Buffer
 
 	err := appsecurity.ScanContainer(enforcingVulnerabilities(t.Context()), trivy, &log, &bytes.Buffer{}, output.Annotator{}, appsecurity.ScanContainerInput{
+		TempRoot:         t.TempDir(),
 		ImageRef:         "ghcr.io/example/img@sha256:deadbeef",
 		JSONFile:         jsonPath,
 		SARIFFile:        sarifPath,
@@ -199,6 +200,7 @@ func TestScanContainer_IdentifiesEmbeddedGoRuntime(t *testing.T) {
 		}]}]}`)}
 
 	err := appsecurity.ScanContainer(enforcingVulnerabilities(t.Context()), trivy, &log, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{
+		TempRoot:         t.TempDir(),
 		ImageRef:         "registry.example/java@sha256:fixture",
 		JSONFile:         filepath.Join(dir, "trivy.json"),
 		SARIFFile:        filepath.Join(dir, "trivy.sarif"),
@@ -222,6 +224,7 @@ func TestScanContainer_RejectsEmptyJSON(t *testing.T) {
 
 	trivy := &recordingTrivy{writeJSON: []byte{}}
 	if err := appsecurity.ScanContainer(context.Background(), trivy, &bytes.Buffer{}, &bytes.Buffer{}, output.Annotator{}, appsecurity.ScanContainerInput{
+		TempRoot:         t.TempDir(),
 		ImageRef:         "img",
 		JSONFile:         jsonPath,
 		SARIFFile:        filepath.Join(dir, "trivy.sarif"),
@@ -248,6 +251,7 @@ func TestScanContainer_PassesWhenJSONHasNoVulns(t *testing.T) {
 	trivy := &recordingTrivy{writeJSON: body}
 
 	if err := appsecurity.ScanContainer(context.Background(), trivy, &bytes.Buffer{}, &bytes.Buffer{}, output.Annotator{}, appsecurity.ScanContainerInput{
+		TempRoot:         t.TempDir(),
 		ImageRef:         "ghcr.io/example/img@sha256:deadbeef",
 		JSONFile:         jsonPath,
 		SARIFFile:        sarifPath,
@@ -261,7 +265,7 @@ func TestScanContainer_PassesWhenJSONHasNoVulns(t *testing.T) {
 func TestScanContainer_RejectsMissingImageRef(t *testing.T) {
 	trivy := &recordingTrivy{}
 
-	err := appsecurity.ScanContainer(context.Background(), trivy, io.Discard, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{})
+	err := appsecurity.ScanContainer(context.Background(), trivy, io.Discard, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{TempRoot: t.TempDir()})
 	// A missing --image-ref is a broken invocation, not a finding: ErrUsage
 	// exits 2 rather than 1, which would read as "the image is vulnerable".
 	if !errors.Is(err, errs.ErrUsage) {
@@ -284,6 +288,7 @@ func TestScanContainer_PropagatesScanFailure(t *testing.T) {
 	trivy := &recordingTrivy{runErr: boom}
 
 	err := appsecurity.ScanContainer(context.Background(), trivy, &bytes.Buffer{}, &bytes.Buffer{}, output.Annotator{}, appsecurity.ScanContainerInput{
+		TempRoot:         t.TempDir(),
 		ImageRef:         "img",
 		JSONFile:         jsonPath,
 		SARIFFile:        filepath.Join(dir, "report.sarif"),
@@ -310,6 +315,7 @@ func TestScanContainer_ImageScanArgsCarryThresholdAndExitZero(t *testing.T) {
 	trivy := &recordingTrivy{writeJSON: []byte(`{"Results":[]}`)}
 
 	if err := appsecurity.ScanContainer(context.Background(), trivy, &bytes.Buffer{}, &bytes.Buffer{}, output.Annotator{}, appsecurity.ScanContainerInput{
+		TempRoot:         t.TempDir(),
 		ImageRef:         "ghcr.io/example/img@sha256:deadbeef",
 		JSONFile:         jsonPath,
 		Severity:         "CRITICAL",
@@ -373,6 +379,7 @@ func TestScanContainer_ReceiptCountsObservedAndEligible(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/enforce=%t", tc.name, enforced), func(t *testing.T) {
 				dir := t.TempDir()
 				in := appsecurity.ScanContainerInput{
+					TempRoot: t.TempDir(),
 					ImageRef: "img", Severity: "CRITICAL", SourceDateEpoch: epoch,
 					JSONFile:         filepath.Join(dir, "raw.json"),
 					SARIFFile:        filepath.Join(dir, "report.sarif"),
@@ -466,6 +473,7 @@ func TestScanContainer_UnfixedFindingsBlockOnlyWhenCritical(t *testing.T) {
 			var out bytes.Buffer
 
 			err := appsecurity.ScanContainer(enforcingVulnerabilities(t.Context()), &recordingTrivy{writeJSON: []byte(tc.body)}, &out, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{
+				TempRoot:         t.TempDir(),
 				ImageRef:         "img",
 				JSONFile:         filepath.Join(dir, "trivy.json"),
 				SARIFFile:        filepath.Join(dir, "trivy.sarif"),
@@ -518,6 +526,7 @@ func TestScanContainer_ThresholdDecidesWhichFixableFindingsBlock(t *testing.T) {
 			trivy := &recordingTrivy{writeJSON: []byte(tc.body)}
 
 			err := appsecurity.ScanContainer(enforcingVulnerabilities(t.Context()), trivy, &out, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{
+				TempRoot:         t.TempDir(),
 				ImageRef:         "img",
 				JSONFile:         filepath.Join(dir, "trivy.json"),
 				SARIFFile:        filepath.Join(dir, "trivy.sarif"),
@@ -554,6 +563,7 @@ func TestScanContainer_IgnoreFile(t *testing.T) {
 	dir := t.TempDir()
 	ignore := filepath.Join(dir, "approved.yaml")
 	in := appsecurity.ScanContainerInput{
+		TempRoot:         t.TempDir(),
 		ImageRef:         "img",
 		JSONFile:         filepath.Join(dir, "trivy.json"),
 		SARIFFile:        filepath.Join(dir, "trivy.sarif"),
@@ -591,6 +601,7 @@ func TestScanContainer_PassesPathsAbsolute(t *testing.T) {
 
 	trivy := &recordingTrivy{writeJSON: []byte(`{"Results":[]}`)}
 	if err := appsecurity.ScanContainer(t.Context(), trivy, io.Discard, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{
+		TempRoot:         t.TempDir(),
 		ImageRef:         "img",
 		OCILayout:        "layout",
 		JSONFile:         "trivy.json",
@@ -616,6 +627,7 @@ func TestScanContainer_PassesThePlatformAsAFlag(t *testing.T) {
 	for platform, want := range map[string]bool{"linux/arm64": true, "": false} {
 		trivy := &recordingTrivy{writeJSON: []byte(`{"Results":[]}`)}
 		if err := appsecurity.ScanContainer(t.Context(), trivy, io.Discard, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{
+			TempRoot: t.TempDir(),
 			ImageRef: "img", OCILayout: "layout", Platform: platform,
 			JSONFile: "trivy.json", SARIFFile: "trivy.sarif", GitLabReportFile: "gl.json",
 		}); err != nil {
@@ -645,6 +657,7 @@ func TestScanContainer_RefusesAPlainTrivyignore(t *testing.T) {
 	trivy := &recordingTrivy{}
 
 	err := appsecurity.ScanContainer(t.Context(), trivy, io.Discard, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{
+		TempRoot:         t.TempDir(),
 		ImageRef:         "img",
 		JSONFile:         filepath.Join(dir, "trivy.json"),
 		SARIFFile:        filepath.Join(dir, "trivy.sarif"),
@@ -679,6 +692,7 @@ func (v versionTrivy) RunInherit(_ context.Context, out, stderr io.Writer, args 
 func TestScanContainer_RecordsTheTrivyDatabases(t *testing.T) {
 	dir := t.TempDir()
 	in := appsecurity.ScanContainerInput{
+		TempRoot:         t.TempDir(),
 		ImageRef:         "ghcr.io/example/img@sha256:deadbeef",
 		JSONFile:         filepath.Join(dir, "trivy.json"),
 		SARIFFile:        filepath.Join(dir, "report.sarif"),
@@ -725,6 +739,7 @@ func TestScanContainer_FailsWhenTrivyCannotNameItsDatabase(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			in := appsecurity.ScanContainerInput{
+				TempRoot:         t.TempDir(),
 				ImageRef:         "img",
 				JSONFile:         filepath.Join(dir, "trivy.json"),
 				SARIFFile:        filepath.Join(dir, "report.sarif"),
@@ -766,6 +781,7 @@ func TestScanContainer_FailedScanSaysWhy(t *testing.T) {
 	dir := t.TempDir()
 
 	err := appsecurity.ScanContainer(t.Context(), failingTrivy{said: said}, io.Discard, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{
+		TempRoot:         t.TempDir(),
 		ImageRef:         "img",
 		JSONFile:         filepath.Join(dir, "trivy.json"),
 		SARIFFile:        filepath.Join(dir, "report.sarif"),
@@ -797,6 +813,7 @@ func TestScanContainer_HeaderNamesWhatBlocks(t *testing.T) {
 			var out bytes.Buffer
 
 			if err := appsecurity.ScanContainer(ctx, &recordingTrivy{writeJSON: []byte(`{"Results":[]}`)}, &out, io.Discard, output.Annotator{}, appsecurity.ScanContainerInput{
+				TempRoot:         t.TempDir(),
 				ImageRef:         "img",
 				JSONFile:         filepath.Join(dir, "trivy.json"),
 				SARIFFile:        filepath.Join(dir, "report.sarif"),

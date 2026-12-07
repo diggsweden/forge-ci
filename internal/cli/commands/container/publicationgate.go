@@ -18,13 +18,19 @@ import (
 // The administrator's enforcement policy still decides whether findings block.
 func thresholdGate(scanner appsecurity.TrivyOps, annot output.Annotator) func(context.Context, string, string, string) error {
 	return func(ctx context.Context, layout, platform, severity string) error {
-		reports, err := os.MkdirTemp("", "forge-ci-image-gate-")
+		tempRoot, err := cienv.TempRoot("")
+		if err != nil {
+			return err
+		}
+
+		reports, err := os.MkdirTemp(tempRoot, "forge-ci-image-gate-")
 		if err != nil {
 			return fmt.Errorf("create image gate report directory: %w", err)
 		}
 		defer func() { _ = os.RemoveAll(reports) }()
 
 		return appsecurity.ScanContainer(ctx, scanner, os.Stderr, os.Stderr, annot, appsecurity.ScanContainerInput{
+			TempRoot: tempRoot,
 			ImageRef: "image layout (" + platform + ")", OCILayout: layout, Platform: platform,
 			JSONFile: filepath.Join(reports, "trivy.json"), SARIFFile: filepath.Join(reports, "trivy.sarif"),
 			GitLabReportFile: filepath.Join(reports, "gitlab.json"), Severity: severity,

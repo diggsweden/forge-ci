@@ -303,9 +303,14 @@ and a job that runs as another user cannot install a tool there.`,
 			&cli.StringFlag{Name: flagEnvFile, Required: true, Sources: cli.EnvVars("FORGEJO_ENV", "GITHUB_ENV"), Usage: "runner env file receiving RUNNER_TOOL_CACHE"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
+			temp, err := cienv.TempRoot(cmd.String(flagTempDir))
+			if err != nil {
+				return err
+			}
+
 			notice, err := apptoolchain.ToolCacheEnv(apptoolchain.ToolCacheEnvInput{
 				ToolCache:    cmd.String("tool-cache"),
-				RunnerTemp:   cmd.String(flagTempDir),
+				RunnerTemp:   temp,
 				EnvFile:      cmd.String(flagEnvFile),
 				EffectiveUID: os.Geteuid(),
 			})
@@ -363,7 +368,7 @@ func resolveMiseBin(value string) string {
 		return value
 	}
 
-	home, err := os.UserHomeDir()
+	home, err := jobuser.Home()
 	if err == nil {
 		candidate := filepath.Join(home, ".local", "bin", "mise")
 		if info, statErr := os.Stat(candidate); statErr == nil && !info.IsDir() {

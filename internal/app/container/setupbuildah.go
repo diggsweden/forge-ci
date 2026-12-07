@@ -22,8 +22,7 @@ import (
 )
 
 const (
-	defaultBuildahRunnerTemp = "/tmp"
-	probeImage               = "localhost/forge-ci-storage-probe:latest"
+	probeImage = "localhost/forge-ci-storage-probe:latest"
 
 	// Command/package names of the runtime dependencies installed by setup.
 	buildahBinary       = "buildah"
@@ -225,7 +224,11 @@ func buildahPackageCommand(packageName string) string {
 // and Gitea keep outside any temp directory, so it is held to what appending
 // to it needs: a regular file, not a link.
 func setupBuildahPaths(in SetupBuildahInput) (buildahSetupPaths, error) {
-	runnerTemp, err := filepath.Abs(defaultString(in.RunnerTemp, defaultBuildahRunnerTemp))
+	if strings.TrimSpace(in.RunnerTemp) == "" {
+		return buildahSetupPaths{}, fmt.Errorf("buildah setup needs the runner-temp the command resolved: %w", errs.ErrUsage)
+	}
+
+	runnerTemp, err := filepath.Abs(in.RunnerTemp)
 	if err != nil {
 		return buildahSetupPaths{}, err
 	}
@@ -315,7 +318,7 @@ func buildahStorageBase(in SetupBuildahInput, runnerTemp string) (string, error)
 		return private, nil
 	}
 
-	if runnerTemp == string(filepath.Separator) || runnerTemp == defaultBuildahRunnerTemp || runnerTemp == "/var/tmp" {
+	if runnerTemp == string(filepath.Separator) || runnerTemp == "/tmp" || runnerTemp == "/var/tmp" {
 		return "", fmt.Errorf("explicit buildah paths need a job-specific runner-temp, not shared system temp: %w", errs.ErrUsage)
 	}
 

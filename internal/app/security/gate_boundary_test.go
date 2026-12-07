@@ -55,7 +55,7 @@ const boundaryTrivyJSON = `{"ArtifactName":"fixture-image","Results":[{"Target":
 func TestContainerReportBoundary_CompleteFindingAssociations(t *testing.T) {
 	t.Parallel()
 	fsys := testfs.NewReal(t)
-	in := appsecurity.ScanContainerInput{ImageRef: "registry.example/owner/image:tag", JSONFile: fsys.Path("raw.json"), SARIFFile: fsys.Path("report.sarif"), GitLabReportFile: fsys.Path("report.json"), TrivyVersion: "fixture-version"}
+	in := appsecurity.ScanContainerInput{TempRoot: t.TempDir(), ImageRef: "registry.example/owner/image:tag", JSONFile: fsys.Path("raw.json"), SARIFFile: fsys.Path("report.sarif"), GitLabReportFile: fsys.Path("report.json"), TrivyVersion: "fixture-version"}
 	scanner := &scanRecorder{run: func(_ context.Context, args []string) (int, error) {
 		return 0, os.WriteFile(scanOutput(args), []byte(boundaryTrivyJSON), 0o600)
 	}}
@@ -166,7 +166,7 @@ func TestContainerReportBoundary_StatusShapeAndAliases(t *testing.T) {
 
 		var out bytes.Buffer
 
-		err := appsecurity.ScanContainer(t.Context(), scanner, &out, &out, output.Annotator{}, appsecurity.ScanContainerInput{ImageRef: "image", JSONFile: raw, SARIFFile: report, GitLabReportFile: fsys.Path("gitlab.json")})
+		err := appsecurity.ScanContainer(t.Context(), scanner, &out, &out, output.Annotator{}, appsecurity.ScanContainerInput{TempRoot: t.TempDir(), ImageRef: "image", JSONFile: raw, SARIFFile: report, GitLabReportFile: fsys.Path("gitlab.json")})
 		if err == nil {
 			t.Fatalf("mode=%s passed", mode)
 		}
@@ -219,6 +219,7 @@ func TestContainerReportBoundary_OneFailedReportLeavesItsSibling(t *testing.T) {
 			readOnly := fsys.MkdirAll("read-only")
 
 			in := appsecurity.ScanContainerInput{
+				TempRoot: t.TempDir(),
 				ImageRef: "registry.example/owner/image:tag", JSONFile: fsys.Path("raw.json"),
 				SARIFFile: fsys.Path("report.sarif"), GitLabReportFile: fsys.Path("report.json"),
 			}
@@ -280,6 +281,7 @@ func TestContainerReportBoundary_CleanScanFailsOnAnUnwrittenReport(t *testing.T)
 	readOnly := fsys.MkdirAll("read-only")
 
 	in := appsecurity.ScanContainerInput{
+		TempRoot: t.TempDir(),
 		ImageRef: "registry.example/owner/image:tag", JSONFile: fsys.Path("raw.json"),
 		SARIFFile: filepath.Join(readOnly, "report.sarif"), GitLabReportFile: fsys.Path("report.json"),
 	}

@@ -18,14 +18,14 @@ import (
 // Configured reports belong to the current invocation, not a last-success cache.
 // Refused path/config preflight preserves them. Once a scan starts, old reports
 // are retired and only fresh validated files may be published. This is not a
-// cross-file transaction or rollback of arbitrary filesystem failures.
-func prepareScanReports(destinations ...string) (string, error) {
-	if err := validateReportPaths(destinations...); err != nil {
-		return "", err
+// cross-file transaction or rollback of arbitrary filesystem failures. The
+// private work directory is made under tempRoot, which the command resolved.
+func prepareScanReports(tempRoot string, destinations ...string) (string, error) {
+	if tempRoot == "" {
+		return "", fmt.Errorf("scan reports need the command's temp root: %w", errs.ErrUsage)
 	}
 
-	tempRoot, err := filepath.EvalSymlinks(os.TempDir())
-	if err != nil {
+	if err := validateReportPaths(destinations...); err != nil {
 		return "", err
 	}
 

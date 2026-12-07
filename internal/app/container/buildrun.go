@@ -25,6 +25,9 @@ type BuildAndScanInput struct {
 	ScanSeverity string
 	// TrivyVersion is embedded in the GitLab container-scanning report.
 	TrivyVersion string
+	// TempRoot is the scratch root the command resolved, for the scan's
+	// private work directory.
+	TempRoot string
 }
 
 // BuildAndScan builds one platform. In oci mode it scans the exported layout
@@ -69,7 +72,7 @@ func BuildAndScan(
 
 	check := func(scanContext context.Context, directory string) error {
 		return appsecurity.ScanContainer(scanContext, trivy, out, stderr, annot, appsecurity.ScanContainerInput{
-			ImageRef: in.Build.ImageRef, OCILayout: directory, Platform: in.Build.Platform, Severity: in.ScanSeverity, TrivyVersion: in.TrivyVersion,
+			TempRoot: in.TempRoot, ImageRef: in.Build.ImageRef, OCILayout: directory, Platform: in.Build.Platform, Severity: in.ScanSeverity, TrivyVersion: in.TrivyVersion,
 			SourceDateEpoch: in.Build.SourceDateEpoch,
 		})
 	}

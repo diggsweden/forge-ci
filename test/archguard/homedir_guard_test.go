@@ -21,14 +21,16 @@ import (
 // once and passes it in, so a test hands the app a t.TempDir or a value and
 // never reaches the host's real directories or clock settings. Neither does
 // it hand os.Getenv or os.LookupEnv to a resolver as a function value, nor
-// call runcontext.TempRoot, which would read the same names one step removed.
+// call runcontext.TempRoot or os.TempDir, which would read the same names one
+// step removed. Not yet covered: os.MkdirTemp and os.CreateTemp with an empty
+// directory, which still read TMPDIR in the app.
 func TestApp_DoesNotReadTheHomeTempRootsOrBuildEpoch(t *testing.T) {
 	t.Parallel()
 
 	root := reporoot.Path(t)
 	envKeys := map[string]bool{"HOME": true, "TMPDIR": true, "RUNNER_TEMP": true, "CI_TEMP_DIR": true, "SOURCE_DATE_EPOCH": true}
 	forbidden := map[string]map[string]bool{
-		"os": {"UserHomeDir": true, "UserCacheDir": true, "UserConfigDir": true},
+		"os": {"UserHomeDir": true, "UserCacheDir": true, "UserConfigDir": true, "TempDir": true},
 		"github.com/diggsweden/forge-ci/internal/jobuser":    {"Home": true, "CheckHome": true},
 		"github.com/diggsweden/forge-ci/internal/runcontext": {"TempRoot": true},
 	}

@@ -136,7 +136,7 @@ func publicationFixture(t *testing.T) (snapshotimage.Plan, appsnapshot.PublishIn
 
 	require.NoError(t, plan.Validate())
 
-	return plan, appsnapshot.PublishInput{Name: "app", MetadataDir: filepath.Join(root, "gathered"), AuthFile: auth, ServerURL: server.URL, Repository: "team/app", EvidenceDir: "evidence"}, writes
+	return plan, appsnapshot.PublishInput{Name: "app", MetadataDir: filepath.Join(root, "gathered"), AuthFile: auth, ServerURL: server.URL, Repository: "team/app", EvidenceDir: "evidence", TempRoot: t.TempDir()}, writes
 }
 
 func TestSnapshotImage_PublicationCompleteNativeSetAndScanBarrier(t *testing.T) {
