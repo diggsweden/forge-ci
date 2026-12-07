@@ -201,7 +201,7 @@ jobs:
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           repository: ${{ vars.FORGE_CI_TESTSUITE_REPOSITORY || 'diggsweden/forge-ci-blackbox-tests' }}
-          ref: 9226957bbea7052a5c80a511f734d32d8cdcddab
+          ref: 2c0aecf86de0fb8099c709dde34a8242dd49f9de
           path: forge-ci-blackbox-tests
           persist-credentials: false
       - name: Set up Go
@@ -227,6 +227,10 @@ jobs:
           test "$(git rev-parse HEAD)" = "${EXPECTED_SOURCE_SHA:?}"
           go build -trimpath -buildvcs=false -ldflags "-X main.commit=$EXPECTED_SOURCE_SHA" \
             -o "${RUNNER_TEMP:?}/forge-ci-candidate" ./cmd/forge-ci
+          # The swap-policy tests inject swap state, which only a swapfixture
+          # build of the same source reads; release builds never carry the tag.
+          go build -trimpath -buildvcs=false -tags=swapfixture -ldflags "-X main.commit=$EXPECTED_SOURCE_SHA" \
+            -o "${RUNNER_TEMP:?}/forge-ci-candidate-swapfixture" ./cmd/forge-ci
 
       - name: Ensure distro toolchains
         run: |
@@ -254,6 +258,7 @@ jobs:
         env:
           FORGE_CI_BLACKBOX_PROFILE: strict
           FORGE_CI_TEST_BINARY: ${{ runner.temp }}/forge-ci-candidate
+          FORGE_CI_TEST_SWAP_BINARY: ${{ runner.temp }}/forge-ci-candidate-swapfixture
         run: mise exec -- go test -tags=blackbox -count=1 -timeout 45m ./tests/blackbox/...
         working-directory: forge-ci-blackbox-tests
 
