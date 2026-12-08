@@ -12,11 +12,13 @@ import (
 
 	apprelease "github.com/diggsweden/forge-ci/internal/app/release"
 	"github.com/diggsweden/forge-ci/internal/testutil/cliroot"
+	"github.com/diggsweden/forge-ci/internal/testutil/isolatedenv"
 )
 
 // The GitHub release job names the tag, the repository, the draft setting
 // and the assembly in its step's environment and passes no flag.
 func TestValidatePublished_ReadsItsInputFromTheStepEnvironment(t *testing.T) {
+	isolatedenv.Isolate(t)
 	for _, draft := range []bool{true, false} {
 		t.Setenv("RELEASE_TAG", "v1.2.3")
 		t.Setenv("REPOSITORY", "owner/app")
