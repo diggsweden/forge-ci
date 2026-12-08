@@ -5,6 +5,238 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.96.0] - 2026-12-08
+
+### Added
+
+- Support site-wide HTTPS tool mirror base URL
+
+### Changed
+
+- Pin the verified hosted source and scan coverage
+- Format runner preparation and lending scripts
+- Refresh checksums for hosted build changes
+- Separate lender dispatch and artifact verification
+- Share target and toolchain validation for macOS
+- Verify source and transfer inputs at their boundary
+- Align hosted commands with engine contracts
+- Integrate platform-aware runner lending and hosted builds
+- Refresh binary checksums
+- Guide hosted builds and snapshot releases
+- Dispatch and verify GitHub-hosted builds
+- Prepare verified native macOS builds
+- Record runner plugin images
+- Lend Forgejo runners by platform
+- Simplify restricted-egress image scanning
+- Integrate restricted-egress scanning with reviewed workflows
+- Capture restricted-egress scanning and release work
+- Record reproducible Linux binary checksums
+- Keep Go formatting in the resolved check plan
+- Clarify the explicit Kaniko release tag
+- Regenerate the CLI reference
+- Clear the lint in the API base fix
+- Pin the matching black-box contract suite
+- Separate the deferred close in the API root test
+- Name every workflow_call secret in UPPER_SNAKE
+- List the round's remaining renames and removals
+- Accept one environment name per release setting
+- Take the container-first release tag as --tag
+- Gofmt the registry tests
+- Declare Go formatting as a blocking check
+- List the removed slsa-attestor workflow among the renames
+- Take the Android release tag as --tag
+- List this round's breaking CLI and output renames
+- Take --allowed-branch from the command line
+- Name the login registry with --registry
+- Replace TAG_NAME with RELEASE_TAG
+- Take --prune-dirs and the dist dir from flags
+- Run the round-aligned suite with a swapfixture engine
+- Drop dead run-target bindings and exports
+- Keep the swap reader private and the tests tag-true
+- Use --tag for assembly and metadata resolution
+- Name the GPG secrets as the engine reads them
+- Report base-image verification as found only
+- Name the handoff job, not the deleted action
+- Take --allowed-repository from the command line
+- Name the release tag --tag and RELEASE_TAG everywhere
+- Resolve scan and command scratch roots consistently
+- Say where GitHub anchors GPG trust
+- Name the pre-release repository variable for its use
+- Name the pinned layer commit after forge-ci-sha
+- Name the snapshot image variables after the inputs
+- Drop the TAG_NAME and GPG_KEY_ID env nothing reads
+- Take the snapshot release repository from --repository
+- Clear the lint the round-two fixes left
+- Name the snapshot image env after runtime-image
+- Consume the release ledger at its handoff path
+- Drop dead guard exemptions and duplicate parent parsing
+- Read one env name per GPG secret in sign-packages
+- Rename --release-commit to --release-sha
+- Name the prepared release tag RELEASE_TAG only
+- Quote the launcher's values with %q
+- Make the run directory with livetest.LiveRunDir
+- Resolve the scratch root once at the command
+- Resolve timestamps and temp roots at the boundary
+- Resolve home and config paths at the command boundary
+- Simplify reporting and remove stale internal scaffolding
+- Share one snapshot build verb shape
+- Drop the FromArtifact seam of BuildArtifact
+- Resolve ~/.local/bin at the command
+- Read the xcode xcconfig and export options from env
+- Rename --enforce-namespace to --required-namespace
+- Name the assemble prefix --artifact-name
+- Drop input fields only tests set
+- Move release validate-tag to validate release-tag
+- Read the image platform from IMAGE_PLATFORM
+- Gofmt two guard tests
+- Name consume-canonical-cli's engine inputs forge-ci-*
+- Pin component examples by @PIN_FORGE_CI_SHA
+- Drop unused secret-file flags
+- Replace root and child verbs with base-images
+- Resolve repository and server as global run facts
+- Name image repositories --image-repository
+- Drop the global --json alias
+- Take enforcement settings as one --enforce flag
+- Write step outputs under fixed names only
+- Drop --expected-registry that restates ghcr.io
+- Default snapshot-images collect --receipts-dir
+- Default validate signing-key --key to env://COSIGN_KEY
+- Derive release job outcomes from declared outputs
+- Infer snapshot project types from artifacts.yml
+- Retire direct image publish and promote workflows
+- Default release-publisher to github-cli
+- Infer PR checks without a project-type input
+- Give each workflow input concept one name
+- Pass the canonical delivery as one JSON input
+- Require the forge-ci-repository input
+- Admit the canonical delivery in one action step
+- Run local acceptance through a Go launcher
+- Plan child inputs and release handoffs in Go
+- Make demo checkouts in Go
+- Check release settings and assemble the signed handoff
+- Name directory and output flags by the house convention
+- Make true/false string flags bool flags
+- Take the forge of setup parent-pull from --provider
+- Share one retry flag pair across commands
+- Name the plan each plan flag reads
+- Read each env var under one flag name
+- Gather the release checks under one validate tree
+- Preview every command one way, with --dry-run
+- Centralize installer pins and shell conventions
+- Hide --no-sign and drop validate pin-reachability
+- Describe every flag
+- Include every GitLab component at the engine commit
+- Take the engine from the workflow pin alone
+- State how trial settings take several images
+- Clarify lifecycle prerequisites
+
+### Fixed
+
+- Refuse live preflight and log recent runs on wait timeout
+- Mark preflight admission and retain shared release images
+- Bind release image planning to prepare-image and fixtures
+- Replay GitLab release evidence with the tag flag
+- Avoid buffering layers and rewriting verified parents
+- Run image plan checks in the admitted job image
+- Bind consumer dispatch observations to the pushed commit
+- Apply the planned native image timestamp
+- Protect bundled files from permissive umasks
+- Prevent world-writable checkout files
+- Verify the bootstrap bundle and preserve its build scratch
+- Exercise package cleanup deadlines with simulated time
+- Separate runner observations from workflow checks
+- Require HTTPS and bind job receipts
+- Enforce worker and evidence boundaries
+- Harden bootstrap and verify runner lifecycle
+- Drain publish credentials in the snapshot fixture
+- Stage airgap scan reports in a private temp root
+- Build Trivy workflow checks with the Linux harness
+- Reject ambiguous scans and report only current outputs
+- Sign only files produced by the current assembly
+- Give custom-images.sh the runner's FORGEJO_SERVER_URL
+- Read the runner API override on a GitHub runner only
+- Read the release tag of plan release from RELEASE_TAG only
+- Name GH_TOKEN where package-retention needs a token
+- Send job and package tokens only to the job server API
+- Render the engine into development templates
+- Follow the swapfixture candidate and the TAG_NAME removal
+- Pass signer-image to prepare in the CLI testdata
+- Align signing probes and repository fixtures
+- Bind package-retention credentials to the right forge
+- Align generated demo workflows with command contracts
+- Read the metadata token as the other API calls do
+- Refuse every policy tag as a publication branch
+- Close the swap-protection bypass from the environment
+- Preserve run logs and align runner input fixtures
+- Make the stray project path test able to fail
+- Isolate demo inputs and prepared-run checks
+- Prove deletions preview by default on a real registry
+- Contain launcher state and recover interrupted trials
+- Keep the hand-off directories unpruned explicitly
+- Require the registry input of registry-login
+- Hold the distro-package GPG key under one name
+- Select the target from native forge variables only
+- Refuse a package registry target off the job's project
+- Pass the token probe's server as --server-url
+- Require runs-on when planning release images
+- Quote the descriptor directory in the lock-leak check
+- Publish the auth file login wrote
+- Refuse a runtime publication branch named like an alias
+- Pass the release tag as given to the Maven publishers
+- Resolve the job home through jobuser in setup and xcode
+- Refuse container login without a registry
+- Resolve the run target once and remove redundant pins
+- Validate prepared runs and preserve launcher failures
+- Take the release per-job overrides from flags only
+- Stamp the build scan with the build's own epoch
+- Isolate trial checkouts and verify lock cleanup
+- Tidy release fixtures and parallelize schema checks
+- Make the shared tool directory in TestMain
+- Keep three tests off the host HOME and temp
+- Tighten release checks and remove obsolete flag scaffolding
+- Stop reading setup-mise-env --cache from SETUP_CACHE
+- Take each --enforce value whole
+- Name both event commits in the request-sha refusal
+- Resolve release tags through the release tag chain
+- Refuse unknown keys in release-images-with
+- Plan release images directly from their inputs
+- Name forge-ci-repository in the registry signer smoke
+- Name the image registry secret image-registry-password
+- Upload release assets to the selected repository
+- Read the GitLab manifest project from CI_PROJECT_PATH
+- Take the login registry only from --registry
+- Resolve the job repository from its native runner
+- Bind release-request-sha to the event commit
+- Take the prepared tag without a ref-name fallback
+- Read pull request numbers consistently across commands
+- Check clean-build boundaries from Go
+- Drop the --debug-allow-swap bypass
+- Take iOS signing material from files, not argv
+- Require the scanner install to stop on failure
+- Match uidmap as one package in the Buildah image
+- Validate prepared image IDs with container.ValidDigest
+- Validate package credentials before checkout
+- Validate container users and pass step values via env
+- Take two images and refuse a comma-separated list
+- Name the demo contract in use in the revoke hint
+- Give the snapshot engine checkout its pin's object format
+- Reuse pod proc mount for nested readiness
+- Omit default sysctls for nested readiness
+- Clean private rootless Buildah storage
+- Use the pinned Syft from the job image
+- Correct lifecycle builds and release diagnostics
+- Resolve r3 baseline findings
+
+### Removed
+
+- Delete env and secrets no step reads
+- Remove unused changelog and tag references
+- Delete exports only tests called
+- Delete the callerless assemble-release-dist action
+- Remove prepare-release forgejo-repo overrides
+- Remove unused build, release and validation options
+- Delete the uncalled slsa-attestor workflow
+
 ## [0.95.0] - 2026-12-03
 
 ### Added
@@ -382,5 +614,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Disable tests for initial rel
 - Pin the squashed black-box main
 - Initial commit
+
 
 <!-- generated by git-cliff -->
