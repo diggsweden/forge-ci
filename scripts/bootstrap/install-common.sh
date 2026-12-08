@@ -186,6 +186,32 @@ ci_pinned_asset() {
   return 1
 }
 
+# ci_validate_https_base checks that a mirror base URL is plain HTTPS without
+# credentials, query, fragment, whitespace, or control characters, strips a
+# trailing slash, and prints it. On refusal it names only the variable.
+ci_validate_https_base() {
+  local var_name="$1" raw="$2" base=""
+  base="${raw%/}"
+  if [[ ! "$base" =~ ^https://[A-Za-z0-9._:-]+(/.*)?$ ]] || [[ "$base" == *@* || "$base" == *\?* || "$base" == *#* || "$base" =~ [[:space:][:cntrl:]] ]]; then
+    printf 'ERROR: %s must be an HTTPS base URL without credentials, query, fragment, or whitespace\n' "$var_name" >&2
+    return 1
+  fi
+  printf '%s' "$base"
+}
+
+# ci_release_base prints "<FORGE_CI_TOOL_MIRROR_BASE_URL>/<tool>" when the
+# site-wide tool mirror is set, or DEFAULT when unset.
+#   ci_release_base syft "https://github.com/anchore/syft/releases/download"
+ci_release_base() {
+  local tool="$1" default_base="$2" mirror=""
+  if [[ -z "${FORGE_CI_TOOL_MIRROR_BASE_URL:-}" ]]; then
+    printf '%s' "${default_base%/}"
+    return 0
+  fi
+  mirror="$(ci_validate_https_base FORGE_CI_TOOL_MIRROR_BASE_URL "$FORGE_CI_TOOL_MIRROR_BASE_URL")" || return 1
+  printf '%s/%s' "$mirror" "$tool"
+}
+
 # ci_install_pinned downloads this machine's pinned asset of tool, verifies it
 # against its pin before anything else, and installs its binary as
 # <install dir>/<tool>, first on PATH. url is the download URL with {version}

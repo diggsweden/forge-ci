@@ -25,6 +25,8 @@ darwin/arm64  trivy_{version}_macOS-ARM64.tar.gz  11a9b6cd2752011b54f01ea4bd0dbf
 
 install_trivy() {
   ci_use_installed_pin trivy Trivy "$TRIVY_VERSION" --version && return 0
-  ci_install_pinned trivy "$TRIVY_VERSION" "https://github.com/aquasecurity/trivy/releases/download/v{version}/{asset}" "$TRIVY_PINS" || return 1
+  local base
+  base="$(ci_release_base trivy "https://github.com/aquasecurity/trivy/releases/download")" || return 1
+  ci_install_pinned trivy "$TRIVY_VERSION" "${base}/v{version}/{asset}" "$TRIVY_PINS" || return 1
   ci_print_installed Trivy "$(trivy --version 2>/dev/null | head -1)"
 }

@@ -30,6 +30,8 @@ darwin/arm64  cyclonedx-gomod_{version}_darwin_arm64.tar.gz  43dcd58b7a7ef9d84a2
 
 install_cyclonedx_gomod() {
   ci_use_installed_pin cyclonedx-gomod cyclonedx-gomod "$CYCLONEDX_GOMOD_VERSION" version && return 0
-  ci_install_pinned cyclonedx-gomod "$CYCLONEDX_GOMOD_VERSION" "https://github.com/CycloneDX/cyclonedx-gomod/releases/download/v{version}/{asset}" "$CYCLONEDX_GOMOD_PINS" || return 1
+  local base
+  base="$(ci_release_base cyclonedx-gomod "https://github.com/CycloneDX/cyclonedx-gomod/releases/download")" || return 1
+  ci_install_pinned cyclonedx-gomod "$CYCLONEDX_GOMOD_VERSION" "${base}/v{version}/{asset}" "$CYCLONEDX_GOMOD_PINS" || return 1
   ci_print_installed cyclonedx-gomod "$(cyclonedx-gomod version 2>/dev/null | head -1)"
 }

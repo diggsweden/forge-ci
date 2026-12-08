@@ -122,7 +122,9 @@ install_forgejo_runner() {
     ci_print_installed forgejo-runner "$FORGEJO_RUNNER_VERSION"
     return 0
   fi
-  url="https://code.forgejo.org/forgejo/runner/releases/download/${FORGEJO_RUNNER_VERSION}/${asset}"
+  local base
+  base="$(ci_release_base forgejo-runner "https://code.forgejo.org/forgejo/runner/releases/download")" || return 1
+  url="${base}/${FORGEJO_RUNNER_VERSION}/${asset}"
   download="$(mktemp "$install_dir/.forgejo-runner-download.XXXXXXXX")"
 
   printf "Installing forgejo-runner (version: %s)...\n" "${FORGEJO_RUNNER_VERSION}"

@@ -12,6 +12,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -267,6 +268,11 @@ func requireInstallerFailureCleansUp(t *testing.T, mode installerMode, runErr er
 
 func checkPinnedInstaller(t *testing.T, tc pinnedInstallerCase, mode installerMode) {
 	t.Helper()
+	checkPinnedInstallerWith(t, tc, mode, nil)
+}
+
+func checkPinnedInstallerWith(t *testing.T, tc pinnedInstallerCase, mode installerMode, extra map[string]string) {
+	t.Helper()
 	root, scriptDir, binDir := t.TempDir(), t.TempDir(), t.TempDir()
 	fixture := filepath.Join(root, "download")
 	version := pinnedVersion(t, tc.tool)
@@ -337,11 +343,14 @@ func checkPinnedInstaller(t *testing.T, tc pinnedInstallerCase, mode installerMo
 		failDownload = "1"
 	}
 
-	_, stderr, runErr := runSourcedScript(t, filepath.Join(scriptDir, script), command, map[string]string{
+	env := map[string]string{
 		"PATH": binDir, "CI_TEMP_DIR": root, "OS": tc.os, "ARCH": tc.arch,
 		"INSTALLER_FIXTURE": fixture, "EXPECTED_DOWNLOAD_URL": tc.url, "AMBIENT_MARKER": ambientMarker,
 		"FAKE_CURL_FAIL_AFTER_PARTIAL": failDownload,
-	})
+	}
+	maps.Copy(env, extra)
+
+	_, stderr, runErr := runSourcedScript(t, filepath.Join(scriptDir, script), command, env)
 	if _, statErr := os.Stat(ambientMarker); !errors.Is(statErr, os.ErrNotExist) {
 		t.Errorf("ambient %s executed: %v", tc.tool, statErr)
 	}

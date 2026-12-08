@@ -162,6 +162,11 @@ certificates, the official archive hosts (`deb.debian.org`,
 `ports.ubuntu.com`) are reached over HTTPS, so egress that allows only TLS is
 enough; other hosts are used as the image's sources name them.
 
+To fetch pinned bootstrap tools (`syft`, `trivy`, `cosign`, `mise`, `jq`, `yq`,
+and others) from an internal mirror instead of `github.com`, set
+`FORGE_CI_TOOL_MIRROR_BASE_URL` on the runner; see
+[Serve pinned bootstrap tool releases internally](restricted-egress.md#serve-pinned-bootstrap-tool-releases-internally).
+
 #### Use internal Trivy databases
 
 Use the [shared restricted-egress guide](restricted-egress.md) for Trivy

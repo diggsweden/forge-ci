@@ -28,7 +28,9 @@ darwin/arm64  cosign-darwin-arm64  9f9b8cd557cf2e5b3df3373a00baa005a86b02391e3e0
 '
 
 install_cosign() {
-  ci_install_pinned cosign "$COSIGN_VERSION" "https://github.com/sigstore/cosign/releases/download/v{version}/{asset}" "$COSIGN_PINS" || return 1
+  local base
+  base="$(ci_release_base cosign "https://github.com/sigstore/cosign/releases/download")" || return 1
+  ci_install_pinned cosign "$COSIGN_VERSION" "${base}/v{version}/{asset}" "$COSIGN_PINS" || return 1
   if ! cosign version 2>/dev/null | grep -Eq "GitVersion:[[:space:]]*${COSIGN_VERSION}([[:space:]]|$)"; then
     printf 'ERROR: installed cosign does not report expected version %s\n' "$COSIGN_VERSION" >&2
     rm -f "$(ci_install_dir cosign)/cosign"

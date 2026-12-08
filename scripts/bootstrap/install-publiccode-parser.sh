@@ -23,6 +23,8 @@ darwin/arm64  publiccode-parser-go_Darwin_arm64.tar.gz   61b3754455bfa5c04fe766d
 
 install_publiccode_parser() {
   ci_use_installed_pin publiccode-parser publiccode-parser "$PUBLICCODE_PARSER_VERSION" --version && return 0
-  ci_install_pinned publiccode-parser "$PUBLICCODE_PARSER_VERSION" "https://github.com/italia/publiccode-parser-go/releases/download/v{version}/{asset}" "$PUBLICCODE_PARSER_PINS" || return 1
+  local base
+  base="$(ci_release_base publiccode-parser "https://github.com/italia/publiccode-parser-go/releases/download")" || return 1
+  ci_install_pinned publiccode-parser "$PUBLICCODE_PARSER_VERSION" "${base}/v{version}/{asset}" "$PUBLICCODE_PARSER_PINS" || return 1
   ci_print_installed publiccode-parser "$(publiccode-parser --version 2>/dev/null | head -1 | tr -d '\r')"
 }

@@ -23,6 +23,12 @@ darwin/arm64  mise-v{version}-macos-arm64  ad39dddb61236cc546ecbd0294aa3fc72a5ae
 
 install_mise() {
   ci_use_installed_pin mise mise "$MISE_VERSION" --version && return 0
-  ci_install_pinned mise "$MISE_VERSION" "https://github.com/jdx/mise/releases/download/v{version}/{asset}" "$MISE_PINS" || return 1
+  local base
+  if [[ -n "${MISE_RELEASE_BASE_URL:-}" ]]; then
+    base="$(ci_validate_https_base MISE_RELEASE_BASE_URL "$MISE_RELEASE_BASE_URL")" || return 1
+  else
+    base="$(ci_release_base mise "https://github.com/jdx/mise/releases/download")" || return 1
+  fi
+  ci_install_pinned mise "$MISE_VERSION" "${base}/v{version}/{asset}" "$MISE_PINS" || return 1
   ci_print_installed mise "$(mise --version 2>/dev/null | tr -d '\r')"
 }

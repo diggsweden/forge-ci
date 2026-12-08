@@ -32,6 +32,25 @@ from Forge CI's release support.
 | Forgejo reusable workflows | Use the same Trivy inputs on `base-images.yml`, `base-image-lifecycle.yml`, `release-images.yml`, or `snapshot-images.yml`. Set `cargo-lock-offline` on `prepare-release.yml`. |
 | GitLab | Set the same Trivy inputs on the `snapshot-images` or `release` component. Set `cargo-lock-offline` on `release`. |
 | GitHub | Set the same Trivy inputs on `release-orchestrator.yml`, `release-images-build.yml`, `base-image-lifecycle.yml`, or `snapshot-images.yml`. Set `cargo-lock-offline` on the orchestrator. Hosted GitHub is a connected lane, not an air-gap test. |
+| Runner environment (all forges) | Set `FORGE_CI_TOOL_MIRROR_BASE_URL` to serve pinned bootstrap tool releases from one internal HTTPS mirror; unset keeps upstream defaults. |
+
+### Settings and defaults at a glance
+
+| Setting | Where to set | Default when unset | Purpose |
+| --- | --- | --- | --- |
+| `FORGE_CI_TOOL_MIRROR_BASE_URL` | Runner env (operator only) | Upstream GitHub / GitLab / Forgejo URLs | Site-wide HTTPS mirror for all 13 `scripts/bootstrap/` installers (`<mirror>/<tool>/<tag>/<asset>`); SHA-256 pin remains authoritative. |
+| `MISE_RELEASE_BASE_URL` | Runner env or `toolchain install-mise --base-url` | `FORGE_CI_TOOL_MIRROR_BASE_URL/mise` (in shell) or GitHub | Per-tool HTTPS mirror for `mise` (`<base>/v<version>/<asset>`); takes precedence over `FORGE_CI_TOOL_MIRROR_BASE_URL`. |
+| `changelog-renderer-base-url` / `CHANGELOG_RENDERER_BASE_URL` | Trusted workflow input or CLI `--base-url` | Upstream git-cliff / git-chglog release URL | Internal HTTPS mirror for the pinned changelog renderer archive (`<base>/v<version>/<asset>`); no public fallback. |
+| `trivy-db-repository` + `trivy-java-db-repository` | Trusted workflow inputs or `--trivy-db-repository` / `--trivy-java-db-repository` | Public Trivy DBs (`ghcr.io` / `mirror.gcr.io`) | Internal OCI database mirrors (set both or neither); disables telemetry and public fallback. |
+| `trivy-cache-dir` + `trivy-db-max-age` | Trusted workflow inputs or `--trivy-cache-dir` / `--trivy-db-max-age` | Online DB pull | Disconnected cache-only Trivy scan (do not combine with mirror inputs); missing or stale DB fails the gate. |
+| `cargo-lock-offline` | Trusted workflow input or `--cargo-lock-offline` | `false` (offline-first, online-retry) | Fails Cargo lock refresh on cache miss instead of retrying online. |
+| `publish-image` | Forgejo `release-images.yml` | Runner's default image | Digest-pinned internal job image carrying preinstalled tools and the site's trusted CA. |
+| `transparency-log` | Signing workflows | `none` (offline / no Rekor) | Set `public` only when opting into the Sigstore transparency log. |
+
+For organization-wide gate enforcement (`enforce-lint`, `enforce-vulnerabilities`,
+`enforce-application-tests`, `enforce-reproducible-builds`,
+`enforce-swap-protection`, `enforce-restricted-profile`, all `false` by default),
+see [Admin policy](admin-policy.md).
 
 ## Choose a Trivy database source
 
@@ -164,6 +183,31 @@ the version and platform named by the pinned layer. The same SHA-256 checks
 apply; an unavailable mirror fails preparation without public fallback.
 Omit the input for the public release source. GitHub's changelog workflow
 instead uses the renderer already in its runtime image.
+
+## Serve pinned bootstrap tool releases internally
+
+Every bootstrap installer in `scripts/bootstrap/` verifies its download against
+a pinned SHA-256 before unpacking or installing anything, so the download host
+is untrusted transport only. Administrators running stock runners behind an
+allowlisting proxy can serve the exact release files from one internal HTTPS
+mirror (such as a Forgejo or GitLab generic package registry) without building
+custom job images.
+
+Set **`FORGE_CI_TOOL_MIRROR_BASE_URL`** on the **runner** (not in untrusted
+project or PR files) to your HTTPS mirror prefix, for example:
+
+```sh
+FORGE_CI_TOOL_MIRROR_BASE_URL=https://forgejo.internal/api/packages/ops/generic
+```
+
+Each installer then fetches `<mirror>/<tool>/<tag>/<asset>` for `trivy`,
+`syft`, `cosign`, `mise`, `git-cliff`, `yq`, `jq`, `gh`, `glab`,
+`cyclonedx-gomod`, `cargo-cyclonedx`, `publiccode-parser`, and
+`forgejo-runner` (for example `.../generic/syft/v1.57.0/syft_1.57.0_linux_amd64.tar.gz`).
+The existing `MISE_RELEASE_BASE_URL` continues to take precedence for `mise`
+when set. Overrides must be plain HTTPS without credentials, query strings,
+fragments, or whitespace; invalid values are refused by variable name without
+printing their value.
 
 ## Qualify a restricted release runner
 

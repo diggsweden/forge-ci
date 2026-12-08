@@ -35,6 +35,8 @@ darwin/arm64  cargo-cyclonedx-aarch64-apple-darwin.tar.xz       4c53dfa21e70b65b
 
 install_cargo_cyclonedx() {
   ci_use_installed_pin cargo-cyclonedx cargo-cyclonedx "$CARGO_CYCLONEDX_VERSION" cyclonedx --version && return 0
-  ci_install_pinned cargo-cyclonedx "$CARGO_CYCLONEDX_VERSION" "https://github.com/CycloneDX/cyclonedx-rust-cargo/releases/download/cargo-cyclonedx-{version}/{asset}" "$CARGO_CYCLONEDX_PINS" || return 1
+  local base
+  base="$(ci_release_base cargo-cyclonedx "https://github.com/CycloneDX/cyclonedx-rust-cargo/releases/download")" || return 1
+  ci_install_pinned cargo-cyclonedx "$CARGO_CYCLONEDX_VERSION" "${base}/cargo-cyclonedx-{version}/{asset}" "$CARGO_CYCLONEDX_PINS" || return 1
   ci_print_installed cargo-cyclonedx "$(cargo-cyclonedx cyclonedx --version 2>/dev/null | head -1)"
 }

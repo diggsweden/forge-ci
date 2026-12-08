@@ -23,6 +23,11 @@ darwin/arm64  glab_{version}_darwin_arm64.tar.gz  04aad4d989d98cb030318e09359f02
 
 install_glab() {
   ci_use_installed_pin glab glab "$GLAB_VERSION" --version && return 0
-  ci_install_pinned glab "$GLAB_VERSION" "https://gitlab.com/gitlab-org/cli/-/releases/v{version}/downloads/{asset}" "$GLAB_PINS" || return 1
+  local url="https://gitlab.com/gitlab-org/cli/-/releases/v{version}/downloads/{asset}" base=""
+  if [[ -n "${FORGE_CI_TOOL_MIRROR_BASE_URL:-}" ]]; then
+    base="$(ci_release_base glab "")" || return 1
+    url="${base}/v{version}/{asset}"
+  fi
+  ci_install_pinned glab "$GLAB_VERSION" "$url" "$GLAB_PINS" || return 1
   ci_print_installed glab "$(glab --version 2>/dev/null | head -1 | tr -d '\r')"
 }

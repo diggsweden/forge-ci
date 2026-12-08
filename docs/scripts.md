@@ -56,7 +56,7 @@ called. Renovate-managed pinning lives here where applicable.
 
 | Path | Purpose |
 |------|---------|
-| `scripts/bootstrap/install-common.sh` | Shared helpers sourced by the other installers: install directory, OS and architecture normalization, verified download, and `ci_install_pinned`, which installs a tool from its script's `<TOOL>_VERSION` and `<TOOL>_PINS` table (one row per platform: asset, SHA-256, binary path). |
+| `scripts/bootstrap/install-common.sh` | Shared helpers sourced by the other installers: install directory, OS and architecture normalization, verified download, `ci_release_base` (optional site-wide `FORGE_CI_TOOL_MIRROR_BASE_URL` HTTPS mirror override), and `ci_install_pinned`, which installs a tool from its script's `<TOOL>_VERSION` and `<TOOL>_PINS` table (one row per platform: asset, SHA-256, binary path). |
 | `scripts/bootstrap/install-buildah.sh` | Makes buildah and podman available for `forge-ci container build`; a no-op where they are pre-installed. |
 | `scripts/bootstrap/install-cargo-cyclonedx.sh` | Installs the pinned cargo-cyclonedx, the Cargo Build SBOM generator. |
 | `scripts/bootstrap/install-cosign.sh` | The one pin of cosign: the runtime Containerfile bakes it, and the engine's own bootstrap chain, which cannot run in the images it produces (Self Runtime Container, build-cli, release-binary, the self-release and self-pullrequest gates), installs it on the host. Every consumer route runs the cosign baked into the runtime images. |

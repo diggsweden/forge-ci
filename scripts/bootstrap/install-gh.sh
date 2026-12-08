@@ -23,6 +23,8 @@ darwin/arm64  gh_{version}_macOS_arm64.zip     5416000f5d17580a187339e0c4068a01c
 
 install_gh() {
   ci_use_installed_pin gh gh "$GH_VERSION" --version && return 0
-  ci_install_pinned gh "$GH_VERSION" "https://github.com/cli/cli/releases/download/v{version}/{asset}" "$GH_PINS" || return 1
+  local base
+  base="$(ci_release_base gh "https://github.com/cli/cli/releases/download")" || return 1
+  ci_install_pinned gh "$GH_VERSION" "${base}/v{version}/{asset}" "$GH_PINS" || return 1
   ci_print_installed gh "$(gh --version 2>/dev/null | head -1 | tr -d '\r')"
 }

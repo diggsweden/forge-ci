@@ -25,6 +25,8 @@ darwin/arm64  jq-macos-arm64  2d75340ba57a4b4b4c8708a21c2dc8e958a48aaa8bba13b27f
 
 install_jq() {
   ci_use_installed_pin jq jq "$JQ_VERSION" --version && return 0
-  ci_install_pinned jq "$JQ_VERSION" "https://github.com/jqlang/jq/releases/download/jq-{version}/{asset}" "$JQ_PINS" || return 1
+  local base
+  base="$(ci_release_base jq "https://github.com/jqlang/jq/releases/download")" || return 1
+  ci_install_pinned jq "$JQ_VERSION" "${base}/jq-{version}/{asset}" "$JQ_PINS" || return 1
   ci_print_installed jq "$(jq --version 2>/dev/null | tr -d '\r')"
 }

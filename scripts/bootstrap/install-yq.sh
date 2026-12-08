@@ -24,6 +24,8 @@ darwin/arm64  yq_darwin_arm64  fee511a181bd8b3e6b7da98842b41973bfac8cd3bcd341ed2
 
 install_yq() {
   ci_use_installed_pin yq yq "$YQ_VERSION" --version && return 0
-  ci_install_pinned yq "$YQ_VERSION" "https://github.com/mikefarah/yq/releases/download/v{version}/{asset}" "$YQ_PINS" || return 1
+  local base
+  base="$(ci_release_base yq "https://github.com/mikefarah/yq/releases/download")" || return 1
+  ci_install_pinned yq "$YQ_VERSION" "${base}/v{version}/{asset}" "$YQ_PINS" || return 1
   ci_print_installed yq "$(yq --version 2>/dev/null | tr -d '\r')"
 }

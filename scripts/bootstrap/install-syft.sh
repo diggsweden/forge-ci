@@ -46,6 +46,8 @@ install_syft() {
     return 0
   fi
 
-  ci_install_pinned syft "$SYFT_VERSION" "https://github.com/anchore/syft/releases/download/v{version}/{asset}" "$SYFT_PINS" || return 1
+  local base
+  base="$(ci_release_base syft "https://github.com/anchore/syft/releases/download")" || return 1
+  ci_install_pinned syft "$SYFT_VERSION" "${base}/v{version}/{asset}" "$SYFT_PINS" || return 1
   ci_print_installed Syft "$(syft version --output json 2>/dev/null | grep -o '"version":[[:space:]]*"[^"]*"' | cut -d'"' -f4)"
 }

@@ -23,6 +23,8 @@ darwin/arm64  git-cliff-{version}-aarch64-apple-darwin.tar.gz       a0be97e237d4
 
 install_git_cliff() {
   ci_use_installed_pin git-cliff git-cliff "$GIT_CLIFF_VERSION" --version && return 0
-  ci_install_pinned git-cliff "$GIT_CLIFF_VERSION" "https://github.com/orhun/git-cliff/releases/download/v{version}/{asset}" "$GIT_CLIFF_PINS" || return 1
+  local base
+  base="$(ci_release_base git-cliff "https://github.com/orhun/git-cliff/releases/download")" || return 1
+  ci_install_pinned git-cliff "$GIT_CLIFF_VERSION" "${base}/v{version}/{asset}" "$GIT_CLIFF_PINS" || return 1
   ci_print_installed git-cliff "$(git-cliff --version 2>/dev/null | tr -d '\r')"
 }
