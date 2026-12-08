@@ -14,7 +14,7 @@ containers:
     container-file: Containerfile
     context: .
     target: runtime-worker
-    platforms: linux/amd64
+    platforms: linux/amd64,linux/arm64
     extract:
       binary:
         paths: [/usr/local/bin/hello-worker]
@@ -26,7 +26,7 @@ containers:
     container-file: Containerfile
     context: .
     target: runtime-keytool
-    platforms: linux/amd64
+    platforms: linux/amd64,linux/arm64
     extract:
       binary:
         paths: [/usr/local/bin/hello-keytool]

@@ -343,6 +343,7 @@ jobs:
     needs: coordinates
     if: ${{ needs.coordinates.result == 'success' }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    container: ${{ format('{0}', needs.coordinates.outputs.prepare_image) }}
     timeout-minutes: 5
     outputs:
       bumps: ${{ steps.plan.outputs.bumps }}
@@ -513,6 +514,7 @@ jobs:
           fi
           # A misspelt key would plan that input's default: refuse it, and
           # any value that is not a string, as release-images.yml takes none.
+          command -v jq >/dev/null || { echo "ERROR: release image planning requires jq; supply a prepare-image with jq" >&2; exit 1; }
           allowed='["artifacts-config","image-repository","registry-username","release-platforms","labels","image-plan-json","runs-on","build-runs-on-linux-amd64","build-runs-on-linux-arm64"]'
           if ! unknown=$(jq -er --argjson allowed "${allowed}" \
             'if type != "object" then error("not a JSON object") else keys - $allowed | join(", ") end' <<<"${RELEASE_IMAGES_WITH}" 2>/dev/null); then
