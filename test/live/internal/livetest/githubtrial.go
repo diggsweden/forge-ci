@@ -993,9 +993,26 @@ func (trial *GitHubTrial) WaitRun(repo, workflow, event, headSHA string, timeout
 			}
 		}
 
-		// GitHub creates a run within seconds of its event, or never.
 		if !appeared && time.Since(started) > githubRunAppears {
-			trial.tb.Fatalf("livetest: GitHub created no %s run of %s for %s at %s within %s: it starts no run for an event it dropped",
+			if err != nil {
+				trial.tb.Fatalf("livetest: listing %s runs of %s for %s at %s: %v", event, workflow, repo, headSHA, err)
+			}
+
+			// Capture the repository's view before the disposable repo is deleted.
+			// A run for a different event, workflow or SHA cannot satisfy this wait.
+			recent, _, listErr := trial.api.Actions.ListRepositoryWorkflowRuns(trial.tb.Context(), trial.org, repo,
+				&github.ListWorkflowRunsOptions{PerPage: 10})
+			if listErr != nil {
+				trial.tb.Logf("listing recent runs of %s: %v", repo, listErr)
+			} else {
+				trial.tb.Logf("repository %s reports %d workflow runs", repo, recent.GetTotalCount())
+
+				for _, run := range recent.WorkflowRuns {
+					trial.tb.Logf("run %d: %s %s at %s (%s)", run.GetID(), run.GetEvent(), run.GetPath(), run.GetHeadSHA(), run.GetStatus())
+				}
+			}
+
+			trial.tb.Fatalf("livetest: observed no matching %s run of %s for %s at %s within %s",
 				event, workflow, repo, headSHA, githubRunAppears)
 		}
 

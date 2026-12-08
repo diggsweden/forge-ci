@@ -559,6 +559,10 @@ func (l *launcher) consumer(forge, repo, event string, words []string) int {
 // trial (replace) the go command takes the launcher's place, signals and
 // all; a demo runs it to its end and then removes its checkout.
 func (l *launcher) github(replace bool, flags []string) int {
+	if os.Getenv("FORGE_CI_LIVE_PREFLIGHT") != "" {
+		return l.ended(failure{status: 2, message: "hosted GitHub trials do not implement preflight; no workflow dispatched"})
+	}
+
 	dir, err := livetest.EvidenceDir(os.Getenv, time.Now())
 	if err != nil {
 		_, _ = fmt.Fprintf(l.stderr, "live preflight: %v\n", err)
