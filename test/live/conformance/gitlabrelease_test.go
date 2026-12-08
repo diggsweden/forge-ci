@@ -101,6 +101,7 @@ func runGitLabBranchProtection(t *testing.T, root string, private bool) {
 		consumer, objectFormat = &opened, opened.ObjectFormat
 	}
 
+	livetest.Admitted(t)
 	repo := livetest.NewBareScratchRepo(t, target, "consumer-branch-protection", objectFormat, private)
 	_, public := livetest.SSHKey(t, t.TempDir())
 
@@ -155,6 +156,7 @@ func TestGitLabRelease_BuildImageCapability(t *testing.T) {
 
 	target := livetest.Accept(t, provider.ForgeGitLab)
 	label := buildahRunner(t, target, "this probe checks the build image's own Buildah on the privileged runner")
+	livetest.Admitted(t)
 	repo := livetest.NewPublicScratchRepo(t, target, "build-image-probe", livetest.ReadProbeAssetAnonymously)
 	image := livetest.PushJobImage(t, target, repo, archive)
 
@@ -479,6 +481,9 @@ func runGitLabReleaseScenario(t *testing.T, consumerRoot string, scenario gitlab
 	}
 
 	imagesReady := false
+	// Both visibilities reuse the published images. Their scratch projects
+	// must live until the row ends, including when only one visibility runs.
+	rowTest := t
 
 	for _, visibility := range visibilities {
 		t.Run(visibility.Name, func(t *testing.T) {
@@ -494,7 +499,7 @@ func runGitLabReleaseScenario(t *testing.T, consumerRoot string, scenario gitlab
 			livetest.Admitted(t)
 
 			if !imagesReady {
-				row.images = pushGitLabReleaseImages(t, target, archives, row.pushed)
+				row.images = pushGitLabReleaseImages(rowTest, target, archives, row.pushed)
 				imagesReady = true
 			}
 

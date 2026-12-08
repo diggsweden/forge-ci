@@ -306,6 +306,7 @@ func TestGitLabRelease_PromotionRetryAfterRegistryWrite(t *testing.T) {
 	}
 
 	target := livetest.Accept(t, provider.ForgeGitLab)
+	livetest.Admitted(t)
 	repo := livetest.NewPublicScratchRepo(t, target, "promotion-retry", livetest.ReadProbeAssetAnonymously)
 	project := livetest.RepoSlug(target, repo)
 

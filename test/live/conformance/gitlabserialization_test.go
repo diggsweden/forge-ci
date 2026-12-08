@@ -32,6 +32,7 @@ func TestGitLabRelease_ResourceGroupSpansTheChild(t *testing.T) {
 	}
 
 	target := livetest.Accept(t, provider.ForgeGitLab)
+	livetest.Admitted(t)
 	policyRepo := livetest.NewScratchRepo(t, target, "serialization-policy")
 	repo := livetest.NewScratchRepo(t, target, "serialization-consumer")
 	project, policyProject := livetest.RepoSlug(target, repo), livetest.RepoSlug(target, policyRepo)
