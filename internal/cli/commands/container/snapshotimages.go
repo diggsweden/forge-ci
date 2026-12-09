@@ -28,7 +28,30 @@ import (
 )
 
 func snapshotImagesGroup() *cli.Command {
-	return &cli.Command{Name: "snapshot-images", Usage: "plan, stage, publish and collect declared snapshot images", Commands: []*cli.Command{snapshotImagesPlanCmd(), snapshotImagesReadPlanCmd(), snapshotBuildArtifactCmd(), snapshotBuildFilesCmd(), snapshotPrepareInputsCmd(), snapshotGatherContextCmd(), snapshotImagesRestoreContextCmd(), snapshotImagesBuildCmd(), snapshotImagesPublishCmd(), snapshotImagesCollectCmd()}}
+	return &cli.Command{Name: "snapshot-images", Usage: "plan, stage, publish and collect declared snapshot images", Commands: []*cli.Command{snapshotImagesPlanCmd(), snapshotImagesReadPlanCmd(), snapshotImagesValidatePublisherCmd(), snapshotBuildArtifactCmd(), snapshotBuildFilesCmd(), snapshotPrepareInputsCmd(), snapshotGatherContextCmd(), snapshotImagesRestoreContextCmd(), snapshotImagesBuildCmd(), snapshotImagesPublishCmd(), snapshotImagesCollectCmd()}}
+}
+
+func snapshotImagesValidatePublisherCmd() *cli.Command {
+	return &cli.Command{
+		Name:  "validate-publisher",
+		Usage: "validate registry credentials and file-artifact namespace against a frozen snapshot plan",
+		Flags: []cli.Flag{
+			&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage},
+			&cli.StringFlag{Name: "registry-username", Usage: "registry username configured for snapshot publication"},
+			&cli.BoolFlag{Name: "password-present", Usage: "whether the snapshot registry password secret is configured"},
+			&cli.BoolFlag{Name: "publish-files", Usage: "whether snapshot file outputs are enabled"},
+			&cli.IntFlag{Name: "namespace-length", Usage: "character length of the artifact-name namespace prefix for snapshot file outputs"},
+		},
+		Action: func(_ context.Context, cmd *cli.Command) error {
+			return appsnapshot.ValidatePublisher(appsnapshot.ValidatePublisherInput{
+				PlanPath:        cmd.String(flagPlan),
+				RegistryUser:    cmd.String("registry-username"),
+				PasswordPresent: cmd.Bool("password-present"),
+				PublishFiles:    cmd.Bool("publish-files"),
+				NamespaceLength: cmd.Int("namespace-length"),
+			})
+		},
+	}
 }
 
 // Fields the read-plan transport query understands.
@@ -59,11 +82,18 @@ var (
 // interpreter. Failures are command failures, never empty successful outputs.
 func snapshotImagesReadPlanCmd() *cli.Command {
 	return &cli.Command{Name: "read-plan", Usage: "read typed snapshot transport fields, one value per line", Flags: []cli.Flag{
-		&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage}, &cli.StringFlag{Name: "field", Required: true, Usage: "field to read: source-sha, source-branch, artifact-names, image-names, archs, scan, sbom, build-sbom or files-artifact-name"}, &cli.StringFlag{Name: flagName, Usage: "with archs, scan or sbom the planned image, with build-sbom the producer or file output, with files-artifact-name the file output"},
+		&cli.StringFlag{Name: flagPlan, Required: true, Usage: snapshotPlanUsage},
+		&cli.StringFlag{Name: "field", Required: true, Usage: "field to read: source-sha, source-branch, artifact-names, image-names, archs, scan, sbom, build-sbom or files-artifact-name"},
+		&cli.StringFlag{Name: flagName, Usage: "with archs, scan or sbom the planned image, with build-sbom the producer or file output, with files-artifact-name the file output"},
+		&cli.StringFlag{Name: "expect-branch", Usage: "fail closed if the plan's source-branch differs from this expected branch"},
 	}, Action: func(_ context.Context, cmd *cli.Command) error {
 		plan, err := appsnapshot.ReadPlan(cmd.String(flagPlan))
 		if err != nil {
 			return err
+		}
+
+		if want := cmd.String("expect-branch"); want != "" && plan.SourceBranch != want {
+			return fmt.Errorf("snapshot plan source-branch %q differs from expected branch %q", plan.SourceBranch, want)
 		}
 
 		values, err := snapshotPlanFieldValues(plan, cmd.String("field"), cmd.String(flagName))

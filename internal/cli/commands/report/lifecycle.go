@@ -15,6 +15,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/git"
+	"github.com/diggsweden/forge-ci/internal/app/gitlabrelease"
 	appsummary "github.com/diggsweden/forge-ci/internal/app/summary"
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
@@ -220,9 +221,27 @@ EXAMPLE:
 			&cli.StringFlag{Name: flagBuildStageResultJSON, Usage: "inline JSON of the build-stage result table; overrides --job-results"},
 			&cli.StringFlag{Name: flagPublishStageResultJSON, Usage: "inline JSON of the publish-stage result table; overrides --job-results"},
 			&cli.StringSliceFlag{Name: "job", Usage: "job outcome as \"Name=result\" (repeatable); lists these jobs in the status table instead of GitHub's stage targets, for GitLab and Forgejo"},
+			&cli.StringFlag{Name: "planned-jobs-file", Usage: "path to planned-jobs file (GitLab release summary); derives --job entries in Go instead of bash"},
+			&cli.BoolFlag{Name: "images-enabled", Usage: "with --planned-jobs-file: whether container release images ran"},
+			&cli.StringFlag{Name: "arm64-tags-json", Usage: "with --planned-jobs-file: JSON array of arm64 runner tags (empty/[] omits arm64 image build)"},
+			&cli.StringFlag{Name: "base-stages", Usage: "with --planned-jobs-file: base image stages enabled for this release"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			jobs, err := domainsummary.ParseJobRows(cmd.StringSlice("job"))
+			rawJobs := cmd.StringSlice("job")
+			if plannedFile := cmd.String("planned-jobs-file"); plannedFile != "" {
+				derived, err := gitlabrelease.SelectSummaryJobs(gitlabrelease.SummaryJobsInput{
+					PlannedJobsFile: plannedFile,
+					ImagesEnabled:   cmd.Bool("images-enabled"),
+					Arm64TagsJSON:   cmd.String("arm64-tags-json"),
+					BaseStages:      cmd.String("base-stages"),
+				})
+				if err != nil {
+					return err
+				}
+				rawJobs = append(rawJobs, derived...)
+			}
+
+			jobs, err := domainsummary.ParseJobRows(rawJobs)
 			if err != nil {
 				return err
 			}

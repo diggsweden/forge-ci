@@ -43,13 +43,8 @@ snapshot_plan() {
   shift || true
   if [ -n "${prepared}" ]; then
     # Forgejo's prebuilt same-run context producer already resolved the
-    # branch. Do not resolve it a second time after its artifacts are built.
-    test -f "${prepared}" && test ! -L "${prepared}"
-    local branch
-    branch=$(snapshot_engine container snapshot-images read-plan --image-plan "${prepared}" --field source-branch) || return
-    test "${branch}" = "${SNAPSHOT_BRANCH}"
-    ref=$(snapshot_engine container snapshot-images read-plan --image-plan "${prepared}" --field source-sha) || return
-    [[ "${ref}" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+    # branch. ReadPlan validates the file (refusing symlinks), branch, and SHA.
+    ref=$(snapshot_engine container snapshot-images read-plan --image-plan "${prepared}" --expect-branch "${SNAPSHOT_BRANCH}" --field source-sha) || return
   fi
   snapshot_checkout "${ref}"
   local sha
@@ -75,20 +70,16 @@ snapshot_plan() {
 # of at most 48 keeps the name within 255, the width of the column Forgejo
 # stores an artifact's name in.
 snapshot_require_publisher() {
-  local images
-  images=$(snapshot_engine container snapshot-images read-plan --image-plan snapshot-plan.json --field image-names) || return
-  if [ -n "${images}" ] && [ -z "${SNAPSHOT_REGISTRY_USER-}" ]; then
-    echo 'ERROR: the snapshot plans an image and registry-username is empty; name the registry account, or set publish-containers to false' >&2
-    return 1
+  local password_present=false
+  if [ "${SECRET_SNAPSHOT_REGISTRY_PASSWORD-}" = true ]; then
+    password_present=true
   fi
-  if [ -n "${images}" ] && [ "${SECRET_SNAPSHOT_REGISTRY_PASSWORD-}" != true ]; then
-    echo 'ERROR: the snapshot plans an image and the secret SNAPSHOT_REGISTRY_PASSWORD is not set; pass it, or set publish-containers to false' >&2
-    return 1
-  fi
-  if [ "${SNAPSHOT_PUBLISH_FILES:-false}" = true ] && [ "${#SNAPSHOT_NAMESPACE}" -gt 48 ]; then
-    echo 'ERROR: artifact-name is longer than 48 characters, which a file output name has no room for; shorten it' >&2
-    return 1
-  fi
+  snapshot_engine container snapshot-images validate-publisher \
+    --image-plan snapshot-plan.json \
+    --registry-username "${SNAPSHOT_REGISTRY_USER-}" \
+    --password-present="${password_present}" \
+    --publish-files="${SNAPSHOT_PUBLISH_FILES:-false}" \
+    --namespace-length "${#SNAPSHOT_NAMESPACE}"
 }
 
 # A context producer in THIS run supplies the frozen plan and the inventory
@@ -129,14 +120,18 @@ snapshot_build_sbom_tool() {
   esac
 }
 
+_snapshot_clear_secrets() {
+  unset FORGEJO_TOKEN GITHUB_TOKEN CI_JOB_TOKEN CI_REGISTRY_PASSWORD REGISTRY_TOKEN REGISTRY_PASSWORD SNAPSHOT_REGISTRY_PASSWORD
+  unset RELEASE_TOKEN RELEASE_GPG_PRIVATE_KEY RELEASE_GPG_PASSPHRASE RELEASE_SSH_SIGNING_KEY
+  unset RELEASE_COSIGN_PRIVATE_KEY RELEASE_COSIGN_PASSPHRASE COSIGN_KEY COSIGN_PASSWORD FORGE_CI_BUILD_SECRETS_JSON CI_DEPLOY_PASSWORD CI_DEPENDENCY_PROXY_PASSWORD
+}
+
 snapshot_build_artifact() {
   local name=$1
   (
     cd snapshot-source || exit
     # Producer tools run in a read-only job, without registry/signing auth.
-    unset FORGEJO_TOKEN GITHUB_TOKEN CI_JOB_TOKEN CI_REGISTRY_PASSWORD REGISTRY_TOKEN REGISTRY_PASSWORD SNAPSHOT_REGISTRY_PASSWORD
-    unset RELEASE_TOKEN RELEASE_GPG_PRIVATE_KEY RELEASE_GPG_PASSPHRASE RELEASE_SSH_SIGNING_KEY
-    unset RELEASE_COSIGN_PRIVATE_KEY RELEASE_COSIGN_PASSPHRASE COSIGN_KEY COSIGN_PASSWORD FORGE_CI_BUILD_SECRETS_JSON CI_DEPLOY_PASSWORD CI_DEPENDENCY_PROXY_PASSWORD
+    _snapshot_clear_secrets
     snapshot_engine container snapshot-images build-artifact --image-plan ../snapshot-plan.json \
       --name "${name}" --output-dir _snapshot-artifacts
   )
@@ -150,9 +145,7 @@ snapshot_build_files() {
   (
     cd snapshot-source || exit
     # The build runs the project's code: no registry, release or signing auth.
-    unset FORGEJO_TOKEN GITHUB_TOKEN CI_JOB_TOKEN CI_REGISTRY_PASSWORD REGISTRY_TOKEN REGISTRY_PASSWORD SNAPSHOT_REGISTRY_PASSWORD
-    unset RELEASE_TOKEN RELEASE_GPG_PRIVATE_KEY RELEASE_GPG_PASSPHRASE RELEASE_SSH_SIGNING_KEY
-    unset RELEASE_COSIGN_PRIVATE_KEY RELEASE_COSIGN_PASSPHRASE COSIGN_KEY COSIGN_PASSWORD FORGE_CI_BUILD_SECRETS_JSON CI_DEPLOY_PASSWORD CI_DEPENDENCY_PROXY_PASSWORD
+    _snapshot_clear_secrets
     snapshot_engine container snapshot-images build-files --image-plan ../snapshot-plan.json \
       --name "${name}" --output-dir snapshot-files
   )
@@ -197,9 +190,7 @@ snapshot_build() {
     cd snapshot-source || exit
     # Checkout and artifact reads have finished. No registry or release
     # credential is passed into container build execution.
-    unset FORGEJO_TOKEN GITHUB_TOKEN CI_JOB_TOKEN CI_REGISTRY_PASSWORD REGISTRY_TOKEN REGISTRY_PASSWORD SNAPSHOT_REGISTRY_PASSWORD
-    unset RELEASE_TOKEN RELEASE_GPG_PRIVATE_KEY RELEASE_GPG_PASSPHRASE RELEASE_SSH_SIGNING_KEY
-    unset RELEASE_COSIGN_PRIVATE_KEY RELEASE_COSIGN_PASSPHRASE COSIGN_KEY COSIGN_PASSWORD FORGE_CI_BUILD_SECRETS_JSON CI_DEPLOY_PASSWORD CI_DEPENDENCY_PROXY_PASSWORD
+    _snapshot_clear_secrets
     snapshot_engine container snapshot-images build --image-plan ../snapshot-plan.json \
       --name "${name}" --arch "${arch}" --metadata-dir snapshot-layouts \
       --image-builder "${builder}"

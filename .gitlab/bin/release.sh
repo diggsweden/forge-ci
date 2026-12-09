@@ -997,7 +997,7 @@ rc_sign_release() {
   fi
   if [ "${RC_SIGN_DISTRO_PACKAGES}" = true ]; then
     GPG_PRIVATE_KEY="${RELEASE_GPG_PRIVATE_KEY:?}" GPG_PASSPHRASE="${RELEASE_GPG_PASSPHRASE:?}" \
-      rc_engine release gpg sign-packages --fingerprint "${RELEASE_GPG_FINGERPRINT:?}" --dir "${DIST_DIR}"
+      rc_engine release gpg sign-packages --fingerprint "${RELEASE_GPG_FINGERPRINT:?}" --dist-dir "${DIST_DIR}"
   fi
   # The statement is written unsigned, before any key of the release files
   # is read: their signer signs it with them, so a release has one file signer.
@@ -1198,7 +1198,7 @@ rc_base_parent() {
   rc_release_checkout || return
   cd -- "${RC_WORK}" || return
   rc_base_login "${auth}" || return
-  rc_engine container base-images authenticate-promoted --auth-file "${auth}" \
+  rc_engine container base-images validate-promoted --auth-file "${auth}" \
     --promoted-json "[{\"flavor\":\"${parent}\",\"ref\":\"${rc_parent_ref}\"}]" \
     --base-inputs-json "[{\"flavor\":\"${parent}\",\"base_input_id\":\"${rc_parent_id}\"}]" \
     --expected-repository "${rc_base_repository}" \
@@ -1481,30 +1481,14 @@ rc_release_failure_summary() {
 # rc_release_summary writes the release overview. Its job runs only when every
 # scheduled release job succeeded, so each included row is a success by construction.
 rc_release_summary() {
-  local images=${1:-false} arm64_tags=${2:-[]} name jobs=()
+  local images=${1:-false} arm64_tags=${2:-[]}
   # The plan names the family jobs that ran; their files stay where they are.
   rc_checkout "${RELEASE_REQUEST_SHA:?}" || return
   rc_planned_jobs "${RC_WORK:?}/planned-jobs" || return
-  for name in "Check: signing access" "Check: publishing access" "Check: registry access" \
-    "Check: release request" "Check: consumer checks" "Prepare: changelog" "Prepare: version (java)" \
-    "Prepare: version (node)" "Prepare: version (rust)" "Prepare: release commit and tag" "Build: java" \
-    "Build: node" "Build: go" "Build: rust" "Build: android" "Build: release files" "Images: plan" "Images: build (amd64)" \
-    "Images: build (arm64)" "Images: publish" "Sign: files and images" \
-    "Promote: images" "Publish: release" "Publish: tidy up" "Publish: npm packages"; do
-    # A family job, and the package job, ran when the plan named it.
-    case "${name}" in
-    "Build: release files") ;;
-    "Prepare: version ("* | "Build: "* | "Publish: npm packages") if ! grep -qxF "${name}" "${RC_WORK}/planned-jobs"; then continue; fi ;;
-    esac
-    if [ "${name}" = "Check: registry access" ] && [ "${images}" != true ] && [ -z "${RC_BASE_STAGES?}" ]; then continue; fi
-    case "${name}" in "Images: "*) if [ "${images}" != true ]; then continue; fi ;; esac
-    if [ "${name}" = "Images: build (arm64)" ] && [ "${arm64_tags}" = '[]' ]; then continue; fi
-    jobs+=(--job "${name}=success")
-  done
-  # The base jobs are the plan's as well, each named after its stage.
-  while IFS= read -r name; do
-    case "${name}" in "Images: base"*) jobs+=(--job "${name}=success") ;; esac
-  done <"${RC_WORK}/planned-jobs"
   rc_engine report release --tag "${RELEASE_TAG:?}" --release-branch "${RC_RELEASE_BRANCH:?}" \
-    --release-actor "${GITLAB_USER_LOGIN:-}" "${jobs[@]}"
+    --release-actor "${GITLAB_USER_LOGIN:-}" \
+    --planned-jobs-file "${RC_WORK}/planned-jobs" \
+    --images-enabled="${images}" \
+    --arm64-tags-json "${arm64_tags}" \
+    --base-stages "${RC_BASE_STAGES?}"
 }
