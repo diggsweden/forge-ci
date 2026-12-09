@@ -1256,15 +1256,14 @@ jobs:
       - name: Remove intermediate handoff artifacts
         env:
           FORGEJO_TOKEN: ${{ forgejo.token }}
-          INPUT_ARTIFACT_NAME: ${{ inputs['artifact-name'] }}
         run: |
           set -euo pipefail
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
+          # Delete only the joined hand-off artifact owned by this workflow.
+          # The caller's input artifact (inputs.artifact-name) may still be
+          # consumed by downstream jobs such as publish-package.
           FORGE_CI_PROVIDER=forgejo run_forge_ci artifact delete --name "${UNSIGNED_DIST_ARTIFACT:?}" --ignore-missing || true
-          if [ -n "${INPUT_ARTIFACT_NAME:-}" ] && [ "${INPUT_ARTIFACT_NAME}" != "${UNSIGNED_DIST_ARTIFACT}" ]; then
-            FORGE_CI_PROVIDER=forgejo run_forge_ci artifact delete --name "${INPUT_ARTIFACT_NAME}" --ignore-missing || true
-          fi
 
       - name: Cleanup signer workspace
         if: always()

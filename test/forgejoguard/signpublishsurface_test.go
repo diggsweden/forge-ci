@@ -854,37 +854,12 @@ func TestForgejoGuard_SignPublishJoinsTheHandOffSecretFree(t *testing.T) {
 			t.Errorf("job %s takes the caller's dist-digest; it verifies the joined hand-off", name)
 		}
 
-		if name != "cleanup" && mentions(job.node, "inputs['artifact-name']") {
+		if mentions(job.node, "inputs['artifact-name']") {
 			t.Errorf("job %s takes the caller's artifact; it verifies the joined hand-off", name)
-		}
-
-		if name == "cleanup" {
-			assertCleanupArtifactNameOnlyDeletes(t, job)
 		}
 
 		if !mentions(job.node, "needs.handoff.outputs.dist_digest") || !mentions(job.node, "${UNSIGNED_DIST_ARTIFACT:?}") {
 			t.Errorf("job %s must download the joined hand-off and verify it against the handoff job's digest", name)
-		}
-	}
-}
-
-func assertCleanupArtifactNameOnlyDeletes(t *testing.T, cleanup job) {
-	t.Helper()
-
-	for _, step := range cleanup.steps() {
-		if !mentions(step, "inputs['artifact-name']") {
-			continue
-		}
-
-		stepName := scalarString(mappingValue(step, "name"))
-
-		run := scalarString(mappingValue(step, "run"))
-		if !strings.Contains(run, "artifact delete") || strings.Contains(run, "artifact download") {
-			t.Errorf("cleanup step %q reads inputs['artifact-name'] outside artifact deletion", stepName)
-		}
-
-		if anyString(step, secretsWord.MatchString) {
-			t.Errorf("cleanup step %q reads inputs['artifact-name'] alongside secrets", stepName)
 		}
 	}
 }
