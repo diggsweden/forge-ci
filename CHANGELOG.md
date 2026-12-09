@@ -5,6 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.96.1] - 2026-12-09
+
+### Added
+
+- Support tag-scoped candidate deletion for external OCI registries
+- Add forge-ci setup fork for Forgejo and GitLab overlays
+- Add artifact delete and clean intermediate layouts
+- Add in-memory ssh-signing-key forge verification command
+- Support optional non-security release settings in artifacts.yml
+- Add --dry-run and consumer-defaults pin moves to pin
+
+### Changed
+
+- Refresh binary checksums and generated CLI docs
+- Check SSH signing key and author in prerequisites
+- Default GitHub release branch to repository default branch
+- Bump gommitlint to 0.94.9 and nanolinter to 0.94.20
+- Deduplicate and parallelize base-layer fetches
+- Satisfy strict golangci-lint and yamlfmt checks
+- Align ADR-0003 verbs, group hosted, flatten subgroups, sync docs
+- Move GitLab summary and snapshot checks into Go
+- Replace cache toggle with isolation and collapse mise setup
+- Modularize justfile into just/live.just
+- Decouple embedded docs from reproducible binary hash
+
+### Fixed
+
+- Preserve caller artifact in sign-and-publish cleanup
+- Accept earlier-attempt canonical CLI receipts on reruns
+- Check pool gaps up front and scope hosted Kaniko platform
+- Sync Forgejo release workflow fixtures with examples
+- Allow prepare-image on prepare-release plan job
+- Isolate step-env test from runner repository vars
+
 ## [0.96.0] - 2026-12-08
 
 ### Added
