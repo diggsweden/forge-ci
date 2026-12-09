@@ -64,7 +64,7 @@ jobs:
       - uses: https://codefloe.com/itiquette/forge-ci/.forgejo/actions/setup-toolchain@2f4e845cee96973d1082bf00a5a18689c1482148
         with:
           cache-key-suffix: release-build
-          isolation: "strict"
+          isolation: strict
           mise-locked: "true"
           install-dev-tools: false
           tools: go aqua:goreleaser/goreleaser aqua:anchore/syft

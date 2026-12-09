@@ -92,7 +92,6 @@ jobs:
     if: success() && startsWith(forgejo.ref, 'refs/tags/')
     uses: itiquette/forge-ci/.forgejo/workflows/prepare-release.yml@2f4e845cee96973d1082bf00a5a18689c1482148
     with:
-      prepare-image: forgejo.example/itiquette/forge-ci-signer@sha256:0000000000000000000000000000000000000000000000000000000000000000
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
       # The repository and the commit of the uses: line above, written out:
       # the workflow fetches its own files from there.
@@ -120,7 +119,7 @@ jobs:
         "release-platforms": ${{ toJSON(vars.RELEASE_PLATFORMS || 'linux/amd64') }},
         "runs-on": ${{ toJSON(vars.CI_RUNNER_LABEL) }},
         "build-runs-on-linux-amd64": ${{ toJSON(vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL) }},
-        "build-runs-on-linux-arm64": ${{ toJSON(vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64 || '') }}}
+        "build-runs-on-linux-arm64": ${{ toJSON(vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64) }}}
     secrets:
       # Hand every contract secret over, configured or not. The workflow
       # checks by name, before any checkout, the ones the enabled features
@@ -186,7 +185,7 @@ jobs:
           # every tool, which tools from a forgejo: backend do not get.)
           mise-github-token: ${{ secrets.DEPENDENCY_GITHUB_TOKEN }}
           # Release isolation: no cache in token-bearing release jobs.
-          isolation: "strict"
+          isolation: strict
       # Tests and one binary per platform, as
       # dist/<os>-<arch>/<name>-<os>-<arch>. The version and the commit are the
       # prepared release's: the runner's own ref and commit are the request's.
