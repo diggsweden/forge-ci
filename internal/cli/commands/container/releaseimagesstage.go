@@ -150,7 +150,12 @@ func (s releaseImagesStage) login(authFile string) error {
 // registry's on another one.
 func (s releaseImagesStage) tagDeleter(cmd *cli.Command, common releaseImagesCommon, authFile string) (imageledger.TagDeleter, error) {
 	if s.OtherRegistry {
-		return externalTagDeleter(s.Host, s.Username, "", ociregistry.WithAuthFile(authFile))
+		oci := ociregistry.WithAuthFile(authFile)
+		if cmd.Bool(flagTagScopedDeletion) {
+			oci = oci.WithTagScopedDeletion()
+		}
+
+		return externalTagDeleter(s.Host, s.Username, "", oci)
 	}
 
 	return releaseImagesTagDeleter(cmd, common, authFile)

@@ -1393,6 +1393,7 @@ delete release candidate tags after verifying the release's final and moving tag
 | `--expected-image-repository` | optional exact image repository allowed for ledger refs/tags at the signer/publisher boundary | string | `""` | `$LEDGER_EXPECTED_IMAGE_REPOSITORY` |
 | `--allow-missing-ledger` | accept a release without images: when the default ledger <dist-dir>/release-images.json does not exist, say so and exit 0 before any credential read or registry login. The dist directory must exist, a ledger that exists is held to every rule, and a ledger named with --ledger must exist | bool | `false` | n/a |
 | `--provider-token-file` | file containing the provider/package-API token ("-" reads stdin); defaults to $FORGE_CI_PACKAGE_API_TOKEN, then the detected forge's own token variable ($FORGEJO_TOKEN or $GITEA_TOKEN on Forgejo, $GITLAB_TOKEN on GitLab); another forge's token is never used. The token never appears in argv. | string | `""` | n/a |
+| `--tag-scoped-deletion` | external OCI registry deletes only the requested tag reference (e.g. Zot), leaving sibling tags on the same manifest intact; refused on the forge's own registry and ghcr.io | bool | `false` | `$RELEASE_IMAGES_TAG_SCOPED_DELETION` |
 | `--dry-run` | report what would be deleted without deleting it (default: true; pass --dry-run=false to delete) | bool | `true` | `$RELEASE_IMAGES_CLEANUP_DRY_RUN` |
 
 #### `forge-ci container release-images describe`
@@ -1635,6 +1636,7 @@ roll back a failed release-image promotion to a stage from its promotion journal
 | `--stage-registry-username` | user the destination registry's token logs in as, when a named stage's --stage-repo is on another registry; defaults to $STAGE_REGISTRY_USER | string | `""` | n/a |
 | `--stage-registry-password-file` | file holding the destination registry's token ("-" reads stdin) when a named stage's --stage-repo is on another registry; defaults to $STAGE_REGISTRY_PASSWORD | string | `""` | n/a |
 | `--provider-token-file` | file containing the provider/package-API token ("-" reads stdin); defaults to $FORGE_CI_PACKAGE_API_TOKEN, then the detected forge's own token variable ($FORGEJO_TOKEN or $GITEA_TOKEN on Forgejo, $GITLAB_TOKEN on GitLab); another forge's token is never used. The token never appears in argv. | string | `""` | n/a |
+| `--tag-scoped-deletion` | external OCI registry deletes only the requested tag reference (e.g. Zot), leaving sibling tags on the same manifest intact; refused on the forge's own registry and ghcr.io | bool | `false` | `$RELEASE_IMAGES_TAG_SCOPED_DELETION` |
 | `--dry-run` | report what would be deleted without deleting it (default: true; pass --dry-run=false to delete) | bool | `true` | `$RELEASE_IMAGES_ROLLBACK_DRY_RUN` |
 
 #### `forge-ci container release-images sign`

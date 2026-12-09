@@ -50,6 +50,7 @@ const (
 	flagPublish                 = "publish"
 	flagRecursive               = "recursive"
 	flagRequireLabel            = "require-label"
+	flagTagScopedDeletion       = "tag-scoped-deletion"
 	flagTags                    = "tags"
 	flagRef                     = "ref"
 	flagRegistryPasswordFile    = regflags.FlagPasswordFile

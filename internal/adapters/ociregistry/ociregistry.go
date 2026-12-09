@@ -62,11 +62,12 @@ const unknownPlatform = "unknown"
 // API. It satisfies imageledger.Registry and the manifest-helper registry
 // surface in internal/app/container.
 type Adapter struct {
-	AuthFile   string
-	pullAuth   *repositoryPullAuth
-	blobCache  *baseBlobCache
-	anonymous  bool
-	requireTLS bool // the parent-pull reader: never plain HTTP, loopback included
+	AuthFile          string
+	pullAuth          *repositoryPullAuth
+	blobCache         *baseBlobCache
+	anonymous         bool
+	requireTLS        bool // the parent-pull reader: never plain HTTP, loopback included
+	tagScopedDeletion bool // registry deletes only the named tag, leaving sibling tags on the same manifest intact
 }
 
 // New returns an Adapter authenticating from the default keychain.
@@ -91,6 +92,17 @@ func (a *Adapter) WithBaseLayerCache(dir string) *Adapter {
 
 	copied := *a
 	copied.blobCache = newBaseBlobCache(dir)
+
+	return &copied
+}
+
+// WithTagScopedDeletion returns a shallow copy of a whose DeleteTag skips the
+// shared-manifest preflight, for OCI registries (such as Zot) that delete only
+// the requested tag reference without removing sibling tags pointing at the
+// same manifest.
+func (a *Adapter) WithTagScopedDeletion() *Adapter {
+	copied := *a
+	copied.tagScopedDeletion = true
 
 	return &copied
 }

@@ -341,6 +341,7 @@ description. The inputs they share:
 | `release-policy` | no, in prepare and sign/publish | `stable` (default) or `stable-prerelease`; pass the same value to both workflows. See [release policy](workflows.md#stable-and-prerelease-policy). |
 | `transparency-log` | no, in the four signer workflows | `none` (the default) or `public`: whether signatures are also written to the public Sigstore transparency log. One value for every workflow of an organization; see [The transparency log](#the-transparency-log). |
 | `release-asset-retention` | no, in `sign-and-publish-release.yml` | How many of the newest releases keep every file; older ones keep their checksums and signatures. Empty, the default, deletes nothing. See [Old releases' files](#old-releases-files). |
+| `registry-tag-scoped-deletion` | no, in `sign-and-publish-release.yml` | Set `true` when publishing release images to an external OCI registry (such as Zot) whose `DELETE` removes only the named tag while keeping sibling tags on the same manifest. Default `false`; refused on the forge's own registry and `ghcr.io`. |
 | `enforce-vulnerabilities`, `enforce-application-tests` | no, in `release-images.yml`, `base-images.yml` and `runtime-images.yml` (vulnerabilities) and `snapshot-images.yml` (both) | [Check enforcement](admin-policy.md), default `false`; checks still run. Write mandated values as literals in a protected, code-owner-reviewed workflow; no workflow reads them from a variable. |
 
 A secret-free `coordinates` job validates the repository and the image
@@ -1672,6 +1673,28 @@ package of the owner's and is not linked.
 The layer plans no job from `publish-to`: the job is yours, as the build
 job is. [Publishing](publishing.md) describes the targets, which are the
 same on every forge.
+
+### Candidate tag deletion on external OCI registries
+
+After `promote` tags the release (`vX.Y.Z`, `vX.Y`, `vX`), `cleanup` removes the
+temporary `staging-*` candidate tags. How deletion works depends on the target
+registry:
+
+- **Forgejo's own registry and `ghcr.io`:** deleted through the forge/GHCR
+  package API. No extra setting is needed, and `registry-tag-scoped-deletion` is
+  refused.
+- **External OCI registry that deletes tags alone (such as Zot):** set
+  `registry-tag-scoped-deletion: true` on `sign-and-publish-release.yml` (CLI:
+  `--tag-scoped-deletion` on `container release-images cleanup` and `rollback`).
+  That disables the shared-manifest preflight so `staging-*` is removed while
+  the promoted release tags stay intact.
+- **External OCI registry that deletes by manifest (such as `registry:2`):**
+  leave `registry-tag-scoped-deletion` at its default `false`. The shared-manifest
+  preflight refuses deletion so `vX.Y.Z` is never removed with `staging-*`. If
+  misconfigured to `true`, the post-delete check verifies the promoted tags
+  immediately and fails loudly on the first missing tag.
+- **External OCI registry that rejects `DELETE` (`405` / `UNSUPPORTED`):**
+  the candidate tag is logged as left behind without failing the release.
 
 ### Old releases' files
 

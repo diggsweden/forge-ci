@@ -1594,6 +1594,11 @@
         "type": "string",
         "default": ""
       },
+      "registry-tag-scoped-deletion": {
+        "required": false,
+        "type": "boolean",
+        "default": false
+      },
       "registry-username": {
         "required": false,
         "type": "string",

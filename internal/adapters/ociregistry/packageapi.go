@@ -85,8 +85,10 @@ func (a *Adapter) DeleteTag(ctx context.Context, ref string) error {
 	// API keyed on an owner, and drop the registry host a repository path needs.
 	repository := parsed.Host + "/" + parsed.Path
 
-	if err := a.refuseSharedManifest(ctx, repository, parsed.Tag, digest); err != nil {
-		return err
+	if !a.tagScopedDeletion {
+		if err := a.refuseSharedManifest(ctx, repository, parsed.Tag, digest); err != nil {
+			return err
+		}
 	}
 
 	if err := crane.Delete(ref, a.craneOpts(ctx, ref)...); err != nil {
@@ -144,7 +146,8 @@ func (a *Adapter) refuseSharedManifest(ctx context.Context, repository, tag, dig
 		if otherDigest == digest {
 			return fmt.Errorf(
 				"refusing to delete %s:%s: tag %q serves the same manifest (%s) and deleting by digest "+
-					"would remove both; delete through the forge package API instead: %w",
+					"would remove both; delete through the forge package API, or pass --tag-scoped-deletion "+
+					"(registry-tag-scoped-deletion: true) if this registry deletes tags alone: %w",
 				repository, tag, other, digest, errs.ErrValidation)
 		}
 	}

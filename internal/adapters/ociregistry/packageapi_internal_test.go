@@ -389,3 +389,37 @@ func TestClassifyRegistryError_MapsEveryClass(t *testing.T) {
 		}
 	}
 }
+
+func TestDeleteTag_WithTagScopedDeletionRemovesOnlyRequestedTag(t *testing.T) {
+	t.Parallel()
+
+	_, _, repo := localRepo(t)
+	digest := pushRandomImage(t, repo, "staging-v1.0.0")
+
+	if err := crane.Tag(repo+":staging-v1.0.0", "v1.0.0", crane.Insecure); err != nil {
+		t.Fatalf("tag v1.0.0: %v", err)
+	}
+
+	// Default adapter refuses deleting a tag whose manifest is shared with another tag.
+	if err := New().DeleteTag(context.Background(), repo+":staging-v1.0.0"); !errors.Is(err, errs.ErrValidation) {
+		t.Fatalf("default DeleteTag() = %v, want ErrValidation for shared manifest", err)
+	}
+
+	// WithTagScopedDeletion deletes only the requested tag and leaves v1.0.0 intact.
+	if err := New().WithTagScopedDeletion().DeleteTag(context.Background(), repo+":staging-v1.0.0"); err != nil {
+		t.Fatalf("WithTagScopedDeletion().DeleteTag() = %v", err)
+	}
+
+	gotDigest, err := New().ResolveDigest(context.Background(), repo+":v1.0.0")
+	if err != nil {
+		t.Fatalf("sibling tag v1.0.0 missing after tag-scoped delete: %v", err)
+	}
+
+	if gotDigest != digest {
+		t.Errorf("sibling tag v1.0.0 digest = %s, want %s", gotDigest, digest)
+	}
+
+	if _, err := New().ResolveDigest(context.Background(), repo+":staging-v1.0.0"); !errors.Is(err, errs.ErrMissingInput) {
+		t.Errorf("deleted candidate tag still resolves: %v", err)
+	}
+}

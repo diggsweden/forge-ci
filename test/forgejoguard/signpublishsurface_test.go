@@ -51,8 +51,9 @@ func signPublishInputs() map[string]inputContract {
 		"registry-username":        {value: ""},
 		"release-draft":            {value: "false"},
 		"release-policy":           {value: "stable"},
-		"enforce-swap-protection":  {value: "false"},
-		"sign-distro-packages":     {value: "true"},
+		"enforce-swap-protection":      {value: "false"},
+		"registry-tag-scoped-deletion": {value: "false"},
+		"sign-distro-packages":         {value: "true"},
 		"release-asset-retention":  {value: ""},
 		"transparency-log":         {value: "none"},
 	}

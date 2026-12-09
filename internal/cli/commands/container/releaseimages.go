@@ -14,6 +14,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/cosign"
+	"github.com/diggsweden/forge-ci/internal/adapters/github"
 	"github.com/diggsweden/forge-ci/internal/adapters/ociregistry"
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	apppublish "github.com/diggsweden/forge-ci/internal/app/publish"
@@ -250,6 +251,7 @@ func releaseImagesRollbackCmd() *cli.Command {
 			releaseImagesStateFlags(append(
 				releaseImagesStageFlags(),
 				releaseImagesProviderTokenFileFlag(),
+				releaseImagesTagScopedDeletionFlag(),
 				dryrun.DeletionFlag("RELEASE_IMAGES_ROLLBACK_DRY_RUN"),
 			)...)...,
 		),
@@ -261,6 +263,10 @@ func releaseImagesRollbackCmd() *cli.Command {
 
 			stage, err := releaseImagesStageFromCmd(cmd, common)
 			if err != nil {
+				return err
+			}
+
+			if err := validateTagScopedDeletion(cmd, common, stage); err != nil {
 				return err
 			}
 
@@ -360,6 +366,7 @@ func releaseImagesCleanupCmd() *cli.Command {
 			releaseImagesCommonFlags(),
 			releaseImagesAllowMissingLedgerFlag(),
 			releaseImagesProviderTokenFileFlag(),
+			releaseImagesTagScopedDeletionFlag(),
 			dryrun.DeletionFlag("RELEASE_IMAGES_CLEANUP_DRY_RUN"),
 		),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -370,6 +377,10 @@ func releaseImagesCleanupCmd() *cli.Command {
 
 			stage, err := releaseImagesStageFromCmd(cmd, common)
 			if err != nil {
+				return err
+			}
+
+			if err := validateTagScopedDeletion(cmd, common, stage); err != nil {
 				return err
 			}
 
@@ -445,6 +456,34 @@ func releaseImagesAllowMissingLedgerFlag() cli.Flag {
 
 func releaseImagesProviderTokenFileFlag() cli.Flag {
 	return &cli.StringFlag{Name: flagProviderTokenFile, Usage: "file containing the provider/package-API token (\"-\" reads stdin); defaults to $FORGE_CI_PACKAGE_API_TOKEN, then the detected forge's own token variable ($FORGEJO_TOKEN or $GITEA_TOKEN on Forgejo, $GITLAB_TOKEN on GitLab); another forge's token is never used. The token never appears in argv."}
+}
+
+func releaseImagesTagScopedDeletionFlag() cli.Flag {
+	return &cli.BoolFlag{
+		Name:    flagTagScopedDeletion,
+		Sources: cli.EnvVars("RELEASE_IMAGES_TAG_SCOPED_DELETION"),
+		Usage:   "external OCI registry deletes only the requested tag reference (e.g. Zot), leaving sibling tags on the same manifest intact; refused on the forge's own registry and ghcr.io",
+	}
+}
+
+func validateTagScopedDeletion(cmd *cli.Command, common releaseImagesCommon, stage releaseImagesStage) error {
+	if !cmd.Bool(flagTagScopedDeletion) {
+		return nil
+	}
+
+	targetForeign := common.Foreign
+	targetRegistry := common.Registry
+
+	if stage.OtherRegistry {
+		targetForeign = true
+		targetRegistry = stage.Host
+	}
+
+	if !targetForeign || targetRegistry == github.GHCRHost {
+		return fmt.Errorf("release images: --%s applies only to external OCI registries other than %s (the forge's own registry and %s use their package API): %w", flagTagScopedDeletion, github.GHCRHost, github.GHCRHost, errs.ErrUsage)
+	}
+
+	return nil
 }
 
 func releaseImagesCommonFromCmd(cmd *cli.Command) (releaseImagesCommon, error) {
@@ -686,7 +725,12 @@ func releaseImagesTagDeleter(cmd *cli.Command, common releaseImagesCommon, authF
 			return nil, err
 		}
 
-		return externalTagDeleter(common.Registry, username, common.RegistryPasswordFile, ociregistry.WithAuthFile(authFile))
+		oci := ociregistry.WithAuthFile(authFile)
+		if cmd.Bool(flagTagScopedDeletion) {
+			oci = oci.WithTagScopedDeletion()
+		}
+
+		return externalTagDeleter(common.Registry, username, common.RegistryPasswordFile, oci)
 	}
 
 	token, err := releaseImagesProviderToken(cmd)
