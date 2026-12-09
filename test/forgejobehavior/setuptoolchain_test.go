@@ -95,6 +95,7 @@ func TestSetupToolchainInstallRaisesTheMiseHTTP_Timeout(t *testing.T) {
 
 	pathFile := filepath.Join(box.root, "path-file")
 	envFile := filepath.Join(box.root, "env-file")
+
 	got := box.run(install.Run, append(env,
 		"SETUP_ISOLATION=cached", "MISE_GITHUB_TOKEN=ghs-test", "FORGEJO_PATH="+pathFile, "FORGEJO_ENV="+envFile,
 		"MISE_LOCKED_INSTALL=false", "TOOLSET_TOOLS=", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS=240", "MISE_HTTP_TIMEOUT=30s")...)
@@ -103,12 +104,15 @@ func TestSetupToolchainInstallRaisesTheMiseHTTP_Timeout(t *testing.T) {
 	}
 
 	recorded := strings.Split(strings.TrimSuffix(readSandboxFile(t, box, "mise-calls"), "\n"), "\n")
+
 	var installs []string
+
 	for _, call := range recorded {
 		if strings.Contains(call, " install") {
 			installs = append(installs, call)
 		}
 	}
+
 	if len(installs) != 2 {
 		t.Fatalf("mise install ran %d times, want the Go runtime and the tool install: %q", len(installs), recorded)
 	}
@@ -233,6 +237,7 @@ fi
 
 	pathFile := filepath.Join(box.root, "path-file")
 	envFile := filepath.Join(box.root, "env-file")
+
 	got := box.run(loadAction(t, "setup-toolchain").step(t, "Configure, install and expose mise tools").Run, append(env,
 		"SETUP_ISOLATION=cached", "MISE_GITHUB_TOKEN=ghs-test", "FORGEJO_PATH="+pathFile, "FORGEJO_ENV="+envFile,
 		"MISE_LOCKED_INSTALL=false", "TOOLSET_TOOLS=", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS=120", "MISE_INSTALL_RETRY_DELAY=-1s")...)
@@ -241,11 +246,13 @@ fi
 	}
 
 	var installCalls []string
+
 	for line := range strings.SplitSeq(strings.TrimSuffix(readSandboxFile(t, box, "mise-calls"), "\n"), "\n") {
 		if strings.HasPrefix(line, "install") {
 			installCalls = append(installCalls, line)
 		}
 	}
+
 	if strings.Join(installCalls, "\n") != "install go\ninstall go\ninstall" {
 		t.Fatalf("mise install calls %q, want the Go install twice and then the tools", installCalls)
 	}
@@ -278,6 +285,7 @@ fi
 
 	pathFile := filepath.Join(box.root, "path-file")
 	envFile := filepath.Join(box.root, "env-file")
+
 	got := box.run(loadAction(t, "setup-toolchain").step(t, "Configure, install and expose mise tools").Run, append(env,
 		"SETUP_ISOLATION=cached", "MISE_GITHUB_TOKEN=ghs-test", "FORGEJO_PATH="+pathFile, "FORGEJO_ENV="+envFile,
 		"MISE_LOCKED_INSTALL=false", "TOOLSET_TOOLS=", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS=120", "MISE_INSTALL_RETRY_DELAY=-1s")...)

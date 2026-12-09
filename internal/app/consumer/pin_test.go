@@ -260,7 +260,7 @@ func TestPin_MovesConsumerDefaultsAlongsideCommit(t *testing.T) {
 	})
 
 	checkout := defaultsCheckout{
-		fakeCheckout: fakeCheckout{tags: []string{"v0.2.0"}, origin: origin},
+		tags: []string{"v0.2.0"}, origin: origin,
 		defaultsByCommit: map[string]string{
 			oldPin: "forge: forgejo\nsigner-image: " + oldSigner + "\nruntime-images:\n  go: " + oldGoImg + "\n",
 			newPin: "forge: forgejo\nsigner-image: " + newSigner + "\nruntime-images:\n  go: " + newGoImg + "\n",

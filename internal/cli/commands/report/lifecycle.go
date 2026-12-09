@@ -238,6 +238,7 @@ EXAMPLE:
 				if err != nil {
 					return err
 				}
+
 				rawJobs = append(rawJobs, derived...)
 			}
 

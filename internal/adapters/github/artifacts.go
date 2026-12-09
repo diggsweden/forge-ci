@@ -123,13 +123,7 @@ func (p *Provider) DeleteRunArtifact(ctx context.Context, in provider.RunArtifac
 		return 0, err
 	}
 
-	var matched []int64
-
-	for _, art := range artifacts {
-		if art.GetName() == in.Name && !art.GetExpired() && art.GetID() > 0 {
-			matched = append(matched, art.GetID())
-		}
-	}
+	matched := matchingArtifactIDs(artifacts, in.Name)
 
 	if len(matched) == 0 {
 		if in.IgnoreMissing {
@@ -139,16 +133,32 @@ func (p *Provider) DeleteRunArtifact(ctx context.Context, in provider.RunArtifac
 		return 0, fmt.Errorf("github delete run artifact %q in run %d: %w", in.Name, runID, errs.ErrMissingInput)
 	}
 
+	return deleteArtifactIDs(ctx, client, owner, repo, in.Name, matched)
+}
+
+func matchingArtifactIDs(artifacts []*gogithub.Artifact, name string) []int64 {
+	var matched []int64
+
+	for _, art := range artifacts {
+		if art.GetName() == name && !art.GetExpired() && art.GetID() > 0 {
+			matched = append(matched, art.GetID())
+		}
+	}
+
+	return matched
+}
+
+func deleteArtifactIDs(ctx context.Context, client *gogithub.Client, owner, repo, name string, ids []int64) (int, error) {
 	deleted := 0
 
-	for _, id := range matched {
+	for _, id := range ids {
 		resp, delErr := client.Actions.DeleteArtifact(ctx, owner, repo, id)
 		if delErr != nil {
 			if resp != nil && resp.StatusCode == http.StatusNotFound {
 				continue
 			}
 
-			return deleted, fmt.Errorf("github delete run artifact %q (id %d): %w", in.Name, id, classifyArtifactResponse(resp, delErr))
+			return deleted, fmt.Errorf("github delete run artifact %q (id %d): %w", name, id, classifyArtifactResponse(resp, delErr))
 		}
 
 		deleted++

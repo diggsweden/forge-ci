@@ -56,7 +56,7 @@ EXAMPLE:
 				return err
 			}
 
-			_, err = appvalidate.ValidateSSHSigningKey(ctx, httpKeysFetcher{}, os.Stdout, appvalidate.SSHSigningKeyInput{
+			_, err = appvalidate.SSHSigningKey(ctx, httpKeysFetcher{}, os.Stdout, appvalidate.SSHSigningKeyInput{
 				PrivateKey: privateKey,
 				Username:   cmd.String("username"),
 				ServerURL:  cienv.ServerURLOf(cmd),

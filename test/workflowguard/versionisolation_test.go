@@ -41,7 +41,7 @@ func TestWorkflowGuard_NativeVersionPreparationReferencesNoSigningSecret(t *test
 			}
 
 			if strings.Contains(run, "forge-ci version bump") && !strings.Contains(run, "bump-plan") &&
-				!(strings.Contains(run, "--patch") && strings.Contains(run, "--sha256")) &&
+				(!strings.Contains(run, "--patch") || !strings.Contains(run, "--sha256")) &&
 				(scalarChild(step, "if") != `${{ !contains(fromJSON('["maven","npm","cargo"]'), inputs['project-type']) }}` ||
 					scalarChild(mappingChild(step, "env"), "PROJECT_TYPE") != "${{ inputs['project-type'] }}") {
 				t.Fatalf("%s signing job can run native project tooling", file)

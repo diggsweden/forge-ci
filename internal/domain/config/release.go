@@ -17,12 +17,12 @@ import (
 // images, enforcement flags, runner labels, key digests) intentionally do NOT
 // live here — they stay literal workflow inputs under ADR-0002.
 type ReleaseSettings struct {
-	ChangelogCreator string `json:"changelog_creator,omitempty" yaml:"changelog-creator,omitempty"`
-	ChangelogConfig  string `json:"changelog_config,omitempty" yaml:"changelog-config,omitempty"`
+	ChangelogCreator string `json:"changelog_creator,omitempty"  yaml:"changelog-creator,omitempty"`
+	ChangelogConfig  string `json:"changelog_config,omitempty"   yaml:"changelog-config,omitempty"`
 	CommitBodyConfig string `json:"commit_body_config,omitempty" yaml:"commit-body-config,omitempty"`
-	BotName          string `json:"bot_name,omitempty" yaml:"bot-name,omitempty"`
-	BotEmail         string `json:"bot_email,omitempty" yaml:"bot-email,omitempty"`
-	AssetRetention   *int   `json:"asset_retention,omitempty" yaml:"asset-retention,omitempty"`
+	BotName          string `json:"bot_name,omitempty"           yaml:"bot-name,omitempty"`
+	BotEmail         string `json:"bot_email,omitempty"          yaml:"bot-email,omitempty"`
+	AssetRetention   *int   `json:"asset_retention,omitempty"    yaml:"asset-retention,omitempty"`
 }
 
 // Validate checks every set field of ReleaseSettings. A nil receiver is valid
@@ -46,20 +46,24 @@ func (r *ReleaseSettings) Validate() error {
 		return err
 	}
 
-	if r.BotName != "" {
-		if strings.ContainsAny(r.BotName, "'") || hasControlRune(r.BotName) {
-			return fmt.Errorf("release.bot-name %q contains forbidden characters: %w", r.BotName, errs.ErrInvalidConfig)
-		}
-	}
-
-	if r.BotEmail != "" {
-		if strings.ContainsAny(r.BotEmail, "' \t\r\n") || hasControlRune(r.BotEmail) || strings.Count(r.BotEmail, "@") != 1 || strings.HasPrefix(r.BotEmail, "@") || strings.HasSuffix(r.BotEmail, "@") {
-			return fmt.Errorf("release.bot-email %q must be a single email address: %w", r.BotEmail, errs.ErrInvalidConfig)
-		}
+	if err := validateBotIdentity(r.BotName, r.BotEmail); err != nil {
+		return err
 	}
 
 	if r.AssetRetention != nil && *r.AssetRetention < 1 {
 		return fmt.Errorf("release.asset-retention must be at least 1 (got %d): %w", *r.AssetRetention, errs.ErrInvalidConfig)
+	}
+
+	return nil
+}
+
+func validateBotIdentity(name, email string) error {
+	if name != "" && (strings.ContainsAny(name, "'") || hasControlRune(name)) {
+		return fmt.Errorf("release.bot-name %q contains forbidden characters: %w", name, errs.ErrInvalidConfig)
+	}
+
+	if email != "" && (strings.ContainsAny(email, "' \t\r\n") || hasControlRune(email) || strings.Count(email, "@") != 1 || strings.HasPrefix(email, "@") || strings.HasSuffix(email, "@")) {
+		return fmt.Errorf("release.bot-email %q must be a single email address: %w", email, errs.ErrInvalidConfig)
 	}
 
 	return nil

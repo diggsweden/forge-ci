@@ -58,9 +58,10 @@ func TestValidateSSHSigningKey_MatchesRegisteredKey(t *testing.T) {
 	t.Parallel()
 
 	priv, pub := testOpenSSHKeyPair(t, "")
+
 	var out bytes.Buffer
 
-	fp, err := appvalidate.ValidateSSHSigningKey(t.Context(), stubKeysFetcher{body: []byte(pub)}, &out, appvalidate.SSHSigningKeyInput{
+	fp, err := appvalidate.SSHSigningKey(t.Context(), stubKeysFetcher{body: []byte(pub)}, &out, appvalidate.SSHSigningKeyInput{
 		PrivateKey: priv,
 		Username:   "release-bot",
 		ServerURL:  "https://codefloe.com/",
@@ -135,7 +136,7 @@ func TestValidateSSHSigningKey_RefusesMismatchEncryptedAndBadInputs(t *testing.T
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := appvalidate.ValidateSSHSigningKey(t.Context(), tc.fetcher, nil, tc.in)
+			_, err := appvalidate.SSHSigningKey(t.Context(), tc.fetcher, nil, tc.in)
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tc.wantErr)
 			}

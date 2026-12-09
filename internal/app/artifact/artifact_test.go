@@ -166,6 +166,7 @@ type fakeDeleter struct {
 
 func (f *fakeDeleter) DeleteRunArtifact(_ context.Context, in provider.RunArtifactDelete) (int, error) {
 	f.got = in
+
 	return f.deleted, f.err
 }
 
@@ -174,7 +175,9 @@ func TestDelete_ValidatesNameAndReportsSummary(t *testing.T) {
 
 	t.Run("missing name is usage error", func(t *testing.T) {
 		t.Parallel()
+
 		f := &fakeDeleter{}
+
 		_, err := appartifact.Delete(context.Background(), f, nil, provider.RunArtifactDelete{})
 		if !errors.Is(err, errs.ErrUsage) {
 			t.Fatalf("err = %v, want ErrUsage", err)
@@ -183,7 +186,9 @@ func TestDelete_ValidatesNameAndReportsSummary(t *testing.T) {
 
 	t.Run("invalid name rejected before provider call", func(t *testing.T) {
 		t.Parallel()
+
 		f := &fakeDeleter{}
+
 		_, err := appartifact.Delete(context.Background(), f, nil, provider.RunArtifactDelete{Name: "bad\nname"})
 		if err == nil || f.got.Name != "" {
 			t.Fatalf("err = %v, got = %+v; want validation error and no call", err, f.got)
@@ -192,8 +197,11 @@ func TestDelete_ValidatesNameAndReportsSummary(t *testing.T) {
 
 	t.Run("forwards request and prints summary", func(t *testing.T) {
 		t.Parallel()
+
 		var buf bytes.Buffer
+
 		f := &fakeDeleter{deleted: 2}
+
 		n, err := appartifact.Delete(context.Background(), f, &buf, provider.RunArtifactDelete{
 			Name:          "runtime-layouts-base-amd64",
 			RunID:         "42",
@@ -202,6 +210,7 @@ func TestDelete_ValidatesNameAndReportsSummary(t *testing.T) {
 		if err != nil || n != 2 || f.got.RunID != "42" || !f.got.IgnoreMissing {
 			t.Fatalf("n=%d err=%v got=%+v", n, err, f.got)
 		}
+
 		if !strings.Contains(buf.String(), "Deleted runtime-layouts-base-amd64 (2 artifact(s))") {
 			t.Fatalf("unexpected output: %q", buf.String())
 		}
@@ -209,8 +218,11 @@ func TestDelete_ValidatesNameAndReportsSummary(t *testing.T) {
 
 	t.Run("zero deleted with ignore-missing prints no-op line", func(t *testing.T) {
 		t.Parallel()
+
 		var buf bytes.Buffer
+
 		f := &fakeDeleter{deleted: 0}
+
 		n, err := appartifact.Delete(context.Background(), f, &buf, provider.RunArtifactDelete{
 			Name:          "missing",
 			IgnoreMissing: true,
@@ -218,6 +230,7 @@ func TestDelete_ValidatesNameAndReportsSummary(t *testing.T) {
 		if err != nil || n != 0 {
 			t.Fatalf("n=%d err=%v", n, err)
 		}
+
 		if !strings.Contains(buf.String(), "No artifact named missing to delete") {
 			t.Fatalf("unexpected output: %q", buf.String())
 		}

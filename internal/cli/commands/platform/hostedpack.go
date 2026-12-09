@@ -22,7 +22,7 @@ func hostedPackCmd() *cli.Command {
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "root", Required: true, Usage: "local source checkout root"},
 			&cli.StringFlag{Name: flagCommit, Required: true, Usage: "full local source commit SHA, not a branch or tag"},
-			&cli.StringFlag{Name: "output", Required: true, Usage: "new tar archive path; an existing file is never overwritten"},
+			&cli.StringFlag{Name: flagOutput, Required: true, Usage: "new tar archive path; an existing file is never overwritten"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 0 {
@@ -31,7 +31,7 @@ func hostedPackCmd() *cli.Command {
 
 			repo := &git.Repo{Dir: cmd.String("root")}
 
-			receipt, err := repo.PackSourceBundle(ctx, cmd.String(flagCommit), cmd.String("output"))
+			receipt, err := repo.PackSourceBundle(ctx, cmd.String(flagCommit), cmd.String(flagOutput))
 			if err != nil {
 				return err
 			}

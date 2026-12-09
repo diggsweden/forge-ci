@@ -28,7 +28,7 @@ type ForgeKeysFetcher interface {
 	FetchUserSSHKeys(ctx context.Context, serverURL, username string) ([]byte, error)
 }
 
-// SSHSigningKeyInput drives ValidateSSHSigningKey.
+// SSHSigningKeyInput drives SSHSigningKey.
 type SSHSigningKeyInput struct {
 	PrivateKey string
 	Username   string
@@ -36,18 +36,20 @@ type SSHSigningKeyInput struct {
 	SecretName string
 }
 
-// ValidateSSHSigningKey validates an unencrypted OpenSSH private key in memory
+const defaultSSHSigningKeyEnv = "SSH_SIGNING_KEY"
+
+// SSHSigningKey validates an unencrypted OpenSSH private key in memory
 // (never writing key material to disk or emitting private-key diagnostics) and
 // verifies its SHA-256 fingerprint matches a public key registered for Username
 // on ServerURL.
-func ValidateSSHSigningKey(ctx context.Context, fetcher ForgeKeysFetcher, out io.Writer, in SSHSigningKeyInput) (string, error) {
+func SSHSigningKey(ctx context.Context, fetcher ForgeKeysFetcher, out io.Writer, in SSHSigningKeyInput) (string, error) {
 	if fetcher == nil {
 		return "", fmt.Errorf("validate ssh-signing-key: keys fetcher is required: %w", errs.ErrUsage)
 	}
 
 	secretName := in.SecretName
 	if secretName == "" {
-		secretName = "SSH_SIGNING_KEY"
+		secretName = defaultSSHSigningKeyEnv
 	}
 
 	if !validForgeUsername.MatchString(in.Username) {
@@ -81,28 +83,7 @@ func ValidateSSHSigningKey(ctx context.Context, fetcher ForgeKeysFetcher, out io
 		return "", fmt.Errorf("validate ssh-signing-key: no SSH keys registered on %s for %s: %w", origin, in.Username, errs.ErrValidation)
 	}
 
-	matched := false
-
-	scanner := bufio.NewScanner(bytes.NewReader(body))
-	for scanner.Scan() {
-		line := bytes.TrimSpace(scanner.Bytes())
-		if len(line) == 0 || line[0] == '#' {
-			continue
-		}
-
-		pub, _, _, _, parseErr := ssh.ParseAuthorizedKey(line)
-		if parseErr != nil {
-			continue
-		}
-
-		if ssh.FingerprintSHA256(pub) == fp {
-			matched = true
-
-			break
-		}
-	}
-
-	if !matched {
+	if !authorizedKeysMatchFingerprint(body, fp) {
 		return "", fmt.Errorf("validate ssh-signing-key: local key fingerprint %s does not match any key registered on %s for %s: %w", fp, origin, in.Username, errs.ErrValidation)
 	}
 
@@ -111,6 +92,23 @@ func ValidateSSHSigningKey(ctx context.Context, fetcher ForgeKeysFetcher, out io
 	}
 
 	return fp, nil
+}
+
+func authorizedKeysMatchFingerprint(body []byte, fp string) bool {
+	scanner := bufio.NewScanner(bytes.NewReader(body))
+	for scanner.Scan() {
+		line := bytes.TrimSpace(scanner.Bytes())
+		if len(line) == 0 || line[0] == '#' {
+			continue
+		}
+
+		pub, _, _, _, parseErr := ssh.ParseAuthorizedKey(line)
+		if parseErr == nil && ssh.FingerprintSHA256(pub) == fp {
+			return true
+		}
+	}
+
+	return false
 }
 
 func deriveOpenSSHFingerprint(raw, secretName string) (string, error) {
@@ -131,8 +129,7 @@ func deriveOpenSSHFingerprint(raw, secretName string) (string, error) {
 
 	signer, err := ssh.ParsePrivateKey([]byte(raw))
 	if err != nil {
-		var passErr *ssh.PassphraseMissingError
-		if errors.As(err, &passErr) {
+		if _, ok := errors.AsType[*ssh.PassphraseMissingError](err); ok {
 			return "", fmt.Errorf("validate ssh-signing-key: %s requires a passphrase; supply an unencrypted OpenSSH key for headless signing: %w", secretName, errs.ErrValidation)
 		}
 

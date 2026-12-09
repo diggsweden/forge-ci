@@ -16,6 +16,7 @@ func TestSelectSummaryJobs_FiltersByPlanAndFlags(t *testing.T) {
 	t.Parallel()
 
 	plannedPath := filepath.Join(t.TempDir(), "planned-jobs")
+
 	content := "Build: go\nImages: base (core)\n"
 	if err := os.WriteFile(plannedPath, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
@@ -34,15 +35,19 @@ func TestSelectSummaryJobs_FiltersByPlanAndFlags(t *testing.T) {
 	if !slices.Contains(jobs, "Build: go=success") {
 		t.Errorf("expected Build: go=success in %v", jobs)
 	}
+
 	if !slices.Contains(jobs, "Check: registry access=success") {
 		t.Errorf("expected Check: registry access=success when BaseStages is set")
 	}
+
 	if !slices.Contains(jobs, "Images: base (core)=success") {
 		t.Errorf("expected Images: base (core)=success in %v", jobs)
 	}
+
 	if slices.Contains(jobs, "Build: rust=success") {
 		t.Errorf("unexpected unplanned job Build: rust in %v", jobs)
 	}
+
 	if slices.Contains(jobs, "Images: plan=success") {
 		t.Errorf("unexpected Images: plan when ImagesEnabled=false")
 	}

@@ -21,6 +21,7 @@ func TestLexiconGuard_NoNewVerifyOrCheckSubcommands(t *testing.T) {
 	root := internalcli.New(internalcli.BuildInfo{Version: "test"})
 
 	var walk func(cmd *urfavecli.Command, path []string)
+
 	walk = func(cmd *urfavecli.Command, path []string) {
 		for _, sub := range cmd.Commands {
 			if sub.Hidden {

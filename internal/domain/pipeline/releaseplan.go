@@ -283,12 +283,7 @@ func NewReleasePlan(in ReleasePlanInput) (ReleasePlan, error) {
 		return ReleasePlan{}, err
 	}
 
-	changelogCreator := in.ChangelogCreator
-	if changelogCreator == "" && in.ConfigPlan.Release != nil {
-		if in.ConfigPlan.Release.ChangelogCreator != "none" {
-			changelogCreator = in.ConfigPlan.Release.ChangelogCreator
-		}
-	}
+	changelogCreator := effectiveChangelogCreator(in)
 
 	policy, err := resolveReleasePolicy(releasePolicyInputs{
 		ReleasePolicy:    in.ReleasePolicy,
@@ -348,6 +343,18 @@ func NewReleasePlan(in ReleasePlanInput) (ReleasePlan, error) {
 		},
 		ArtifactTransfers: transfers,
 	}, nil
+}
+
+func effectiveChangelogCreator(in ReleasePlanInput) string {
+	if in.ChangelogCreator != "" {
+		return in.ChangelogCreator
+	}
+
+	if in.ConfigPlan.Release != nil && in.ConfigPlan.Release.ChangelogCreator != "none" {
+		return in.ConfigPlan.Release.ChangelogCreator
+	}
+
+	return ""
 }
 
 // validateContainerSigning refuses, before any build, a release that signs

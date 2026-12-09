@@ -21,10 +21,12 @@ func writeTestSnapshotPlan(t *testing.T, withImage bool) string {
 	t.Helper()
 
 	sha := strings.Repeat("a", 40)
+
 	tag, err := version.ComposeSnapshotContainerTag("1.2.3", "manual", "aaaaaaa")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	plan := snapshotimage.Plan{
 		Version:      snapshotimage.Version,
 		Enabled:      withImage,

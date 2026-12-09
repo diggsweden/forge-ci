@@ -30,6 +30,7 @@ func TestDeleteRunArtifact_DeletesExactMatches(t *testing.T) {
 			]}`))
 		case r.Method == http.MethodDelete && r.URL.Path == "/api/v3/repos/diggsweden/forge-ci/actions/artifacts/501":
 			deleted = append(deleted, "501")
+
 			w.WriteHeader(http.StatusNoContent)
 		default:
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.String())
@@ -38,7 +39,7 @@ func TestDeleteRunArtifact_DeletesExactMatches(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	p := &github.Provider{
+	prov := &github.Provider{
 		ServerURL:  srv.URL,
 		Repository: "diggsweden/forge-ci",
 		HTTPClient: srv.Client(),
@@ -56,15 +57,15 @@ func TestDeleteRunArtifact_DeletesExactMatches(t *testing.T) {
 		},
 	}
 
-	n, err := p.DeleteRunArtifact(t.Context(), provider.RunArtifactDelete{Name: "unsigned-dist"})
+	n, err := prov.DeleteRunArtifact(t.Context(), provider.RunArtifactDelete{Name: "unsigned-dist"})
 	require.NoError(t, err)
 	require.Equal(t, 1, n)
 	require.Equal(t, []string{"501"}, deleted)
 
-	n, err = p.DeleteRunArtifact(t.Context(), provider.RunArtifactDelete{Name: "absent", IgnoreMissing: true})
+	n, err = prov.DeleteRunArtifact(t.Context(), provider.RunArtifactDelete{Name: "absent", IgnoreMissing: true})
 	require.NoError(t, err)
 	require.Equal(t, 0, n)
 
-	_, err = p.DeleteRunArtifact(t.Context(), provider.RunArtifactDelete{Name: "absent"})
+	_, err = prov.DeleteRunArtifact(t.Context(), provider.RunArtifactDelete{Name: "absent"})
 	require.ErrorIs(t, err, errs.ErrMissingInput)
 }

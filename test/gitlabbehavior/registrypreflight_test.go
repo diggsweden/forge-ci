@@ -124,6 +124,7 @@ printf 'engine %s\n' "$*"
 
 					out, err := command.CombinedOutput()
 					wantImagesFlag := "--images-enabled=" + strconv.FormatBool(images)
+
 					wantBases := bases && strings.Contains(string(out), "--base-stages\nbase")
 					if err != nil || !strings.Contains(string(out), "--planned-jobs-file") || !strings.Contains(string(out), wantImagesFlag) || (bases && !wantBases) {
 						t.Fatalf("summary did not forward scheduled access check flags: %v\n%s", err, out)

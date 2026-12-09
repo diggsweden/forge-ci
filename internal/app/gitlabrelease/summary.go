@@ -111,6 +111,7 @@ func readPlannedJobs(path string) (map[string]bool, []string, error) {
 	defer func() { _ = f.Close() }()
 
 	set := make(map[string]bool)
+
 	var ordered []string
 
 	scanner := bufio.NewScanner(f)
@@ -119,6 +120,7 @@ func readPlannedJobs(path string) (map[string]bool, []string, error) {
 		if line == "" {
 			continue
 		}
+
 		if !set[line] {
 			set[line] = true
 			ordered = append(ordered, line)

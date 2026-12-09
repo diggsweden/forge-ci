@@ -592,6 +592,7 @@ snapshot_require_publisher
 			if err != nil {
 				t.Fatalf("snapshot_require_publisher failed: %v\n%s", err, output)
 			}
+
 			got := string(output)
 			if !strings.Contains(got, "validate-publisher") ||
 				!strings.Contains(got, "--password-present="+test.password) ||

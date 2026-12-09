@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
 #
 # SPDX-License-Identifier: CC0-1.0
-
 name: 'Setup toolchain'
 description: >-
   Bootstrap mise + mise-managed tools onto a Forgejo Actions runner. If the consumer has go.mod at the workspace root, Go is installed at most once: by mise when the consumer's mise config declares go (from mise.lock under mise-locked); not at all when the job image's Go is the release go.mod names, as in Forge CI's Go runtime image, which has no Node for a JavaScript action; and otherwise by actions/setup-go, the version go.mod names. Handles caching so subsequent runs skip the tool-install phase. Use after the caller's pinned checkout step - the cache key hashes the consumer's mise config, mise.lock, and tools/go.{mod,sum} from the working tree. The bootstrap version/checksum pin (versions.env) and forge-ci binary are bundled with this action via the action path; consumers don't need to maintain their own copies.
@@ -43,10 +42,7 @@ inputs:
     default: 'false'
   isolation:
     description: >-
-      Explicit isolation mode: 'cached' (default) caches and restores mise tool
-      trees + Go binaries between runs; 'strict' is the release-isolation mode
-      for token-bearing release/signing jobs (skips caches, disables setup-go
-      caching, and isolates mise data/cache/state under RUNNER_TEMP).
+      Explicit isolation mode: 'cached' (default) caches and restores mise tool trees + Go binaries between runs; 'strict' is the release-isolation mode for token-bearing release/signing jobs (skips caches, disables setup-go caching, and isolates mise data/cache/state under RUNNER_TEMP).
     required: false
     default: 'cached'
   extra-cache-paths:
@@ -54,7 +50,6 @@ inputs:
       Additional newline-separated paths to include in the tool cache, for ecosystem caches this action doesn't know about (e.g. ~/.m2/repository for a Maven consumer). Appended to the built-in path list; no effect when cache is 'false'.
     required: false
     default: ''
-
 runs:
   using: composite
   steps:
@@ -74,7 +69,6 @@ runs:
             ;;
         esac
         printf 'cached=%s\n' "${cached}" >> "${FORGEJO_OUTPUT:-${GITHUB_OUTPUT:?}}"
-
     - name: Require a cache key suffix
       if: ${{ steps.mode.outputs.cached == 'true' && inputs.cache-key-suffix == '' }}
       shell: bash
@@ -101,7 +95,6 @@ runs:
           --tools "${TOOLSET_TOOLS}" \
           --path-file "${FORGEJO_PATH:?}" \
           --env-file "${FORGEJO_ENV:-${GITHUB_ENV:-}}"
-
     # The runner's tool cache defaults to /opt/hostedtoolcache, which belongs
     # to root. A job that runs as another user, as on a pool that assigns an
     # arbitrary non-root UID, installs setup-go's Go under RUNNER_TEMP instead.
@@ -114,14 +107,12 @@ runs:
         source "${GITHUB_ACTION_PATH}/../../../.engine/bin/lib-forge-ci.sh"
         run_forge_ci toolchain tool-cache-env \
           --env-file "${FORGEJO_ENV:-${GITHUB_ENV:-}}"
-
     - name: Setup Go from go.mod
       if: hashFiles('go.mod') != '' && steps.go.outputs.provider == 'go.mod'
       uses: https://code.forgejo.org/actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c # v6.1.0
       with:
         go-version-file: go.mod
         cache: ${{ steps.mode.outputs.cached == 'true' }}
-
     # setup-go's module and build cache, for the jobs where it does not run.
     - name: Cache Go modules and builds
       if: hashFiles('go.mod') != '' && steps.go.outputs.provider != 'go.mod' && steps.mode.outputs.cached == 'true'
@@ -131,7 +122,6 @@ runs:
           ~/go/pkg/mod
           ~/.cache/go-build
         key: ci-go-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}
-
     - name: Derive tool-set cache discriminator
       id: toolset
       shell: bash
@@ -149,7 +139,6 @@ runs:
           --tools "${TOOLSET_TOOLS}" \
           --install-dev-tools "${TOOLSET_INSTALL_DEV_TOOLS}" \
           --extra-cache-paths "${TOOLSET_EXTRA_CACHE_PATHS}"
-
     - name: Cache CI tools
       id: cache-tools
       if: ${{ steps.mode.outputs.cached == 'true' }}
@@ -178,7 +167,6 @@ runs:
         restore-keys: |
           ci-tools-${{ inputs.cache-key-suffix }}-${{ steps.toolset.outputs.hash }}-
           ci-tools-${{ inputs.cache-key-suffix }}-
-
     - name: Bootstrap mise (checksum-verified)
       shell: bash
       # ${GITHUB_ACTION_PATH} points at this action's directory inside
@@ -194,7 +182,6 @@ runs:
           --version "${MISE_VERSION:?}" \
           --linux-x64-sha256 "${MISE_LINUX_X64_MUSL_TAR_GZ_SHA256:?}" \
           --linux-arm64-sha256 "${MISE_LINUX_ARM64_MUSL_TAR_GZ_SHA256:?}"
-
     - name: Configure, install and expose mise tools
       shell: bash
       env:
@@ -224,7 +211,6 @@ runs:
           --mise-bin "$HOME/.local/bin/mise" \
           --path-file "${FORGEJO_PATH:?}" \
           --env-file "${FORGEJO_ENV:-${GITHUB_ENV:-}}"
-
     - name: Install consumer dev tools (cache miss)
       if: steps.cache-tools.outputs.cache-hit != 'true' && inputs.install-dev-tools != 'false'
       shell: bash

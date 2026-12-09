@@ -29,6 +29,7 @@ const (
 	flagSparse    = "sparse"
 	flagPath      = "path"
 	flagWorkspace = "workspace"
+	flagOutput    = "output"
 )
 
 // New returns the `platform` subgroup command tree.
@@ -65,7 +66,7 @@ EXAMPLE:
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "source", Required: true, Usage: "reviewed public key file, read without following a symlink"},
 			&cli.StringFlag{Name: "digest-file", Required: true, Usage: "sha256sum-format sidecar recording the source key's digest"},
-			&cli.StringFlag{Name: "output", Required: true, Usage: "workspace-relative path to write the key to"},
+			&cli.StringFlag{Name: flagOutput, Required: true, Usage: "workspace-relative path to write the key to"},
 			&cli.StringFlag{Name: flagWorkspace, Sources: cienv.Workspace(), Usage: "workspace root the destination is confined to (default: the working directory)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -73,7 +74,7 @@ EXAMPLE:
 				return appplatform.StagePublicKey(ctx, d.OutputSink, os.Stderr, appplatform.StagePublicKeyInput{
 					Source:      cmd.String("source"),
 					DigestFile:  cmd.String("digest-file"),
-					Destination: cmd.String("output"),
+					Destination: cmd.String(flagOutput),
 					Workspace:   cmd.String(flagWorkspace),
 				})
 			})

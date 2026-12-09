@@ -24,37 +24,44 @@ func TestDeleteRunArtifact_DeletesExactMatchesAndSkipsExpired(t *testing.T) {
 		deleted []string
 	)
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "token test-tok", r.Header.Get("Authorization"))
+	srv := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
+		if got := req.Header.Get("Authorization"); got != "token test-tok" {
+			t.Errorf("Authorization = %q, want %q", got, "token test-tok")
+		}
 
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/repos/itiquette/forge-ci/actions/runs/42/artifacts":
-			require.Equal(t, "runtime-layouts-base-amd64", r.URL.Query().Get("name"))
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`[
+		case req.Method == http.MethodGet && req.URL.Path == "/api/v1/repos/itiquette/forge-ci/actions/runs/42/artifacts":
+			if got := req.URL.Query().Get("name"); got != "runtime-layouts-base-amd64" {
+				t.Errorf("query name = %q, want %q", got, "runtime-layouts-base-amd64")
+			}
+
+			writer.Header().Set("Content-Type", "application/json")
+			_, _ = writer.Write([]byte(`[
 				{"id": 101, "name": "runtime-layouts-base-amd64", "expired": false},
 				{"id": 102, "name": "runtime-layouts-base-amd64", "expired": true},
 				{"id": 103, "name": "runtime-layouts-base-arm64", "expired": false},
 				{"id": 104, "name": "runtime-layouts-base-amd64", "expired": false}
 			]`))
-		case r.Method == http.MethodDelete && r.URL.Path == "/api/v1/repos/itiquette/forge-ci/actions/artifacts/101":
+		case req.Method == http.MethodDelete && req.URL.Path == "/api/v1/repos/itiquette/forge-ci/actions/artifacts/101":
 			mu.Lock()
+
 			deleted = append(deleted, "101")
 			mu.Unlock()
-			w.WriteHeader(http.StatusNoContent)
-		case r.Method == http.MethodDelete && r.URL.Path == "/api/v1/repos/itiquette/forge-ci/actions/artifacts/104":
+			writer.WriteHeader(http.StatusNoContent)
+		case req.Method == http.MethodDelete && req.URL.Path == "/api/v1/repos/itiquette/forge-ci/actions/artifacts/104":
 			mu.Lock()
+
 			deleted = append(deleted, "104")
 			mu.Unlock()
-			w.WriteHeader(http.StatusNotFound)
+			writer.WriteHeader(http.StatusNotFound)
 		default:
-			t.Errorf("unexpected request: %s %s", r.Method, r.URL.String())
-			w.WriteHeader(http.StatusBadRequest)
+			t.Errorf("unexpected request: %s %s", req.Method, req.URL.String())
+			writer.WriteHeader(http.StatusBadRequest)
 		}
 	}))
 	defer srv.Close()
 
-	p := &forgejo.Provider{
+	prov := &forgejo.Provider{
 		ServerURL:  srv.URL,
 		Repository: "itiquette/forge-ci",
 		HTTPClient: srv.Client(),
@@ -72,7 +79,7 @@ func TestDeleteRunArtifact_DeletesExactMatchesAndSkipsExpired(t *testing.T) {
 		},
 	}
 
-	n, err := p.DeleteRunArtifact(t.Context(), provider.RunArtifactDelete{Name: "runtime-layouts-base-amd64"})
+	n, err := prov.DeleteRunArtifact(t.Context(), provider.RunArtifactDelete{Name: "runtime-layouts-base-amd64"})
 	require.NoError(t, err)
 	require.Equal(t, 1, n)
 	require.Equal(t, []string{"101", "104"}, deleted)
@@ -87,7 +94,7 @@ func TestDeleteRunArtifact_WrappedResponseAndIgnoreMissing(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	p := &forgejo.Provider{
+	prov := &forgejo.Provider{
 		ServerURL:  srv.URL,
 		Repository: "itiquette/forge-ci",
 		HTTPClient: srv.Client(),
@@ -105,10 +112,10 @@ func TestDeleteRunArtifact_WrappedResponseAndIgnoreMissing(t *testing.T) {
 		},
 	}
 
-	n, err := p.DeleteRunArtifact(t.Context(), provider.RunArtifactDelete{Name: "missing", IgnoreMissing: true})
+	n, err := prov.DeleteRunArtifact(t.Context(), provider.RunArtifactDelete{Name: "missing", IgnoreMissing: true})
 	require.NoError(t, err)
 	require.Equal(t, 0, n)
 
-	_, err = p.DeleteRunArtifact(t.Context(), provider.RunArtifactDelete{Name: "missing"})
+	_, err = prov.DeleteRunArtifact(t.Context(), provider.RunArtifactDelete{Name: "missing"})
 	require.ErrorIs(t, err, errs.ErrMissingInput)
 }

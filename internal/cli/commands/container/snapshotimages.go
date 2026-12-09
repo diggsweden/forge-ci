@@ -24,6 +24,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
+	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/snapshotimage"
 )
 
@@ -93,7 +94,7 @@ func snapshotImagesReadPlanCmd() *cli.Command {
 		}
 
 		if want := cmd.String("expect-branch"); want != "" && plan.SourceBranch != want {
-			return fmt.Errorf("snapshot plan source-branch %q differs from expected branch %q", plan.SourceBranch, want)
+			return fmt.Errorf("snapshot plan source-branch %q differs from expected branch %q: %w", plan.SourceBranch, want, errs.ErrValidation)
 		}
 
 		values, err := snapshotPlanFieldValues(plan, cmd.String("field"), cmd.String(flagName))

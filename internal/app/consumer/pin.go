@@ -273,39 +273,11 @@ func rewritePins(dir string, files []string, from, to, tag string, moves []domai
 			return nil, nil, partialRewrite(rel, changed, err)
 		}
 
-		if bytes.IndexByte(body, 0) >= 0 {
+		if bytes.IndexByte(body, 0) >= 0 || !hasPinTarget(body, from, moves) {
 			continue
 		}
 
-		hasTarget := bytes.Contains(body, []byte(from))
-		for _, m := range moves {
-			if hasTarget {
-				break
-			}
-
-			if bytes.Contains(body, []byte(m.From)) {
-				hasTarget = true
-			}
-		}
-
-		if !hasTarget {
-			continue
-		}
-
-		text := string(body)
-		for _, m := range moves {
-			if strings.Contains(text, m.From) {
-				text = strings.ReplaceAll(text, m.From, m.To)
-				movedKeySet[m.Key] = struct{}{}
-			}
-		}
-
-		text = pinComment.ReplaceAllStringFunc(text, func(m string) string {
-			return rewritePinComment(m, from, to, comment)
-		})
-
-		text = strings.ReplaceAll(text, from, to)
-
+		text := applyPinRewrites(string(body), from, to, comment, moves, movedKeySet)
 		if text == string(body) {
 			continue
 		}
@@ -327,6 +299,35 @@ func rewritePins(dir string, files []string, from, to, tag string, moves []domai
 	slices.Sort(movedKeys)
 
 	return changed, movedKeys, nil
+}
+
+func hasPinTarget(body []byte, from string, moves []domain.DefaultMove) bool {
+	if bytes.Contains(body, []byte(from)) {
+		return true
+	}
+
+	for _, m := range moves {
+		if bytes.Contains(body, []byte(m.From)) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func applyPinRewrites(text, from, to, comment string, moves []domain.DefaultMove, movedKeySet map[string]struct{}) string {
+	for _, m := range moves {
+		if strings.Contains(text, m.From) {
+			text = strings.ReplaceAll(text, m.From, m.To)
+			movedKeySet[m.Key] = struct{}{}
+		}
+	}
+
+	text = pinComment.ReplaceAllStringFunc(text, func(m string) string {
+		return rewritePinComment(m, from, to, comment)
+	})
+
+	return strings.ReplaceAll(text, from, to)
 }
 
 func rewritePinComment(match, from, to, comment string) string {

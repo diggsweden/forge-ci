@@ -19,6 +19,7 @@ import (
 // and the assembly in its step's environment and passes no flag.
 func TestValidatePublished_ReadsItsInputFromTheStepEnvironment(t *testing.T) {
 	isolatedenv.Isolate(t)
+
 	for _, draft := range []bool{true, false} {
 		t.Setenv("RELEASE_TAG", "v1.2.3")
 		t.Setenv("REPOSITORY", "owner/app")

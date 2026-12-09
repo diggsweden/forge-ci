@@ -34,7 +34,10 @@ import (
 )
 
 // flagDir is the shared --dir flag name across the artifact subcommands.
-const flagDir = "dir"
+const (
+	flagDir  = "dir"
+	flagName = "name"
+)
 
 // flagBlobStore names the run-scoped, content-addressed store an OCI layout's
 // blobs travel through instead of inside the artifact.
@@ -72,7 +75,7 @@ func uploadCmd() *cli.Command {
    forge-ci artifact upload --name images-layout-app-amd64 --dir ./staged/app-arch-amd64 \
      --blob-store images-blob --include-hidden`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "name", Required: true, Usage: "logical artifact name"},
+			&cli.StringFlag{Name: flagName, Required: true, Usage: "logical artifact name"},
 			&cli.StringFlag{Name: flagDir, Usage: "directory whose contents are uploaded (or use --file/--path)"},
 			&cli.StringSliceFlag{Name: "file", Usage: "explicit file to upload (repeatable, flattened to basename)"},
 			&cli.StringSliceFlag{Name: "path", Usage: "glob pattern preserving structure (*, **, [set], !exclude; repeatable or newline-separated) — the upload-artifact path: contract"},
@@ -95,7 +98,7 @@ func uploadCmd() *cli.Command {
 				}
 
 				in := provider.RunArtifactUpload{
-					Name:          cmd.String("name"),
+					Name:          cmd.String(flagName),
 					Dir:           cmd.String(flagDir),
 					Files:         cmd.StringSlice("file"),
 					Paths:         cmd.StringSlice("path"),
@@ -158,7 +161,7 @@ func downloadCmd() *cli.Command {
      --blob-store images-blob`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "context-inputs-json", Usage: "exact producer mappings [{name,type,directory}]; assemble a new image context in --dir and emit context-digest; conflicts with name, pattern and blob-store"},
-			&cli.StringFlag{Name: "name", Usage: "exact artifact name to download (omit with --pattern)"},
+			&cli.StringFlag{Name: flagName, Usage: "exact artifact name to download (omit with --pattern)"},
 			&cli.StringFlag{Name: "pattern", Usage: "glob over artifact names; downloads every match (alternative to --name)"},
 			&cli.BoolFlag{Name: "merge-multiple", Usage: "with --pattern: flatten all matches into --dir instead of --dir/<name>/"},
 			&cli.StringFlag{Name: flagDir, Value: ".", Usage: "destination directory"},
@@ -173,7 +176,7 @@ func downloadCmd() *cli.Command {
 				}
 
 				in := provider.RunArtifactDownload{
-					Name:          cmd.String("name"),
+					Name:          cmd.String(flagName),
 					Pattern:       cmd.String("pattern"),
 					MergeMultiple: cmd.Bool("merge-multiple"),
 					Dir:           cmd.String(flagDir),
@@ -235,7 +238,7 @@ EXAMPLES (as a workflow cleanup step):
    # Remove an intermediate layout artifact right after consuming it
    forge-ci artifact delete --name runtime-layouts-base-amd64 --ignore-missing`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "name", Required: true, Usage: "exact artifact name to delete"},
+			&cli.StringFlag{Name: flagName, Required: true, Usage: "exact artifact name to delete"},
 			&cli.StringFlag{Name: "run-id", Sources: cienv.RunID(), Usage: "run the artifact belongs to (default: current run)"},
 			&cli.BoolFlag{Name: "ignore-missing", Usage: "exit 0 when no matching artifact exists in the run"},
 		},
@@ -247,7 +250,7 @@ EXAMPLES (as a workflow cleanup step):
 				}
 
 				in := provider.RunArtifactDelete{
-					Name:          cmd.String("name"),
+					Name:          cmd.String(flagName),
 					RunID:         cmd.String("run-id"),
 					Repository:    cienv.RepositoryOf(cmd),
 					IgnoreMissing: cmd.Bool("ignore-missing"),

@@ -352,6 +352,7 @@ type DefaultMove struct {
 // that are non-empty in both commits and differ between from and to.
 func DefaultsDiff(from, to Defaults) []DefaultMove {
 	var moves []DefaultMove
+
 	add := func(key, oldVal, newVal string) {
 		if oldVal != "" && newVal != "" && oldVal != newVal {
 			moves = append(moves, DefaultMove{Key: key, From: oldVal, To: newVal})
