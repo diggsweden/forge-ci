@@ -25,16 +25,18 @@
 # cross-compiled on any host, no cgo, trimmed paths, no VCS stamp, one
 # constant version string, modules from the local cache only. It names no
 # commit and no date, so two commits with the same build inputs (cmd/,
-# internal/, docs/, go.mod, go.sum) build the same bytes, and `check`, which the
-# pull-request and release gates run, holds the recorded checksums to this build.
+# internal/, examples/hosted-build/github-actions/, go.mod, go.sum) build
+# the same bytes, and `check`, which the pull-request and release gates run,
+# holds the recorded checksums to this build. Docs are excluded via
+# -tags=noembeddocs so Markdown edits do not invalidate the engine hash.
 set -euo pipefail
 umask 022
 
 script_dir=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 repo_root=$(CDPATH='' cd -- "$script_dir/../.." && pwd -P)
 go_bin=${GO:-go}
-# docs/: the binary embeds the user-facing pages (forge-ci docs, package docs).
-build_inputs=(cmd docs examples/hosted-build/github-actions internal go.mod go.sum)
+# Only the slim Go stubs in docs/ are build inputs (Markdown files are excluded via -tags=noembeddocs).
+build_inputs=(cmd docs/docs.go docs/docs_slim.go examples/hosted-build/github-actions internal go.mod go.sum)
 architectures=(amd64 arm64)
 # What `forge-ci --version` of the layer's binary answers. The sha256 is
 # its identity; setup-forge-ci prints both.
@@ -108,6 +110,7 @@ build() {
   [[ -z "${GOMAXPROCS:-}" ]] || concurrency=(-p "$GOMAXPROCS")
   go_env "$1" "$go_bin" -C "$repo_root" build \
     "${concurrency[@]}" \
+    -tags=noembeddocs \
     -trimpath \
     -buildvcs=false \
     -ldflags="-s -w -X main.version=${version}" \

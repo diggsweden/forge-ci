@@ -9,56 +9,15 @@
 // pages (development, live runs, design policy, ADRs) stay in the
 // repository. TestDocs_EmbeddedPagesMatchList in this package keeps the list and
 // the go:embed directive in step.
+//
+// CI engine layer builds (`scripts/ci/engine-binary.sh`) pass `-tags noembeddocs`
+// so Markdown documentation edits do not alter the engine binary's SHA-256 hash.
 package docs
 
 import (
-	"embed"
 	"io/fs"
 	"strings"
 )
-
-// Pages lists the embedded pages by command name, in the order
-// `forge-ci docs` lists them: the first-steps pages first, then reference.
-var Pages = []string{
-	"README",
-	"tutorial-first-pull-request",
-	"github",
-	"forgejo",
-	"gitlab",
-	"quickstart-setup-secrets",
-	"setup-requirements",
-	"artifacts-reference",
-	"verification",
-	"reference",
-	"publishing",
-	"ecosystems",
-	"sbom",
-	"runtime-images",
-	"multiarch-images",
-	"private-dependencies",
-	"restricted-egress",
-	"runners",
-	"providers",
-	"workflows",
-	"components",
-	"flows",
-	"admin-policy",
-	"reading-a-release-run",
-	"failed-release-recovery",
-	"threat-model",
-	"github-release-images",
-	"cli-reference",
-}
-
-//go:embed README.md tutorial-first-pull-request.md github.md forgejo.md gitlab.md
-//go:embed quickstart-setup-secrets.md setup-requirements.md artifacts-reference.md
-//go:embed verification.md reference.md publishing.md ecosystems.md
-//go:embed sbom.md runtime-images.md multiarch-images.md private-dependencies.md runners.md
-//go:embed providers.md workflows.md components.md flows.md admin-policy.md
-//go:embed failed-release-recovery.md threat-model.md cli-reference.md
-//go:embed github-release-images.md reading-a-release-run.md
-//go:embed restricted-egress.md
-var files embed.FS
 
 // Page returns one embedded page by name, with or without the .md suffix.
 func Page(name string) (string, bool) {
