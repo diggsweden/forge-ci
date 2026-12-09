@@ -39,9 +39,11 @@ with `dry-run: false`. Copy either example into `.forgejo/workflows/` only after
 `forge-ci setup fork --forge forgejo --host <host> --owner <owner> --dry-run`
 renders `.forge-ci/consumer-defaults.yml` and the `self-*.yml` workflows below
 from these templates with `FORGE_HOST`, `OWNER`, `PIN_FORGE_CI_SHA`, and
-`fork:<word>` filled in, then prints the ordered bootstrap steps. Re-run with
-`--signer-image`, `--cosign-public-key-sha256`, and `--force` after the signer
-image and Cosign key exist.
+`fork:<word>` filled in, then prints any remaining placeholders and the ordered
+bootstrap steps. Pass `--signer-image-repo`, `--kaniko-image-repo`, and
+`--go-build-image` when hosting images on another registry or building with
+kaniko; re-run with `--signer-image`, `--cosign-public-key-sha256`, and
+`--force` after the signer image and Cosign key exist.
 
 ## Releasing a Forge CI fork
 

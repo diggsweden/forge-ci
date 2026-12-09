@@ -5,7 +5,10 @@
 name: Runtime images
 on:
   # Manual by default: publishing images is a deliberate step for a fork.
-  # To publish on source changes and weekly as well, add these triggers:
+  # To publish on source changes and weekly as well, add these triggers.
+  # Note: if you enable push on main, an engine pin bump can race
+  # self-signer-image.yml until the new engine binary is uploaded; rerun this
+  # workflow once self-signer-image.yml finishes, or keep schedule + dispatch.
   #
   #   push:
   #     branches: [main]

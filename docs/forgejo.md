@@ -2285,10 +2285,14 @@ first release:
    Go release `go.mod` names, rebuilds the CLI and compares it with the
    recorded checksum, so you can check a commit yourself.
 4. **Publish the binary and build your signer image.** One workflow does
-   both, in that order. Copy
+   both, in that order. From a checkout of your copy, run
+   `forge-ci setup fork --forge forgejo --host <host> --owner <owner> --dry-run`
+   (drop `--dry-run` to write `.forge-ci/consumer-defaults.yml` and the
+   `.forgejo/workflows/self-*.yml` callers, passing `--signer-image-repo`,
+   `--kaniko-image-repo`, and `--go-build-image` as needed), or copy
    [`examples/forgejo/signer-image.yml`](../examples/forgejo/signer-image.yml)
-   into one repository of your copy's owner, set its two placeholders to
-   your copy and the commit of step 2, and run it. It needs the
+   into one repository of your copy's owner and set its two placeholders to
+   your copy and the commit of step 2, then run it. It needs the
    `CI_RUNNER_LABEL` variable (a native AMD64 runner),
    `CI_RUNNER_LABEL_ARM64` (a native ARM64 runner for the arm64 image
    build, which never runs under emulation; for a pool of one architecture,
