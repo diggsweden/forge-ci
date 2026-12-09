@@ -438,6 +438,12 @@ jobs:
           FORGEJO_TOKEN: ${{ forgejo.token }}
       - id: collect
         run: bash "$RUNTIME_LAYER_ROOT/scripts/ci/runtime-images.sh" collect
+      - name: Reclaim consumed runtime-cli handoff artifact
+        env:
+          FORGEJO_TOKEN: ${{ forgejo.token }}
+        run: |
+          forge-ci artifact delete --name runtime-cli --ignore-missing ||
+            printf 'runtime-images: warning: could not delete intermediate artifact runtime-cli\n' >&2
   request-smoke-runner:
     needs: [coordinates, collect]
     if: ${{ needs.coordinates.result == 'success' && needs.collect.result == 'success' }}
@@ -770,6 +776,12 @@ jobs:
         run: |
           set -euo pipefail
           forge-ci artifact upload --name "runtime-published-$TARGET" --dir . --retention-days 30 --if-no-files error
+      - name: Reclaim consumed runtime-evidence handoff artifact
+        env:
+          FORGEJO_TOKEN: ${{ forgejo.token }}
+        run: |
+          forge-ci artifact delete --name "runtime-evidence-$TARGET" --ignore-missing ||
+            printf 'runtime-images: warning: could not delete intermediate artifact runtime-evidence-%s\n' "$TARGET" >&2
       - name: Remove registry credentials
         if: always()
         run: test -z "${REGISTRY_AUTH_FILE:-}" || rm -f -- "$REGISTRY_AUTH_FILE"
