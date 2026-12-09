@@ -105,6 +105,7 @@ jobs:
     if: success() && startsWith(forgejo.ref, 'refs/tags/')
     uses: OWNER/forge-ci/.forgejo/workflows/prepare-release.yml@PIN_FORGE_CI_SHA
     with:
+      prepare-image: FORGE_HOST/OWNER/forge-ci-signer@sha256:PIN_SIGNER_IMAGE_DIGEST
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
       # The repository and the commit of the uses: line above, written out:
       # the workflow fetches its own files from there.
@@ -136,7 +137,7 @@ jobs:
         {"release-platforms": ${{ toJSON(vars.RELEASE_PLATFORMS || 'linux/amd64') }},
         "runs-on": ${{ toJSON(vars.CI_RUNNER_LABEL) }},
         "build-runs-on-linux-amd64": ${{ toJSON(vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL) }},
-        "build-runs-on-linux-arm64": ${{ toJSON(vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64) }}}
+        "build-runs-on-linux-arm64": ${{ toJSON(vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64 || '') }}}
     secrets:
       # Hand every contract secret over, configured or not. The workflow
       # checks by name, before any checkout, the ones the enabled features
@@ -342,7 +343,7 @@ jobs:
     with:
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
       build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL }}
-      build-runs-on-linux-arm64: ${{ vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64 }}
+      build-runs-on-linux-arm64: ${{ vars.CI_RUNNER_LABEL_CONTAINER_ARM64 || vars.CI_RUNNER_LABEL_ARM64 || '' }}
       forge-ci-repository: OWNER/forge-ci
       forge-ci-sha: PIN_FORGE_CI_SHA
       release-tag: ${{ needs.prepare.outputs.release-tag }}
