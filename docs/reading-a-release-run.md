@@ -51,7 +51,7 @@ Check: plan
 Check: release request / Check / Check: release request pins, Check: release request
 Prepare / Check: prepare stage pins, Prepare: changelog, Prepare: version ..., Summary: prepare
 Prepare: check the release tag
-Build / Check: test selections, Build: Go (skipped), ..., Summary: build
+Build / Check: build stage pins, Build: Go (skipped), ..., Summary: build
 Publish / Images: build and publish / Images: plan, Images: build (my-service, amd64), ...
 Publish / Build: Go SBOM / Build: Go SBOM
 Publish: release / Publish: release notes, Publish: release files, Sign: release files, Publish: release

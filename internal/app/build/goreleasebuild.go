@@ -11,7 +11,6 @@ import (
 
 	appenforcement "github.com/diggsweden/forge-ci/internal/app/enforcement"
 	appsummary "github.com/diggsweden/forge-ci/internal/app/summary"
-	domainbuild "github.com/diggsweden/forge-ci/internal/domain/build"
 	"github.com/diggsweden/forge-ci/internal/domain/ci"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
@@ -22,15 +21,14 @@ import (
 type GoReleaseBuildInput struct {
 	ReleaseBuildOptions
 
-	BinaryName        string
-	Version           string
-	RefName           string
-	Commit            string
-	Platforms         string
-	BuildTags         string
-	LDFlags           string
-	MainPackage       string
-	TestSelectionJSON string
+	BinaryName  string
+	Version     string
+	RefName     string
+	Commit      string
+	Platforms   string
+	BuildTags   string
+	LDFlags     string
+	MainPackage string
 	// SourceDateEpoch is $SOURCE_DATE_EPOCH as the command read it; empty
 	// stamps the binaries with the wall clock.
 	SourceDateEpoch string
@@ -51,12 +49,6 @@ func GoReleaseBuild(ctx context.Context, summarySink ci.SummarySink, goTool GoTo
 		return err
 	}
 
-	if in.TestSelectionJSON != "" {
-		if _, err := domainbuild.ParseGoTestSelection(in.TestSelectionJSON); err != nil {
-			return err
-		}
-	}
-
 	meta, err := resolveGoMetadata(GoMetadataInput{
 		Dir:             in.Dir,
 		ArtifactName:    in.ArtifactName,
@@ -74,7 +66,7 @@ func GoReleaseBuild(ctx context.Context, summarySink ci.SummarySink, goTool GoTo
 		return fmt.Errorf("download dependencies: %w", err)
 	}
 
-	if err := GoTest(ctx, goTool, out, stderr, GoTestInput{Dir: in.Dir, BuildTags: in.BuildTags, SelectionJSON: in.TestSelectionJSON}); err != nil {
+	if err := GoTest(ctx, goTool, out, stderr, GoTestInput{Dir: in.Dir, BuildTags: in.BuildTags}); err != nil {
 		return fmt.Errorf("go test: %w", err)
 	}
 

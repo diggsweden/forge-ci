@@ -582,7 +582,6 @@ matches a release job by name, match the new name:
 | `gate`, `promote` in `release-images-promote.yml` | **Check: promotion event**, **Promote: (stage)** |
 | `Generate` and `Generate`, the changelog and commit message calls of the prepare stage and of `version-bump.yml` | One call, **Prepare: changelog**, that writes both |
 | `Summary` in the release, snapshot and stage workflows | **Summary: release**, **Summary: prepare**, **Summary: build**, **Summary: publish**, **Summary: snapshot**, **Summary: snapshot build**, **Summary: snapshot publish** |
-| `validate-test-selections` in the build stage | **Check: test selections** |
 | `Build Go Project` and its Maven, npm, Gradle, Cargo, Android and Xcode siblings inside the build workflows | **Build: Go**, **Build: Maven**, ..., **Build: signed Android**, **Build: signed Xcode** |
 | `Go SBOM`, `Cargo SBOM` inside the SBOM workflows | **Build: Go SBOM**, **Build: Cargo SBOM** |
 | `Publish to Maven Central`, `to GitHub Packages (type)`, `to App Store Connect`, `to Google Play` inside the publish workflows | **Publish: Maven Central**, **Publish: GitHub Packages**, **Publish: App Store**, **Publish: Google Play** |

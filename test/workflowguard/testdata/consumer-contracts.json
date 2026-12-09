@@ -2069,11 +2069,6 @@
         "type": "boolean",
         "default": false
       },
-      "cargo-test-selections-json": {
-        "required": false,
-        "type": "string",
-        "default": ""
-      },
       "changelog-config": {
         "required": false,
         "type": "string",
@@ -2120,11 +2115,6 @@
         "default": false
       },
       "file-pattern": {
-        "required": false,
-        "type": "string",
-        "default": ""
-      },
-      "go-test-selections-json": {
         "required": false,
         "type": "string",
         "default": ""

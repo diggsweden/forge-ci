@@ -5,16 +5,6 @@ name: Release Build Stage
 on:
   workflow_call: # yamllint disable-line rule:truthy
     inputs:
-      go-test-selections-json:
-        description: "Administrator-owned JSON object mapping artifact names to native Go selections. Do not derive from the consumer build plan. See docs/admin-policy.md."
-        type: string
-        required: false
-        default: ""
-      cargo-test-selections-json:
-        description: "Administrator-owned JSON object mapping artifact names to finite native Cargo selections. Do not derive from the consumer build plan. See docs/admin-policy.md."
-        type: string
-        required: false
-        default: ""
       enforce-application-tests:
         description: "Enforcement setting: false reports recognized test assertion failures without failing; the tests still run. Set it only in the administrator's entry point, since whoever writes this call can pass it; it is the administrator's only where that file is. See docs/admin-policy.md."
         type: boolean
@@ -142,30 +132,6 @@ jobs:
       job-name: "Check: build stage pins"
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
-  validate-test-selections:
-    name: "Check: test selections"
-    needs: [resolve-bootstrap]
-    runs-on: ${{ fromJSON(inputs['runs-on']) }}
-    container:
-      image: ${{ inputs['runtime-image'] }}
-      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
-    permissions:
-      contents: read
-    outputs:
-      go-test-selections-json: ${{ steps.validate.outputs.go-test-selections-json }}
-      cargo-test-selections-json: ${{ steps.validate.outputs.cargo-test-selections-json }}
-    steps:
-      - name: Validate whole administrator selections before build fanout
-        id: validate
-        env:
-          BUILD_STAGE_PLAN_JSON: ${{ inputs['build-stage-plan-json'] }}
-          ADMIN_GO_SELECTIONS_JSON: ${{ inputs['go-test-selections-json'] }}
-          ADMIN_CARGO_SELECTIONS_JSON: ${{ inputs['cargo-test-selections-json'] }}
-        run: |
-          forge-ci plan validate-test-selections \
-            --build-stage-plan-json="$BUILD_STAGE_PLAN_JSON" \
-            --go-test-selections-json="$ADMIN_GO_SELECTIONS_JSON" \
-            --cargo-test-selections-json="$ADMIN_CARGO_SELECTIONS_JSON"
   admit-signer-runner:
     name: "Check: signer runner"
     needs: [resolve-bootstrap]
@@ -191,7 +157,7 @@ jobs:
             --runs-on-darwin-arm64="$RUNNER_DARWIN_ARM64" \
             --enforce-signer-runs-on-darwin-arm64="$SIGNER_RUNS_ON_ALLOWED"
   maven:
-    needs: [resolve-bootstrap, validate-test-selections]
+    needs: [resolve-bootstrap]
     name: "Build: Maven"
     if: ${{ fromJson(inputs['build-stage-plan-json']).targets.maven.runs }}
     strategy:
@@ -216,7 +182,7 @@ jobs:
       enable-build-sbom: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
       runtime-image: ${{ inputs['runtime-image-java'] }}
   npm:
-    needs: [resolve-bootstrap, validate-test-selections]
+    needs: [resolve-bootstrap]
     name: "Build: npm"
     if: ${{ fromJson(inputs['build-stage-plan-json']).targets.npm.runs }}
     strategy:
@@ -241,7 +207,7 @@ jobs:
       node-version: ${{ matrix.artifact.npm.node_version || '' }}
       expect-version: ${{ inputs['release-tag'] }}
   gradle:
-    needs: [resolve-bootstrap, validate-test-selections]
+    needs: [resolve-bootstrap]
     name: "Build: Gradle"
     if: ${{ fromJson(inputs['build-stage-plan-json']).targets.gradle.runs }}
     strategy:
@@ -267,7 +233,7 @@ jobs:
       enable-build-sbom: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
       runtime-image: ${{ inputs['runtime-image-java'] }}
   go:
-    needs: [resolve-bootstrap, validate-test-selections]
+    needs: [resolve-bootstrap]
     name: "Build: Go"
     if: ${{ fromJson(inputs['build-stage-plan-json']).targets.go.runs }}
     strategy:
@@ -280,7 +246,6 @@ jobs:
     uses: ./.github/workflows/build-go.yml
     with:
       runs-on: ${{ inputs['runs-on'] }}
-      test-selection-json: ${{ needs.validate-test-selections.outputs.go-test-selections-json != '{}' && toJson(fromJson(needs.validate-test-selections.outputs.go-test-selections-json)[matrix.artifact.name]) || '' }}
       enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
       working-directory: ${{ matrix.artifact.working_directory }}
       branch: ${{ inputs.branch }}
@@ -297,7 +262,7 @@ jobs:
       enable-build-sbom: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
       runtime-image: ${{ inputs['runtime-image-go'] }}
   cargo:
-    needs: [resolve-bootstrap, validate-test-selections]
+    needs: [resolve-bootstrap]
     name: "Build: Cargo"
     if: ${{ fromJson(inputs['build-stage-plan-json']).targets.cargo.runs }}
     strategy:
@@ -310,7 +275,6 @@ jobs:
     uses: ./.github/workflows/build-cargo.yml
     with:
       runs-on: ${{ inputs['runs-on'] }}
-      test-selection-json: ${{ needs.validate-test-selections.outputs.cargo-test-selections-json != '{}' && toJson(fromJson(needs.validate-test-selections.outputs.cargo-test-selections-json)[matrix.artifact.name]) || '' }}
       enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
       working-directory: ${{ matrix.artifact.working_directory }}
       branch: ${{ inputs.branch }}
@@ -324,7 +288,7 @@ jobs:
       enable-build-sbom: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
       runtime-image: ${{ inputs['runtime-image-rust'] }}
   gradle-android:
-    needs: [resolve-bootstrap, validate-test-selections]
+    needs: [resolve-bootstrap]
     name: "Build: Android"
     if: ${{ fromJson(inputs['build-stage-plan-json']).targets.gradle_android.runs }}
     strategy:
@@ -364,7 +328,7 @@ jobs:
       enable-build-sbom: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
       runtime-image: ${{ inputs['runtime-image-android'] }}
   xcode-ios:
-    needs: [resolve-bootstrap, validate-test-selections, admit-signer-runner]
+    needs: [resolve-bootstrap, admit-signer-runner]
     name: "Build: Xcode"
     if: ${{ fromJson(inputs['build-stage-plan-json']).targets.xcode_ios.runs }}
     strategy:
@@ -402,8 +366,8 @@ jobs:
   # build jobs by design. Artifact-first cargo + go run here.
   summarize-build-stage:
     name: "Summary: build"
-    needs: [resolve-bootstrap, validate-test-selections, admit-signer-runner, maven, npm, gradle, go, cargo, gradle-android, xcode-ios]
-    if: always() && needs.resolve-bootstrap.result == 'success' && needs.validate-test-selections.result == 'success' && (needs.admit-signer-runner.result == 'success' || needs.admit-signer-runner.result == 'skipped')
+    needs: [resolve-bootstrap, admit-signer-runner, maven, npm, gradle, go, cargo, gradle-android, xcode-ios]
+    if: always() && needs.resolve-bootstrap.result == 'success' && (needs.admit-signer-runner.result == 'success' || needs.admit-signer-runner.result == 'skipped')
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     container:
       image: ${{ inputs['runtime-image'] }}

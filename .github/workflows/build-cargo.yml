@@ -13,11 +13,6 @@ name: Build Cargo
 on:
   workflow_call: # yamllint disable-line rule:truthy
     inputs:
-      test-selection-json:
-        description: "Administrator-owned individual Cargo executables, each with application/policy gate. Policy failures always block. Empty retains the legacy all-targets default: unsafe for hosted exclusions. Never source from consumer artifacts or dispatch inputs. Each run requires fresh native evidence."
-        type: string
-        required: false
-        default: ""
       enforce-application-tests:
         description: "Enforcement setting: false reports recognized test assertion failures without failing; the tests still run. Set it only in the administrator's entry point, since whoever writes this call can pass it; it is the administrator's only where that file is. See docs/admin-policy.md."
         type: boolean
@@ -141,26 +136,6 @@ jobs:
           key: cargo-build-${{ runner.os }}-${{ hashFiles(format('{0}/Cargo.lock', inputs['working-directory'])) }}
           restore-keys: |
             cargo-build-${{ runner.os }}-
-      - name: Checkout selected-test engine checksum policy
-        if: ${{ inputs['test-selection-json'] != '' }}
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-        with:
-          repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          ref: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
-          path: .forge-ci-contract-engine
-          sparse-checkout: .engine
-          persist-credentials: false
-      - name: Verify the native test engine collaborator
-        if: ${{ inputs['test-selection-json'] != '' }}
-        id: contract-engine
-        shell: bash
-        env:
-          FORGE_CI_BIN: /usr/local/bin/forge-ci
-          SIGNER_STRICT: "1"
-        run: |
-          set -euo pipefail
-          source .forge-ci-contract-engine/.engine/bin/lib-forge-ci.sh
-          verify_forge_ci
       - name: Build Cargo project
         # One step owns the whole build sequence (metadata → fetch → test → SBOM
         # → compile → status); the binary threads metadata internally and the
@@ -172,7 +147,6 @@ jobs:
         # working-directory as well would apply the directory twice.
         env:
           ADMIN_APPLICATION_TESTS: ${{ inputs['enforce-application-tests'] }}
-          ADMIN_TEST_SELECTION_JSON: ${{ inputs['test-selection-json'] }}
           WORKING_DIRECTORY: ${{ inputs['working-directory'] }}
           ARTIFACT_NAME: ${{ inputs['artifact-name'] }}
           BINARY_NAME: ${{ inputs['binary-name'] }}
@@ -183,7 +157,7 @@ jobs:
           PLATFORMS: ${{ inputs.platforms }}
           SKIP_TESTS: ${{ inputs['skip-tests'] }}
           ENABLE_BUILD_SBOM: ${{ inputs['enable-build-sbom'] }}
-        run: forge-ci build cargo run --enforce application-tests="$ADMIN_APPLICATION_TESTS" --test-selection-json="$ADMIN_TEST_SELECTION_JSON"
+        run: forge-ci build cargo run --enforce application-tests="$ADMIN_APPLICATION_TESTS"
       - name: Upload Cargo artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

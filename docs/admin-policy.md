@@ -194,50 +194,6 @@ digests together. A malformed embedded policy fails gates closed; omitted
 keys default to `false`; unknown keys, duplicate keys and non-boolean values
 are refused.
 
-## Release test selections (Go and Cargo, GitHub)
-
-Release tests always run: `skip-tests: true` is refused. Without a selection,
-Go runs `go test ./...` and Cargo runs `cargo test --locked --all-targets`.
-A project whose full suite must not run on hosted runners lists the tests to
-run instead, and the administrator reviews that list.
-
-The GitHub release orchestrator takes `go-test-selections-json` and
-`cargo-test-selections-json`, JSON objects keyed by artifact name; the
-`build-go` and `build-cargo` workflows take `test-selection-json`. Set them in
-the **administrator's protected entry point**, like the enforcement settings;
-they are never read from `artifacts.yml`, the environment or consumer
-scripts. A map must name exactly the release's artifacts of that ecosystem;
-`{}`, missing or extra names and empty entries are refused before any build
-runs.
-
-A Go selection names packages, an optional `-run` pattern and a gate:
-
-```json
-{"packages":["./internal/...","./cmd/..."],"run":"TestSafe","gate":"policy"}
-```
-
-The tests run as `go test -json -count=1 -race -buildvcs=false`. Packages must
-be paths inside the workspace.
-
-A Cargo selection lists each test executable, as `package-bin` or
-`package-test`, with its package, exact name and gate; `"ignored": true` runs
-that executable's ignored tests:
-
-```json
-{"runs":[
-  {"kind":"package-bin","package":"my-cli","name":"my-cli","gate":"application"},
-  {"kind":"package-test","package":"my-cli","name":"config_schema","gate":"policy"},
-  {"kind":"package-test","package":"my-cli","name":"slow_network","gate":"policy","ignored":true}
-]}
-```
-
-Each entry runs as its own `cargo test --locked --package NAME --bin NAME` or
-`--test NAME`. The gate is `application` or `policy`: only application
-assertion failures can be report-only; **policy failures always block**. Each
-invocation must run at least one test and produce a complete summary;
-anything else blocks. Review the list when the project's test executables
-change.
-
 ## Signer runner allowlist (GitHub)
 
 The signed Xcode build holds the signing certificate on the macOS runner its
