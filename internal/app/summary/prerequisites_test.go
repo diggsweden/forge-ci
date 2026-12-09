@@ -10,8 +10,12 @@ import (
 	"testing"
 
 	appsummary "github.com/diggsweden/forge-ci/internal/app/summary"
+	"github.com/diggsweden/forge-ci/internal/domain/config"
 	"github.com/diggsweden/forge-ci/internal/domain/git"
+	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
+	"github.com/diggsweden/forge-ci/internal/domain/projecttype"
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
+	domainrelease "github.com/diggsweden/forge-ci/internal/domain/release"
 	domainsummary "github.com/diggsweden/forge-ci/internal/domain/summary"
 )
 
@@ -227,6 +231,49 @@ func TestPrerequisites_SignArtifactsFalseHidesGPG(t *testing.T) {
 
 	if strings.Contains(sink.buf.String(), "RELEASE_GPG_PRIVATE_KEY") {
 		t.Errorf("GPG secrets should be hidden when SignArtifacts=false: %s", sink.buf.String())
+	}
+}
+
+func TestPrerequisites_SSHSigningSecretStatus(t *testing.T) {
+	t.Parallel()
+
+	cfg := config.Config{
+		Sign:       config.SignConfig{Method: domainrelease.SignMethodSigstore, Transparency: domainrelease.TransparencyPublic},
+		GitSigning: config.GitSigningConfig{Method: config.GitSignSSH},
+		Artifacts:  []config.Artifact{{Name: "cli", ProjectType: projecttype.Go, BuildType: config.BuildTypeApplication}},
+	}
+	if err := config.Derive(&cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	plan := pipeline.NewConfigPlan(&cfg)
+
+	sink := &fakeSummarySink{}
+
+	err := appsummary.Prerequisites(context.Background(), sink, &fakeGitInfo{}, appsummary.PrerequisitesSummaryInput{
+		TagName:                 "v1.0.0",
+		RefType:                 provider.RefTypeTag,
+		SignArtifacts:           true,
+		ConfigPlanJSON:          prerequisitesPlanJSON(t, plan),
+		HasReleaseSSHSigningKey: false,
+		HasReleaseToken:         true,
+		Now:                     fixedNow(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body := sink.buf.String()
+	if !strings.Contains(body, "| RELEASE_SSH_SIGNING_KEY | Sign release commit & tag | ✗ Missing |") {
+		t.Errorf("expected RELEASE_SSH_SIGNING_KEY row in summary:\n%s", body)
+	}
+
+	if strings.Contains(body, "RELEASE_GPG_PRIVATE_KEY") {
+		t.Errorf("GPG secrets should be omitted for SSH + Sigstore signing:\n%s", body)
+	}
+
+	if !strings.Contains(body, "| **GPG Signing** | Disabled |") {
+		t.Errorf("expected GPG Signing Disabled for SSH + Sigstore signing:\n%s", body)
 	}
 }
 

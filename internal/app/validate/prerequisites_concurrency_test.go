@@ -112,7 +112,7 @@ func TestPrerequisites_ConcurrentAnnotationsAreSerialisedAndComplete(t *testing.
 		names = append(names, check.Name)
 	}
 
-	wantNames := []string{"ref-type", "tag-format", "tag-uniqueness", "tag-commit", "tag-signature", "final-tag-rerun", "gpg-public-key", "release-token", "bot-permissions", "maven-central", "cargo", "jvm-reproducibility"}
+	wantNames := []string{"ref-type", "tag-format", "tag-uniqueness", "tag-commit", "tag-signature", "final-tag-rerun", "gpg-public-key", "ssh-signing-key", "release-author", "release-token", "bot-permissions", "maven-central", "cargo", "jvm-reproducibility"}
 	if !slices.Equal(names, wantNames) {
 		t.Fatalf("checks = %v, want %v", names, wantNames)
 	}

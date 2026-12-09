@@ -28,6 +28,7 @@
 #   RELEASE_GPG_PRIVATE_KEY: Presence-only compatibility input; never imported here
 #   RELEASE_GPG_PASSPHRASE: Presence-only compatibility input; never decrypted here
 #   RELEASE_GPG_PUBLIC_KEY: For tag/public-key validation
+#   RELEASE_SSH_SIGNING_KEY: Presence-only input for Git SSH signing; never imported here
 #   MAVEN_CENTRAL_USERNAME: Presence-checked for Maven Central publishing
 #   MAVEN_CENTRAL_PASSWORD: Presence-checked for Maven Central publishing
 #
@@ -135,6 +136,9 @@ on:
       RELEASE_GPG_PUBLIC_KEY:
         description: "Public GPG verification material, required only when GPG is selected"
         required: false
+      RELEASE_SSH_SIGNING_KEY:
+        description: "OpenSSH private key for Git SSH signing (presence-only check; never imported here)"
+        required: false
       RELEASE_TOKEN:
         description: "Token with contents:write for release creation"
         required: false
@@ -179,12 +183,6 @@ jobs:
       # run with PR-HEAD code. forge-ci is pre-baked.
       - name: Refuse PR-context trigger (publish/release secrets in scope)
         run: forge-ci validate event-context
-      - name: Validate release author for Git SSH signing
-        if: ${{ fromJSON(inputs['config-plan-json']).git_signing.method == 'ssh' }}
-        env:
-          COMMIT_AUTHOR_NAME: ${{ inputs['bot-name'] }}
-          COMMIT_AUTHOR_EMAIL: ${{ inputs['bot-email'] }}
-        run: forge-ci validate release-author
       - name: Checkout repository
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -215,8 +213,12 @@ jobs:
           REQUIRE_ALLOWLISTED_SIGNER: ${{ inputs['require-allowlisted-signer'] }}
           SIGN_ARTIFACTS: ${{ inputs['sign-artifacts'] }}
           REQUIRES_GPG_SIGNING: ${{ (inputs['sign-artifacts'] && fromJSON(inputs['config-plan-json']).sign.imports_gpg_key) || fromJSON(inputs['config-plan-json']).git_signing.imports_gpg_key }}
+          REQUIRES_SSH_SIGNING: ${{ fromJSON(inputs['config-plan-json']).git_signing.method == 'ssh' }}
           HAS_MAVEN_CENTRAL_TARGET: ${{ inputs['has-maven-central-publish-target'] }}
           HAS_RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY != '' }}
+          HAS_RELEASE_SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY != '' }}
+          COMMIT_AUTHOR_NAME: ${{ inputs['bot-name'] }}
+          COMMIT_AUTHOR_EMAIL: ${{ inputs['bot-email'] }}
           HAS_CARGO_TARGET: ${{ inputs['has-cargo-publish-target'] }}
           HAS_JVM_TARGET: ${{ inputs['has-jvm-artefact'] }}
           PUBLISH_STAGE_PLAN_JSON: ${{ inputs['publish-stage-plan-json'] }}
@@ -248,6 +250,7 @@ jobs:
           JOB_STATUS: ${{ job.status }}
           HAS_RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY != '' }}
           HAS_RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE != '' }}
+          HAS_RELEASE_SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY != '' }}
           HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
           HAS_RELEASE_GPG_PUBLIC_KEY: ${{ secrets.RELEASE_GPG_PUBLIC_KEY != '' }}
           HAS_MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME != '' }}

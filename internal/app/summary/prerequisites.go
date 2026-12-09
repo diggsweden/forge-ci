@@ -58,6 +58,7 @@ type PrerequisitesSummaryInput struct {
 	// Boolean secret presence flags
 	HasReleaseGPGPrivateKey bool
 	HasReleaseGPGPassphrase bool
+	HasReleaseSSHSigningKey bool
 	HasReleaseToken         bool
 	HasReleaseGPGPublicKey  bool
 	HasMavenCentralUsername bool
@@ -68,8 +69,12 @@ type PrerequisitesSummaryInput struct {
 
 	// projectTypes and publishTo are CSVs ConfigPlanJSON names, such as
 	// "maven-central,npmjs,forge-packages"; empty without a plan.
-	projectTypes string
-	publishTo    string
+	projectTypes     string
+	publishTo        string
+	hasConfigPlan    bool
+	signImportsGPG   bool
+	gitImportsGPG    bool
+	gitSigningMethod config.GitSignMethod
 }
 
 // Prerequisites appends the prerequisites validation report to the
@@ -145,6 +150,10 @@ func enrichPrerequisitesFromConfigPlan(in *PrerequisitesSummaryInput) error {
 	}
 
 	in.projectTypes = sortedCSV(projectTypes)
+	in.hasConfigPlan = true
+	in.signImportsGPG = plan.Sign.ImportsGPGKey
+	in.gitImportsGPG = plan.GitSigning.ImportsGPGKey
+	in.gitSigningMethod = plan.GitSigning.Method
 
 	if in.BuildTypes == "" {
 		in.BuildTypes = sortedCSV(buildTypes)
@@ -262,7 +271,7 @@ func writeCommitInfo(ctx context.Context, builder *strings.Builder, gitr gitInfo
 
 func writeConfiguration(builder *strings.Builder, in PrerequisitesSummaryInput) {
 	signing := "Disabled"
-	if in.SignArtifacts {
+	if in.usesGPGSigning() {
 		signing = "Enabled"
 	}
 
@@ -286,6 +295,14 @@ func writeConfiguration(builder *strings.Builder, in PrerequisitesSummaryInput) 
 	_, _ = fmt.Fprintf(builder, "| **GPG Signing** | %s |\n", signing)
 }
 
+func (in PrerequisitesSummaryInput) usesGPGSigning() bool {
+	if !in.hasConfigPlan {
+		return in.SignArtifacts
+	}
+
+	return (in.SignArtifacts && in.signImportsGPG) || in.gitImportsGPG
+}
+
 func writeSecretsStatus(builder *strings.Builder, in PrerequisitesSummaryInput) {
 	_, _ = fmt.Fprintf(builder, "\n## 🔑 Required Secrets Status\n\n")
 	_, _ = fmt.Fprintf(builder, "| Secret | Purpose | Status |\n")
@@ -299,14 +316,18 @@ func writeSecretsStatus(builder *strings.Builder, in PrerequisitesSummaryInput) 
 
 		_, _ = fmt.Fprintf(builder, "| %s | %s | %s |\n", name, purpose, status)
 	}
-	if in.SignArtifacts {
+	if in.usesGPGSigning() {
 		row("RELEASE_GPG_PRIVATE_KEY", "Sign commits/artifacts", in.HasReleaseGPGPrivateKey)
 		row("RELEASE_GPG_PASSPHRASE", "GPG passphrase", in.HasReleaseGPGPassphrase)
 	}
 
+	if in.gitSigningMethod == config.GitSignSSH {
+		row("RELEASE_SSH_SIGNING_KEY", "Sign release commit & tag", in.HasReleaseSSHSigningKey)
+	}
+
 	row("RELEASE_TOKEN", "Push commits & releases", in.HasReleaseToken)
 
-	if in.SignArtifacts {
+	if in.usesGPGSigning() {
 		row("RELEASE_GPG_PUBLIC_KEY", "GPG verification", in.HasReleaseGPGPublicKey)
 	}
 

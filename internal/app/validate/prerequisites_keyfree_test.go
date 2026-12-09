@@ -91,3 +91,61 @@ func TestPrerequisitesGPGPublicAuthorization_RefusesWithoutPrivateProcesses(t *t
 		})
 	}
 }
+
+func TestPrerequisites_SSHSigningKeyPresence(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name        string
+		requiresSSH bool
+		hasKey      bool
+		wantSkip    bool
+		wantErr     bool
+	}{
+		{name: "not required skips", requiresSSH: false, hasKey: false, wantSkip: true},
+		{name: "required and missing fails", requiresSSH: true, hasKey: false, wantErr: true},
+		{name: "required and present passes", requiresSSH: true, hasKey: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			result, err := appvalidate.Prerequisites(t.Context(), appvalidate.PrerequisitesDeps{
+				GitRepo: stubGit{},
+				Provider: fakeprovider.New(t).WithPlatform(provider.ForgeGitHub).WithBotPermissions(provider.BotPermissions{
+					UserAccessible: true, RepoAccessible: true, BranchesAccessible: true,
+				}),
+			}, io.Discard, output.Annotator{}, appvalidate.PrerequisitesInput{
+				RefType:                 "branch",
+				Ref:                     "refs/heads/main",
+				Branch:                  "main",
+				ReleaseToken:            "github_pat_inert",
+				Repository:              "owner/repo",
+				RequiresSSHSigning:      tc.requiresSSH,
+				HasReleaseSSHSigningKey: tc.hasKey,
+				CommitAuthorName:        "Digg Release Bot",
+				CommitAuthorEmail:       "ospo@digg.se",
+			})
+
+			var found bool
+
+			for _, check := range result.Checks {
+				if check.Name != "ssh-signing-key" {
+					continue
+				}
+
+				found = true
+
+				require.Equal(t, tc.wantSkip, check.Skipped)
+
+				if tc.wantErr {
+					require.ErrorIs(t, check.Err, errs.ErrPermissionDenied)
+					require.ErrorIs(t, err, errs.ErrPermissionDenied)
+				} else {
+					require.NoError(t, check.Err)
+				}
+			}
+
+			require.True(t, found, "ssh-signing-key check must be recorded")
+		})
+	}
+}

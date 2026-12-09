@@ -149,7 +149,7 @@ func TestPrerequisites_TagRefRunsAllTagChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{"ref-type", "tag-format", "tag-uniqueness", "tag-commit", "tag-signature", "final-tag-rerun", "gpg-public-key", "release-token", "bot-permissions", "maven-central", "cargo", "jvm-reproducibility"}
+	want := []string{"ref-type", "tag-format", "tag-uniqueness", "tag-commit", "tag-signature", "final-tag-rerun", "gpg-public-key", "ssh-signing-key", "release-author", "release-token", "bot-permissions", "maven-central", "cargo", "jvm-reproducibility"}
 
 	names := make([]string, 0, len(result.Checks))
 	for _, check := range result.Checks {

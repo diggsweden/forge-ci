@@ -63,6 +63,8 @@ func TestPrerequisitesValidation_NeverMapsPrivateGPGMaterial(t *testing.T) {
 				require.Equal(t, "${{ secrets.RELEASE_GPG_PRIVATE_KEY != '' }}", value)
 			case "HAS_RELEASE_GPG_PASSPHRASE":
 				require.Equal(t, "${{ secrets.RELEASE_GPG_PASSPHRASE != '' }}", value)
+			case "HAS_RELEASE_SSH_SIGNING_KEY":
+				require.Equal(t, "${{ secrets.RELEASE_SSH_SIGNING_KEY != '' }}", value)
 			default:
 				require.NotContains(t, name, "PRIVATE_KEY")
 				require.NotContains(t, name, "PASSPHRASE")
@@ -71,12 +73,14 @@ func TestPrerequisitesValidation_NeverMapsPrivateGPGMaterial(t *testing.T) {
 				require.NotContains(t, name, "FORGE_CI_GIT_CONFIG_GLOBAL")
 				require.NotContains(t, value, "RELEASE_GPG_PRIVATE_KEY")
 				require.NotContains(t, value, "RELEASE_GPG_PASSPHRASE")
+				require.NotContains(t, value, "RELEASE_SSH_SIGNING_KEY")
 			}
 		}
 
 		for _, value := range step.With {
 			require.NotContains(t, value, "RELEASE_GPG_PRIVATE_KEY")
 			require.NotContains(t, value, "RELEASE_GPG_PASSPHRASE")
+			require.NotContains(t, value, "RELEASE_SSH_SIGNING_KEY")
 		}
 
 		if step.ID == "prerequisites" {

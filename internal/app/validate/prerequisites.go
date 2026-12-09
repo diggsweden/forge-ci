@@ -66,6 +66,10 @@ type PrerequisitesInput struct {
 	RequireAllowlistedSigner  bool
 	SignArtifacts             bool
 	RequiresGPGSigning        bool
+	RequiresSSHSigning        bool
+	HasReleaseSSHSigningKey   bool
+	CommitAuthorName          string
+	CommitAuthorEmail         string
 	HasMavenCentralTarget     bool
 	HasMavenCentralSigningKey bool
 	HasCargoTarget            bool
@@ -133,6 +137,8 @@ var checkOrder = []string{
 	"tag-signature",
 	"final-tag-rerun",
 	"gpg-public-key",
+	"ssh-signing-key",
+	"release-author",
 	"release-token",
 	"bot-permissions",
 	"maven-central",
@@ -211,6 +217,33 @@ func Prerequisites(
 		})
 	} else {
 		checks.skip("gpg-public-key", "neither artifact nor git-object signing uses GPG")
+	}
+
+	if in.RequiresSSHSigning {
+		checks.run(gctx, g, "ssh-signing-key", func(_ context.Context, out *bytes.Buffer) error {
+			if !in.HasReleaseSSHSigningKey {
+				return fmt.Errorf("git SSH signing requires RELEASE_SSH_SIGNING_KEY before preparing release: %w", errs.ErrPermissionDenied)
+			}
+
+			_, _ = fmt.Fprintln(out, "✓ RELEASE_SSH_SIGNING_KEY secret is configured")
+
+			return nil
+		})
+		checks.run(gctx, g, "release-author", func(_ context.Context, out *bytes.Buffer) error {
+			if err := ReleaseAuthor(ReleaseAuthorInput{
+				Name:  in.CommitAuthorName,
+				Email: in.CommitAuthorEmail,
+			}); err != nil {
+				return err
+			}
+
+			_, _ = fmt.Fprintln(out, "✓ Release commit author identity is valid")
+
+			return nil
+		})
+	} else {
+		checks.skip("ssh-signing-key", "git-object signing does not use SSH")
+		checks.skip("release-author", "git-object signing does not use SSH")
 	}
 
 	// Release-token + bot-permissions are network probes; they race.

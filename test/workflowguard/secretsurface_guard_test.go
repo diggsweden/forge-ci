@@ -134,6 +134,7 @@ func declaredJobSecretReferences() map[string]map[string][]string {
 				"secrets.RELEASE_GPG_PASSPHRASE",
 				"secrets.RELEASE_GPG_PRIVATE_KEY",
 				"secrets.RELEASE_GPG_PUBLIC_KEY",
+				"secrets.RELEASE_SSH_SIGNING_KEY",
 				"secrets.RELEASE_TOKEN",
 			},
 		},
