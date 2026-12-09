@@ -98,9 +98,12 @@ if [[ "$mode" == build ]]; then
 fi
 
 [[ "${PRODUCER_ARTIFACT_ID:-}" =~ ^[1-9][0-9]*$ ]] || fail 'one original upload artifact ID required'
-[[ "${PRODUCER_RUN_ID:-}" == "$GITHUB_RUN_ID" && "${PRODUCER_RUN_ATTEMPT:-}" == "$GITHUB_RUN_ATTEMPT" ]] || fail 'stale producer: rerun the whole chain in the current attempt'
+[[ "${PRODUCER_RUN_ID:-}" == "$GITHUB_RUN_ID" ]] || fail 'foreign producer run'
+[[ "${PRODUCER_RUN_ATTEMPT:-}" =~ ^[1-9][0-9]{0,8}$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]{0,8}$ ]] || fail 'invalid producer attempt'
+((PRODUCER_RUN_ATTEMPT <= GITHUB_RUN_ATTEMPT)) || fail 'future producer attempt'
+artifact_name=forge-ci-canonical-linux-$GITHUB_RUN_ID-$PRODUCER_RUN_ATTEMPT-$ENGINE_COMMIT
 [[ "${PRODUCER_ENGINE_REPOSITORY:-}" == "$ENGINE_REPOSITORY" && "${PRODUCER_ENGINE_COMMIT:-}" == "$ENGINE_COMMIT" ]] || fail 'producer engine differs from approval'
-[[ "${PRODUCER_ARTIFACT_NAME:-}" == "$artifact_name" ]] || fail 'producer name is not the independently computed current-attempt name'
+[[ "${PRODUCER_ARTIFACT_NAME:-}" == "$artifact_name" ]] || fail 'producer name is not the independently computed producer-attempt name'
 if [[ "$mode" == prepare ]]; then
   [[ ! -e "$DELIVERY_DIRECTORY" && ! -L "$DELIVERY_DIRECTORY" ]] || fail 'delivery directory already exists'
   mkdir -m0700 -- "$DELIVERY_DIRECTORY"

@@ -6,7 +6,6 @@
 package ci
 
 import (
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -15,22 +14,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Review experiment ONLY: execute a private copy of the real receiver with the
-// proposed attempt rule, retaining its native metadata and byte verification.
-// Nothing shipped (or used by a live scenario) reads this candidate script.
-// The production policy deliberately requires whole-chain retries today.
+// Execute the shipped canonical receiver with retained earlier-attempt
+// receipts, verifying that native metadata and byte verification still hold
+// across failed-job-only reruns while refusing foreign, future, or forged
+// producer attempts.
 func TestCanonicalRetryProposal_OriginalAttemptStillBindsImmutableReceipt(t *testing.T) {
-	body, err := os.ReadFile("canonical-cli-delivery.sh")
+	script, err := filepath.Abs("canonical-cli-delivery.sh")
 	require.NoError(t, err)
-
-	old := `[[ "${PRODUCER_RUN_ID:-}" == "$GITHUB_RUN_ID" && "${PRODUCER_RUN_ATTEMPT:-}" == "$GITHUB_RUN_ATTEMPT" ]] || fail 'stale producer: rerun the whole chain in the current attempt'`
-	proposal := `[[ "${PRODUCER_RUN_ID:-}" == "$GITHUB_RUN_ID" ]] || fail 'foreign producer run'
-[[ "${PRODUCER_RUN_ATTEMPT:-}" =~ ^[1-9][0-9]{0,8}$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]{0,8}$ ]] || fail 'invalid attempt'
-(( PRODUCER_RUN_ATTEMPT <= GITHUB_RUN_ATTEMPT )) || fail 'future producer attempt'
-artifact_name=forge-ci-canonical-linux-$GITHUB_RUN_ID-$PRODUCER_RUN_ATTEMPT-$ENGINE_COMMIT`
-
-	require.Equal(t, 1, strings.Count(string(body), old), "review the proposal when production admission changes")
-	candidate := strings.Replace(string(body), old, proposal, 1)
 
 	for _, tc := range []struct {
 		name     string
@@ -63,12 +53,11 @@ artifact_name=forge-ci-canonical-linux-$GITHUB_RUN_ID-$PRODUCER_RUN_ATTEMPT-$ENG
 			fixture.env["PRODUCER_RUN_ATTEMPT"] = "1"
 			fixture.env["PRODUCER_ARTIFACT_NAME"] = "forge-ci-canonical-linux-100-1-" + fixture.env["ENGINE_COMMIT"]
 			fixture.writeMetadata(t, func(m map[string]any) {
+				m["name"] = fixture.env["PRODUCER_ARTIFACT_NAME"]
 				if tc.mutate != nil {
 					tc.mutate(fixture, m)
 				}
 			})
-			script := filepath.Join(fixture.root, "proposed-receiver.sh")
-			canonicalWrite(t, script, candidate, 0o600)
 
 			call := func(mode string) ([]byte, error) {
 				cmd := exec.CommandContext(t.Context(), "/bin/bash", "--noprofile", "--norc", script, mode)

@@ -12,8 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Execute the unchanged receiver and trusted bootstrap. A whole-chain retry
-// must receive a newly identified artifact, not relabel the previous receipt.
+// Execute the unchanged receiver and trusted bootstrap. A retry may use either
+// a fresh current-attempt receipt or the original earlier-attempt receipt of
+// the same run, but never relabelled metadata or tampered bytes.
 func TestCanonicalWholeChainRetryRequiresFreshReceipt(t *testing.T) {
 	for _, scenario := range []string{"new current receipt", "previous attempt receipt", "relabelled original metadata", "altered fresh bytes"} {
 		t.Run(scenario, func(t *testing.T) {
@@ -24,6 +25,10 @@ func TestCanonicalWholeChainRetryRequiresFreshReceipt(t *testing.T) {
 			if scenario == "previous attempt receipt" {
 				fixture.env["PRODUCER_RUN_ATTEMPT"] = "1"
 				fixture.env["PRODUCER_ARTIFACT_NAME"] = "forge-ci-canonical-linux-100-1-" + fixture.env["ENGINE_COMMIT"]
+				fixture.writeMetadata(t, func(m map[string]any) {
+					m["id"] = 301
+					m["name"] = fixture.env["PRODUCER_ARTIFACT_NAME"]
+				})
 			}
 
 			if scenario == "relabelled original metadata" {
@@ -52,7 +57,7 @@ func TestCanonicalWholeChainRetryRequiresFreshReceipt(t *testing.T) {
 				out, err = fixture.run(t, "receive")
 			}
 
-			if scenario == "new current receipt" {
+			if scenario == "new current receipt" || scenario == "previous attempt receipt" {
 				require.NoError(t, err, string(out))
 				require.FileExists(t, fixture.marker)
 			} else {

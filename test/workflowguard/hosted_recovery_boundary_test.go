@@ -18,8 +18,8 @@ import (
 )
 
 // Run the shipped shell, not a reimplementation of canonical admission. A
-// failed-job-only native rerun increments GITHUB_RUN_ATTEMPT but retains the
-// successful producer's outputs. This is a refusal witness, not recovery proof.
+// failed-job-only native rerun increments GITHUB_RUN_ATTEMPT while retaining
+// the original successful producer's immutable receipt within the same run.
 func TestGitHubRecoveryCanonicalAttemptBoundary(t *testing.T) {
 	t.Parallel()
 
@@ -31,7 +31,11 @@ func TestGitHubRecoveryCanonicalAttemptBoundary(t *testing.T) {
 		accepted         bool
 	}{
 		{name: "original attempt", accepted: true},
-		{name: "native retry retains producer", key: "GITHUB_RUN_ATTEMPT", value: "2"},
+		{name: "native retry retains producer", key: "GITHUB_RUN_ATTEMPT", value: "2", accepted: true},
+		{name: "future producer attempt", key: "PRODUCER_RUN_ATTEMPT", value: "2"},
+		{name: "zero producer attempt", key: "PRODUCER_RUN_ATTEMPT", value: "0"},
+		{name: "overflow producer attempt", key: "PRODUCER_RUN_ATTEMPT", value: "18446744073709551617"},
+		{name: "arithmetic injection attempt", key: "PRODUCER_RUN_ATTEMPT", value: "x[$(touch unexpected)]"},
 		{name: "foreign run", key: "PRODUCER_RUN_ID", value: "78"},
 		{name: "foreign engine", key: "PRODUCER_ENGINE_COMMIT", value: strings.Repeat("b", 40)},
 		{name: "foreign artifact", key: "PRODUCER_ARTIFACT_NAME", value: "unowned"},

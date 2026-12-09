@@ -54,7 +54,8 @@ func TestSharedReleaseWholeChainCanonicalAdmission(t *testing.T) {
 	}{
 		{"original", "1", "1", "1", "success", true},
 		{"whole-chain fresh producer", "2", "2", "2", "success", true},
-		{"failed-job-only stale producer", "1", "2", "1", "success", false},
+		{"failed-job-only retained producer", "1", "2", "1", "success", true},
+		{"future producer attempt", "3", "2", "3", "success", false},
 		{"rewritten attempt stale artifact", "2", "2", "1", "success", false},
 		{"fresh producer failed", "2", "2", "2", "failure", false},
 	} {

@@ -52,16 +52,16 @@ verifies the signer's digest and rechecks the prepared tag. Do not regenerate
 signatures to repair an already-published release: Sigstore bundles can differ
 even when the binary is unchanged, and immutable releases refuse replacement.
 
-**Canonical-artifact route limitation:** the publisher-only direction above
-describes preserving the signed handoff, but it is not currently executable
-through the shared canonical-artifact workflow after the native run attempt
-increments. That workflow also requires a successful canonical producer from
-the same attempt, as specified in [Engine delivery](engine-delivery.md).
-The retained producer from the previous attempt is refused before publication.
+**Canonical-artifact reruns:** the shared canonical-artifact workflow accepts
+a retained producer artifact from an earlier successful attempt of the same
+run (`PRODUCER_RUN_ATTEMPT <= GITHUB_RUN_ATTEMPT`), as specified in
+[Engine delivery](engine-delivery.md), while still binding run ID, pinned
+engine commit, native artifact metadata, and binary SHA-256 checksums.
 Do not rewrite its receipt or regenerate signatures to bypass either boundary.
 Whole-chain canonical admission with a fresh producer does not by itself prove
 safe end-to-end replay after release/tag/signature mutations. Preserve the failed
-attempt's evidence and obtain a reviewed recovery decision for this route.
+attempt's evidence and obtain a reviewed recovery decision before retrying past
+mutated stages.
 
 ## 1. Freeze and inventory
 

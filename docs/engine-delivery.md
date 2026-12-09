@@ -42,10 +42,11 @@ with `forge-ci-source: build`; see the next section. The job needs the
 - Its first step, `canonical-consumer.sh gate`, is the one check of the
   delivery context, in shell because no CLI is trusted yet: the source is
   `image` or `build`, the engine is `owner/name` at a 40-hex commit, the
-  runtime image is pinned by digest and, for a build, the producer's run,
-  attempt, artifact name and engine commit match its own run. The job
-  passes the engine identity, its runtime image and the
-  `canonical-delivery-json` object as the action's inputs.
+  runtime image is pinned by digest and, for a build, the producer belongs
+  to the same run at an attempt no newer than the current attempt, with
+  matching artifact name and engine commit. The job passes the engine
+  identity, its runtime image and the `canonical-delivery-json` object as
+  the action's inputs.
 - It reads the artifact's metadata and checks its ID, name, run, repository,
   source commit, expiry and size (at most 128 MiB).
 - It downloads exactly that artifact ID, from this run, into an empty
@@ -56,8 +57,10 @@ with `forge-ci-source: build`; see the next section. The job needs the
 - The job makes the file for its own architecture executable and runs it
   through the bootstrap below, first with `--version`.
 
-The binary is only valid in the run and attempt that built it. To retry,
-rerun the whole chain, not one receiving job.
+The binary is valid for the run that built it, including failed-job-only
+reruns of later attempts in the same run that reuse the original producer
+artifact. A foreign run, a future attempt, or a relabelled artifact is
+refused.
 
 ## Pull requests: the runtime image's binary
 
