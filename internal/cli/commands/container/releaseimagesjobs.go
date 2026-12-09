@@ -330,6 +330,18 @@ func releaseImageBuildInput(cmd *cli.Command, build pipeline.ReleaseImageBuild) 
 	}
 }
 
+func validatePublishAuthFlags(cmd *cli.Command) error {
+	if dryrun.Enabled(cmd) && (cmd.String(flagAuthFile) != "" || cmd.Bool("split-ledgers")) {
+		return fmt.Errorf("dry-run forbids auth-file and split-ledgers: %w", errs.ErrUsage)
+	}
+
+	if !dryrun.Enabled(cmd) && cmd.String(flagAuthFile) == "" {
+		return fmt.Errorf("release-images publish pushes images: pass --auth-file: %w", errs.ErrUsage)
+	}
+
+	return nil
+}
+
 func releaseImagesPublishCmd() *cli.Command {
 	return &cli.Command{
 		Name:  subCmdPublish,
@@ -378,12 +390,8 @@ EXAMPLE:
 				return err
 			}
 
-			if dryrun.Enabled(cmd) && (cmd.String(flagAuthFile) != "" || cmd.Bool("split-ledgers")) {
-				return fmt.Errorf("dry-run forbids auth-file and split-ledgers: %w", errs.ErrUsage)
-			}
-
-			if !dryrun.Enabled(cmd) && cmd.String(flagAuthFile) == "" {
-				return fmt.Errorf("release-images publish pushes images: pass --auth-file: %w", errs.ErrUsage)
+			if err := validatePublishAuthFlags(cmd); err != nil {
+				return err
 			}
 
 			sources, err := appcontainer.ParseReleaseImageLayoutSources(cmd.StringSlice(flagLayoutSource))
@@ -397,12 +405,20 @@ EXAMPLE:
 			}
 
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
+				cacheDir, err := os.MkdirTemp("", "forge-ci-base-blobs-*")
+				if err != nil {
+					return fmt.Errorf("create base-layer cache directory: %w", err)
+				}
+				defer func() { _ = os.RemoveAll(cacheDir) }()
+
 				registry := ociregistry.NewAnonymous()
 				if !dryrun.Enabled(cmd) {
 					registry = ociregistry.WithAuthFile(cmd.String(flagAuthFile))
 				}
 
-				err := appcontainer.PublishReleaseImages(ctx, registry, dep.SummarySink, os.Stderr, appcontainer.PublishReleaseImagesInput{
+				registry = registry.WithBaseLayerCache(cacheDir)
+
+				err = appcontainer.PublishReleaseImages(ctx, registry, dep.SummarySink, os.Stderr, appcontainer.PublishReleaseImagesInput{
 					SourceDateEpoch:     cienv.SourceDateEpoch(),
 					Plan:                plan,
 					LayoutSources:       sources,

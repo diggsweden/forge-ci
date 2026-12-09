@@ -64,6 +64,7 @@ const unknownPlatform = "unknown"
 type Adapter struct {
 	AuthFile   string
 	pullAuth   *repositoryPullAuth
+	blobCache  *baseBlobCache
 	anonymous  bool
 	requireTLS bool // the parent-pull reader: never plain HTTP, loopback included
 }
@@ -79,6 +80,20 @@ func NewAnonymous() *Adapter { return &Adapter{anonymous: true} }
 // config file instead of the process-default keychain. An empty path is the
 // default keychain, so a caller passes its --auth-file value as it is.
 func WithAuthFile(path string) *Adapter { return &Adapter{AuthFile: path} }
+
+// WithBaseLayerCache returns a shallow copy of a configured to cache verified
+// base-layer blobs in dir so shared layers across multiple layouts are fetched
+// once per digest and copied locally without hardlinks.
+func (a *Adapter) WithBaseLayerCache(dir string) *Adapter {
+	if dir == "" {
+		return a
+	}
+
+	copied := *a
+	copied.blobCache = newBaseBlobCache(dir)
+
+	return &copied
+}
 
 // WithRepositoryPullCredentials uses only the supplied credential, and only
 // for the exact parent repository. All requests require verified HTTPS;

@@ -546,3 +546,125 @@ func TestPushLayoutMountingMountsTheBaseLayers(t *testing.T) {
 		require.Equal(t, staged, served.String())
 	}
 }
+
+func cloneStrippedLayout(t *testing.T, fixture *baseFixture, adapter *Adapter, base []domaincontainer.BaseLayer) string {
+	t.Helper()
+
+	dir := t.TempDir()
+	require.NoError(t, os.CopyFS(dir, os.DirFS(fixture.layout)))
+
+	_, _, err := adapter.LeaveOutBaseLayers(t.Context(), dir, base)
+	require.NoError(t, err)
+
+	return dir
+}
+
+func countBlobGETs(fixture *baseFixture) map[string]int {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+
+	counts := map[string]int{}
+
+	for _, req := range fixture.requests {
+		if after, ok := strings.CutPrefix(req, http.MethodGet+" /v2/org/base/blobs/"); ok {
+			counts[after]++
+		}
+	}
+
+	return counts
+}
+
+func TestFetchBaseLayersDeduplicatesSharedBlobsAcrossLayouts(t *testing.T) {
+	fixture := newBaseFixture(t)
+	adapter := (&Adapter{}).WithBaseLayerCache(t.TempDir())
+
+	base, err := adapter.BaseLayers(t.Context(), fixture.ref, "linux/amd64")
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, len(base), 2)
+
+	layoutA := cloneStrippedLayout(t, fixture, adapter, base)
+	layoutB := cloneStrippedLayout(t, fixture, adapter, base)
+
+	fixture.mu.Lock()
+	fixture.requests = nil
+	fixture.mu.Unlock()
+
+	digestsA, countA, err := adapter.FetchBaseLayers(t.Context(), layoutA, fixture.ref, "linux/amd64")
+	require.NoError(t, err)
+	require.Equal(t, len(base), countA)
+
+	digestsB, countB, err := adapter.FetchBaseLayers(t.Context(), layoutB, fixture.ref, "linux/amd64")
+	require.NoError(t, err)
+	require.Equal(t, len(base), countB)
+	require.Equal(t, digestsA, digestsB)
+
+	counts := countBlobGETs(fixture)
+	for _, layer := range base {
+		require.Equal(t, 1, counts[layer.Digest], "expected exactly one registry GET for %s", layer.Digest)
+
+		infoA, err := os.Stat(filepath.Join(layoutA, blobPath(layer.Digest)))
+		require.NoError(t, err)
+		infoB, err := os.Stat(filepath.Join(layoutB, blobPath(layer.Digest)))
+		require.NoError(t, err)
+		require.False(t, os.SameFile(infoA, infoB), "layouts must receive independent copies, not hardlinks")
+	}
+}
+
+func TestFetchBaseLayersCoalescesConcurrentRequests(t *testing.T) {
+	fixture := newBaseFixture(t)
+	adapter := (&Adapter{}).WithBaseLayerCache(t.TempDir())
+
+	base, err := adapter.BaseLayers(t.Context(), fixture.ref, "linux/amd64")
+	require.NoError(t, err)
+
+	layoutA := cloneStrippedLayout(t, fixture, adapter, base)
+	layoutB := cloneStrippedLayout(t, fixture, adapter, base)
+
+	fixture.mu.Lock()
+	fixture.requests = nil
+	fixture.mu.Unlock()
+
+	var (
+		wg   sync.WaitGroup
+		errA error
+		errB error
+	)
+
+	wg.Go(func() {
+		_, _, errA = adapter.FetchBaseLayers(t.Context(), layoutA, fixture.ref, "linux/amd64")
+	})
+
+	wg.Go(func() {
+		_, _, errB = adapter.FetchBaseLayers(t.Context(), layoutB, fixture.ref, "linux/amd64")
+	})
+
+	wg.Wait()
+
+	require.NoError(t, errA)
+	require.NoError(t, errB)
+
+	counts := countBlobGETs(fixture)
+	for _, layer := range base {
+		require.Equal(t, 1, counts[layer.Digest], "concurrent fetches must coalesce to one registry GET for %s", layer.Digest)
+	}
+}
+
+func TestFetchBaseLayersRejectsCorruptedCacheEntry(t *testing.T) {
+	fixture := newBaseFixture(t)
+	cacheDir := t.TempDir()
+	adapter := (&Adapter{}).WithBaseLayerCache(cacheDir)
+
+	base, err := adapter.BaseLayers(t.Context(), fixture.ref, "linux/amd64")
+	require.NoError(t, err)
+
+	layoutDir := cloneStrippedLayout(t, fixture, adapter, base)
+
+	hexDigest := strings.TrimPrefix(base[0].Digest, "sha256:")
+	require.NoError(t, os.WriteFile(filepath.Join(cacheDir, hexDigest), []byte("corrupted"), 0o600))
+
+	_, _, err = adapter.FetchBaseLayers(t.Context(), layoutDir, fixture.ref, "linux/amd64")
+	require.ErrorIs(t, err, errs.ErrValidation)
+
+	_, statErr := os.Stat(filepath.Join(layoutDir, blobPath(base[0].Digest)))
+	require.ErrorIs(t, statErr, os.ErrNotExist)
+}

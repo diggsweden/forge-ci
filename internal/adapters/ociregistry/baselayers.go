@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/google/go-containerregistry/pkg/name"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
@@ -281,13 +282,167 @@ func (a *Adapter) FetchBaseLayers(ctx context.Context, directory, baseRef, platf
 		return nil, 0, fmt.Errorf("parse base image %s: %w: %w", baseRef, err, errs.ErrValidation)
 	}
 
-	for _, index := range missing {
-		if err = a.fetchBaseLayer(ctx, root, parsed.Context(), base[index]); err != nil {
-			return nil, 0, fmt.Errorf("base layer %s from %s: %w", base[index].Digest, baseRef, err)
-		}
+	if err = a.fetchMissingBaseLayers(ctx, root, parsed.Context(), baseRef, base, missing); err != nil {
+		return nil, 0, err
 	}
 
 	return digests, len(missing), nil
+}
+
+const maxConcurrentBaseLayerFetches = 4
+
+type inflightBlob struct {
+	done chan struct{}
+	err  error
+}
+
+// baseBlobCache deduplicates verified base-layer downloads across layouts in a
+// single run, storing each blob once under its sha256 hex digest and copying
+// locally into each target layout without hardlinks.
+type baseBlobCache struct {
+	dir      string
+	mu       sync.Mutex
+	inflight map[string]*inflightBlob
+}
+
+func newBaseBlobCache(dir string) *baseBlobCache {
+	return &baseBlobCache{
+		dir:      dir,
+		inflight: map[string]*inflightBlob{},
+	}
+}
+
+func (c *baseBlobCache) ensure(ctx context.Context, hexDigest string, fetch func(cacheRoot *os.Root, name string) error) error {
+	cacheRoot, err := pathsafe.OpenRoot(c.dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = cacheRoot.Close() }()
+
+	if _, err := cacheRoot.Stat(hexDigest); err == nil {
+		return nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+
+	c.mu.Lock()
+	if active, ok := c.inflight[hexDigest]; ok {
+		c.mu.Unlock()
+
+		select {
+		case <-active.done:
+			return active.err
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+
+	active := &inflightBlob{done: make(chan struct{})}
+	c.inflight[hexDigest] = active
+	c.mu.Unlock()
+
+	var fetchErr error
+
+	defer func() {
+		active.err = fetchErr
+		close(active.done)
+
+		c.mu.Lock()
+		delete(c.inflight, hexDigest)
+		c.mu.Unlock()
+	}()
+
+	if _, err := cacheRoot.Stat(hexDigest); err == nil {
+		return nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		fetchErr = err
+
+		return fetchErr
+	}
+
+	fetchErr = fetch(cacheRoot, hexDigest)
+
+	return fetchErr
+}
+
+func (c *baseBlobCache) copyTo(dstRoot *os.Root, layer domaincontainer.BaseLayer) error {
+	cacheRoot, err := pathsafe.OpenRoot(c.dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = cacheRoot.Close() }()
+
+	hexDigest := strings.TrimPrefix(layer.Digest, "sha256:")
+
+	src, err := cacheRoot.Open(hexDigest)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = src.Close() }()
+
+	return writeVerifiedBaseLayer(dstRoot, blobPath(layer.Digest), src, layer)
+}
+
+func (a *Adapter) fetchMissingBaseLayers(
+	ctx context.Context,
+	root *os.Root,
+	repository name.Repository,
+	baseRef string,
+	base []domaincontainer.BaseLayer,
+	missing []int,
+) error {
+	workers := min(maxConcurrentBaseLayerFetches, len(missing))
+	if workers <= 1 {
+		for _, index := range missing {
+			if err := a.fetchBaseLayer(ctx, root, repository, base[index]); err != nil {
+				return fmt.Errorf("base layer %s from %s: %w", base[index].Digest, baseRef, err)
+			}
+		}
+
+		return nil
+	}
+
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	jobs := make(chan int, len(missing))
+	for _, index := range missing {
+		jobs <- index
+	}
+
+	close(jobs)
+
+	var (
+		wg       sync.WaitGroup
+		errMu    sync.Mutex
+		firstErr error
+	)
+
+	for range workers {
+		wg.Go(func() {
+			for index := range jobs {
+				if runCtx.Err() != nil {
+					return
+				}
+
+				if err := a.fetchBaseLayer(runCtx, root, repository, base[index]); err != nil {
+					errMu.Lock()
+					if firstErr == nil {
+						firstErr = fmt.Errorf("base layer %s from %s: %w", base[index].Digest, baseRef, err)
+
+						cancel()
+					}
+					errMu.Unlock()
+
+					return
+				}
+			}
+		})
+	}
+
+	wg.Wait()
+
+	return firstErr
 }
 
 // leadingBaseDigests is the digests of the leading layers that are base's own.
@@ -331,6 +486,21 @@ func blobPath(digest string) string {
 }
 
 func (a *Adapter) fetchBaseLayer(ctx context.Context, root *os.Root, repository name.Repository, layer domaincontainer.BaseLayer) error {
+	if a.blobCache != nil {
+		hexDigest := strings.TrimPrefix(layer.Digest, "sha256:")
+		if err := a.blobCache.ensure(ctx, hexDigest, func(cacheRoot *os.Root, name string) error {
+			return a.downloadBaseLayer(ctx, cacheRoot, name, repository, layer)
+		}); err != nil {
+			return err
+		}
+
+		return a.blobCache.copyTo(root, layer)
+	}
+
+	return a.downloadBaseLayer(ctx, root, blobPath(layer.Digest), repository, layer)
+}
+
+func (a *Adapter) downloadBaseLayer(ctx context.Context, root *os.Root, name string, repository name.Repository, layer domaincontainer.BaseLayer) error {
 	remoteLayer, err := remote.Layer(repository.Digest(layer.Digest), a.remoteOpts(ctx)...)
 	if err != nil {
 		return fmt.Errorf("fetch: %w: %w", err, classifyRegistryError(err))
@@ -342,7 +512,10 @@ func (a *Adapter) fetchBaseLayer(ctx context.Context, root *os.Root, repository 
 	}
 	defer func() { _ = body.Close() }()
 
-	name := blobPath(layer.Digest)
+	return writeVerifiedBaseLayer(root, name, body, layer)
+}
+
+func writeVerifiedBaseLayer(root *os.Root, name string, reader io.Reader, layer domaincontainer.BaseLayer) error {
 	partial := name + ".partial"
 
 	file, err := root.OpenFile(partial, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
@@ -350,7 +523,7 @@ func (a *Adapter) fetchBaseLayer(ctx context.Context, root *os.Root, repository 
 		return err
 	}
 
-	verifyErr := verifyBaseLayer(io.TeeReader(body, file), layer)
+	verifyErr := verifyBaseLayer(io.TeeReader(reader, file), layer)
 
 	if closeErr := file.Close(); verifyErr == nil {
 		verifyErr = closeErr
