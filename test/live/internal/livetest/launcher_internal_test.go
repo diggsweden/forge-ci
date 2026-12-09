@@ -221,6 +221,7 @@ func newLauncherFixture(t *testing.T, root string) (string, string) {
 	}
 	script := write("repo/scripts/ci/run-live-tests.sh", string(reporoot.ReadFile(t, "scripts/ci/run-live-tests.sh")))
 	write("repo/justfile", string(reporoot.ReadFile(t, "justfile")))
+	write("repo/just/live.just", string(reporoot.ReadFile(t, "just/live.just")))
 	write("repo/scripts/ci/engine-binary.sh", "#!/bin/sh\nprintf '#!/bin/sh\\nexit 0\\n' > \"$3\"\n")
 
 	tools := filepath.Join(root, "tools")

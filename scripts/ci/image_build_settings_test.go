@@ -101,7 +101,7 @@ func TestImagePreparationOwners_ApplyNativeLimits(t *testing.T) {
 		for _, status := range []string{"17", "143"} {
 			t.Run(owner+"/"+status, func(t *testing.T) {
 				root, bin := t.TempDir(), t.TempDir()
-				for _, name := range []string{"justfile", "scripts/ci/image-build-settings.sh"} {
+				for _, name := range []string{"justfile", "just/live.just", "scripts/ci/image-build-settings.sh"} {
 					copyImageFixture(t, root, name)
 				}
 
@@ -212,7 +212,7 @@ func TestCI_ImagePreparationOwnersTagTheImageByCommit(t *testing.T) {
 		for _, tree := range []string{"clean", "dirty"} {
 			t.Run(owner+"/"+tree, func(t *testing.T) {
 				root, bin := t.TempDir(), t.TempDir()
-				for _, name := range []string{"justfile", "scripts/ci/image-build-settings.sh", "containers/buildah-job/Containerfile", "scripts/ci/buildah-job-smoke.sh"} {
+				for _, name := range []string{"justfile", "just/live.just", "scripts/ci/image-build-settings.sh", "containers/buildah-job/Containerfile", "scripts/ci/buildah-job-smoke.sh"} {
 					copyImageFixture(t, root, name)
 				}
 
