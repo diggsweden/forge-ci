@@ -96,7 +96,7 @@ refused. A --provider local run, as above, has no runners and passes none.`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "repository-visibility", Sources: cli.EnvVars("REPOSITORY_VISIBILITY"), Usage: "public, private, internal or unknown; unknown requires explicit public-transparency consent"},
 			&cli.StringFlag{Name: configPlanJSONFlag, Sources: cli.EnvVars("CONFIG_PLAN_JSON"), Usage: "typed config-plan JSON (output of 'config parse-artifacts')"},
-			&cli.StringFlag{Name: "branch", Sources: cli.EnvVars("BRANCH"), Usage: "git branch the release is being built from"},
+			&cli.StringFlag{Name: "branch", Required: true, Sources: cli.EnvVars("BRANCH"), Usage: "git branch the release is being built from (defaults in workflow to repository default branch)"},
 			&cli.StringFlag{Name: "tag", Required: true, Sources: cienv.ReleaseTag(), Usage: "release tag (e.g. v1.2.3)"},
 			&cli.StringFlag{Name: "file-pattern", Sources: cli.EnvVars("FILE_PATTERN"), Usage: "git pathspecs the version-bump commit stages"},
 			commonflags.ReleasePolicy(),

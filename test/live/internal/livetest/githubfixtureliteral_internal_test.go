@@ -318,7 +318,7 @@ func TestLiveTest_OriginalReviewerGPGIsolationClosure(t *testing.T) {
 
 func TestGitHub_GPGProfileNonConfigExpressionsStillStageDefault(t *testing.T) {
 	root, _ := gpgProfileTestSource(t)
-	overrides := map[string]string{"branch": "${{ github.ref_name }}"}
+	overrides := map[string]string{"bot-name": "${{ vars.RELEASE_BOT_NAME }}"}
 
 	if err := ValidateGitHubGPGFixtureProfile(t.Context(), root, "test/live/github", overrides); err != nil {
 		t.Fatal(err)
@@ -331,7 +331,7 @@ func TestGitHub_GPGProfileNonConfigExpressionsStillStageDefault(t *testing.T) {
 		t.Fatalf("actual default installed inventory: %q", names)
 	}
 
-	if body := trial.git(dir, "show", "HEAD:.github/workflows/release-workflow.yml"); !strings.Contains(body, "branch: ${{ github.ref_name }}") {
+	if body := trial.git(dir, "show", "HEAD:.github/workflows/release-workflow.yml"); !strings.Contains(body, "bot-name: ${{ vars.RELEASE_BOT_NAME }}") {
 		t.Fatal("admission must not ban or erase expressions outside config/profile inputs")
 	}
 }

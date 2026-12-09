@@ -32,7 +32,6 @@ jobs:
       # Signs the release commit and tag (git-signing.method: ssh).
       RELEASE_SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY }}
     with:
-      branch: main
       artifacts-config: .forge-ci/artifacts.yml
       # Every runtime image is pinned by digest: the workflow that runs it
       # refuses anything else before its job starts. Fill in

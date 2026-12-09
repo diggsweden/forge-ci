@@ -2041,8 +2041,9 @@
         "default": ""
       },
       "branch": {
-        "required": true,
-        "type": "string"
+        "required": false,
+        "type": "string",
+        "default": ""
       },
       "build-runs-on-linux-amd64": {
         "required": false,

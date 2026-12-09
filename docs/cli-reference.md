@@ -2644,7 +2644,7 @@ refused. A --provider local run, as above, has no runners and passes none.
 |------|-------------|------|---------|----------|
 | `--repository-visibility` | public, private, internal or unknown; unknown requires explicit public-transparency consent | string | `""` | `$REPOSITORY_VISIBILITY` |
 | `--config-plan-json` | typed config-plan JSON (output of 'config parse-artifacts') | string | `""` | `$CONFIG_PLAN_JSON` |
-| `--branch` | git branch the release is being built from | string | `""` | `$BRANCH` |
+| `--branch` | git branch the release is being built from (defaults in workflow to repository default branch) (required) | string | `""` | `$BRANCH` |
 | `--tag` | release tag (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG` |
 | `--file-pattern` | git pathspecs the version-bump commit stages | string | `""` | `$FILE_PATTERN` |
 | `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | `$RELEASE_POLICY` |

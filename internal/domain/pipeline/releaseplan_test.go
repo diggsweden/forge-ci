@@ -17,6 +17,46 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/runners"
 )
 
+func TestNewReleasePlan_RefusesInvalidReleaseBranch(t *testing.T) {
+	t.Parallel()
+
+	cfg := &config.Config{
+		Sign:      config.SignConfig{Method: domainrelease.SignMethodSigstore, Transparency: domainrelease.TransparencyPublic},
+		Artifacts: []config.Artifact{{Name: "app", ProjectType: projecttype.Go}},
+	}
+	if err := config.Derive(cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	cp := pipeline.NewConfigPlan(cfg)
+
+	for _, bad := range []string{"   ", "-main", "refs/heads/main", "main..dev", "release 1", "release/1.x.lock", "/main", "main/"} {
+		_, err := pipeline.NewReleasePlan(pipeline.ReleasePlanInput{
+			ConfigPlan:   cp,
+			Branch:       bad,
+			RefName:      "v1.2.3",
+			ReleaseSBOMs: "none",
+		})
+		if !errors.Is(err, errs.ErrInvalidConfig) {
+			t.Errorf("branch %q: err = %v, want ErrInvalidConfig", bad, err)
+		}
+	}
+
+	plan, err := pipeline.NewReleasePlan(pipeline.ReleasePlanInput{
+		ConfigPlan:   cp,
+		Branch:       "release/1.x",
+		RefName:      "v1.2.4",
+		ReleaseSBOMs: "none",
+	})
+	if err != nil {
+		t.Fatalf("valid maintenance branch failed: %v", err)
+	}
+
+	if plan.Context.Branch != "release/1.x" {
+		t.Errorf("branch = %q, want release/1.x", plan.Context.Branch)
+	}
+}
+
 func TestNewReleasePlan_ComputesPolicyAndStagePlans(t *testing.T) {
 	t.Parallel()
 

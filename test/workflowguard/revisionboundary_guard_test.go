@@ -128,6 +128,18 @@ func TestMutationWorkflows_RequireExplicitRef(t *testing.T) {
 		}
 
 		spec := mappingChild(mappingChild(mappingChild(mappingChild(doc.Content[0], "on"), "workflow_call"), "inputs"), input)
+		if workflow == "release-orchestrator.yml" {
+			if spec == nil || mappingChild(spec, "default") == nil || scalarChild(spec, "default") != "" {
+				t.Errorf("%s input %s must default to empty (resolved to github.event.repository.default_branch in parse-config)", workflow, input)
+			}
+
+			if !strings.Contains(string(body), "inputs.branch || github.event.repository.default_branch") {
+				t.Errorf("%s must resolve empty %s to github.event.repository.default_branch", workflow, input)
+			}
+
+			continue
+		}
+
 		if spec == nil || scalarChild(spec, "required") != "true" {
 			t.Errorf("%s input %s must be required", workflow, input)
 		}

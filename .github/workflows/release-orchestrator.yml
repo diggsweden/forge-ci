@@ -93,8 +93,9 @@ on:
         default: "stable"
         type: string
       branch:
-        description: "Explicit branch or ref to prepare and release"
-        required: true
+        description: "Branch to prepare and release from. Empty defaults to the repository's default branch."
+        required: false
+        default: ""
         type: string
       # Changelog creator configuration
       changelog-creator:
@@ -450,6 +451,7 @@ jobs:
       # github.ref_name, so the request prefix never leaks into release
       # names, image tags or stable/draft classification.
       release-tag: ${{ steps.relctx.outputs.release-tag }}
+      release-branch: ${{ fromJson(steps.plan.outputs.release-plan-json).context.branch }}
     steps:
       - &required-native-request-source
         name: Require original immutable request source
@@ -550,7 +552,7 @@ jobs:
           RUNNER_BUILD_AMD64: ${{ inputs['build-runs-on-linux-amd64'] }}
           RUNNER_BUILD_ARM64: ${{ inputs['build-runs-on-linux-arm64'] }}
           RUNNER_DARWIN_ARM64: ${{ inputs['runs-on-darwin-arm64'] }}
-          BRANCH: ${{ inputs.branch }}
+          BRANCH: ${{ inputs.branch || github.event.repository.default_branch }}
           FILE_PATTERN: ${{ inputs['file-pattern'] }}
           RELEASE_POLICY: ${{ inputs['release-policy'] }}
           RELEASE_PUBLISHER: ${{ inputs['release-publisher'] }}
@@ -607,7 +609,7 @@ jobs:
       container-registry: ghcr.io
       sign-artifacts: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.sign_artifacts }}
       require-allowlisted-signer: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.require_allowlisted_signer }}
-      branch: ${{ inputs.branch }}
+      branch: ${{ needs.parse-config.outputs['release-branch'] }}
       bot-name: ${{ inputs['bot-name'] }}
       bot-email: ${{ inputs['bot-email'] }}
       authorized-source-sha: ${{ github.sha }}
@@ -637,7 +639,7 @@ jobs:
       canonical-delivery-json: *canonical-delivery
       release-policy: ${{ inputs['release-policy'] }}
       cargo-lock-offline: ${{ inputs['cargo-lock-offline'] }}
-      branch: ${{ inputs.branch }}
+      branch: ${{ needs.parse-config.outputs['release-branch'] }}
       authorized-source-sha: ${{ github.sha }}
       existing-release-sha: ${{ needs.validate-prerequisites.outputs.existing-release-sha }}
       prepare-stage-plan-json: ${{ needs.parse-config.outputs.prepare-stage-plan-json }}
@@ -931,7 +933,7 @@ jobs:
         env:
           # Release context.
           RELEASE_TAG: ${{ needs.parse-config.outputs.release-tag }}
-          RELEASE_BRANCH: ${{ inputs.branch }}
+          RELEASE_BRANCH: ${{ needs.parse-config.outputs['release-branch'] }}
           RELEASE_SHA: ${{ needs.execute-prepare-stage.outputs.release-sha || github.sha }}
           RELEASE_ACTOR: ${{ github.actor }}
 

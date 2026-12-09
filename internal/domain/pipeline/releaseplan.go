@@ -325,10 +325,15 @@ func NewReleasePlan(in ReleasePlanInput) (ReleasePlan, error) {
 		return ReleasePlan{}, err
 	}
 
+	branch, err := validateReleaseBranch(in.Branch)
+	if err != nil {
+		return ReleasePlan{}, err
+	}
+
 	return ReleasePlan{
 		Version: ReleasePlanVersion,
 		Context: ReleaseContext{
-			Branch:           in.Branch,
+			Branch:           branch,
 			RefName:          in.RefName,
 			FilePattern:      in.FilePattern,
 			ReleasePolicy:    in.ReleasePolicy,
@@ -343,6 +348,25 @@ func NewReleasePlan(in ReleasePlanInput) (ReleasePlan, error) {
 		},
 		ArtifactTransfers: transfers,
 	}, nil
+}
+
+func validateReleaseBranch(raw string) (string, error) {
+	branch := strings.TrimSpace(raw)
+	if branch == "" {
+		if raw != "" {
+			return "", fmt.Errorf("invalid release branch %q: %w", raw, errs.ErrInvalidConfig)
+		}
+
+		return "", nil
+	}
+
+	if strings.HasPrefix(branch, "-") || strings.HasPrefix(branch, "refs/") ||
+		strings.Contains(branch, "..") || strings.ContainsAny(branch, " \t\r\n~^:?*[\\") ||
+		strings.HasPrefix(branch, "/") || strings.HasSuffix(branch, "/") || strings.HasSuffix(branch, ".lock") {
+		return "", fmt.Errorf("invalid release branch %q: %w", branch, errs.ErrInvalidConfig)
+	}
+
+	return branch, nil
 }
 
 func effectiveChangelogCreator(in ReleasePlanInput) string {

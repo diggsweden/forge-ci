@@ -663,3 +663,30 @@ checkout files of the same path, `package.json` among them, as in a release;
 an image takes one npm package, since two would both carry `package.json`.
 
 See the [container snapshot example](../examples/container-snapshot/).
+
+## Release Branch and Maintenance Releases
+
+Every production release is anchored to a protected release branch so `forge-ci`
+can verify that the `release-request/v*` tag sits at that branch's HEAD
+(`--require-head`) and push the signed release commit (`CHANGELOG.md` and
+planned version bumps) onto it.
+
+- **Default branch:** `branch` (GitHub `release-orchestrator.yml`) and
+  `release-branch` (Forgejo `prepare-release.yml` and GitLab `release`) are
+  optional. Left empty, preflight resolves the repository's default branch
+  (`github.event.repository.default_branch`,
+  `forgejo.event.repository.default_branch`, or `$CI_DEFAULT_BRANCH`), validates
+  that it is non-empty and a valid Git branch name, and fails fast if none is
+  present.
+- **Maintenance branches (e.g. `release/1.x`):** Create and protect
+  `release/1.x` from the `v1.x` tag, commit `branch: release/1.x` (GitHub) or
+  `release-branch: release/1.x` (Forgejo/GitLab) once in that branch's release
+  workflow, and push signed `release-request/v1.x.y` tags at `release/1.x`'s
+  HEAD.
+- **Maintenance release notes and `CHANGELOG.md`:** `git-cliff` (and
+  `git-chglog`) walks only commits reachable from the maintenance branch's HEAD,
+  so patch release notes include only changes merged or cherry-picked onto
+  `release/1.x` with no leakage from `main`. The signed release commit updates
+  `CHANGELOG.md` on `release/1.x` (each release line owns its own changelog
+  history; `main` is not modified).
+
