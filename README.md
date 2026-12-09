@@ -19,7 +19,7 @@ signing, SLSA provenance and pinned third-party actions yourself.
 
 ## Quick Start
 
-Install the CLI, let it write your repository's CI files, then follow
+Install the CLI and let it write your repository's CI files, then follow
 `forge-ci setup status` to a first release.
 
 ### Install
