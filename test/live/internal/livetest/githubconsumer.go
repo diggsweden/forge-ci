@@ -189,9 +189,10 @@ func githubInputOverrides(text string, overrides map[string]string) (string, []s
 }
 
 // requireOrchestratorImages refuses a fixture that calls an orchestrator
-// without passing runtime-image and the canonical builder image. Only an
-// image a fixture names can be pointed at the organization's build of it,
-// and every orchestrator admits both as digests.
+// without passing runtime-image, or that asks for forge-ci-source: build
+// without passing canonical-builder-image. Only an image a fixture names can
+// be pointed at the organization's build of it, and every orchestrator admits
+// its images as digests.
 func requireOrchestratorImages(name, text string) error {
 	if !githubOrchestratorUse.MatchString(text) {
 		return nil
@@ -203,10 +204,9 @@ func requireOrchestratorImages(name, text string) error {
 			"or @sha256:<digest>, so the trial can point them at the engine under test: %w", name, errs.ErrValidation)
 	}
 
-	// A pull request takes the CLI its runtime image carries; only a route
-	// that builds the CLI in the run needs the builder image.
-	builds := githubBuildingOrchestratorUse.MatchString(text) || githubSourceBuildInput.MatchString(text)
-	if builds && !githubCanonicalBuilderInput.MatchString(text) {
+	// Every orchestrator takes the CLI its runtime image carries by default;
+	// only a call that asks for a build in the run needs the builder image.
+	if githubSourceBuildInput.MatchString(text) && !githubCanonicalBuilderInput.MatchString(text) {
 		return fmt.Errorf("%s calls a forge-ci orchestrator that builds the CLI without passing canonical-builder-image; pass it as "+
 			"ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:<digest>, so the trial can point it at the engine under test: %w",
 			name, errs.ErrValidation)
@@ -263,10 +263,7 @@ var (
 	// githubOrchestratorUse is a call of one of the engine's orchestrators,
 	// whose runtime-image inputs default to released images.
 	githubOrchestratorUse = regexp.MustCompile(`uses:[ \t]*['"]?[A-Za-z0-9_.-]+/forge-ci/\.github/workflows/[a-z-]+-orchestrator\.yml@`)
-	// githubBuildingOrchestratorUse is a call of an orchestrator that always
-	// builds the CLI in the run: every one but the pull-request route.
-	githubBuildingOrchestratorUse = regexp.MustCompile(`uses:[ \t]*['"]?[A-Za-z0-9_.-]+/forge-ci/\.github/workflows/release(-snapshot)?-orchestrator\.yml@`)
-	// githubSourceBuildInput asks the pull-request route for a build too.
+	// githubSourceBuildInput asks an orchestrator to build the CLI in the run.
 	githubSourceBuildInput = regexp.MustCompile(`(?m)^[ \t]+forge-ci-source:[ \t]*['"]?build['"]?[ \t]*(#.*)?$`)
 	// githubRuntimeImageInput is the base runtime image passed as an input.
 	githubRuntimeImageInput = regexp.MustCompile(`(?m)^[ \t]+runtime-image:[ \t]*\S`)

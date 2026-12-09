@@ -98,7 +98,7 @@ if [[ "$1" == image-* ]]; then
     # The job container is the admitted image.
     runtime) cp -P -- /usr/local/bin/forge-ci "$binary" || not_carried ;;
     # A hosted runner: read the file out of the image without running it.
-    host)
+    host | host-toolchain)
       container=$(docker create -- "$RUNTIME_IMAGE" /usr/local/bin/forge-ci)
       copied=0
       docker cp -- "$container:/usr/local/bin/forge-ci" "$binary" || copied=$?

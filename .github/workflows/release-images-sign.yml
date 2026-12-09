@@ -4,7 +4,12 @@ name: Verify release checkpoint and sign images
 on:
   workflow_call: # yamllint disable-line rule:truthy
     inputs:
-      canonical-delivery-json: {type: string, required: true}
+      canonical-delivery-json: {type: string, required: false, default: ""}
+      forge-ci-source:
+        description: "Where the jobs of this run get Forge CI: image, the CLI the pinned runtime image carries, or build, the CLI the run compiles from the engine commit the uses: line pins. Either runs only when it matches the checksum that commit records."
+        required: false
+        default: build
+        type: string
       runtime-image: {type: string, required: true}
       release-sha: {type: string, required: true}
       release-tag: {type: string, required: true}
@@ -69,6 +74,7 @@ jobs:
           forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
+          source: ${{ inputs['forge-ci-source'] }}
           canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           tool-profile: host
       - &event-context
@@ -141,6 +147,7 @@ jobs:
           forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
+          source: ${{ inputs['forge-ci-source'] }}
           canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           tool-profile: runtime
       - *event-context

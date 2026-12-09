@@ -20,7 +20,7 @@ func TestWorkflowGuard_CanonicalBuilderProfileGraph(t *testing.T) {
 	call := root.Jobs["canonical-cli"]
 	require.Equal(t, "${{ inputs['canonical-builder-image'] }}", call.With["runtime-image"], "never fall back to a possibly Rust-only product runtime")
 	require.Equal(t, "${{ inputs['runtime-image'] }}", call.With["receive-runtime-image"])
-	require.Empty(t, call.If, "canonical delivery runs on every release route")
+	require.Equal(t, "${{ inputs['forge-ci-source'] == 'build' }}", call.If, "canonical CLI builds only when forge-ci-source=build")
 	require.NotContains(t, call.With, "engine-commit", "the bootstrap resolves the engine that serves it")
 	require.NotContains(t, call.With, "engine-repository", "the bootstrap resolves the engine that serves it")
 	require.NotContains(t, root.Jobs["validate-prerequisites"].With["runtime-image"], "canonical-builder-image")

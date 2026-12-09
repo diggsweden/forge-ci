@@ -239,7 +239,7 @@ func TestCI_CanonicalConsumerImageSource(t *testing.T) {
 		t.Skip("canonical bootstrap currently supports native amd64")
 	}
 
-	for _, scenario := range []string{"valid", "other-build", "missing-binary", "linked-binary", "image-by-tag", "unknown-mode"} {
+	for _, scenario := range []string{"valid", "host-toolchain", "other-build", "missing-binary", "linked-binary", "image-by-tag", "unknown-mode"} {
 		t.Run(scenario, func(t *testing.T) {
 			root := t.TempDir()
 			workspace, temp := filepath.Join(root, "workspace"), filepath.Join(root, "temp")
@@ -292,6 +292,10 @@ func TestCI_CanonicalConsumerImageSource(t *testing.T) {
 			git("-c", "user.name=Offline", "-c", "user.email=offline@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "inert fixture")
 
 			env := map[string]string{"PATH": "/nonexistent", "HOME": root, "RUNNER_TEMP": temp, "GITHUB_WORKSPACE": workspace, "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2", "ENGINE_COMMIT": git("rev-parse", "HEAD"), "ENGINE_ORIGIN": "https://approved.invalid/approved/engine", "RUNTIME_IMAGE": "registry.invalid/runtime@sha256:" + strings.Repeat("a", 64), "TOOL_PROFILE": "host", "GITHUB_PATH": filepath.Join(root, "path"), "GITHUB_OUTPUT": filepath.Join(root, "output"), "PROCESS_MARKER": filepath.Join(root, "processes")}
+			if scenario == "host-toolchain" {
+				env["TOOL_PROFILE"] = "host-toolchain"
+			}
+
 			if scenario == "image-by-tag" {
 				env["RUNTIME_IMAGE"] = "registry.invalid/runtime:latest"
 			}
@@ -351,7 +355,7 @@ func TestCI_CanonicalConsumerImageSource(t *testing.T) {
 			binary := filepath.Join(temp, "forge-ci-image-123-2/forge-ci-linux-amd64")
 
 			switch scenario {
-			case "valid":
+			case "valid", "host-toolchain":
 				write(binary, recorded, 0o600)
 			case "other-build":
 				write(binary, []byte("#!/bin/bash\nprintf other >>\"$PROCESS_MARKER\"\n"), 0o700)
@@ -367,7 +371,7 @@ func TestCI_CanonicalConsumerImageSource(t *testing.T) {
 			helper := filepath.Join(temp, "forge-ci-approved-engine/scripts/ci/canonical-consumer.sh")
 
 			receiveErr := run(helper, "image-receive")
-			if scenario != "valid" {
+			if scenario != "valid" && scenario != "host-toolchain" {
 				if receiveErr == nil {
 					t.Fatal("bytes the pinned commit does not record passed")
 				}
@@ -401,5 +405,41 @@ func TestCI_CanonicalConsumerImageSource(t *testing.T) {
 				t.Fatal("tampered bytes executed")
 			}
 		})
+	}
+}
+
+func TestCI_CanonicalConsumerImageExtractProfiles(t *testing.T) {
+	t.Parallel()
+
+	body, err := os.ReadFile("canonical-consumer.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(string(body), "host | host-toolchain)") {
+		t.Fatal("image-extract must accept both host and host-toolchain profiles")
+	}
+
+	root := t.TempDir()
+
+	delivery := filepath.Join(root, "forge-ci-image-123-2")
+	if err := os.MkdirAll(delivery, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := exec.CommandContext(t.Context(), "/bin/bash", "-p", "canonical-consumer.sh", "image-extract")
+	cmd.Env = []string{
+		"PATH=/nonexistent",
+		"HOME=" + root,
+		"RUNNER_TEMP=" + root,
+		"GITHUB_RUN_ID=123",
+		"GITHUB_RUN_ATTEMPT=2",
+		"RUNTIME_IMAGE=registry.invalid/runtime@sha256:" + strings.Repeat("a", 64),
+		"TOOL_PROFILE=unknown",
+	}
+
+	var exit *exec.ExitError
+	if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != 78 {
+		t.Fatalf("unknown image-extract tool profile must exit 78, got %v", err)
 	}
 }

@@ -166,9 +166,15 @@ on:
         description: "Administrator-pinned forge-ci base runtime image@sha256 digest for control-plane, canonical receive and snapshot-image plan, context and collect jobs. Tags are refused by canonical admission."
         required: true
         type: string
+      forge-ci-source:
+        description: "Where the jobs of this run get Forge CI: image, the CLI the pinned runtime image carries, or build, the CLI the run compiles from the engine commit the uses: line pins. Either runs only when it matches the checksum that commit records."
+        required: false
+        default: image
+        type: string
       canonical-builder-image:
-        description: "Administrator-pinned Go-qualified image@sha256 digest for the canonical CLI build only. No fallback to policy or product runtimes."
-        required: true
+        description: "Required when forge-ci-source=build: administrator-pinned Go-qualified image@sha256 digest for the canonical CLI build only. No fallback to policy or product runtimes."
+        required: false
+        default: ""
         type: string
       runtime-image-full:
         description: "Administrator-pinned forge-ci full runtime image@sha256 digest: the snapshot publish stage and image publication run in it on every snapshot."
@@ -269,9 +275,12 @@ jobs:
       job-name: "Check: snapshot pins"
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
+  # Only when the run builds its own CLI. By default every job takes the CLI
+  # the pinned runtime image carries and checks it against the pinned commit.
   canonical-cli:
     name: Setup
     needs: [resolve-bootstrap]
+    if: ${{ inputs['forge-ci-source'] == 'build' }}
     permissions:
       contents: read
       actions: read
@@ -289,7 +298,9 @@ jobs:
   # consumed by every later stage.
   setup-snapshot:
     needs: [resolve-bootstrap, canonical-cli]
-    if: ${{ !failure() && !cancelled() && needs.canonical-cli.result == 'success' }}
+    # A skipped build still starts this job, so that its first step refuses
+    # an unknown forge-ci-source instead of the route ending with no checks.
+    if: ${{ !failure() && !cancelled() && (needs.canonical-cli.result == 'success' || needs.canonical-cli.result == 'skipped') }}
     name: Prepare
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     container:
@@ -323,6 +334,7 @@ jobs:
           forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
+          source: ${{ inputs['forge-ci-source'] }}
           canonical-delivery-json: &canonical-delivery >-
             {"artifact-id":${{ toJSON(needs.canonical-cli.outputs.artifact-id) }},"artifact-name":${{ toJSON(needs.canonical-cli.outputs.artifact-name) }},"producer-run-id":${{ toJSON(needs.canonical-cli.outputs.producer-run-id) }},"producer-run-attempt":${{ toJSON(needs.canonical-cli.outputs.producer-run-attempt) }},"engine-repository":${{ toJSON(needs.canonical-cli.outputs.engine-repository) }},"engine-commit":${{ toJSON(needs.canonical-cli.outputs.engine-commit) }},"result":${{ toJSON(needs.canonical-cli.result) }}}
           tool-profile: runtime # The job container is the approved image.
@@ -465,6 +477,7 @@ jobs:
       registry-username: ${{ inputs['registry-username'] }}
       runtime-image: ${{ inputs['runtime-image'] }}
       runtime-image-full: ${{ inputs['runtime-image-full'] }}
+      forge-ci-source: ${{ inputs['forge-ci-source'] }}
       canonical-delivery-json: *canonical-delivery
       use-build-artifacts: true
       runtime-image-go: ${{ inputs['runtime-image-go'] }}

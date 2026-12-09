@@ -257,8 +257,8 @@ carries a description. The orchestrator inputs most callers set:
 | `enforce-lint`, `enforce-vulnerabilities`, `enforce-application-tests`, `enforce-reproducible-builds` | PR, release, snapshot | [Check enforcement](admin-policy.md), default `false`, forwarded to every gate. Checks run and report findings; explicit `true` makes recognized findings block. Organisation-mandated values belong in its ruleset-required workflow. No workflow reads them from `vars` or the environment. |
 | `enforce-restricted-profile` | PR | [Check enforcement](admin-policy.md#restricted-job-profiles), default `false`: workflow steps and Containerfiles an OpenShift restricted job profile refuses, found by the quality stage's Restricted job profile job whatever the lint engine, are warnings; `true` makes them block. It is binding when the organization ruleset's required workflow passes `true`. |
 | `runtime-image*` | all | The runtime image of each toolchain family. `runtime-image` is required on every orchestrator and admitted only as an `@sha256:` digest; it is the control-plane, release-notes, SARIF-upload and cosign signing container. |
-| `canonical-builder-image` | all | The Go runtime image digest the canonical CLI is built in. Required on the release and snapshot routes, and on the PR route with `forge-ci-source: build`. |
-| `forge-ci-source` | PR | Where the jobs get Forge CI: `image`, the default, takes the CLI the pinned `runtime-image` carries; `build` compiles it in the run from the commit of the `uses:` line. Either runs only when it matches the checksum that commit records. Use `build` to try a commit no runtime image has been published for. |
+| `canonical-builder-image` | all | The Go runtime image digest the canonical CLI is built in. Required when `forge-ci-source: build`. |
+| `forge-ci-source` | all | Where the jobs get Forge CI: `image`, the default, takes the CLI the pinned `runtime-image` carries; `build` compiles it in the run from the commit of the `uses:` line. Either runs only when it matches the checksum that commit records. Use `build` to try a commit no runtime image has been published for. |
 | `runs-on`, `runs-on-darwin-arm64` | PR, release, snapshot | JSON arrays of runner labels for the ordinary jobs, default `["ubuntu-26.04"]`, and the Xcode builds, signed or not, and the Swift jobs, default `["macos-26"]`; a signed Android build stays on a hosted runner. See [GitHub runners](runners.md#github-runners). |
 | `enforce-signer-runs-on-darwin-arm64` | release, snapshot | Administrator setting: a JSON array of the runner labels the signed Xcode build may run on, default `[]`, which lets the caller choose. With a list, a `runs-on-darwin-arm64` that names any other label is refused before the build starts. Set it in the entry point the consumer cannot change. See [GitHub runners](runners.md#github-runners). |
 | `xcode-version` | release, snapshot | The Xcode version of the Xcode builds, for a caller that keeps it outside the repository: `xcode-version: ${{ vars.XCODE_VERSION }}` follows a repository variable without a commit. Empty uses `config.xcode-version` of the declaration, which stays required and is the version a build falls back to. |
@@ -354,8 +354,9 @@ Android; Android is linux/amd64 only). Every workflow runs the engine at the
 full commit its `uses:` line pins, as GitHub records it
 (`job.workflow_sha`), from the repository that serves it
 (`job.workflow_repository`); no input or variable names another. Every
-orchestrator requires `runtime-image` as an `@sha256:` digest; the release and snapshot routes require
-`canonical-builder-image` the same way. `runtime-image-full` and the
+orchestrator requires `runtime-image` as an `@sha256:` digest; when
+`forge-ci-source: build` is set, `canonical-builder-image` is required the
+same way. `runtime-image-full` and the
 family images (`-java`, `-node`, `-go`, `-rust`, `-android`) are digests too:
 pass the ones your artifacts use, and a native release always needs
 `runtime-image-full`. A workflow refuses a tag or an empty image it needs
@@ -364,13 +365,13 @@ workflow ref and the image digests on one release; the
 [Advanced Pinning Recipe](runtime-images.md#advanced-pinning-recipe) shows how
 to read them. A leaf workflow called on its own takes one `runtime-image` digest.
 
-On the release and snapshot routes the first job builds the CLI from
-that commit in the builder image. Linux jobs on a plain runner, and
-the planning jobs, receive that exact build and check it before they run it.
-A pull request skips the build: its jobs take the CLI out of the pinned
-`runtime-image` and run it only when it matches the checksum
-that commit records, so the image and the commit must come from the
-same release; `forge-ci-source: build` brings the build back. Other container
+By default (`forge-ci-source: image`), all three orchestrators (pull request,
+release, and snapshot) skip building the CLI: their jobs take the CLI out of
+the pinned `runtime-image` and run it only when it matches the checksum that
+commit records, so the image and the commit must come from the same release.
+Setting `forge-ci-source: build` (with `canonical-builder-image`) builds the
+CLI from that commit in the builder image instead, and Linux host jobs and
+planning jobs receive and verify that build. Other container
 jobs, such as the product builds, use the CLI baked into their image, and
 macOS jobs build it from a checkout of the same commit. No workflow downloads
 a forge-ci binary from a release or package onto a host. [Engine delivery](engine-delivery.md) describes the checks, and
@@ -703,7 +704,6 @@ jobs:
       # Pinned by digest and admitted before any job runs; fill in
       # the digests of the release you call (docs/runtime-images.md).
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:PIN_BASE_IMAGE_DIGEST # v0.90.0 digest
-      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:PIN_GO_IMAGE_DIGEST # v0.90.0 digest
       runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime@sha256:PIN_FULL_IMAGE_DIGEST # v0.90.0 digest
       runtime-image-node: ghcr.io/diggsweden/forge-ci-runtime-node-24@sha256:PIN_NODE_IMAGE_DIGEST # v0.90.0 digest
       artifacts-config: .forge-ci/artifacts.yml
@@ -869,7 +869,7 @@ maintainer side.
 | A build succeeds but nothing is published | See [Configuration troubleshooting](artifacts-reference.md#configuration-troubleshooting). |
 | A release failed after the final tag was pushed | Re-run forward; see [Failed Release Recovery](failed-release-recovery.md). |
 | A run stops in `canonical-cli` or before it | `runtime-image` / `canonical-builder-image` is a tag rather than an `@sha256:` digest; see [Advanced Pinning Recipe](runtime-images.md#advanced-pinning-recipe). |
-| A pull request job stops with "the runtime image does not carry the Forge CI build that commit … records" | `runtime-image` and the `uses:` commit name different releases. Pin the image of the same release, or set `forge-ci-source: build` and pass `canonical-builder-image`. |
+| A job stops with "the runtime image does not carry the Forge CI build that commit … records" | `runtime-image` and the `uses:` commit name different releases. Pin the image of the same release, or set `forge-ci-source: build` and pass `canonical-builder-image`. |
 
 `forge-ci doctor` in a job prints the detected forge, its capabilities and what
 to do where it degrades.

@@ -6,6 +6,11 @@ on:
   workflow_call: # yamllint disable-line rule:truthy
     inputs:
       canonical-delivery-json: {type: string, required: false, default: ""}
+      forge-ci-source:
+        description: "Where the jobs of this run get Forge CI: image, the CLI the pinned runtime image carries, or build, the CLI the run compiles from the engine commit the uses: line pins. Either runs only when it matches the checksum that commit records."
+        required: false
+        default: build
+        type: string
       cargo-lock-offline:
         description: Refresh Cargo.lock from staged dependencies without an online retry.
         type: boolean
@@ -145,6 +150,7 @@ jobs:
           forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
+          source: ${{ inputs['forge-ci-source'] }}
           canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           # The one key-free job whose CLI runs the product's own version tools
           # (mvn, npm, cargo) from the hosted runner's toolchain directories.
@@ -209,6 +215,7 @@ jobs:
           forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
+          source: ${{ inputs['forge-ci-source'] }}
           canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           tool-profile: host # Signing keys in scope: root-owned system tools only.
       - name: Checkout immutable authorized source
@@ -352,6 +359,7 @@ jobs:
           forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
+          source: ${{ inputs['forge-ci-source'] }}
           canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           tool-profile: runtime # The job container is the approved image.
       - name: Normalize prepare stage result

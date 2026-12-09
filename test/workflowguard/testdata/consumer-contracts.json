@@ -2061,8 +2061,9 @@
         "default": "[\"ubuntu-26.04-arm\"]"
       },
       "canonical-builder-image": {
-        "required": true,
-        "type": "string"
+        "required": false,
+        "type": "string",
+        "default": ""
       },
       "cargo-lock-offline": {
         "required": false,
@@ -2118,6 +2119,11 @@
         "required": false,
         "type": "string",
         "default": ""
+      },
+      "forge-ci-source": {
+        "required": false,
+        "type": "string",
+        "default": "image"
       },
       "promote-release-environment": {
         "required": false,
@@ -2312,8 +2318,9 @@
         "default": "[\"ubuntu-26.04-arm\"]"
       },
       "canonical-builder-image": {
-        "required": true,
-        "type": "string"
+        "required": false,
+        "type": "string",
+        "default": ""
       },
       "enforce-application-tests": {
         "required": false,
@@ -2329,6 +2336,11 @@
         "required": false,
         "type": "boolean",
         "default": false
+      },
+      "forge-ci-source": {
+        "required": false,
+        "type": "string",
+        "default": "image"
       },
       "image-repository": {
         "required": false,

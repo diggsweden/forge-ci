@@ -35,8 +35,8 @@ Every Linux job of a route that runs on the plain runner receives the
 binary through the `consume-canonical-cli` action, before it checks out
 anything else. So do the orchestrators' planning jobs that run inside the
 runtime image (`compose-pr-plan`, `parse-config`,
-`summarize-prepare-stage`, `setup-snapshot`). A pull request does this only
-with `forge-ci-source: build`; see the next section. The job needs the
+`summarize-prepare-stage`, `setup-snapshot`). The three orchestrators do this
+only with `forge-ci-source: build`; see the next section. The job needs the
 `actions: read` permission to read the artifact's metadata and download it:
 
 - Its first step, `canonical-consumer.sh gate`, is the one check of the
@@ -62,11 +62,13 @@ reruns of later attempts in the same run that reuse the original producer
 artifact. A foreign run, a future attempt, or a relabelled artifact is
 refused.
 
-## Pull requests: the runtime image's binary
+## Default source: the runtime image's binary
 
-A pull request does not build. With `forge-ci-source: image`, the default of
-`pullrequest-orchestrator.yml`, `canonical-cli-bootstrap.yml` is skipped and
-the same `consume-canonical-cli` action takes `/usr/local/bin/forge-ci` out
+The pull request, release, and snapshot orchestrators do not build the CLI by
+default. With `forge-ci-source: image`, the default of
+`pullrequest-orchestrator.yml`, `release-orchestrator.yml`, and
+`release-snapshot-orchestrator.yml`, `canonical-cli-bootstrap.yml` is skipped
+and the same `consume-canonical-cli` action takes `/usr/local/bin/forge-ci` out
 of the admitted `runtime-image`: a job in that container copies the file, a
 job on the plain runner creates the image without starting it and copies the
 file out. The file then goes through the bootstrap below exactly as a

@@ -758,25 +758,29 @@ func TestCosignTrust_VerifyArgs(t *testing.T) {
 	}
 }
 
-// A pull request takes the CLI its runtime image carries, so its call needs
-// no builder image; asking for a build brings the requirement back.
-func TestRenderGitHubConsumer_APullRequestNeedsTheBuilderOnlyForABuild(t *testing.T) {
+// Every orchestrator takes the CLI its runtime image carries by default, so
+// its call needs no builder image; asking for a build brings the requirement
+// back.
+func TestRenderGitHubConsumer_AnOrchestratorNeedsTheBuilderOnlyForABuild(t *testing.T) {
 	t.Parallel()
 
 	engine := GitHubEngine{
 		Owner: "org", Repository: "fc-forge-ci", Commit: strings.Repeat("a", 40),
 		Digests: map[string]string{"forge-ci-runtime-base": "sha256:" + strings.Repeat("b", 64)},
 	}
-	call := "jobs:\n  checks:\n    uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@v0.90.0\n    with:\n" +
-		"      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base:v0.90.0\n"
 
-	if _, _, err := RenderGitHubConsumer("pullrequest-workflow.yml", call, engine, nil); err != nil {
-		t.Fatalf("RenderGitHubConsumer() = %v, want a pull request without a builder image to render", err)
-	}
+	for _, orchestrator := range []string{"pullrequest-orchestrator.yml", "release-orchestrator.yml", "release-snapshot-orchestrator.yml"} {
+		call := "jobs:\n  run:\n    uses: diggsweden/forge-ci/.github/workflows/" + orchestrator + "@v0.90.0\n    with:\n" +
+			"      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base:v0.90.0\n"
 
-	if _, _, err := RenderGitHubConsumer("pullrequest-workflow.yml", call+"      forge-ci-source: build\n", engine, nil); !errors.Is(err, errs.ErrValidation) ||
-		!strings.Contains(err.Error(), "canonical-builder-image") {
-		t.Fatalf("RenderGitHubConsumer() = %v, want the missing canonical-builder-image named", err)
+		if _, _, err := RenderGitHubConsumer(orchestrator, call, engine, nil); err != nil {
+			t.Fatalf("RenderGitHubConsumer(%s) = %v, want a default image-source call without a builder image to render", orchestrator, err)
+		}
+
+		if _, _, err := RenderGitHubConsumer(orchestrator, call+"      forge-ci-source: build\n", engine, nil); !errors.Is(err, errs.ErrValidation) ||
+			!strings.Contains(err.Error(), "canonical-builder-image") {
+			t.Fatalf("RenderGitHubConsumer(%s) = %v, want the missing canonical-builder-image named", orchestrator, err)
+		}
 	}
 }
 
@@ -795,7 +799,7 @@ func TestRenderGitHubConsumer_RequiresTheRuntimeImageOfAnOrchestratorCall(t *tes
 	}
 
 	withImage := call + "      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base:v0.90.0\n"
-	if _, _, err := RenderGitHubConsumer("release-workflow.yml", withImage, engine, nil); !errors.Is(err, errs.ErrValidation) ||
+	if _, _, err := RenderGitHubConsumer("release-workflow.yml", withImage+"      forge-ci-source: build\n", engine, nil); !errors.Is(err, errs.ErrValidation) ||
 		!strings.Contains(err.Error(), "canonical-builder-image") {
 		t.Fatalf("RenderGitHubConsumer() = %v, want the missing canonical-builder-image named", err)
 	}

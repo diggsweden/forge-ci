@@ -88,10 +88,10 @@ uploaded. The CLI appends Markdown; the workflow owns publication and retention.
 
 No GitHub workflow installs forge-ci at run time. Container jobs run in a
 forge-ci runtime image pinned by digest, which carries the engine. Linux host
-jobs of the release and snapshot routes receive the CLI that the run's
-`canonical-cli` job builds from the pinned engine commit; those of a pull
-request take it out of the pinned runtime image, checked against that commit,
-unless `forge-ci-source: build` asks for the build. macOS jobs build it from
+jobs and planning jobs of the pull request, release, and snapshot routes take
+the CLI out of the pinned runtime image, checked against the pinned engine
+commit, unless `forge-ci-source: build` asks the run's `canonical-cli` job to
+build it. macOS jobs build it from
 that commit themselves. Every
 workflow takes the engine commit from GitHub's record of its `uses:` line
 (`job.workflow_sha`), a full 40-hex commit; GitHub Enterprise Server has no

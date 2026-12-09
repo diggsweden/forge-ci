@@ -53,7 +53,12 @@ on:
       # Canonical delivery of the same run: canonical-cli-bootstrap.yml's
       # outputs, forwarded by the orchestrator. The container publisher's host build
       # legs admit them before any consumer checkout.
-      canonical-delivery-json: {type: string, required: true}
+      canonical-delivery-json: {type: string, required: false, default: ""}
+      forge-ci-source:
+        description: "Where the jobs of this run get Forge CI: image, the CLI the pinned runtime image carries, or build, the CLI the run compiles from the engine commit the uses: line pins. Either runs only when it matches the checksum that commit records."
+        required: false
+        default: build
+        type: string
       runtime-image:
         description: "Administrator-pinned forge-ci base runtime image@sha256 digest for the summary job and the container publisher's key-holding jobs; the orchestrator passes its admitted input"
         required: true
@@ -327,6 +332,7 @@ jobs:
       push-image: true
       runtime-image: ${{ inputs['runtime-image'] }}
       runtime-image-full: ${{ inputs['runtime-image-full'] }}
+      forge-ci-source: ${{ inputs['forge-ci-source'] }}
       canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
   # Container-first cargo's lockfile-derived "build" SBOM. Artefact-first
   # cargo emits its Build SBOM inline in build-cargo.yml at build-stage,

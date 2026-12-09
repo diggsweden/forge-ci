@@ -67,7 +67,12 @@ on:
       # canonical-cli-bootstrap.yml call of this same run (see
       # docs/github.md#images-and-the-engine-binary). Every plain-runner job
       # of this workflow admits it before any private step.
-      canonical-delivery-json: {type: string, required: true}
+      canonical-delivery-json: {type: string, required: false, default: ""}
+      forge-ci-source:
+        description: "Where the jobs of this run get Forge CI: image, the CLI the pinned runtime image carries, or build, the CLI the run compiles from the engine commit the uses: line pins. Either runs only when it matches the checksum that commit records."
+        required: false
+        default: build
+        type: string
       authorized-source-sha:
         description: "Original immutable request commit Q from trusted event context, never assembly metadata"
         required: true
@@ -392,6 +397,7 @@ jobs:
           forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
+          source: ${{ inputs['forge-ci-source'] }}
           canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           tool-profile: host # Keys or the release token in scope: root-owned system tools only.
       # Defense-in-depth: signing keys must never run with PR-HEAD code.
