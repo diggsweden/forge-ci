@@ -133,56 +133,9 @@ jobs:
       enable-swiftformat: ${{ fromJson(inputs['pr-plan-json']).policy.swift_format }}
       enable-swiftlint: ${{ fromJson(inputs['pr-plan-json']).policy.swift_lint }}
       runtime-image: ${{ inputs['runtime-image'] }}
-  # Whatever the lint engine, none included: what an OpenShift restricted
-  # job profile refuses in the change's workflow files and Containerfiles.
-  # The files are read; nothing of the change runs.
-  restricted-profile:
-    needs: [resolve-bootstrap]
-    name: Restricted job profile
-    outputs:
-      report: ${{ steps.profile.outputs.restricted-profile-result }}
-    runs-on: ${{ fromJSON(inputs['runs-on']) }}
-    container:
-      image: ${{ inputs['runtime-image'] }}
-      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
-    permissions:
-      actions: read # The job downloads the canonical CLI.
-      contents: read
-    steps:
-      - name: Checkout only the approved engine before consumer or private steps
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-        with:
-          repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          ref: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
-          path: _forge_ci_bootstrap
-          persist-credentials: false
-          submodules: false
-          lfs: false
-      - name: Consume canonical CLI from the independently pinned engine checkout
-        id: canonical-bootstrap
-        uses: ./_forge_ci_bootstrap/.github/actions/consume-canonical-cli
-        with:
-          forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
-          runtime-image: ${{ inputs['runtime-image'] }}
-          canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
-          source: ${{ inputs['forge-ci-source'] }}
-          tool-profile: runtime
-      - name: Checkout repository
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-        with:
-          path: src
-          persist-credentials: false
-          submodules: false
-          lfs: false
-      - name: Check for what a restricted job profile refuses
-        id: profile
-        env:
-          ADMIN_RESTRICTED_PROFILE: ${{ inputs['enforce-restricted-profile'] }}
-        run: forge-ci validate restricted-profile --enforce restricted-profile="$ADMIN_RESTRICTED_PROFILE" --root src
   summarize-quality-stage:
     name: PR check results
-    needs: [resolve-bootstrap, nanolinter, megalinter, swift, restricted-profile]
+    needs: [resolve-bootstrap, nanolinter, megalinter, swift]
     if: ${{ !cancelled() && needs.resolve-bootstrap.result == 'success' }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     container:
@@ -217,9 +170,8 @@ jobs:
           STAGE_PLAN_JSON: ${{ inputs['quality-stage-plan-json'] }}
           JOB_RESULTS: ${{ toJson(needs) }}
         run: forge-ci report stage-result
-      # History only, for the commit list of the overview: no file of the
-      # change is checked out and nothing from it runs. A failure here leaves
-      # the list out and nothing else.
+      # History only, for the commit list of the overview: nothing from the
+      # change runs. A failure here leaves the list out and nothing else.
       - name: Fetch the commit history of the change
         if: ${{ !cancelled() && steps.canonical-bootstrap.outputs.verified == 'true' && github.event.pull_request.base.sha != '' }}
         continue-on-error: true
@@ -233,12 +185,29 @@ jobs:
           persist-credentials: false
           submodules: false
           lfs: false
+      # Whatever the lint engine, none included: what an OpenShift restricted
+      # job profile refuses in the change's workflow files and Containerfiles.
+      # The files are read; nothing of the change runs.
+      - name: Checkout repository
+        if: ${{ !cancelled() && steps.canonical-bootstrap.outputs.verified == 'true' }}
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          path: src
+          persist-credentials: false
+          submodules: false
+          lfs: false
+      - name: Check for what a restricted job profile refuses
+        id: profile
+        if: ${{ !cancelled() && steps.canonical-bootstrap.outputs.verified == 'true' }}
+        env:
+          ADMIN_RESTRICTED_PROFILE: ${{ inputs['enforce-restricted-profile'] }}
+        run: forge-ci validate restricted-profile --enforce restricted-profile="$ADMIN_RESTRICTED_PROFILE" --root src
       - name: Summarize restricted job profile
         if: ${{ !cancelled() && steps.canonical-bootstrap.outputs.verified == 'true' }}
         env:
-          PROFILE_REPORT: ${{ needs.restricted-profile.outputs.report || 'not reported' }}
-          PROFILE_JOB: ${{ needs.restricted-profile.result }}
-        run: printf '\n### Restricted job profile\n\n%s — job %s. See the Restricted job profile job for details.\n' "$PROFILE_REPORT" "$PROFILE_JOB" >> "$GITHUB_STEP_SUMMARY"
+          PROFILE_REPORT: ${{ steps.profile.outputs.restricted-profile-result || 'not reported' }}
+          PROFILE_OUTCOME: ${{ steps.profile.outcome }}
+        run: printf '\n### Restricted job profile\n\n%s — check %s.\n' "$PROFILE_REPORT" "$PROFILE_OUTCOME" >> "$GITHUB_STEP_SUMMARY"
       - name: Write PR check results
         if: ${{ !cancelled() && steps.canonical-bootstrap.outputs.verified == 'true' && (steps.summary.outcome == 'success' || steps.summary.outcome == 'failure') }}
         env:

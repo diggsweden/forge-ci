@@ -302,11 +302,12 @@ func TestPullRequest_ReportsFromOneVerifiedJob(t *testing.T) {
 
 	stage := readCanonicalConsumerWorkflow(t, "pullrequest-quality-stage.yml")
 	require.NotContains(t, stage.Jobs, "quality-status")
+	require.NotContains(t, stage.Jobs, "restricted-profile")
 	report := stage.Jobs["summarize-quality-stage"]
-	require.ElementsMatch(t, []string{"resolve-bootstrap", "nanolinter", "megalinter", "swift", "restricted-profile"}, report.Needs)
+	require.ElementsMatch(t, []string{"resolve-bootstrap", "nanolinter", "megalinter", "swift"}, report.Needs)
 	require.Contains(t, report.If, "!cancelled()", "report after a failed check, not after cancellation")
 	require.Empty(t, report.Secrets)
-	require.Len(t, report.Steps, 7)
+	require.Len(t, report.Steps, 9)
 	require.Equal(t, "forge-ci report stage-result", report.Steps[2].Run)
 
 	// The commit list needs the change's history and nothing else of it: no
@@ -320,17 +321,30 @@ func TestPullRequest_ReportsFromOneVerifiedJob(t *testing.T) {
 	require.Contains(t, history.If, "steps.canonical-bootstrap.outputs.verified == 'true'", "after the engine, never before it")
 	require.Empty(t, history.Run)
 
-	profile := report.Steps[4]
-	require.Equal(t, "${{ needs.restricted-profile.outputs.report || 'not reported' }}", profile.Env["PROFILE_REPORT"])
+	// Restricted job profile reads the change into src/ after the engine is
+	// verified; nothing from src/ executes.
+	srcCheckout := report.Steps[4]
+	require.True(t, strings.HasPrefix(srcCheckout.Uses, "actions/checkout@"))
+	require.Equal(t, "src", srcCheckout.With["path"])
+	require.Equal(t, false, srcCheckout.With["persist-credentials"])
+	require.Contains(t, srcCheckout.If, "steps.canonical-bootstrap.outputs.verified == 'true'", "after the engine, never before it")
+
+	profileCheck := report.Steps[5]
+	require.Equal(t, "forge-ci validate restricted-profile --enforce restricted-profile=\"$ADMIN_RESTRICTED_PROFILE\" --root src", profileCheck.Run)
+	require.Equal(t, "${{ inputs['enforce-restricted-profile'] }}", profileCheck.Env["ADMIN_RESTRICTED_PROFILE"])
+	require.Contains(t, profileCheck.If, "steps.canonical-bootstrap.outputs.verified == 'true'")
+
+	profile := report.Steps[6]
+	require.Equal(t, "${{ steps.profile.outputs.restricted-profile-result || 'not reported' }}", profile.Env["PROFILE_REPORT"])
 	require.Contains(t, profile.If, "steps.canonical-bootstrap.outputs.verified == 'true'")
 	require.Contains(t, profile.Run, "$GITHUB_STEP_SUMMARY")
-	require.Equal(t, "forge-ci report pr", report.Steps[5].Run)
-	require.Equal(t, "_pr_history", report.Steps[5].Env["PR_COMMITS_CHECKOUT"])
-	require.Contains(t, report.Steps[5].Env["QUALITY_STAGE_RESULT_PATH"], ".ci-results/pr-quality-result.json")
-	require.Contains(t, report.Steps[5].If, "steps.summary.outcome == 'failure'")
-	require.Contains(t, report.Steps[5].If, "steps.canonical-bootstrap.outputs.verified == 'true'")
-	require.Contains(t, report.Steps[6].If, "steps.summary.outcome == 'success'")
-	require.Equal(t, "ci-results-pr-quality", report.Steps[6].With["name"])
+	require.Equal(t, "forge-ci report pr", report.Steps[7].Run)
+	require.Equal(t, "_pr_history", report.Steps[7].Env["PR_COMMITS_CHECKOUT"])
+	require.Contains(t, report.Steps[7].Env["QUALITY_STAGE_RESULT_PATH"], ".ci-results/pr-quality-result.json")
+	require.Contains(t, report.Steps[7].If, "steps.summary.outcome == 'failure'")
+	require.Contains(t, report.Steps[7].If, "steps.canonical-bootstrap.outputs.verified == 'true'")
+	require.Contains(t, report.Steps[8].If, "steps.summary.outcome == 'success'")
+	require.Equal(t, "ci-results-pr-quality", report.Steps[8].With["name"])
 }
 
 func TestReleaseAcquisition_SeparatesSourceFromProducerInventory(t *testing.T) {
