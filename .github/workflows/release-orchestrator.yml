@@ -850,8 +850,9 @@ jobs:
   create-release:
     name: "Publish: release"
     needs: [resolve-bootstrap, canonical-cli, parse-config, execute-prepare-stage, validate-release-tag, execute-publish-stage]
-    # Run even if previous jobs were skipped but at least one succeeded
-    if: ${{ needs.canonical-cli.result == 'success' && (fromJson(needs.parse-config.outputs['release-plan-json']).policy.create_release || fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.containers.runs) }}
+    # Run even when execute-build-stage is skipped (0 build targets); every
+    # direct dependency must still have succeeded.
+    if: ${{ !failure() && !cancelled() && needs.resolve-bootstrap.result == 'success' && needs.canonical-cli.result == 'success' && needs.parse-config.result == 'success' && needs.execute-prepare-stage.result == 'success' && needs.validate-release-tag.result == 'success' && needs.execute-publish-stage.result == 'success' && (fromJson(needs.parse-config.outputs['release-plan-json']).policy.create_release || fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.containers.runs) }}
     permissions:
       actions: read
       contents: read

@@ -177,3 +177,19 @@ func TestReleaseImageJobsAfterOptionalFetch(t *testing.T) {
 		})
 	}
 }
+
+func TestReleaseOrchestrator_CreateReleaseRunsWhenBuildStageSkipped(t *testing.T) {
+	t.Parallel()
+
+	orchestrator := readCanonicalConsumerWorkflow(t, "release-orchestrator.yml")
+	createRelease := orchestrator.Jobs["create-release"]
+
+	// GitHub Actions implicitly prepends success() when an if: expression has
+	// no status check function, which evaluates to false if a transitive
+	// ancestor (execute-build-stage) was skipped.
+	require.Contains(t, createRelease.If, "!failure()")
+	require.Contains(t, createRelease.If, "!cancelled()")
+	for _, need := range createRelease.Needs {
+		require.Contains(t, createRelease.If, "needs."+need+".result == 'success'")
+	}
+}
