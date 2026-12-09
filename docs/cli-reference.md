@@ -4583,6 +4583,45 @@ EXAMPLES:
    forge-ci setup release-request v1.0.0
 ```
 
+### `forge-ci setup fork`
+
+generate a Forgejo or GitLab softfork overlay (.forge-ci/consumer-defaults.yml and self-\* workflows)
+
+```
+Renders a clean softfork overlay inside a local forge-ci checkout without
+editing upstream Go sources. For Forgejo, renders .forge-ci/consumer-defaults.yml
+plus self-signer-image.yml, self-release.yml, self-runtime-images.yml (and
+optionally self-kaniko-job-image.yml) from examples/forgejo/. For GitLab,
+renders .forge-ci/consumer-defaults.yml and prints the mirror/signer checklist.
+
+Existing files are never overwritten unless --force is passed.
+
+EXAMPLES:
+   # Preview a Forgejo fork overlay on codefloe.com:
+   forge-ci setup fork --forge forgejo --host codefloe.com --owner myorg \
+     --signer-image-repo ghcr.io/myorg/forge-ci-signer \
+     --kaniko-image-repo ghcr.io/myorg/forge-ci-kaniko-job --dry-run
+
+   # Write a GitLab fork's consumer-defaults.yml:
+   forge-ci setup fork --forge gitlab --host gitlab.example.org --owner platform/ci
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--root` | repository root | string | `"."` | n/a |
+| `--forge` | target forge: forgejo or gitlab (required) | string | `""` | n/a |
+| `--host` | bare forge hostname without scheme (e.g. codefloe.com, gitlab.example.org) (required) | string | `""` | n/a |
+| `--owner` | organization or GitLab group path hosting this fork (e.g. myorg or platform/ci) (required) | string | `""` | n/a |
+| `--commit` | commit SHA to pin in Forgejo self-* workflows (default: HEAD of --root) | string | `""` | n/a |
+| `--policy-word` | fork:<word> release-policy namespace (default: last path segment of --owner) | string | `""` | n/a |
+| `--signer-image-repo` | OCI repository for the fork's signer image (default: <host>/<owner>/forge-ci-signer) | string | `""` | n/a |
+| `--kaniko-image-repo` | optional OCI repository for the kaniko job image (on Forgejo, also renders self-kaniko-job-image.yml) | string | `""` | n/a |
+| `--signer-image` | optional digest-pinned signer image once built (@sha256:...) | string | `""` | n/a |
+| `--check-image` | optional digest-pinned GitLab check job image (@sha256:...) | string | `""` | n/a |
+| `--cosign-public-key-sha256` | optional 64-hex SHA-256 of the fork's cosign public key | string | `""` | n/a |
+| `--force` | overwrite existing overlay files (useful when refreshing from upstream) | bool | `false` | n/a |
+| `--dry-run` | preview overlay file writes (lists the files that would be written and next steps) without performing them | bool | `false` | n/a |
+
 ### `forge-ci setup parent-pull`
 
 declare the complete repository/user/pull-only secret setup for authenticated parent images

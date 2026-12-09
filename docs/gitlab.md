@@ -100,7 +100,10 @@ runtime-images:                                   # build components' runtime-im
   go: <registry>/forge-ci-runtime-go-1.27@sha256:<digest>   # by java, node, go, rust, android
 ```
 
-A key left out leaves its placeholder, and init lists it. Consumers then
+A key left out leaves its placeholder, and init lists it. Run
+`forge-ci setup fork --forge gitlab --host <host> --owner <group> --dry-run`
+from the fork checkout to generate `.forge-ci/consumer-defaults.yml` and print
+the ordered bootstrap steps. Consumers then
 clone the fork and run `forge-ci init <fork checkout>` in their repository.
 When the fork's tags hold its own `vX.Y.Z-WORD.N` builds, init takes
 `fork:WORD` from them and pins the newest; `--release-policy` chooses

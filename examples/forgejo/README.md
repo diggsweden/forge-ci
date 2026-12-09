@@ -36,6 +36,13 @@ digest as described in [Runtime images](../../docs/runtime-images.md#configurati
 consumer-pin matrix using that namespace and registry account. It deletes only
 with `dry-run: false`. Copy either example into `.forgejo/workflows/` only after configuration.
 
+`forge-ci setup fork --forge forgejo --host <host> --owner <owner> --dry-run`
+renders `.forge-ci/consumer-defaults.yml` and the `self-*.yml` workflows below
+from these templates with `FORGE_HOST`, `OWNER`, `PIN_FORGE_CI_SHA`, and
+`fork:<word>` filled in, then prints the ordered bootstrap steps. Re-run with
+`--signer-image`, `--cosign-public-key-sha256`, and `--force` after the signer
+image and Cosign key exist.
+
 ## Releasing a Forge CI fork
 
 [`self-release.yml`](self-release.yml) is an opt-in caller for publishing Forge
