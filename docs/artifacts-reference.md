@@ -1199,6 +1199,28 @@ since neither forge has registries that fit.
 
 ---
 
+## Release Section
+
+Optional top-level `release:` block for non-security static release defaults.
+Security-bearing inputs (signer images, enforcement settings, runner labels,
+and public-key digests) intentionally stay literal workflow inputs under
+ADR-0002.
+
+```yaml
+release:
+  changelog-creator: git-cliff          # git-cliff | git-chglog | none
+  changelog-config: .forge-ci/cliff.toml
+  commit-body-config: .forge-ci/commit-body.toml
+  bot-name: Release Bot
+  bot-email: release-bot@example.org
+  asset-retention: 30                   # integer >= 1 (days)
+```
+
+Every field is optional; when a workflow caller passes an explicit
+`workflow_call` input, that input takes precedence.
+
+---
+
 ## Publishing Targets
 
 ### `forge-packages`

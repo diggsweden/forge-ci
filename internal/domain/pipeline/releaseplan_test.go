@@ -642,3 +642,44 @@ func TestNewReleasePlan_RefusesAPlatformWithoutARunner(t *testing.T) {
 		t.Errorf("a layer that passes no runner inputs is not checked: %v", err)
 	}
 }
+
+func TestNewReleasePlan_UsesReleaseSettingsChangelogCreatorFallback(t *testing.T) {
+	t.Parallel()
+
+	makePlan := func(t *testing.T, declared, input string) pipeline.ReleasePlan {
+		t.Helper()
+
+		cfg := &config.Config{
+			Artifacts: []config.Artifact{{Name: "app", ProjectType: projecttype.Meta}},
+			Release:   &config.ReleaseSettings{ChangelogCreator: declared},
+		}
+		if err := config.Derive(cfg); err != nil {
+			t.Fatal(err)
+		}
+
+		plan, err := pipeline.NewReleasePlan(pipeline.ReleasePlanInput{
+			ConfigPlan:           pipeline.NewConfigPlan(cfg),
+			RefName:              "v1.2.3",
+			ChangelogCreator:     input,
+			ReleaseSBOMs:         "none",
+			ReleaseSignArtifacts: true,
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		return plan
+	}
+
+	if got := makePlan(t, "git-cliff", "").Context.ChangelogCreator; got != "git-cliff" {
+		t.Errorf("fallback ChangelogCreator = %q, want git-cliff", got)
+	}
+
+	if got := makePlan(t, "none", "").Context.ChangelogCreator; got != "" {
+		t.Errorf("none fallback ChangelogCreator = %q, want empty", got)
+	}
+
+	if got := makePlan(t, "none", "git-cliff").Context.ChangelogCreator; got != "git-cliff" {
+		t.Errorf("explicit input override ChangelogCreator = %q, want git-cliff", got)
+	}
+}

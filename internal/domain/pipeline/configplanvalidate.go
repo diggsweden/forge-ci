@@ -151,6 +151,10 @@ func validateConfigSigning(plan ConfigPlan) error {
 		return fmt.Errorf("config-plan git_signing has inconsistent resolved fields: %w", errs.ErrInvalidConfig)
 	}
 
+	if err := plan.Release.Validate(); err != nil {
+		return err
+	}
+
 	return validateDistroPackages(plan.DistroPackages)
 }
 

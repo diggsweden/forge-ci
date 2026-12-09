@@ -283,6 +283,13 @@ func NewReleasePlan(in ReleasePlanInput) (ReleasePlan, error) {
 		return ReleasePlan{}, err
 	}
 
+	changelogCreator := in.ChangelogCreator
+	if changelogCreator == "" && in.ConfigPlan.Release != nil {
+		if in.ConfigPlan.Release.ChangelogCreator != "none" {
+			changelogCreator = in.ConfigPlan.Release.ChangelogCreator
+		}
+	}
+
 	policy, err := resolveReleasePolicy(releasePolicyInputs{
 		ReleasePolicy:    in.ReleasePolicy,
 		ReleasePublisher: in.ReleasePublisher,
@@ -292,7 +299,7 @@ func NewReleasePlan(in ReleasePlanInput) (ReleasePlan, error) {
 		ReleaseDraft:                    in.ReleaseDraft,
 		ReleaseSBOMs:                    in.ReleaseSBOMs,
 		ReleaseSignArtifacts:            in.ReleaseSignArtifacts,
-		ChangelogCreator:                in.ChangelogCreator,
+		ChangelogCreator:                changelogCreator,
 		ChangelogSkipVersionBump:        in.ChangelogSkipVersionBump,
 		RefName:                         in.RefName,
 		PipelineSBOMs:                   in.ConfigPlan.PipelineSBOMs,
@@ -331,7 +338,7 @@ func NewReleasePlan(in ReleasePlanInput) (ReleasePlan, error) {
 			FilePattern:      in.FilePattern,
 			ReleasePolicy:    in.ReleasePolicy,
 			ReleasePublisher: in.ReleasePublisher,
-			ChangelogCreator: in.ChangelogCreator,
+			ChangelogCreator: changelogCreator,
 		},
 		Policy: policy,
 		Stages: ReleaseStagePlans{

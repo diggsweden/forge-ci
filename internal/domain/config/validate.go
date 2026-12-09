@@ -192,6 +192,10 @@ func Validate(cfg *Config) error {
 		violations = append(violations, err.Error())
 	}
 
+	if err := cfg.Release.Validate(); err != nil {
+		violations = append(violations, err.Error())
+	}
+
 	if len(violations) > 0 {
 		return &ValidationError{Violations: violations}
 	}

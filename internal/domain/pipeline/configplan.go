@@ -36,6 +36,9 @@ type ConfigPlan struct {
 	// DistroPackages is the distro-packages block with every place resolved
 	// to its default. Absent, the release publishes no package to a registry.
 	DistroPackages *config.DistroPackages `json:"distro_packages,omitempty"`
+	// Release holds optional non-security static release defaults declared
+	// in artifacts.yml.
+	Release *config.ReleaseSettings `json:"release,omitempty"`
 }
 
 // PlannedSign is the resolved signing-backend choice. Always present in
@@ -263,6 +266,7 @@ func NewConfigPlan(cfg *config.Config) ConfigPlan {
 		Sign:                    planSign(cfg.Sign, len(containers) > 0),
 		GitSigning:              planGitSigning(cfg.GitSigning),
 		DistroPackages:          cfg.DistroPackages.Resolved(),
+		Release:                 cfg.Release,
 	}
 	if len(artifacts) > 0 {
 		plan.FallbackProjectType = artifacts[0].ProjectType

@@ -21,9 +21,23 @@
     },
     "sign": { "$ref": "#/$defs/sign" },
     "git-signing": { "$ref": "#/$defs/git-signing" },
-    "distro-packages": { "$ref": "#/$defs/distro-packages" }
+    "distro-packages": { "$ref": "#/$defs/distro-packages" },
+    "release": { "$ref": "#/$defs/release" }
   },
   "$defs": {
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional non-security static release defaults (changelog renderer/config, bot identity, asset retention). Security-bearing settings stay literal workflow inputs.",
+      "properties": {
+        "changelog-creator": { "type": "string", "enum": ["git-cliff", "git-chglog", "none"] },
+        "changelog-config": { "type": "string", "pattern": "^[A-Za-z0-9_.][A-Za-z0-9_./-]*$" },
+        "commit-body-config": { "type": "string", "pattern": "^[A-Za-z0-9_.][A-Za-z0-9_./-]*$" },
+        "bot-name": { "type": "string", "minLength": 1 },
+        "bot-email": { "type": "string", "pattern": "^[^\\s'@]+@[^\\s'@]+$" },
+        "asset-retention": { "type": "integer", "minimum": 1 }
+      }
+    },
     "distro-packages": {
       "type": "object",
       "additionalProperties": false,

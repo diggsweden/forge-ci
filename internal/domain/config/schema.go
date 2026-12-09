@@ -140,6 +140,11 @@ type Config struct {
 	// DistroPackages publishes the release's .deb, .rpm and .apk files to
 	// the forge's package registries. Nil publishes none there.
 	DistroPackages *DistroPackages `yaml:"distro-packages,omitempty"`
+
+	// Release holds optional non-security static release defaults (changelog
+	// renderer/config, bot identity, asset retention) so callers do not have
+	// to repeat them as workflow_call inputs.
+	Release *ReleaseSettings `yaml:"release,omitempty"`
 }
 
 // Artifact is one entry under the top-level `artifacts:` list. It is the
