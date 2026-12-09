@@ -48,7 +48,7 @@ on:
         required: false
         default: false
       enforce-restricted-profile:
-        description: "Enforcement setting: false reports what an OpenShift restricted job profile refuses, as the Restricted job profile job of the quality stage finds it on every run, whatever the lint engine: workflow steps (container --user or privileges, sudo, and off the build pool package installs and nested container engines) and Containerfiles (a root or named USER, world write), without failing; the check still runs. Set it only in the administrator's entry point, since whoever writes this call can pass it; it is the administrator's only where that file is. See docs/admin-policy.md."
+        description: "Enforcement setting: false reports what an OpenShift restricted job profile refuses, as the PR check results job of the quality stage finds it on every run, whatever the lint engine: workflow steps (container --user or privileges, sudo, and off the build pool package installs and nested container engines) and Containerfiles (a root or named USER, world write), without failing; the check still runs. Set it only in the administrator's entry point, since whoever writes this call can pass it; it is the administrator's only where that file is. See docs/admin-policy.md."
         type: boolean
         required: false
         default: false

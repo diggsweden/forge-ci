@@ -5,8 +5,10 @@ package pipeline_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
+	"github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
 )
@@ -51,5 +53,35 @@ func TestReleaseImagesPlanLayoutsNameEveryBuild(t *testing.T) {
 	plan := pipeline.ReleaseImagesPlan{Images: []pipeline.ReleaseImage{{Name: "core", Archs: "amd64\narm64"}, {Name: "go-cli", Archs: "amd64"}}}
 	if got := plan.Layouts(); got != "core-amd64 core-arm64 go-cli-amd64" {
 		t.Fatalf("layouts %q", got)
+	}
+}
+
+func TestReleaseImagesPlanPublicSBOMMatrixFiltersEnabledImages(t *testing.T) {
+	t.Parallel()
+
+	enabled := true
+	disabled := false
+	plan := pipeline.ReleaseImagesPlan{
+		Images: []pipeline.ReleaseImage{
+			{Name: "api", ImageEvidenceControls: container.ImageEvidenceControls{EnableAnalyzedContainerSBOM: &enabled}},
+			{Name: "worker", ImageEvidenceControls: container.ImageEvidenceControls{EnableAnalyzedContainerSBOM: &disabled}},
+			{Name: "cli"},
+		},
+		Builds: []pipeline.ReleaseImageBuild{
+			{Name: "api", Arch: "amd64"},
+			{Name: "api", Arch: "arm64"},
+			{Name: "worker", Arch: "amd64"},
+			{Name: "cli", Arch: "amd64"},
+		},
+	}
+
+	got := plan.PublicSBOMMatrix().Include
+	want := []pipeline.BuildRow{
+		{Name: "api", Arch: "amd64"},
+		{Name: "api", Arch: "arm64"},
+		{Name: "cli", Arch: "amd64"},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("PublicSBOMMatrix() = %v, want %v", got, want)
 	}
 }

@@ -11,7 +11,7 @@ by default in the engine and every forge's public entry points:
 | `enforce-application-tests` | Recognized application test assertion failures |
 | `enforce-reproducible-builds` | Missing declared reproducible-build settings |
 | `enforce-swap-protection` | A GPG signer whose memory can be swapped out while it holds the decrypted key (see [Swap policy](verification.md#swap-policy)); only the Forgejo layer's `sign-and-publish-release.yml` takes it as an input |
-| `enforce-restricted-profile` | Workflow steps and Containerfiles an OpenShift restricted job profile refuses, found by `forge-ci validate restricted-profile`, which each forge runs in a job of its own whatever the lint engine (see [Restricted job profiles](#restricted-job-profiles)) |
+| `enforce-restricted-profile` | Workflow steps and Containerfiles an OpenShift restricted job profile refuses, found by `forge-ci validate restricted-profile`, which every forge runs on every pull request whatever the lint engine (see [Restricted job profiles](#restricted-job-profiles)) |
 
 For image vulnerabilities, `enforce-vulnerabilities: true` blocks at each
 container's `scan-severity` ([who decides what blocks](artifacts-reference.md#scan-severity)):
@@ -333,13 +333,13 @@ a pool refuses:
 - Run elsewhere: `.forgejo/workflows`, `.github/workflows` and
   `.gitlab-ci.yml`.
 
-Each forge runs it in a job of its own, whatever the lint
+Every forge runs it on every pull request, whatever the lint
 engine, and `true` blocks only where the forge requires the administrator's
 job:
 
-- GitHub: the `Restricted job profile` job of the pull-request quality stage,
-  beside the lint jobs, with `lint-engine: none` too. `true` is binding when
-  the organization ruleset's required workflow passes it.
+- GitHub: the `PR check results` job (`summarize-quality-stage`) of the
+  pull-request quality stage, with `lint-engine: none` too. `true` is binding
+  when the organization ruleset's required workflow passes it.
 - GitLab: the `Restricted job profile` job of the `check` component, beside
   the check job; several includes merge into one job. To make `true` binding,
   include the component from a pipeline execution policy in inject mode

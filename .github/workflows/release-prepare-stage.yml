@@ -260,7 +260,7 @@ jobs:
           PREPARE_STAGE_PLAN_JSON: ${{ inputs['prepare-stage-plan-json'] }}
           VERSION: ${{ steps.relctx.outputs.version }}
           MAVEN_CLI_OPTS: "--batch-mode --no-transfer-progress --errors --fail-at-end -Dstyle.color=always"
-          PATCH_DIGEST: ${{ needs.prepare-version-files.outputs.patch-digest || 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' }}
+          PATCH_DIGEST: ${{ needs.prepare-version-files.result == 'skipped' && 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' || needs.prepare-version-files.outputs.patch-digest }}
         # Native tools ran only in prepare-version-files. The engine validates
         # their patch; other ecosystems use its existing pure text writers.
         run: forge-ci version bump-plan --patch "$RUNNER_TEMP/prepared-version-bumps/native.patch" --patch-sha256 "$PATCH_DIGEST"

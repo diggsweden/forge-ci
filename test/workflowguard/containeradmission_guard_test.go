@@ -179,8 +179,10 @@ func resolverImageLines(t *testing.T, name string, workflow admissionWorkflow) m
 }
 
 func containerImageValue(expr string) string {
-	if _, rhs, ok := strings.Cut(expr, " && "); ok && strings.Contains(rhs, " || ") {
-		return rhs
+	if idx := strings.LastIndex(expr, " && "); idx >= 0 {
+		if rhs := expr[idx+len(" && "):]; strings.Contains(rhs, " || ") {
+			return rhs
+		}
 	}
 
 	return expr

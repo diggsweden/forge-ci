@@ -69,7 +69,7 @@ func SelectSummaryJobs(in SummaryJobsInput) ([]string, error) {
 			continue
 		}
 
-		if name == "Check: registry access" && !in.ImagesEnabled && !hasBases {
+		if isRegistryScopedJob(name) && !in.ImagesEnabled && !hasBases {
 			continue
 		}
 
@@ -91,6 +91,12 @@ func SelectSummaryJobs(in SummaryJobsInput) ([]string, error) {
 	}
 
 	return jobs, nil
+}
+
+func isRegistryScopedJob(name string) bool {
+	return name == "Check: registry access" ||
+		name == "Promote: images" ||
+		name == "Publish: tidy up"
 }
 
 func isPlanScopedJob(name string) bool {

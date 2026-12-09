@@ -40,6 +40,14 @@ func TestSelectSummaryJobs_FiltersByPlanAndFlags(t *testing.T) {
 		t.Errorf("expected Check: registry access=success when BaseStages is set")
 	}
 
+	if !slices.Contains(jobs, "Promote: images=success") {
+		t.Errorf("expected Promote: images=success when BaseStages is set")
+	}
+
+	if !slices.Contains(jobs, "Publish: tidy up=success") {
+		t.Errorf("expected Publish: tidy up=success when BaseStages is set")
+	}
+
 	if !slices.Contains(jobs, "Images: base (core)=success") {
 		t.Errorf("expected Images: base (core)=success in %v", jobs)
 	}
@@ -50,5 +58,38 @@ func TestSelectSummaryJobs_FiltersByPlanAndFlags(t *testing.T) {
 
 	if slices.Contains(jobs, "Images: plan=success") {
 		t.Errorf("unexpected Images: plan when ImagesEnabled=false")
+	}
+}
+
+func TestSelectSummaryJobs_SkipsRegistryJobsWithoutImagesOrBases(t *testing.T) {
+	t.Parallel()
+
+	plannedPath := filepath.Join(t.TempDir(), "planned-jobs")
+	if err := os.WriteFile(plannedPath, []byte("Build: go\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	jobs, err := gitlabrelease.SelectSummaryJobs(gitlabrelease.SummaryJobsInput{
+		PlannedJobsFile: plannedPath,
+		ImagesEnabled:   false,
+		Arm64TagsJSON:   "[]",
+		BaseStages:      "",
+	})
+	if err != nil {
+		t.Fatalf("SelectSummaryJobs: %v", err)
+	}
+
+	for _, omitted := range []string{
+		"Check: registry access=success",
+		"Promote: images=success",
+		"Publish: tidy up=success",
+	} {
+		if slices.Contains(jobs, omitted) {
+			t.Errorf("unexpected registry-scoped job %q when ImagesEnabled=false and BaseStages is empty: %v", omitted, jobs)
+		}
+	}
+
+	if !slices.Contains(jobs, "Publish: release=success") {
+		t.Errorf("expected Publish: release=success in %v", jobs)
 	}
 }
