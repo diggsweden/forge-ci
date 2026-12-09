@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.96.2] - 2026-12-09
+
+### Added
+
+- Address review findings on simplification branch
+
+### Changed
+
+- Reclaim runtime-cli and runtime-evidence artifacts
+- Refresh binary checksums after rebase
+- Fold PR restricted-profile check into quality summary
+- Gate no-op release jobs and trim unneeded full runtime pulls
+- Drop unused release test-selections override
+- Link setup fork in guide and note runtime push race
+- Improve fork onboarding flags, checks and next steps
+
+### Fixed
+
+- Pass prepare-image in Forgejo image-planning examples
+
 ## [0.96.1] - 2026-12-09
 
 ### Added
