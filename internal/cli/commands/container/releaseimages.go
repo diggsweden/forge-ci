@@ -14,6 +14,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/cosign"
+	"github.com/diggsweden/forge-ci/internal/adapters/github"
 	"github.com/diggsweden/forge-ci/internal/adapters/ociregistry"
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	apppublish "github.com/diggsweden/forge-ci/internal/app/publish"
@@ -360,12 +361,17 @@ func releaseImagesCleanupCmd() *cli.Command {
 			releaseImagesCommonFlags(),
 			releaseImagesAllowMissingLedgerFlag(),
 			releaseImagesProviderTokenFileFlag(),
+			releaseImagesTagScopedDeletionFlag(),
 			dryrun.DeletionFlag("RELEASE_IMAGES_CLEANUP_DRY_RUN"),
 		),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			common, err := releaseImagesCommonFromCmd(cmd)
 			if err != nil {
 				return err
+			}
+
+			if scopedErr := checkTagScopedDeletion(cmd.Bool(flagTagScopedDeletion), common); scopedErr != nil {
+				return scopedErr
 			}
 
 			stage, err := releaseImagesStageFromCmd(cmd, common)
@@ -396,6 +402,12 @@ func releaseImagesCleanupCmd() *cli.Command {
 				deleter, err := releaseImagesTagDeleter(cmd, common, authFile)
 				if err != nil {
 					return err
+				}
+
+				// Checked above: tag-scoped deletion names a plain OCI
+				// registry, whose deleter is this adapter.
+				if cmd.Bool(flagTagScopedDeletion) {
+					deleter = ociregistry.WithAuthFile(authFile).WithTagScopedDeletion()
 				}
 
 				// The images are promoted by now. On the forge's own registry
@@ -441,6 +453,29 @@ func releaseImagesStateFlags(extra ...cli.Flag) []cli.Flag {
 
 func releaseImagesAllowMissingLedgerFlag() cli.Flag {
 	return &cli.BoolFlag{Name: flagAllowMissingLedger, Usage: "accept a release without images: when the default ledger <dist-dir>/release-images.json does not exist, say so and exit 0 before any credential read or registry login. The dist directory must exist, a ledger that exists is held to every rule, and a ledger named with --ledger must exist"}
+}
+
+func releaseImagesTagScopedDeletionFlag() cli.Flag {
+	return &cli.BoolFlag{
+		Name:    flagTagScopedDeletion,
+		Sources: cli.EnvVars("RELEASE_IMAGES_TAG_SCOPED_DELETION"),
+		Usage:   "the image registry deletes a tag alone, as the OCI distribution spec requires of a DELETE by tag (Zot does), so delete a candidate although the release's tags serve its manifest. Without it, a registry other than the forge's own keeps such a candidate: some registries delete the manifest with every tag on it. Only for a registry other than the forge's own and GHCR, which delete through their package APIs",
+	}
+}
+
+// checkTagScopedDeletion refuses --tag-scoped-deletion where cleanup does not
+// delete through the plain OCI adapter: the forge's own registry and GHCR
+// delete through their package APIs, which never take a manifest's siblings.
+func checkTagScopedDeletion(scoped bool, common releaseImagesCommon) error {
+	if !scoped {
+		return nil
+	}
+
+	if !common.Foreign || common.Registry == github.GHCRHost {
+		return fmt.Errorf("release images: --%s is for a registry other than the forge's own and GHCR, which delete through their package APIs (registry %q): %w", flagTagScopedDeletion, common.Registry, errs.ErrUsage)
+	}
+
+	return nil
 }
 
 func releaseImagesProviderTokenFileFlag() cli.Flag {

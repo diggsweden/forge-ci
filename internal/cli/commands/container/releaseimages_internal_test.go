@@ -512,6 +512,48 @@ func TestReleaseImages_RefusesProviderTokenAndRegistryPasswordBothFromStdin(t *t
 	}
 }
 
+// --tag-scoped-deletion only reaches a plain OCI registry. On the forge's own
+// registry the refusal comes from the flags, before the ledger or a secret is
+// read: nothing the command would read exists here.
+func TestReleaseImagesCleanup_RefusesTagScopedDeletionOnTheForgesRegistry(t *testing.T) {
+	env := testenv.New(t)
+	t.Chdir(env.Temp)
+
+	_, err := runReleaseImagesVerb(t, env, subCmdCleanup, "--tag-scoped-deletion", "--dry-run=false")
+	require.ErrorIs(t, err, errs.ErrUsage)
+	require.ErrorContains(t, err, "--tag-scoped-deletion is for a registry other than the forge's own and GHCR")
+}
+
+func TestCheckTagScopedDeletion(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name    string
+		scoped  bool
+		common  releaseImagesCommon
+		refused bool
+	}{
+		{name: "not asked for", common: releaseImagesCommon{Registry: "forge.example"}},
+		{name: "another registry", scoped: true, common: releaseImagesCommon{Registry: "registry.example", Foreign: true}},
+		{name: "the forge's own registry", scoped: true, common: releaseImagesCommon{Registry: "forge.example"}, refused: true},
+		{name: "GHCR", scoped: true, common: releaseImagesCommon{Registry: "ghcr.io", Foreign: true}, refused: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := checkTagScopedDeletion(tc.scoped, tc.common)
+			if !tc.refused {
+				require.NoError(t, err)
+
+				return
+			}
+
+			require.ErrorIs(t, err, errs.ErrUsage)
+			require.ErrorContains(t, err, tc.common.Registry)
+		})
+	}
+}
+
 // Images on another registry are not the forge's packages: the deleter is
 // that registry's, through the login's auth file, no provider token is
 // read and nothing is linked as a forge package.

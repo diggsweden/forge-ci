@@ -159,6 +159,63 @@ func TestDeleteTag_RefusesSharedManifest(t *testing.T) {
 	}
 }
 
+// TestDeleteTag_TagScopedDeletionKeepsTheSharedManifest: on a registry that
+// deletes a tag alone, as this in-process one and Zot do, the opt-in deletes
+// the candidate that the preflight above refuses, and the release tag still
+// serves the manifest.
+func TestDeleteTag_TagScopedDeletionKeepsTheSharedManifest(t *testing.T) {
+	t.Parallel()
+
+	owner, name, repo := localRepo(t)
+
+	digest := pushRandomImage(t, repo, "final")
+
+	if err := crane.Tag(repo+":final", "staging", crane.Insecure); err != nil {
+		t.Fatalf("tag staging: %v", err)
+	}
+
+	adapter := New().WithTagScopedDeletion()
+
+	if err := adapter.DeleteTag(context.Background(), repo+":staging"); err != nil {
+		t.Fatalf("DeleteTag() error = %v", err)
+	}
+
+	tags, err := adapter.ListContainerPackageVersions(context.Background(), owner, name)
+	if err != nil {
+		t.Fatalf("ListContainerPackageVersions() error = %v", err)
+	}
+
+	if len(tags) != 1 || tags[0] != "final" {
+		t.Errorf("tags after delete = %v, want [final]", tags)
+	}
+
+	got, err := crane.Digest(repo+":final", crane.Insecure)
+	if err != nil {
+		t.Fatalf("digest final: %v", err)
+	}
+
+	if got != digest {
+		t.Errorf("final serves %s, want the shared manifest %s", got, digest)
+	}
+}
+
+// TestWithTagScopedDeletion_LeavesTheReceiverAsItWas: the opt-in is a copy, so
+// an adapter shared with other callers keeps the preflight.
+func TestWithTagScopedDeletion_LeavesTheReceiverAsItWas(t *testing.T) {
+	t.Parallel()
+
+	base := WithAuthFile("auth.json")
+	scoped := base.WithTagScopedDeletion()
+
+	if base.tagScopedDeletion {
+		t.Error("WithTagScopedDeletion() changed its receiver")
+	}
+
+	if !scoped.tagScopedDeletion || scoped.AuthFile != "auth.json" {
+		t.Errorf("scoped = %+v, want the receiver's settings with tag-scoped deletion", scoped)
+	}
+}
+
 // TestDeleteTag_ASiblingPublishedAfterThePreflightSurvives interleaves a
 // publication between the shared-manifest preflight and the deletion: the
 // registry tags the same manifest as "sibling" just before it serves the

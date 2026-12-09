@@ -49,12 +49,15 @@ func signPublishInputs() map[string]inputContract {
 		"base-repository":          {value: ""},
 		"image-repository":         {value: ""},
 		"registry-username":        {value: ""},
-		"release-draft":            {value: "false"},
-		"release-policy":           {value: "stable"},
-		"enforce-swap-protection":  {value: "false"},
-		"sign-distro-packages":     {value: "true"},
-		"release-asset-retention":  {value: ""},
-		"transparency-log":         {value: "none"},
+		// Off by default: a registry whose DELETE by tag removes the manifest
+		// would take the release tags with a candidate.
+		"registry-tag-scoped-deletion": {value: "false"},
+		"release-draft":                {value: "false"},
+		"release-policy":               {value: "stable"},
+		"enforce-swap-protection":      {value: "false"},
+		"sign-distro-packages":         {value: "true"},
+		"release-asset-retention":      {value: ""},
+		"transparency-log":             {value: "none"},
 	}
 }
 

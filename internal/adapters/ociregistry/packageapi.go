@@ -57,6 +57,19 @@ func (a *Adapter) listRepositoryTags(ctx context.Context, repository string) ([]
 	return tags, nil
 }
 
+// WithTagScopedDeletion returns a copy of a whose DeleteTag deletes a tag even
+// when another tag serves the same manifest. Only for a registry known to
+// delete the tag alone, as the OCI distribution spec requires of a DELETE by
+// tag (Zot does): on one that removes the manifest with every tag on it, a
+// release's candidate cleanup would take the release tags too, and the
+// ledger's post-check would only report it afterwards.
+func (a *Adapter) WithTagScopedDeletion() *Adapter {
+	scoped := *a
+	scoped.tagScopedDeletion = true
+
+	return &scoped
+}
+
 // DeleteTag removes one tag, satisfying provider.TagDeleter against a plain OCI
 // distribution registry.
 //
@@ -64,7 +77,8 @@ func (a *Adapter) listRepositoryTags(ctx context.Context, repository string) ([]
 // must never replace it with the resolved digest. Registries that do not support
 // tag deletion must refuse the request; there is no digest-deletion fallback.
 // The shared-manifest preflight retains the conservative retention policy, but
-// is only a snapshot, not a lock against concurrent publication.
+// is only a snapshot, not a lock against concurrent publication. An adapter
+// made with WithTagScopedDeletion skips it.
 func (a *Adapter) DeleteTag(ctx context.Context, ref string) error {
 	parsed, err := container.ParseTaggedRef(ref)
 	if err != nil {
@@ -85,8 +99,10 @@ func (a *Adapter) DeleteTag(ctx context.Context, ref string) error {
 	// API keyed on an owner, and drop the registry host a repository path needs.
 	repository := parsed.Host + "/" + parsed.Path
 
-	if err := a.refuseSharedManifest(ctx, repository, parsed.Tag, digest); err != nil {
-		return err
+	if !a.tagScopedDeletion {
+		if err := a.refuseSharedManifest(ctx, repository, parsed.Tag, digest); err != nil {
+			return err
+		}
 	}
 
 	if err := crane.Delete(ref, a.craneOpts(ctx, ref)...); err != nil {

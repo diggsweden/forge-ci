@@ -1657,6 +1657,16 @@ deletes the candidate tags. Base images are linked the same way by
 of the same package. An image on another registry, such as GHCR, is no
 package of the owner's and is not linked.
 
+On another registry the candidate tags are deleted through the registry, and
+a candidate serves the same manifest as the release's tags. Registries differ
+on a DELETE by tag: some remove the tag alone, as the OCI distribution spec
+requires, and some the manifest with every tag on it. The cleanup therefore
+refuses such a candidate and fails, with the release complete. On a registry
+that deletes the tag alone, such as Zot, set `registry-tag-scoped-deletion:
+true` and the cleanup deletes it; the release's tags are checked again
+afterwards. GHCR keeps its candidates either way, and this forge's own
+registry deletes them through its package API.
+
 - A package this repository already has is left as it is, so a rerun is no
   error. A package another repository has is never taken from it.
 - The link is made after the publication and cannot undo it. When Forgejo

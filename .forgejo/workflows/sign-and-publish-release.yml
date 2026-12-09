@@ -155,6 +155,11 @@ on:
         type: string
         required: false
         default: ''
+      registry-tag-scoped-deletion:
+        description: >-
+          Whether the image registry deletes a tag alone, as the OCI distribution spec requires of a DELETE by tag (Zot does). True lets the cleanup delete the release's candidate tags, which serve the same manifest as the release's tags; false, the default, keeps them on a registry other than this forge's own, since some registries delete the manifest with every tag on it, and the cleanup fails. Only for a registry other than this forge's own and GHCR.
+        type: boolean
+        default: false
       caller-workflow:
         description: >-
           Consumer workflow file recorded in SLSA provenance, for example release-workflow.yml. Must be a relative path with no `..` step and no control character.
@@ -1226,6 +1231,7 @@ jobs:
           REGISTRY_USER: ${{ inputs['registry-username'] || vars.RELEASE_REGISTRY_USER }}
           LEDGER_EXPECTED_IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
           FORGE_CI_PACKAGE_API_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
+          RELEASE_IMAGES_TAG_SCOPED_DELETION: ${{ inputs['registry-tag-scoped-deletion'] }}
         run: |
           set -euo pipefail
           cd "${CONSUMER_WORKSPACE:?}"

@@ -66,6 +66,9 @@ type Adapter struct {
 	pullAuth   *repositoryPullAuth
 	anonymous  bool
 	requireTLS bool // the parent-pull reader: never plain HTTP, loopback included
+	// tagScopedDeletion: the registry deletes a tag alone, so DeleteTag skips
+	// the shared-manifest preflight (WithTagScopedDeletion).
+	tagScopedDeletion bool
 }
 
 // New returns an Adapter authenticating from the default keychain.
