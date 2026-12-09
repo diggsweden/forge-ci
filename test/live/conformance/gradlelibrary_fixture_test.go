@@ -439,7 +439,7 @@ run_product() {
       [ "$STATE$suffix" = no-sources-sources.jar ] || printf '%s' "$suffix" > "$published/hello-gradle-library-1.2.3$suffix"
     done
     ;;
-  'release upload-attachments')
+  'release upload-attachments '*)
     test "$*" = 'release upload-attachments --tag v0.0.11-pkggradle --pattern gradle-publication.sha256'
     test "$(wc -l < gradle-publication.sha256)" -eq 4
     test ! -e deployed

@@ -32,6 +32,7 @@ func TestSetupForkCLI_ReportsPlaceholdersAndCommitMismatchWarning(t *testing.T) 
 		"--host", "codefloe.com",
 		"--owner", "example",
 		"--commit", otherCommit,
+		"--force",
 		"--dry-run",
 	})
 	require.NoError(t, err)
