@@ -4620,6 +4620,7 @@ EXAMPLES:
 | `--signer-image-repo` | OCI repository for the fork's signer image (default: <host>/<owner>/forge-ci-signer) | string | `""` | n/a |
 | `--kaniko-image-repo` | optional OCI repository for the kaniko job image (on Forgejo, also renders self-kaniko-job-image.yml) | string | `""` | n/a |
 | `--signer-image` | optional digest-pinned signer image once built (@sha256:...) | string | `""` | n/a |
+| `--go-build-image` | optional digest-pinned golang build image for Forgejo self-runtime-images.yml (@sha256:...) | string | `""` | n/a |
 | `--check-image` | optional digest-pinned GitLab check job image (@sha256:...) | string | `""` | n/a |
 | `--cosign-public-key-sha256` | optional 64-hex SHA-256 of the fork's cosign public key | string | `""` | n/a |
 | `--force` | overwrite existing overlay files (useful when refreshing from upstream) | bool | `false` | n/a |

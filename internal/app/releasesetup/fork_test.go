@@ -59,6 +59,7 @@ func TestSetupFork_ForgejoDryRunAndWriteAgainstRealExamples(t *testing.T) {
 	res, err := releasesetup.SetupFork(in)
 	require.NoError(t, err)
 	require.Len(t, res.Written, 5)
+	require.Contains(t, res.Placeholders, ".forgejo/workflows/self-runtime-images.yml: PIN_GO_BUILD_DIGEST")
 	require.NoFileExists(t, filepath.Join(dir, domain.DefaultsFile))
 
 	in.DryRun = false

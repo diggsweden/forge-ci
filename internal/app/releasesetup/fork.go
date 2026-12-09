@@ -25,10 +25,11 @@ type ForkSetupInput struct {
 // ForkSetupResult summarizes the files written (or proposed under DryRun) and
 // the ordered bootstrap checklist for the fork operator.
 type ForkSetupResult struct {
-	Written   []string
-	Conflicts []string
-	Steps     []string
-	DryRun    bool
+	Written      []string
+	Conflicts    []string
+	Placeholders []string
+	Steps        []string
+	DryRun       bool
 }
 
 // SetupFork renders and installs a Forgejo or GitLab softfork overlay inside
@@ -56,7 +57,11 @@ func SetupFork(in ForkSetupInput) (ForkSetupResult, error) {
 		return ForkSetupResult{}, err
 	}
 
-	res := ForkSetupResult{Steps: steps, DryRun: in.DryRun}
+	res := ForkSetupResult{
+		Placeholders: domain.FindForkPlaceholders(files),
+		Steps:        steps,
+		DryRun:       in.DryRun,
+	}
 
 	for _, file := range files {
 		rel := filepath.FromSlash(file.Path)

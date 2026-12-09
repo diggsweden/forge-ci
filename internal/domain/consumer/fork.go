@@ -26,10 +26,13 @@ const (
 	forkWorkflowKanikoJob     = ".forgejo/workflows/self-kaniko-job-image.yml"
 	forkForgeForgejo          = "forgejo"
 	forkForgeGitLab           = "gitlab"
-	placeholderSignerDigest   = "PIN_SIGNER_IMAGE_DIGEST"
-	placeholderImageDigest    = "PIN_IMAGE_DIGEST"
-	placeholderCosignKeySHA   = "PIN_COSIGN_PUBLIC_KEY_SHA256"
-	placeholderSignerImageRef = "FORGE_HOST/OWNER/forge-ci-signer@sha256:PIN_SIGNER_IMAGE_DIGEST"
+	placeholderSignerDigest    = "PIN_SIGNER_IMAGE_DIGEST"
+	placeholderImageDigest     = "PIN_IMAGE_DIGEST"
+	placeholderCosignKeySHA    = "PIN_COSIGN_PUBLIC_KEY_SHA256"
+	placeholderGoBuildDigest   = "PIN_GO_BUILD_DIGEST"
+	placeholderSignerImageRef  = "FORGE_HOST/OWNER/forge-ci-signer@sha256:PIN_SIGNER_IMAGE_DIGEST"
+	placeholderGoBuildImageRef = "REGISTRY/OWNER/go-build@sha256:PIN_GO_BUILD_DIGEST"
+	goBuildImageSentinel       = "\x00FORGE_CI_GO_BUILD_IMAGE_PLACEHOLDER\x00"
 )
 
 var (
@@ -50,6 +53,7 @@ type ForkInput struct {
 	SignerImageRepository string // e.g. ghcr.io/itiquette/forge-ci-signer (optional; defaults to <host>/<owner>/forge-ci-signer)
 	KanikoImageRepository string // optional; when set on Forgejo, also renders self-kaniko-job-image.yml
 	SignerImage           string // optional digest-pinned signer image once built
+	GoBuildImage          string // optional digest-pinned golang build image for Forgejo self-runtime-images.yml
 	CheckImage            string // optional digest-pinned GitLab check job image (@sha256:...)
 	CosignPublicKeySHA256 string // optional 64-hex SHA-256 of the fork's cosign public key
 }
@@ -71,6 +75,7 @@ func (in ForkInput) Validate() (ForkInput, error) {
 	norm.SignerImageRepository = strings.TrimSpace(in.SignerImageRepository)
 	norm.KanikoImageRepository = strings.TrimSpace(in.KanikoImageRepository)
 	norm.SignerImage = strings.TrimSpace(in.SignerImage)
+	norm.GoBuildImage = strings.TrimSpace(in.GoBuildImage)
 	norm.CheckImage = strings.TrimSpace(in.CheckImage)
 	norm.CosignPublicKeySHA256 = strings.ToLower(strings.TrimSpace(in.CosignPublicKeySHA256))
 
@@ -124,6 +129,10 @@ func validateForkOptionalPins(in ForkInput) error {
 
 	if in.SignerImage != "" && !forkDigestRe.MatchString(in.SignerImage) {
 		return fmt.Errorf("setup fork: --signer-image %q must be pinned by @sha256:<64 hex>: %w", in.SignerImage, errs.ErrUsage)
+	}
+
+	if in.GoBuildImage != "" && !forkDigestRe.MatchString(in.GoBuildImage) {
+		return fmt.Errorf("setup fork: --go-build-image %q must be pinned by @sha256:<64 hex>: %w", in.GoBuildImage, errs.ErrUsage)
 	}
 
 	if in.CheckImage != "" && !forkDigestRe.MatchString(in.CheckImage) {
@@ -245,7 +254,7 @@ func renderForgejoForkWorkflows(in ForkInput, templates map[string]string) ([]Fo
 
 	signer := renderSignerTemplate(templates[ForkTemplateSignerImage], in)
 	release := renderSelfReleaseTemplate(templates[ForkTemplateSelfRelease], in)
-	runtime := renderSignerAndKeyPins(templates[ForkTemplateSelfRuntime], in)
+	runtime := renderSelfRuntimeTemplate(templates[ForkTemplateSelfRuntime], in)
 
 	files := []ForkFile{
 		{Path: forkWorkflowSignerImage, Content: signer},
@@ -285,6 +294,21 @@ func renderSelfReleaseTemplate(body string, in ForkInput) string {
 	return out
 }
 
+func renderSelfRuntimeTemplate(body string, in ForkInput) string {
+	out := body
+	if in.GoBuildImage != "" {
+		out = strings.ReplaceAll(out, placeholderGoBuildImageRef, in.GoBuildImage)
+	} else {
+		// Keep REGISTRY/OWNER/go-build@sha256:PIN_GO_BUILD_DIGEST intact so
+		// OWNER is not half-substituted inside an unpinned placeholder.
+		out = strings.ReplaceAll(out, placeholderGoBuildImageRef, goBuildImageSentinel)
+	}
+
+	out = renderSignerAndKeyPins(out, in)
+
+	return strings.ReplaceAll(out, goBuildImageSentinel, placeholderGoBuildImageRef)
+}
+
 func renderSignerAndKeyPins(body string, in ForkInput) string {
 	out := body
 	if in.SignerImage != "" {
@@ -310,29 +334,87 @@ func replaceCommonForkPlaceholders(body string, in ForkInput) string {
 	return replacer.Replace(body)
 }
 
+// FindForkPlaceholders scans non-comment lines of rendered fork overlay files
+// for unreplaced PIN_* or template placeholders and returns "<path>: <token>"
+// entries in file order.
+func FindForkPlaceholders(files []ForkFile) []string {
+	tokens := []string{
+		placeholderSignerDigest,
+		placeholderImageDigest,
+		placeholderCosignKeySHA,
+		placeholderGoBuildDigest,
+		"PIN_FORGE_CI_SHA",
+		"fork:FIXME",
+		"KANIKO_JOB_IMAGE: KANIKO_JOB_IMAGE",
+	}
+
+	var found []string
+
+	for _, file := range files {
+		seen := make(map[string]bool)
+
+		for line := range strings.SplitSeq(file.Content, "\n") {
+			trimmed := strings.TrimSpace(line)
+			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+				continue
+			}
+
+			for _, token := range tokens {
+				if !seen[token] && strings.Contains(trimmed, token) {
+					seen[token] = true
+					found = append(found, file.Path+": "+token)
+				}
+			}
+		}
+	}
+
+	return found
+}
+
 func forgejoForkSteps(in ForkInput) []string {
-	steps := []string{
-		"1. Configure repo variables (CI_RUNNER_LABEL, CI_RUNNER_LABEL_ARM64, SIGNER_REGISTRY_USER) and separate secrets (ENGINE_PACKAGE_TOKEN, SIGNER_REGISTRY_TOKEN).",
-		"2. Commit the overlay on main and dispatch self-signer-image.yml to publish forge-ci-linux-{amd64,arm64} and build your signer image.",
-		"3. Copy the printed signer-image digest into .forge-ci/consumer-defaults.yml and .forgejo/workflows/self-release.yml (and fill cosign-public-key-sha256).",
-		"4. Add your release signers with `forge-ci setup signer --principal you@example.org --public-key ~/.ssh/id_ed25519.pub`.",
+	var steps []string
+
+	add := func(text string) {
+		steps = append(steps, fmt.Sprintf("%d. %s", len(steps)+1, text))
 	}
+
+	add("Configure repo variables (CI_RUNNER_LABEL, CI_RUNNER_LABEL_ARM64, SIGNER_REGISTRY_USER) and separate secrets (ENGINE_PACKAGE_TOKEN, SIGNER_REGISTRY_TOKEN).")
+	add("Commit the overlay on main and run self-signer-image.yml (triggers on push or manual dispatch) to publish forge-ci-linux-{amd64,arm64} and build your signer image.")
+
+	if in.SignerImage == "" || in.CosignPublicKeySHA256 == "" {
+		add("Re-run `forge-ci setup fork --force` with --signer-image and --cosign-public-key-sha256 once the signer image and Cosign key exist.")
+	}
+
+	if in.GoBuildImage == "" {
+		add("Set go-build-image in .forgejo/workflows/self-runtime-images.yml to a digest-pinned golang image matching .mise.toml (or pass --go-build-image with --force).")
+	}
+
+	add("Add your release signers with `forge-ci setup signer --principal you@example.org --public-key ~/.ssh/id_ed25519.pub`.")
+	add("Generate and commit mise.lock for your native runners: `mise lock go aqua:goreleaser/goreleaser aqua:anchore/syft yq`.")
+
 	if in.KanikoImageRepository != "" {
-		steps = append(steps, "5. Dispatch self-kaniko-job-image.yml and record its printed index digest in the CI_IMAGE_BUILDER_JOB_IMAGE variable.")
-		steps = append(steps, fmt.Sprintf("6. Push a signed release-request/vX.Y.Z-%s.1 tag at main, then onboard consumers with `forge-ci init <fork-checkout>`.", in.PolicyWord))
-
-		return steps
+		add("Dispatch self-kaniko-job-image.yml and record its printed index digest in the CI_IMAGE_BUILDER_JOB_IMAGE variable.")
 	}
 
-	steps = append(steps, fmt.Sprintf("5. Push a signed release-request/vX.Y.Z-%s.1 tag at main, then onboard consumers with `forge-ci init <fork-checkout>`.", in.PolicyWord))
+	add(fmt.Sprintf("Push a signed release-request/vX.Y.Z-%s.1 tag at main, then onboard consumers with `forge-ci init <fork-checkout>`.", in.PolicyWord))
 
 	return steps
 }
 
 func gitLabForkSteps(in ForkInput) []string {
-	return []string{
-		fmt.Sprintf("1. Push this fork to https://%s/%s/forge-ci, mark it as a CI/CD Catalog project if using Catalog components, and publish forge-ci-linux-{amd64,arm64} to its Generic Package Registry.", in.Host, in.Owner),
-		"2. Build and digest-pin your check-image (and optional nanolinter-images / runtime-images) in .forge-ci/consumer-defaults.yml.",
-		"3. Commit .forge-ci/consumer-defaults.yml and tag your fork release; consumers can then run `forge-ci init <fork-checkout>` and `forge-ci pin <fork-checkout>`.",
+	var steps []string
+
+	add := func(text string) {
+		steps = append(steps, fmt.Sprintf("%d. %s", len(steps)+1, text))
 	}
+
+	add(fmt.Sprintf("Push this fork to https://%s/%s/forge-ci, mark it as a CI/CD Catalog project if using Catalog components, and publish forge-ci-linux-{amd64,arm64} to its Generic Package Registry.", in.Host, in.Owner))
+
+	if in.CheckImage == "" {
+		add("Build and digest-pin your check-image (and optional nanolinter-images / runtime-images) in .forge-ci/consumer-defaults.yml.")
+	}
+
+	add("Commit .forge-ci/consumer-defaults.yml and tag your fork release; consumers can then run `forge-ci init <fork-checkout>` and `forge-ci pin <fork-checkout>`.")
+
+	return steps
 }
