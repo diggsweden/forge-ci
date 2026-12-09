@@ -33,16 +33,22 @@ type PinInput struct {
 	// Binary is the running forge-ci, compared with the build the commit
 	// records; GOARCH names that record.
 	Binary, GOARCH string
+	// DryRun reports which files would be rewritten without modifying the work tree.
+	DryRun bool
 }
 
 // PinResult says what moved and whether this binary is the pinned build.
 type PinResult struct {
 	Source  domain.Source
 	From    string   // the commit the repository pinned before
-	Changed []string // files rewritten, relative to Dir
+	Changed []string // files rewritten (or that would be rewritten under DryRun), relative to Dir
+	// DefaultsMoved names the consumer-defaults.yml keys whose pinned values
+	// moved alongside the commit pin.
+	DefaultsMoved []string
 	// PinnedBuild is true when the running binary is the build the new
 	// commit records, so checks it runs speak for that commit.
 	PinnedBuild bool
+	DryRun      bool
 }
 
 // forgeCIUses captures the commit of a `uses:` that names a repository, after
@@ -78,13 +84,15 @@ func Pin(ctx context.Context, in PinInput) (PinResult, error) {
 	}
 
 	src.Tag, src.Commit = tag, commit
-	result := PinResult{Source: src}
+	result := PinResult{Source: src, DryRun: in.DryRun}
 
 	if result.From, err = currentPin(in.Dir, src); err != nil {
 		return PinResult{}, err
 	}
 
-	if result.Changed, err = rewritePins(in.Dir, in.Files, result.From, commit, tag); err != nil {
+	moves := defaultsMoves(ctx, in.Checkout, result.From, commit)
+
+	if result.Changed, result.DefaultsMoved, err = rewritePins(in.Dir, in.Files, result.From, commit, tag, moves, in.DryRun); err != nil {
 		return PinResult{}, err
 	}
 
@@ -183,9 +191,53 @@ func gitLabIncludePin(entry *yaml.Node, src domain.Source) string {
 	return ""
 }
 
+// defaultsMoves compares DefaultsFile at the old and new commits when both
+// commits are present in checkout and carry a valid defaults file.
+func defaultsMoves(ctx context.Context, checkout Checkout, fromCommit, toCommit string) []domain.DefaultMove {
+	oldDefaults, ok := readDefaultsAt(ctx, checkout, fromCommit)
+	if !ok {
+		return nil
+	}
+
+	newDefaults, ok := readDefaultsAt(ctx, checkout, toCommit)
+	if !ok {
+		return nil
+	}
+
+	return domain.DefaultsDiff(oldDefaults, newDefaults)
+}
+
+func readDefaultsAt(ctx context.Context, checkout Checkout, commit string) (domain.Defaults, bool) {
+	dir, err := os.MkdirTemp("", "forge-ci-pin-defaults-*")
+	if err != nil {
+		return domain.Defaults{}, false
+	}
+
+	defer func() { _ = os.RemoveAll(dir) }()
+
+	missing, err := checkout.Export(ctx, commit, dir, []string{domain.DefaultsFile})
+	if err != nil || slices.Contains(missing, domain.DefaultsFile) {
+		return domain.Defaults{}, false
+	}
+
+	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(domain.DefaultsFile))) //nolint:gosec // exported from the local checkout into a fresh temp dir.
+	if err != nil {
+		return domain.Defaults{}, false
+	}
+
+	defaults, err := domain.ParseDefaults(data)
+	if err != nil {
+		return domain.Defaults{}, false
+	}
+
+	return defaults, true
+}
+
 // rewritePins replaces from with to in every tracked text file but
-// CHANGELOG.md, and sets the release comment of each `@to` pin.
-func rewritePins(dir string, files []string, from, to, tag string) ([]string, error) {
+// CHANGELOG.md, sets the release comment of each `@to` pin, and applies any
+// changed consumer-defaults.yml values. When dryRun is true, it returns the
+// files that would change without writing.
+func rewritePins(dir string, files []string, from, to, tag string, moves []domain.DefaultMove, dryRun bool) ([]string, []string, error) {
 	comment := ""
 	if tag != "" {
 		comment = " # " + tag
@@ -194,12 +246,15 @@ func rewritePins(dir string, files []string, from, to, tag string) ([]string, er
 	// Reading through the root keeps every path inside the repository.
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	defer func() { _ = root.Close() }()
 
-	var changed []string
+	var (
+		changed     []string
+		movedKeySet = make(map[string]struct{}, len(moves))
+	)
 
 	for _, rel := range files {
 		if filepath.Base(rel) == "CHANGELOG.md" {
@@ -215,30 +270,63 @@ func rewritePins(dir string, files []string, from, to, tag string) ([]string, er
 
 		body, err := root.ReadFile(path)
 		if err != nil {
-			return nil, partialRewrite(rel, changed, err)
+			return nil, nil, partialRewrite(rel, changed, err)
 		}
 
-		if bytes.IndexByte(body, 0) >= 0 || !bytes.Contains(body, []byte(from)) {
+		if bytes.IndexByte(body, 0) >= 0 {
 			continue
 		}
 
-		text := pinComment.ReplaceAllStringFunc(string(body), func(m string) string {
+		hasTarget := bytes.Contains(body, []byte(from))
+		for _, m := range moves {
+			if hasTarget {
+				break
+			}
+
+			if bytes.Contains(body, []byte(m.From)) {
+				hasTarget = true
+			}
+		}
+
+		if !hasTarget {
+			continue
+		}
+
+		text := string(body)
+		for _, m := range moves {
+			if strings.Contains(text, m.From) {
+				text = strings.ReplaceAll(text, m.From, m.To)
+				movedKeySet[m.Key] = struct{}{}
+			}
+		}
+
+		text = pinComment.ReplaceAllStringFunc(text, func(m string) string {
 			return rewritePinComment(m, from, to, comment)
 		})
 
 		text = strings.ReplaceAll(text, from, to)
+
 		if text == string(body) {
 			continue
 		}
 
-		if err := root.WriteFile(path, []byte(text), info.Mode().Perm()); err != nil {
-			return nil, partialRewrite(rel, changed, err)
+		if !dryRun {
+			if err := root.WriteFile(path, []byte(text), info.Mode().Perm()); err != nil {
+				return nil, nil, partialRewrite(rel, changed, err)
+			}
 		}
 
 		changed = append(changed, rel)
 	}
 
-	return changed, nil
+	movedKeys := make([]string, 0, len(movedKeySet))
+	for k := range movedKeySet {
+		movedKeys = append(movedKeys, k)
+	}
+
+	slices.Sort(movedKeys)
+
+	return changed, movedKeys, nil
 }
 
 func rewritePinComment(match, from, to, comment string) string {

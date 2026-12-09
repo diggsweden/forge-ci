@@ -198,3 +198,95 @@ func TestPin_MovesASHA256Pin(t *testing.T) {
 		t.Errorf("workflow = %q, want it to end in %q", got, want)
 	}
 }
+
+func TestPin_DryRunReportsFilesWithoutWriting(t *testing.T) {
+	t.Parallel()
+
+	orig := "      - uses: forge.example/team/forge-ci/.forgejo/actions/x@" + oldPin + " # v0.1.0\n"
+	dir, files := writeFiles(t, map[string]string{
+		".forgejo/workflows/ci.yml": orig,
+	})
+
+	result, err := appconsumer.Pin(t.Context(), appconsumer.PinInput{
+		Checkout: fakeCheckout{tags: []string{"v0.2.0"}, origin: origin}, Ref: "v0.2.0", Dir: dir, Files: files, DryRun: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !result.DryRun || len(result.Changed) != 1 || result.Changed[0] != ".forgejo/workflows/ci.yml" {
+		t.Fatalf("unexpected dry-run result: %+v", result)
+	}
+
+	if got, _ := os.ReadFile(filepath.Join(dir, ".forgejo", "workflows", "ci.yml")); string(got) != orig {
+		t.Errorf("dry-run modified file on disk: %q", got)
+	}
+}
+
+type defaultsCheckout struct {
+	fakeCheckout
+
+	defaultsByCommit map[string]string
+}
+
+func (d defaultsCheckout) Export(_ context.Context, commit, dest string, paths []string) ([]string, error) {
+	body, ok := d.defaultsByCommit[commit]
+	if !ok {
+		return paths, nil
+	}
+
+	file := filepath.Join(dest, filepath.FromSlash(paths[0]))
+	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+		return nil, err
+	}
+
+	return nil, os.WriteFile(file, []byte(body), 0o600)
+}
+
+func TestPin_MovesConsumerDefaultsAlongsideCommit(t *testing.T) {
+	t.Parallel()
+
+	newPin := strings.Repeat("ab", 20)
+	oldSigner := "ghcr.io/itiquette/forge-ci-signer@sha256:" + strings.Repeat("1", 64)
+	newSigner := "ghcr.io/itiquette/forge-ci-signer@sha256:" + strings.Repeat("2", 64)
+	oldGoImg := "ghcr.io/itiquette/forge-ci-runtime-go@sha256:" + strings.Repeat("3", 64)
+	newGoImg := "ghcr.io/itiquette/forge-ci-runtime-go@sha256:" + strings.Repeat("4", 64)
+
+	dir, files := writeFiles(t, map[string]string{
+		".forgejo/workflows/release.yml": "    uses: forge.example/team/forge-ci/.forgejo/workflows/sign.yml@" + oldPin + " # v0.1.0\n" +
+			"    with:\n" +
+			"      signer-image: " + oldSigner + "\n" +
+			"      runtime-image-go: " + oldGoImg + "\n",
+	})
+
+	checkout := defaultsCheckout{
+		fakeCheckout: fakeCheckout{tags: []string{"v0.2.0"}, origin: origin},
+		defaultsByCommit: map[string]string{
+			oldPin: "forge: forgejo\nsigner-image: " + oldSigner + "\nruntime-images:\n  go: " + oldGoImg + "\n",
+			newPin: "forge: forgejo\nsigner-image: " + newSigner + "\nruntime-images:\n  go: " + newGoImg + "\n",
+		},
+	}
+
+	result, err := appconsumer.Pin(t.Context(), appconsumer.PinInput{
+		Checkout: checkout, Ref: "v0.2.0", Dir: dir, Files: files,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := strings.Join(result.DefaultsMoved, ","); got != "runtime-images.go,signer-image" {
+		t.Fatalf("DefaultsMoved = %v, want [runtime-images.go signer-image]", result.DefaultsMoved)
+	}
+
+	body, err := os.ReadFile(filepath.Join(dir, ".forgejo", "workflows", "release.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	text := string(body)
+	for _, want := range []string{"@" + newPin + " # v0.2.0", newSigner, newGoImg} {
+		if !strings.Contains(text, want) {
+			t.Errorf("workflow missing %q:\n%s", want, text)
+		}
+	}
+}

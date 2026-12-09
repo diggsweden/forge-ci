@@ -15,6 +15,7 @@ import (
 	appconsumer "github.com/diggsweden/forge-ci/internal/app/consumer"
 	appdoctor "github.com/diggsweden/forge-ci/internal/app/doctor"
 	cmddoctor "github.com/diggsweden/forge-ci/internal/cli/commands/doctor"
+	"github.com/diggsweden/forge-ci/internal/cli/dryrun"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
 
@@ -46,6 +47,7 @@ EXAMPLES:
 			&cli.StringFlag{Name: "ref", Usage: "tag or commit SHA to pin (default: the newest release tag under the release policy)"},
 			&cli.StringFlag{Name: "release-policy", Usage: "stable, or fork:WORD for a fork's vX.Y.Z-WORD.N builds (default: as forge-ci init chooses it)"},
 			&cli.StringFlag{Name: "url", Usage: "the fork's address the workflows name, https://<host>/<owner>/<repository> (default: from the checkout's origin)"},
+			dryrun.Flag("pin file writes (lists the files that would change)"),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			checkout, dir, err := checkoutArgs(cmd)
@@ -63,7 +65,7 @@ EXAMPLES:
 			result, err := appconsumer.Pin(ctx, appconsumer.PinInput{
 				Checkout: gitCheckout{repo: &git.Repo{Dir: checkout}}, URL: cmd.String("url"),
 				Ref: cmd.String("ref"), ReleasePolicy: cmd.String("release-policy"),
-				Dir: dir, Files: files, Binary: binary, GOARCH: runtime.GOARCH,
+				Dir: dir, Files: files, Binary: binary, GOARCH: runtime.GOARCH, DryRun: dryrun.Enabled(cmd),
 			})
 			if err != nil {
 				return err
@@ -82,9 +84,22 @@ func reportPin(cmd *cli.Command, dir string, result appconsumer.PinResult) error
 		to += " (" + result.Source.Tag + ")"
 	}
 
-	_, _ = fmt.Fprintf(out, "%s: %s -> %s in %d file(s)\n", result.Source.Repository, result.From, to, len(result.Changed))
+	prefix := ""
+	if result.DryRun {
+		prefix = "[dry-run] "
+	}
+
+	_, _ = fmt.Fprintf(out, "%s%s: %s -> %s in %d file(s)\n", prefix, result.Source.Repository, result.From, to, len(result.Changed))
 	for _, file := range result.Changed {
 		_, _ = fmt.Fprintf(out, "  %s\n", file)
+	}
+
+	if len(result.DefaultsMoved) > 0 {
+		_, _ = fmt.Fprintf(out, "Moved consumer-defaults.yml pins: %v\n", result.DefaultsMoved)
+	}
+
+	if result.DryRun {
+		return nil
 	}
 
 	if !result.PinnedBuild {

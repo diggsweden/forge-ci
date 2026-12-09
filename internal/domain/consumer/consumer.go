@@ -339,3 +339,44 @@ func ApplyProject(content string, r []Replacement) string {
 func wordByte(b byte) bool {
 	return b == '_' || ('0' <= b && b <= '9') || ('a' <= b && b <= 'z') || ('A' <= b && b <= 'Z')
 }
+
+// DefaultMove records one pinned value from DefaultsFile that changed
+// between two Forge CI commits.
+type DefaultMove struct {
+	Key  string
+	From string
+	To   string
+}
+
+// DefaultsDiff returns the deterministic list of pinned values in DefaultsFile
+// that are non-empty in both commits and differ between from and to.
+func DefaultsDiff(from, to Defaults) []DefaultMove {
+	var moves []DefaultMove
+	add := func(key, oldVal, newVal string) {
+		if oldVal != "" && newVal != "" && oldVal != newVal {
+			moves = append(moves, DefaultMove{Key: key, From: oldVal, To: newVal})
+		}
+	}
+
+	add("signer-image", from.SignerImage, to.SignerImage)
+	add("cosign-public-key-sha256", from.CosignPublicKeySHA256, to.CosignPublicKeySHA256)
+	add("check-image", from.CheckImage, to.CheckImage)
+
+	addMap := func(prefix string, oldMap, newMap map[string]string) {
+		keys := make([]string, 0, len(oldMap))
+		for k := range oldMap {
+			keys = append(keys, k)
+		}
+
+		slices.Sort(keys)
+
+		for _, k := range keys {
+			add(prefix+"."+k, oldMap[k], newMap[k])
+		}
+	}
+
+	addMap("nanolinter-images", from.NanolinterImages, to.NanolinterImages)
+	addMap("runtime-images", from.RuntimeImages, to.RuntimeImages)
+
+	return moves
+}
