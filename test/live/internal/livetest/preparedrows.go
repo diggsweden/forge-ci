@@ -143,30 +143,81 @@ func focusedForgeRows(forge, run, set, after string, endpoints map[provider.Forg
 	return rows, leftOut, nil
 }
 
-// poolGap reports missing scheduling pools for profiled GitLab trials and
-// Forgejo pull requests and releases. It leaves other rows unchanged.
+// poolGap reports missing scheduling pools for GitLab and Forgejo table rows
+// before launching `go test`, so an unsupported row is reported as left out
+// with its reconcile remedy rather than running setup and skipping inside the
+// test.
 func poolGap(endpoints map[provider.ForgeAPI]labcontract.Endpoint, forge string, trialCase PreparedCase) (string, error) {
 	endpoint, driven := endpoints[provider.ForgeAPI(forge)]
-	if driven && forge == forgeGitLab && trialCase.Profile != "" {
-		switch trialCase.Event {
-		case TrialPullRequest:
-			_, reason, err := gitLabMRPool(endpoint, trialCase.Profile)
-
-			return reason, err
-		case TrialRelease:
-			_, reason, err := gitLabReleasePools(endpoint, trialCase.Builder == ImageBuilderKaniko, "", trialCase.Profile)
-
-			return reason, err
-		}
-	}
-
-	if forge != forgeForgejo || (trialCase.Event != TrialPullRequest && trialCase.Event != TrialRelease) || !driven {
+	if !driven {
 		return "", nil
 	}
 
-	_, reason, err := cellPools(endpoint, trialCase.Profile, trialCase.Builder, trialCase.Event != TrialPullRequest)
+	switch forge {
+	case forgeGitLab:
+		return gitLabPoolGap(endpoint, trialCase)
+	case forgeForgejo:
+		return forgejoPoolGap(endpoint, trialCase)
+	default:
+		return "", nil
+	}
+}
 
-	return reason, err
+func gitLabPoolGap(endpoint labcontract.Endpoint, trialCase PreparedCase) (string, error) {
+	switch trialCase.Event {
+	case TrialPullRequest:
+		if trialCase.Profile == "" {
+			return "", nil
+		}
+
+		_, reason, err := gitLabMRPool(endpoint, trialCase.Profile)
+
+		return reason, err
+	case TrialRelease, TrialLifecycle, TrialSnapshot:
+		_, reason, err := gitLabReleasePools(endpoint, trialCase.Builder == ImageBuilderKaniko, "", trialCase.Profile)
+
+		return reason, err
+	default:
+		return "", nil
+	}
+}
+
+func forgejoPoolGap(endpoint labcontract.Endpoint, trialCase PreparedCase) (string, error) {
+	switch trialCase.Event {
+	case TrialPullRequest:
+		_, reason, err := cellPools(endpoint, trialCase.Profile, trialCase.Builder, false)
+
+		return reason, err
+	case TrialRelease:
+		// Distro-package releases build .deb/.rpm/.apk archives on the runner
+		// and build no container images.
+		buildsImages := trialCase.Lane != LaneDistroPackages
+		_, reason, err := cellPools(endpoint, trialCase.Profile, trialCase.Builder, buildsImages)
+
+		return reason, err
+	case TrialSnapshot:
+		_, reason, err := cellPools(endpoint, trialCase.Profile, trialCase.Builder, true)
+
+		return reason, err
+	case TrialLifecycle:
+		pools, reason, err := cellPools(endpoint, trialCase.Profile, trialCase.Builder, true)
+		if err != nil || reason != "" {
+			return reason, err
+		}
+
+		// Forgejo lifecycle service readiness runs the published image with
+		// Podman on the nested-container pool when the ordinary pool is
+		// profiled, whichever builder builds the image.
+		if pools.Jobs.JobProfile != "" && trialCase.Builder != ImageBuilderBuildah {
+			_, reason, err = cellPools(endpoint, trialCase.Profile, ImageBuilderBuildah, true)
+
+			return reason, err
+		}
+
+		return "", nil
+	default:
+		return "", nil
+	}
 }
 
 // LeftOutRow is a row of a table that a run leaves out, and why: the

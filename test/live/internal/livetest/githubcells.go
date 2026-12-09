@@ -439,7 +439,11 @@ func githubCellKanikoJobImage(extra []string) (string, []string, error) {
 
 // githubCellKanikoWords are a cell's words with the run's kaniko job image
 // as its CI_IMAGE_BUILDER_JOB_IMAGE when the cell builds with kaniko, which
-// it cannot without one.
+// it cannot without one. `just test-live-image kaniko-job github` builds a
+// native single-architecture image for githubDefaultPlatforms, so a multi-arch
+// RELEASE_PLATFORMS= from the run is scoped to githubDefaultPlatforms for the
+// kaniko cell rather than failing on an architecture the job image does not
+// carry.
 func githubCellKanikoWords(cell GitHubCell, words []string, image string) ([]string, error) {
 	if !slices.Contains(cell.Settings, githubKaniko) {
 		return words, nil
@@ -450,7 +454,18 @@ func githubCellKanikoWords(cell GitHubCell, words []string, image string) ([]str
 			"as `just test-live-image kaniko-job github` prints it: %w", cell.Demo, cell.Event, errs.ErrUsage)
 	}
 
-	return append(words, imageBuilderJobImageVariable+"="+image), nil
+	scoped := make([]string, 0, len(words)+1)
+	for _, word := range words {
+		if strings.HasPrefix(word, "RELEASE_PLATFORMS=") {
+			scoped = append(scoped, "RELEASE_PLATFORMS="+githubDefaultPlatforms)
+
+			continue
+		}
+
+		scoped = append(scoped, word)
+	}
+
+	return append(scoped, imageBuilderJobImageVariable+"="+image), nil
 }
 
 // githubCellLintImage is the nanolinter-image= setting of a demo's cell: the

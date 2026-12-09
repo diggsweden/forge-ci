@@ -441,6 +441,38 @@ func TestGitHub_KanikoJobTarget(t *testing.T) {
 	}
 }
 
+func TestGitHubCellRunsScopeKanikoCellToDefaultPlatform(t *testing.T) {
+	t.Parallel()
+
+	root := reporoot.Path(t)
+	release := func(name string) string {
+		if name == GitHubReleaseTokenFileEnv {
+			return "/token"
+		}
+
+		return ""
+	}
+
+	extra := append(githubTestRunWords(), "RELEASE_PLATFORMS=linux/amd64,linux/arm64")
+
+	runs, err := GitHubCellRuns(root, SetMedium, extra, release)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	jobImage := imageBuilderJobImageVariable + "=" + githubTestKanikoJobImage
+	wantKaniko := "public\thello-cargo-container\trelease\tversion=0.2.0 CI_IMAGE_BUILDER=kaniko RELEASE_PLATFORMS=" + githubDefaultPlatforms +
+		" nanolinter-image=" + githubTestLintImage("rust") + " " + jobImage
+	if !slices.Contains(runs, wantKaniko) {
+		t.Errorf("kaniko cell not scoped to %s; want %q in %q", githubDefaultPlatforms, wantKaniko, runs)
+	}
+
+	wantMultiArch := "both\thello-maven-service\trelease\tversion=0.2.0 RELEASE_PLATFORMS=linux/amd64,linux/arm64 nanolinter-image=" + githubTestLintImage("java")
+	if !slices.Contains(runs, wantMultiArch) {
+		t.Errorf("non-kaniko cell lost multi-arch platforms; want %q in %q", wantMultiArch, runs)
+	}
+}
+
 // githubTestCellSettings are the cell's settings with the kaniko job image a
 // run gives a kaniko cell (GitHubCellRuns).
 func githubTestCellSettings(cell GitHubCell) []string {

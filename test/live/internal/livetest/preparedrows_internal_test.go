@@ -371,3 +371,65 @@ func TestSelectsPreparedCaseRejectsShorterPrefix(t *testing.T) {
 		t.Fatalf("profiled case not selected: %t, %v", got, err)
 	}
 }
+
+func TestFocusedRowRuns_ForgejoLifecycleSnapshotAndDistroPackagesPoolGaps(t *testing.T) {
+	profiled := replaceInFixture(t, composeFixtureBody(t),
+		`{"role": "restricted", "platform": "linux/amd64", "job_backend": "podman", "tags": ["ubuntu-latest"], "exclusive": false}`,
+		`{"role": "restricted", "platform": "linux/amd64", "job_backend": "kubernetes", "job_profile": "restricted-v2", "tags": ["restricted-v2"], "exclusive": false},
+        {"role": "restricted", "platform": "linux/amd64", "job_backend": "kubernetes", "job_profile": "kaniko-userns", "tags": ["kaniko-userns"], "exclusive": true}`)
+	setCurrentContract(t, writeContract(t, withOwnedCA(t, profiled)))
+	t.Setenv(labcontract.EndpointsEnv, forgeForgejo)
+	t.Setenv(liveSetEnv, SetMedium)
+	t.Setenv(liveAfterEnv, "")
+
+	rows, leftOut, err := FocusedRowRuns("^TestForgejoLayer_")
+	if err != nil {
+		t.Fatalf("FocusedRowRuns: %v", err)
+	}
+
+	// Forgejo lifecycle/kaniko needs nested-container for Podman readiness, and
+	// Buildah snapshots need nested-container; both must be left out up front.
+	for _, wantLeftOut := range []string{
+		"TestForgejoLayer_ConsumerLifecycle/lifecycle/hello-maven-service/lifecycle/kaniko",
+		"TestForgejoLayer_Snapshot/snapshot/hello-cargo-workspace/snapshot/buildah",
+	} {
+		idx := slices.IndexFunc(leftOut, func(row LeftOutRow) bool { return row.Row == wantLeftOut })
+		if idx < 0 || !strings.Contains(leftOut[idx].Reason, "nested-container") {
+			t.Errorf("%s not left out for nested-container; leftOut=%+v", wantLeftOut, leftOut)
+		}
+	}
+
+	// Distro-package releases build no container images, so they must remain runnable.
+	if !slices.ContainsFunc(rows, func(row string) bool { return strings.Contains(row, "/^distro-packages$/") }) {
+		t.Errorf("distro-packages row was wrongly left out; rows=%q", rows)
+	}
+}
+
+func TestFocusedRowRuns_LeaveOutGitLabUnprofiledBuildahWithoutPrivilegedPool(t *testing.T) {
+	profiled := replaceInFixture(t, composeFixtureBody(t),
+		`{"role": "restricted", "platform": "linux/amd64", "job_backend": "podman", "tags": [], "exclusive": false}`,
+		`{"role": "restricted", "platform": "linux/amd64", "job_backend": "kubernetes", "job_profile": "restricted-v2", "tags": [], "exclusive": false},
+        {"role": "restricted", "platform": "linux/amd64", "job_backend": "kubernetes", "job_profile": "kaniko-userns", "tags": ["kaniko-userns"], "exclusive": true}`)
+	profiled = strings.ReplaceAll(profiled,
+		`{"role": "privileged", "platform": "linux/amd64", "job_backend": "podman", "tags": ["privileged"], "exclusive": true}`,
+		`{"role": "restricted", "platform": "linux/amd64", "job_backend": "kubernetes", "job_profile": "restricted-v3", "tags": ["restricted-v3"], "exclusive": true}`)
+	setCurrentContract(t, writeContract(t, withOwnedCA(t, profiled)))
+	t.Setenv(labcontract.EndpointsEnv, forgeGitLab)
+	t.Setenv(liveSetEnv, SetMedium)
+	t.Setenv(liveAfterEnv, "")
+
+	rows, leftOut, err := FocusedRowRuns("^TestGitLabLayer_Snapshot$/^snapshot$/^hello-go-service$")
+	if err != nil {
+		t.Fatalf("FocusedRowRuns: %v", err)
+	}
+
+	if len(rows) != 1 || !strings.Contains(rows[0], "/^kaniko$/") {
+		t.Fatalf("rows %q; want kaniko snapshot alone", rows)
+	}
+
+	if idx := slices.IndexFunc(leftOut, func(row LeftOutRow) bool {
+		return row.Row == "TestGitLabLayer_Snapshot/snapshot/hello-go-service/snapshot/buildah"
+	}); idx < 0 {
+		t.Errorf("buildah snapshot not left out; leftOut=%+v", leftOut)
+	}
+}
