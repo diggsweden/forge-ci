@@ -1092,6 +1092,9 @@ stages: [check, prepare, build, images, sign, publish]
   stage: publish
   before_script: [readonly rc_job_role=promote, *forge-ci-release-start]
   after_script: [rc_handoff=_release-promote, *forge-ci-release-handoff]
+  rules:
+    - if: '"$[[ inputs.release-images ]]" == "true"'
+    - if: '"$[[ inputs.base-stages ]]" != ""'
   environment:
     name: release/registry/promote
     action: prepare
@@ -1118,6 +1121,7 @@ stages: [check, prepare, build, images, sign, publish]
       artifacts: true
     - job: "Promote: images"
       artifacts: false
+      optional: true
   script:
     - rc_publish_release
 "Publish: tidy up":
@@ -1126,6 +1130,9 @@ stages: [check, prepare, build, images, sign, publish]
   retry: 0
   stage: publish
   before_script: [readonly rc_job_role=cleanup, *forge-ci-release-start]
+  rules:
+    - if: '"$[[ inputs.release-images ]]" == "true"'
+    - if: '"$[[ inputs.base-stages ]]" != ""'
   environment:
     name: release/registry/cleanup
     action: prepare
@@ -1197,8 +1204,11 @@ stages: [check, prepare, build, images, sign, publish]
   before_script: [readonly rc_job_role=summary, *forge-ci-release-start]
   retry: *forge-ci-release-retry
   needs:
+    - job: "Publish: release"
+      artifacts: false
     - job: "Publish: tidy up"
       artifacts: false
+      optional: true
     - job: "Publish: npm packages"
       artifacts: false
       optional: true

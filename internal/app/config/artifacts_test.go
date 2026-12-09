@@ -259,9 +259,27 @@ func TestEmitReleaseImagesPlan_ResolvedPolicyUsesTheSameOutputContract(t *testin
 
 	// The matrix rows hold the keys alone, and the keyed outputs the rest.
 	require.JSONEq(t, `{"include":[{"name":"app","arch":"amd64"}]}`, sink.Single("build-matrix"))
+	require.JSONEq(t, `{"include":[]}`, sink.Single("public-sbom-matrix"))
+	require.Equal(t, "false", sink.Single("public-sbom-required"))
 	require.JSONEq(t, `{"include":[]}`, sink.Single("fetch-matrix"))
 	require.Equal(t, "false", sink.Single("fetch-required"))
 	require.Equal(t, "app-amd64", sink.Single("layouts"))
+
+	withSBOM, err := pipeline.PlanReleaseImages([]pipeline.PlannedContainer{{
+		Name: "app", ContainerFile: "Containerfile", Context: ".", Platforms: "linux/amd64",
+		EnableAnalyzedContainerSBOM: true,
+	}}, in)
+	require.NoError(t, err)
+	withSBOMBody, err := json.Marshal(withSBOM)
+	require.NoError(t, err)
+	withSBOMSink := fakeoutputsink.New(t)
+	_, err = emitReleaseImagesPlan(t.Context(), withSBOMSink, appconfig.EmitReleaseImagesPlanInput{
+		Config: appconfig.EmitConfigPlanInput{Path: "not-read.yml", FS: fstest.MapFS{}},
+		Images: in, ResolvedPlan: string(withSBOMBody),
+	})
+	require.NoError(t, err)
+	require.JSONEq(t, `{"include":[{"name":"app","arch":"amd64"}]}`, withSBOMSink.Single("public-sbom-matrix"))
+	require.Equal(t, "true", withSBOMSink.Single("public-sbom-required"))
 
 	build, err := json.Marshal(map[string]map[string]pipeline.ReleaseImageBuild{"app": {"amd64": want.Builds[0]}})
 	require.NoError(t, err)

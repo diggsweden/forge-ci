@@ -338,6 +338,7 @@ func emitImageMatrices(ctx context.Context, sink ci.OutputSink, plan pipeline.Re
 	}
 
 	fetches := plan.FetchMatrix()
+	publicSBOMs := plan.PublicSBOMMatrix()
 	// Resolve nullable controls before crossing the YAML boundary. An absent
 	// boolean in Actions is false, whereas an omitted shared control means true.
 	images := slices.Clone(plan.Images)
@@ -352,6 +353,8 @@ func emitImageMatrices(ctx context.Context, sink ci.OutputSink, plan pipeline.Re
 		value any
 	}{
 		{"build-matrix", plan.BuildMatrix()},
+		{"public-sbom-matrix", publicSBOMs},
+		{"public-sbom-required", len(publicSBOMs.Include) > 0},
 		{"architecture-matrix", plan.ArchitectureMatrix()},
 		{"image-matrix", map[string]any{"include": images}},
 		{"fetch-matrix", fetches},

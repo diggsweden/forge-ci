@@ -43,6 +43,24 @@ func (plan ReleaseImagesPlan) BuildMatrix() Matrix[BuildRow] {
 	return Matrix[BuildRow]{Include: rows}
 }
 
+// PublicSBOMMatrix is the subset of BuildMatrix whose image has analyzed
+// container SBOMs enabled, in plan order.
+func (plan ReleaseImagesPlan) PublicSBOMMatrix() Matrix[BuildRow] {
+	enabled := make(map[string]bool, len(plan.Images))
+	for _, image := range plan.Images {
+		enabled[image.Name] = image.AnalyzedSBOMEnabled()
+	}
+
+	rows := []BuildRow{}
+	for _, build := range plan.Builds {
+		if enabled[build.Name] {
+			rows = append(rows, BuildRow{Name: build.Name, Arch: build.Arch})
+		}
+	}
+
+	return Matrix[BuildRow]{Include: rows}
+}
+
 // ArchRow is one architecture's matrix row.
 type ArchRow struct {
 	Arch string `json:"arch"`

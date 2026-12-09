@@ -140,6 +140,7 @@ jobs:
       commit-message-file: "minimal-changelog.txt"
   prepare-version-files:
     needs: [resolve-bootstrap]
+    if: ${{ contains(fromJSON('["maven","npm","cargo"]'), inputs['project-type']) }}
     name: "Prepare: native version files without signing keys"
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     container:
@@ -196,6 +197,7 @@ jobs:
   bump-version:
     name: "Prepare: version and release commit"
     needs: [resolve-bootstrap, generate-full-changelog, prepare-version-files]
+    if: ${{ !cancelled() && needs.resolve-bootstrap.result == 'success' && needs.generate-full-changelog.result == 'success' && (contains(fromJSON('["maven","npm","cargo"]'), inputs['project-type']) && needs.prepare-version-files.result == 'success' || !contains(fromJSON('["maven","npm","cargo"]'), inputs['project-type']) && needs.prepare-version-files.result == 'skipped') }}
     runs-on: ubuntu-26.04
     container:
       image: ${{ inputs['runtime-image'] }}

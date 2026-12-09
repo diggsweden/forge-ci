@@ -104,6 +104,8 @@ jobs:
       actions: read
     outputs:
       build-matrix: ${{ steps.plan.outputs.build-matrix }}
+      public-sbom-matrix: ${{ steps.plan.outputs.public-sbom-matrix }}
+      public-sbom-required: ${{ steps.plan.outputs.public-sbom-required }}
       image-matrix: ${{ steps.plan.outputs.image-matrix }}
       builds-by-name: ${{ steps.plan.outputs.builds-by-name }}
       fetch-required: ${{ steps.plan.outputs.fetch-required }}
@@ -226,14 +228,14 @@ jobs:
     # No row value in the name: GitHub appends the row's name and arch.
     name: "Images: public SBOM"
     needs: [resolve-bootstrap, plan, publish]
-    if: ${{ !cancelled() && needs.resolve-bootstrap.result == 'success' && needs.plan.result == 'success' && needs.publish.result == 'success' && inputs['push-image'] }}
+    if: ${{ !cancelled() && needs.resolve-bootstrap.result == 'success' && needs.plan.result == 'success' && needs.publish.result == 'success' && inputs['push-image'] && needs.plan.outputs.public-sbom-required == 'true' }}
     runs-on: ubuntu-26.04
     container:
       image: ${{ inputs['runtime-image-full'] }}
       options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.build-matrix) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.public-sbom-matrix) }}
     permissions:
       contents: read
       actions: read

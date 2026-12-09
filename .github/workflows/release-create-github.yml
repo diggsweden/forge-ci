@@ -227,7 +227,7 @@ jobs:
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     timeout-minutes: 20
     container:
-      image: ${{ inputs['runtime-image-full'] }}
+      image: ${{ inputs.sboms == 'none' && inputs['runtime-image'] || inputs['runtime-image-full'] }}
       options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
     permissions:
       actions: read

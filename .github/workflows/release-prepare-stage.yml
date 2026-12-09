@@ -120,7 +120,7 @@ jobs:
   prepare-version-files:
     name: "Prepare: version files without signing keys"
     needs: [resolve-bootstrap, generate-full-changelog]
-    if: ${{ inputs['existing-release-sha'] == '' && fromJson(inputs['prepare-stage-plan-json']).targets.version_bump.runs }}
+    if: ${{ inputs['existing-release-sha'] == '' && fromJson(inputs['prepare-stage-plan-json']).targets.version_bump.runs && (contains(fromJson(inputs['prepare-stage-plan-json']).targets.version_bump.items.*.project_type, 'maven') || contains(fromJson(inputs['prepare-stage-plan-json']).targets.version_bump.items.*.project_type, 'npm') || contains(fromJson(inputs['prepare-stage-plan-json']).targets.version_bump.items.*.project_type, 'cargo')) }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     permissions:
       actions: read
@@ -244,10 +244,15 @@ jobs:
           cp --remove-destination -- "${source_file}" CHANGELOG.md
           forge-ci validate changelog --changelog-file CHANGELOG.md --required
       - name: Download prepared version changes
-        if: ${{ inputs['existing-release-sha'] == '' && fromJson(inputs['prepare-stage-plan-json']).targets.version_bump.runs }}
+        if: ${{ inputs['existing-release-sha'] == '' && fromJson(inputs['prepare-stage-plan-json']).targets.version_bump.runs && needs.prepare-version-files.result == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: forge-ci artifact download --name prepared-version-bumps --dir "$RUNNER_TEMP/prepared-version-bumps"
+      - name: Stage empty native version patch when no native family is planned
+        if: ${{ inputs['existing-release-sha'] == '' && fromJson(inputs['prepare-stage-plan-json']).targets.version_bump.runs && needs.prepare-version-files.result == 'skipped' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/prepared-version-bumps"
+          : > "$RUNNER_TEMP/prepared-version-bumps/native.patch"
       - name: Apply complete version-bump plan
         id: bump-plan
         if: ${{ inputs['existing-release-sha'] == '' && fromJson(inputs['prepare-stage-plan-json']).targets.version_bump.runs }}
@@ -255,7 +260,7 @@ jobs:
           PREPARE_STAGE_PLAN_JSON: ${{ inputs['prepare-stage-plan-json'] }}
           VERSION: ${{ steps.relctx.outputs.version }}
           MAVEN_CLI_OPTS: "--batch-mode --no-transfer-progress --errors --fail-at-end -Dstyle.color=always"
-          PATCH_DIGEST: ${{ needs.prepare-version-files.outputs.patch-digest }}
+          PATCH_DIGEST: ${{ needs.prepare-version-files.outputs.patch-digest || 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' }}
         # Native tools ran only in prepare-version-files. The engine validates
         # their patch; other ecosystems use its existing pure text writers.
         run: forge-ci version bump-plan --patch "$RUNNER_TEMP/prepared-version-bumps/native.patch" --patch-sha256 "$PATCH_DIGEST"

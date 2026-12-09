@@ -28,6 +28,12 @@ func TestRegistryPreflight_UsesOnlyProtectedPublicationInputs(t *testing.T) {
 		t.Fatalf("registry preflight must depend only on protected publication inputs: %#v", rules)
 	}
 
+	for _, jobName := range []string{"Promote: images", "Publish: tidy up"} {
+		if !reflect.DeepEqual(jobs[jobName].Rules, rules) {
+			t.Fatalf("%s must use the same publication rules as registry preflight: %#v", jobName, jobs[jobName].Rules)
+		}
+	}
+
 	for _, path := range []string{"templates/release.yml", "templates/release-jobs.yml"} {
 		inputs := gitlabrender.InputSpec(t, path)
 		for _, name := range []string{"release-images", "base-stages", "export-files"} {

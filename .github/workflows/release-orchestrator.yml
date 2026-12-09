@@ -685,7 +685,7 @@ jobs:
   execute-build-stage:
     name: Build
     needs: [resolve-bootstrap, parse-config, execute-prepare-stage, validate-release-tag]
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !failure() && !cancelled() && (fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.maven.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.npm.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.gradle.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.gradle_android.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.xcode_ios.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.go.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.cargo.runs) }}
     permissions:
       contents: read
       packages: read
@@ -727,7 +727,7 @@ jobs:
   # release-artifact transfer plumbing the Go path uses.
   execute-publish-stage:
     name: Publish
-    needs: [resolve-bootstrap, parse-config, execute-prepare-stage, execute-build-stage, canonical-cli]
+    needs: [resolve-bootstrap, parse-config, execute-prepare-stage, validate-release-tag, execute-build-stage, canonical-cli]
     if: ${{ !failure() && !cancelled() }}
     permissions:
       contents: write
@@ -771,7 +771,7 @@ jobs:
       runtime-image-node: ${{ inputs['runtime-image-node'] }}
       runtime-image-rust: ${{ inputs['runtime-image-rust'] }}
       runtime-image-go: ${{ inputs['runtime-image-go'] }}
-      build-result-json: ${{ needs.execute-build-stage.outputs.result-json }}
+      build-result-json: ${{ needs.execute-build-stage.outputs.result-json || '{"result":"skipped"}' }}
       # Carry the config-plan + sign-artifacts policy through so the
       # publish stage can dispatch container image signing per
       # sign.method (sigstore | kms; gpg is skipped).

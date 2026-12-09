@@ -125,7 +125,10 @@ func TestReleaseImageJobsAfterOptionalFetch(t *testing.T) {
 
 			push := variant != "build-only"
 
-			values := map[string]string{"inputs['push-image']": strconv.FormatBool(push)}
+			values := map[string]string{
+				"inputs['push-image']":                    strconv.FormatBool(push),
+				"needs.plan.outputs.public-sbom-required": strconv.Quote(strconv.FormatBool(public)),
+			}
 			for _, name := range []string{"resolve-bootstrap", "plan", "build", "publish"} {
 				values["needs."+name+".result"] = `"success"`
 			}
@@ -136,8 +139,11 @@ func TestReleaseImageJobsAfterOptionalFetch(t *testing.T) {
 				job := workflow.Jobs[name]
 
 				want := push
-				if name == "dry-run" {
+				switch name {
+				case "dry-run":
 					want = !push
+				case "public-sbom":
+					want = push && public
 				}
 
 				require.Equal(t, want, releaseGate(t, job.If, values, ancestorSuccess, false), name)
