@@ -406,11 +406,16 @@ func assertCoordinateConsumerJob(t *testing.T, relative string, contract coordin
 		return consumer, false
 	}
 
-	// prepare-release's release commit job runs in the caller's validated
-	// prepare-image, or the runner default without one.
-	if releaseCommitJob(relative, name) {
+	// prepare-release's plan and prepare jobs run in the caller's validated
+	// prepare-image, or the runner default without one. The plan job holds
+	// no secrets.
+	if prepareImageJob(relative, name) {
 		if image := target.containerImage(); image != prepareImage {
 			t.Errorf("%s: job %s runs container %q, want the validated %q", relative, name, image, prepareImage)
+		}
+
+		if name == "plan" && anyString(target.node, secretsWord.MatchString) {
+			t.Errorf("%s: the plan job mentions secrets", relative)
 		}
 
 		return consumer, false
@@ -445,6 +450,10 @@ const (
 
 func releaseCommitJob(relative, job string) bool {
 	return relative == ".forgejo/workflows/prepare-release.yml" && job == "prepare"
+}
+
+func prepareImageJob(relative, job string) bool {
+	return relative == ".forgejo/workflows/prepare-release.yml" && (job == "prepare" || job == "plan")
 }
 
 // A version job's container is its family's validated runtime image, looked
