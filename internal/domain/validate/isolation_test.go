@@ -259,7 +259,7 @@ jobs:
     steps:
       - uses: examplescope/ci-layer/setup-toolchain@1111111111111111111111111111111111111111
         with:
-          cache: true
+          isolation: cached
 `
 
 	got, err := validate.CheckIsolation([]byte(direct), validate.IsolationConfig{})
@@ -267,15 +267,15 @@ jobs:
 		t.Fatal(err)
 	}
 
-	if len(got) != 1 || !strings.Contains(got[0].Msg, "cache: false") {
-		t.Fatalf("positive control: violations = %v, want one cache violation", got)
+	if len(got) != 1 || !strings.Contains(got[0].Msg, "isolation: strict") {
+		t.Fatalf("positive control: violations = %v, want one isolation violation", got)
 	}
 
 	const aliased = `
 x-step: &t
   uses: examplescope/ci-layer/setup-toolchain@1111111111111111111111111111111111111111
   with:
-    cache: true
+    isolation: cached
 jobs:
   build:
     steps:
@@ -287,8 +287,8 @@ jobs:
 		t.Fatal(err)
 	}
 
-	if len(got) != 1 || !strings.Contains(got[0].Msg, "cache: false") {
-		t.Fatalf("violations = %v, want the cache rule reported through the alias", got)
+	if len(got) != 1 || !strings.Contains(got[0].Msg, "isolation: strict") {
+		t.Fatalf("violations = %v, want the isolation rule reported through the alias", got)
 	}
 }
 
@@ -324,18 +324,18 @@ func checkJobs(t *testing.T, body string) []validate.IsolationViolation {
 func TestCheckIsolation_MergeKeyPrecedence(t *testing.T) {
 	t.Parallel()
 
-	// The shared block sets cache: false; this step overrides it to true.
+	// The shared block sets isolation: strict; this step overrides it to cached.
 	// The override is the truth, and it is the violation.
 	const overridden = `
 x-with: &shared
-  cache: false
+  isolation: strict
 jobs:
   build:
     steps:
       - uses: examplescope/ci-layer/setup-toolchain@1111111111111111111111111111111111111111
         with:
           <<: *shared
-          cache: true
+          isolation: cached
 `
 
 	got, err := validate.CheckIsolation([]byte(overridden), validate.IsolationConfig{})
@@ -343,14 +343,14 @@ jobs:
 		t.Fatal(err)
 	}
 
-	if len(got) != 1 || !strings.Contains(got[0].Msg, "cache: false") {
-		t.Fatalf("violations = %v, want the direct cache: true to win over the merged default", got)
+	if len(got) != 1 || !strings.Contains(got[0].Msg, "isolation: strict") {
+		t.Fatalf("violations = %v, want the direct isolation: cached to win over the merged default", got)
 	}
 
 	// And the reverse: the merged value is used when the job sets nothing.
 	const inherited = `
 x-with: &shared
-  cache: false
+  isolation: strict
 jobs:
   build:
     steps:
@@ -365,7 +365,7 @@ jobs:
 	}
 
 	if len(got) != 0 {
-		t.Fatalf("violations = %v, want none -- the merged cache: false satisfies the rule", got)
+		t.Fatalf("violations = %v, want none -- the merged isolation: strict satisfies the rule", got)
 	}
 }
 
@@ -510,7 +510,7 @@ func TestCheckIsolation_ActionNamesMatchCaseInsensitively(t *testing.T) {
 		messages = append(messages, violation.Msg)
 	}
 
-	if len(messages) != 2 || !strings.Contains(messages[0], "persist-credentials: false") || !strings.Contains(messages[1], "cache: false") {
+	if len(messages) != 2 || !strings.Contains(messages[0], "persist-credentials: false") || !strings.Contains(messages[1], "isolation: strict") {
 		t.Fatalf("violations = %q, want the checkout and setup-toolchain rules", messages)
 	}
 }

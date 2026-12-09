@@ -56,7 +56,7 @@ jobs:
           ./ci/prepare-hosted-build "$PLAN_SHA" "$TARGET" "$work"
           forge_ci=$(jq -er .forge_ci "$work/toolchain-paths.json")
           [[ "$forge_ci" == /* && -x "$forge_ci" ]]
-          "$forge_ci" platform hosted-build --project-plan "$work/plan.json" \
+          "$forge_ci" hosted build --project-plan "$work/plan.json" \
             --project-plan-sha256 "$PLAN_SHA" --bundle "$work/source.tar" \
             --toolchain-lock "$work/toolchain.lock" --workspace "$work/build" \
             --compiler "$(jq -er .compiler "$work/toolchain-paths.json")" \

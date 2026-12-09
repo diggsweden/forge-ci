@@ -21,6 +21,16 @@ import (
 // reusable workflows, and captures the workflow's file name.
 var exampleCall = regexp.MustCompile(`^diggsweden/forge-ci/\.github/workflows/([A-Za-z0-9._-]+\.yml)@`)
 
+// forgejoActionCall matches a step that calls one of this repository's
+// Forgejo composite actions, capturing the action directory name.
+var forgejoActionCall = regexp.MustCompile(`/\.forgejo/actions/([A-Za-z0-9._-]+)@`)
+
+type actionInputContract struct {
+	Inputs map[string]struct {
+		Required bool `yaml:"required"`
+	} `yaml:"inputs"`
+}
+
 type workflowCallContract struct {
 	On struct {
 		WorkflowCall struct {
@@ -114,4 +124,80 @@ func checkExampleCall(t *testing.T, where, workflow string, contract workflowCal
 			t.Errorf("%s passes %s a secret it does not declare: %s", where, workflow, secret)
 		}
 	}
+}
+
+// Every Forgejo composite action call under examples/ and
+// test/live/fixtures/consumers/ must pass only inputs the action declares in
+// .forgejo/actions/<name>/action.yml (and every required input), so renaming
+// or removing an action input breaks unit tests instead of live Forgejo runs.
+func TestForgejoActionCalls_MatchDeclaredActionInputs(t *testing.T) {
+	t.Parallel()
+
+	root := reporoot.Path(t)
+	contracts := map[string]actionInputContract{}
+	calls := 0
+
+	for _, tree := range []string{"examples", filepath.Join("test", "live", "fixtures", "consumers")} {
+		err := filepath.WalkDir(filepath.Join(root, tree), func(path string, d fs.DirEntry, walkErr error) error {
+			if walkErr != nil || d.IsDir() || filepath.Ext(path) != ".yml" {
+				return walkErr
+			}
+
+			body, err := os.ReadFile(path)
+			require.NoError(t, err)
+
+			var wf struct {
+				Jobs map[string]struct {
+					Steps []struct {
+						Name string         `yaml:"name"`
+						Uses string         `yaml:"uses"`
+						With map[string]any `yaml:"with"`
+					} `yaml:"steps"`
+				} `yaml:"jobs"`
+			}
+			if yaml.Unmarshal(body, &wf) != nil {
+				return nil //nolint:nilerr // non-workflow YAML files in examples/ do not match the workflow schema
+			}
+
+			for jobName, job := range wf.Jobs {
+				for _, step := range job.Steps {
+					match := forgejoActionCall.FindStringSubmatch(step.Uses)
+					if match == nil {
+						continue
+					}
+
+					actionName := match[1]
+					calls++
+
+					contract, known := contracts[actionName]
+					if !known {
+						actionPath := filepath.Join(root, ".forgejo", "actions", actionName, "action.yml")
+						raw, readErr := os.ReadFile(actionPath)
+						require.NoError(t, readErr, "%s job %q calls a Forgejo action this repository does not have: %s", path, jobName, actionName)
+						require.NoError(t, yaml.Unmarshal(raw, &contract), actionPath)
+						contracts[actionName] = contract
+					}
+
+					where := path + " job " + jobName
+
+					for input := range step.With {
+						if _, ok := contract.Inputs[input]; !ok {
+							t.Errorf("%s passes Forgejo action %s an undeclared input: %s", where, actionName, input)
+						}
+					}
+
+					for input, spec := range contract.Inputs {
+						if _, passed := step.With[input]; spec.Required && !passed {
+							t.Errorf("%s leaves out Forgejo action %s's required input: %s", where, actionName, input)
+						}
+					}
+				}
+			}
+
+			return nil
+		})
+		require.NoError(t, err)
+	}
+
+	require.Positive(t, calls, "no Forgejo action calls found; the guard has drifted")
 }

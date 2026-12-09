@@ -584,7 +584,7 @@ sha256sum pom.xml target/` + artifactID + `-` + version + `.jar target/` + artif
 	// GitLab's job token can publish packages and job artifacts, but cannot use
 	// the project uploads API backing release attachments. Keep that boundary.
 	if target.Forge == provider.ForgeForgejo {
-		deploy += "run_product release attachments upload --tag " + tag + " --pattern build-digests.sha256\n"
+		deploy += "run_product release upload-attachments --tag " + tag + " --pattern build-digests.sha256\n"
 	}
 
 	publish := `run_product publish forge-packages deploy --project-type maven --from-build --working-dir . --version ` + version

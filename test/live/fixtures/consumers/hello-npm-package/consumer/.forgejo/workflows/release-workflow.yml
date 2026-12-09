@@ -74,7 +74,7 @@ jobs:
         with:
           cache-key-suffix: release-build
           install-dev-tools: false
-          cache: 'false'
+          isolation: 'strict'
           mise-locked: true
 
       - name: Build and test

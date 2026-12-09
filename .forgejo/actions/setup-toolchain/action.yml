@@ -41,11 +41,14 @@ inputs:
       Run the consumer's compile-from-source dev-tools installer if present (scripts/dev/install-dev-tools.sh, or the legacy install-go-dev-tools.sh). Default 'false': the job gets the tools its mise config installs, as on GitHub and GitLab, which have no such step. Set 'true' only for a job that runs a tool its installer builds.
     required: false
     default: 'false'
-  cache:
+  isolation:
     description: >-
-      Release-isolation switch, not just a cache toggle. 'true' (default) caches and restores the mise tool trees + Go binaries between runs. 'false' is the isolation mode for token-bearing release/signing jobs that must not trust runner-global tool state: the cache step is skipped, setup-go caching is disabled, AND mise's data/cache/state dirs are isolated under RUNNER_TEMP. There is deliberately no "no cache but shared dirs" mode.
+      Explicit isolation mode: 'cached' (default) caches and restores mise tool
+      trees + Go binaries between runs; 'strict' is the release-isolation mode
+      for token-bearing release/signing jobs (skips caches, disables setup-go
+      caching, and isolates mise data/cache/state under RUNNER_TEMP).
     required: false
-    default: 'true'
+    default: 'cached'
   extra-cache-paths:
     description: >-
       Additional newline-separated paths to include in the tool cache, for ecosystem caches this action doesn't know about (e.g. ~/.m2/repository for a Maven consumer). Appended to the built-in path list; no effect when cache is 'false'.
@@ -55,8 +58,25 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Resolve isolation mode
+      id: mode
+      shell: bash
+      env:
+        SETUP_ISOLATION: ${{ inputs.isolation }}
+      run: |
+        set -euo pipefail
+        case "${SETUP_ISOLATION}" in
+          strict) cached=false ;;
+          cached) cached=true ;;
+          *)
+            echo "::error::setup-toolchain isolation must be 'strict' or 'cached' (got: ${SETUP_ISOLATION})" >&2
+            exit 2
+            ;;
+        esac
+        printf 'cached=%s\n' "${cached}" >> "${FORGEJO_OUTPUT:-${GITHUB_OUTPUT:?}}"
+
     - name: Require a cache key suffix
-      if: ${{ inputs.cache != 'false' && inputs.cache-key-suffix == '' }}
+      if: ${{ steps.mode.outputs.cached == 'true' && inputs.cache-key-suffix == '' }}
       shell: bash
       run: |
         echo "::error::setup-toolchain needs cache-key-suffix when cache is on, so each job keeps a tool cache of its own" >&2
@@ -100,11 +120,11 @@ runs:
       uses: https://code.forgejo.org/actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c # v6.1.0
       with:
         go-version-file: go.mod
-        cache: ${{ inputs.cache != 'false' }}
+        cache: ${{ steps.mode.outputs.cached == 'true' }}
 
     # setup-go's module and build cache, for the jobs where it does not run.
     - name: Cache Go modules and builds
-      if: hashFiles('go.mod') != '' && steps.go.outputs.provider != 'go.mod' && inputs.cache != 'false'
+      if: hashFiles('go.mod') != '' && steps.go.outputs.provider != 'go.mod' && steps.mode.outputs.cached == 'true'
       uses: https://code.forgejo.org/actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
       with:
         path: |
@@ -132,7 +152,7 @@ runs:
 
     - name: Cache CI tools
       id: cache-tools
-      if: ${{ inputs.cache != 'false' }}
+      if: ${{ steps.mode.outputs.cached == 'true' }}
       uses: https://code.forgejo.org/actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
       with:
         # Go module + build caches are owned by the steps above (keyed on the
@@ -161,8 +181,6 @@ runs:
 
     - name: Bootstrap mise (checksum-verified)
       shell: bash
-      env:
-        SETUP_CACHE: ${{ inputs.cache }}
       # ${GITHUB_ACTION_PATH} points at this action's directory inside
       # the runner. versions.env is bundled adjacent and forge-ci is bundled
       # at the repository root, regardless of what the consumer has in its tree.
@@ -176,45 +194,13 @@ runs:
           --version "${MISE_VERSION:?}" \
           --linux-x64-sha256 "${MISE_LINUX_X64_MUSL_TAR_GZ_SHA256:?}" \
           --linux-arm64-sha256 "${MISE_LINUX_ARM64_MUSL_TAR_GZ_SHA256:?}"
-        run_forge_ci toolchain setup-mise-env \
-          --cache="${SETUP_CACHE:-true}" \
-          --path-file "${FORGEJO_PATH:?}" \
-          --env-file "${FORGEJO_ENV:-${GITHUB_ENV:-}}"
 
-    - name: Trust consumer mise config
-      shell: bash
-      run: |
-        set -euo pipefail
-        # shellcheck source=.engine/bin/lib-forge-ci.sh
-        source "${GITHUB_ACTION_PATH}/../../../.engine/bin/lib-forge-ci.sh"
-        run_forge_ci toolchain trust-mise-config \
-          --mise-bin "$HOME/.local/bin/mise"
-
-    - name: Validate mise install mode
-      shell: bash
-      env:
-        TOOLSET_TOOLS: ${{ inputs.tools }}
-        MISE_LOCKED_INSTALL: ${{ inputs.mise-locked }}
-        MISE_GITHUB_TOKEN: ${{ inputs.mise-github-token }}
-      run: |
-        set -euo pipefail
-        github_token_present=false
-        if [ -n "${MISE_GITHUB_TOKEN:-}" ]; then
-          github_token_present=true
-        fi
-        unset MISE_GITHUB_TOKEN
-        # shellcheck source=.engine/bin/lib-forge-ci.sh
-        source "${GITHUB_ACTION_PATH}/../../../.engine/bin/lib-forge-ci.sh"
-        run_forge_ci toolchain validate-mise-install \
-          --tools "${TOOLSET_TOOLS}" \
-          --locked "${MISE_LOCKED_INSTALL:?}" \
-          --github-token-present="${github_token_present}"
-
-    - name: Install tools (cache miss)
-      if: steps.cache-tools.outputs.cache-hit != 'true'
+    - name: Configure, install and expose mise tools
       shell: bash
       env:
         MISE_YES: "1"
+        SETUP_ISOLATION: ${{ inputs.isolation }}
+        SKIP_INSTALL: ${{ steps.cache-tools.outputs.cache-hit == 'true' }}
         MISE_GITHUB_TOKEN: ${{ inputs.mise-github-token }}
         MISE_FORGEJO_TOKEN: ${{ inputs.mise-forgejo-token }}
         MISE_LOCKED_INSTALL: ${{ inputs.mise-locked }}
@@ -226,30 +212,18 @@ runs:
         GITEA_TOKEN: ''
       run: |
         set -euo pipefail
-        # shellcheck source=.engine/bin/lib-forge-ci.sh
-        source "${GITHUB_ACTION_PATH}/../../../.engine/bin/lib-forge-ci.sh"
-        run_forge_ci toolchain install-mise-tools \
-          --locked "${MISE_LOCKED_INSTALL:?}" \
-          --tools "${TOOLSET_TOOLS}" \
-          --http-timeout-seconds "${MISE_INSTALL_HTTP_TIMEOUT_SECONDS:?}" \
-          --mise-bin "$HOME/.local/bin/mise"
-
-    # Exposure is per-run runner state (symlinks in ~/.local/bin, FORGEJO_PATH
-    # entries); the cache only restores the tool trees. So this step is
-    # deliberately UNCONDITIONAL — gating it on cache-hit would leave tools
-    # installed but unreachable by bare name on every warm-cache run.
-    - name: Expose installed tools
-      shell: bash
-      env:
-        MISE_LOCKED_INSTALL: ${{ inputs.mise-locked }}
-      run: |
-        set -euo pipefail
         export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
         # shellcheck source=.engine/bin/lib-forge-ci.sh
         source "${GITHUB_ACTION_PATH}/../../../.engine/bin/lib-forge-ci.sh"
-        run_forge_ci toolchain expose-mise-tools \
+        run_forge_ci toolchain setup \
+          --isolation "${SETUP_ISOLATION:?}" \
+          --locked "${MISE_LOCKED_INSTALL:?}" \
+          --tools "${TOOLSET_TOOLS}" \
+          --skip-install="${SKIP_INSTALL:-false}" \
+          --http-timeout-seconds "${MISE_INSTALL_HTTP_TIMEOUT_SECONDS:?}" \
+          --mise-bin "$HOME/.local/bin/mise" \
           --path-file "${FORGEJO_PATH:?}" \
-          --locked "${MISE_LOCKED_INSTALL:?}"
+          --env-file "${FORGEJO_ENV:-${GITHUB_ENV:-}}"
 
     - name: Install consumer dev tools (cache miss)
       if: steps.cache-tools.outputs.cache-hit != 'true' && inputs.install-dev-tools != 'false'

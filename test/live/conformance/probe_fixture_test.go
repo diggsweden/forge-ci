@@ -398,7 +398,7 @@ func indent(block string, spaces int) string {
 // preference that the runner's own configuration makes unobservable would be
 // testing the fixture.
 func outputFileProbe(forge provider.ForgeAPI, prelude string) string {
-	const resolve = `run_product release resolve metadata \
+	const resolve = `run_product release resolve-metadata \
   --tag v9.9.9-parrun5 --repository livetest/outputs`
 
 	if forge == provider.ForgeGitLab {

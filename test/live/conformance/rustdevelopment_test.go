@@ -180,7 +180,7 @@ func (roles rustRoles) requireRegistry(t *testing.T, files map[string][]byte, co
 		// The existing usable-digest CLI uses the direct OCI registry adapter and
 		// the live CLI harness supplies lab trust/network settings and credentials.
 		readback := livetest.CLIIn(t, target, repo, livetest.RunOptions{Dir: work},
-			"container", "image", "usable-digest", "--ref", imageRef+"@"+record.Digest,
+			"container", "usable-digest", "--ref", imageRef+"@"+record.Digest,
 			"--arch", "amd64", "--auth-file", auth,
 			"--require-label", "org.opencontainers.image.revision="+commit,
 			"--require-label", "org.opencontainers.image.version=v"+version)

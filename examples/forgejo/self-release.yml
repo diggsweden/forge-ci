@@ -46,7 +46,7 @@ jobs:
           tools: go aqua:goreleaser/goreleaser aqua:anchore/syft yq
           mise-locked: 'true'
           install-dev-tools: 'false'
-          cache: 'false'
+          isolation: strict
       - name: Check the release code and bootstrap checksums
         run: |
           set -eu
@@ -110,7 +110,7 @@ jobs:
           tools: go aqua:goreleaser/goreleaser aqua:anchore/syft yq
           mise-locked: 'true'
           install-dev-tools: 'false'
-          cache: 'false'
+          isolation: strict
       - name: Prepare unsigned packaging inputs outside the checkout
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}

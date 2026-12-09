@@ -64,7 +64,7 @@ jobs:
       - uses: https://FORGE_HOST/OWNER/forge-ci/.forgejo/actions/setup-toolchain@PIN_FORGE_CI_SHA
         with:
           cache-key-suffix: release-build
-          cache: "false"
+          isolation: strict
           mise-locked: "true"
           install-dev-tools: false
           tools: go aqua:goreleaser/goreleaser aqua:anchore/syft

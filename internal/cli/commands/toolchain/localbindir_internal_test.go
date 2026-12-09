@@ -60,7 +60,7 @@ func TestSetupMiseEnv_RefusesAJobWithoutAWritableHome(t *testing.T) {
 	dir := t.TempDir()
 	pathFile := filepath.Join(dir, "path")
 
-	err := setupMiseEnvCmd().Run(t.Context(), []string{"setup-mise-env", "--path-file", pathFile, "--env-file", filepath.Join(dir, "env"), "--temp-dir", dir})
+	err := setupCmd().Run(t.Context(), []string{"setup", "--path-file", pathFile, "--env-file", filepath.Join(dir, "env"), "--temp-dir", dir})
 	require.ErrorIs(t, err, errs.ErrPrerequisite)
 	require.ErrorContains(t, err, "HOME is /")
 	require.ErrorContains(t, err, "ENV HOME=")

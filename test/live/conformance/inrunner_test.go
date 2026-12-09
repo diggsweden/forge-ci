@@ -335,7 +335,7 @@ func TestInRunner_NativeStepSummary(t *testing.T) {
 // runner can actually resolve. A scenario asserting one spelling on both forges
 // would be asserting a bug.
 //
-// `release resolve metadata` is the verb because it is pure computation — no
+// `release resolve-metadata` is the verb because it is pure computation — no
 // forge call, no network — so a failure is about the sink and nothing else. The
 // version is distinctive so a match cannot come from anything already in the file.
 func TestInRunner_StepOutputsReachTheRunnersOutputFile(t *testing.T) {

@@ -75,7 +75,7 @@ jobs:
         with:
           cache-key-suffix: release-build
           install-dev-tools: false
-          cache: 'false'
+          isolation: 'strict'
           mise-locked: true
       # The wrapper's Gradle on the JDK of .mise.toml: tests, the jar and the
       # CycloneDX Build SBOM.

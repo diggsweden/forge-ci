@@ -69,7 +69,7 @@ jobs:
         with:
           cache-key-suffix: release-build
           install-dev-tools: false
-          cache: 'false'
+          isolation: 'strict'
           mise-locked: true
       # The build below tests the command's own package; this covers the
       # library crate beside it too.

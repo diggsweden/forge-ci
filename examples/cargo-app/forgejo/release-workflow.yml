@@ -173,7 +173,7 @@ jobs:
           cache-key-suffix: release-build
           install-dev-tools: false
           # Release isolation: no cache in token-bearing release jobs.
-          cache: "false"
+          isolation: strict
 
       # Once a crate, as artifacts.yml declares them: tests and one binary
       # per platform, as <crate>/dist/<os>-<arch>/<name>-<os>-<arch>. The version and the

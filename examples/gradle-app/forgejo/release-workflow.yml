@@ -172,7 +172,7 @@ jobs:
           cache-key-suffix: release-build
           install-dev-tools: false
           # Release isolation: no cache in token-bearing release jobs.
-          cache: "false"
+          isolation: strict
 
       # The mandatory tests, then the tasks, the jars in build/libs/ and the
       # Build SBOM as build/reports/cyclonedx/bom.json, the sequence GitHub

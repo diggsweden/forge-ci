@@ -39,7 +39,7 @@ const (
 	toolRust = "rust"
 )
 
-// InstallMiseToolsInput drives `forge-ci toolchain install-mise-tools`.
+// InstallMiseToolsInput drives `forge-ci toolchain setup` (tool installation).
 type InstallMiseToolsInput struct {
 	// Home is the job user's home: mise's shims and the tools it installs
 	// under ~/.local and ~/.cargo go on the child PATH.

@@ -110,7 +110,7 @@ export GRADLE_USER_HOME="$PWD/producer-gradle-home"
 run_product build gradle export-publications --working-dir fixture/producer --output publication --version "$version"
 # Frozen before the upload, so the registry is held to what Gradle produced.
 ( cd "$exported" && sha256sum "$stem.pom" "$stem.module" "$stem.jar" "$stem-sources.jar" ) > ` + gradleLibraryReceipt + `
-run_product release attachments upload --tag ` + tag + ` --pattern ` + gradleLibraryReceipt + `
+run_product release upload-attachments --tag ` + tag + ` --pattern ` + gradleLibraryReceipt + `
 run_product publish forge-packages deploy --project-type gradle --working-dir publication --version "$version"
 # A fresh consumer: another build, no token, and a Gradle home that holds the
 # distribution alone, so the dependency cache starts empty.
@@ -439,8 +439,8 @@ run_product() {
       [ "$STATE$suffix" = no-sources-sources.jar ] || printf '%s' "$suffix" > "$published/hello-gradle-library-1.2.3$suffix"
     done
     ;;
-  'release attachments upload')
-    test "$*" = 'release attachments upload --tag v0.0.11-pkggradle --pattern gradle-publication.sha256'
+  'release upload-attachments')
+    test "$*" = 'release upload-attachments --tag v0.0.11-pkggradle --pattern gradle-publication.sha256'
     test "$(wc -l < gradle-publication.sha256)" -eq 4
     test ! -e deployed
     ;;

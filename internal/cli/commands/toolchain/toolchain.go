@@ -9,14 +9,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"time"
 
-	"github.com/diggsweden/forge-ci/internal/adapters/mise"
 	"github.com/urfave/cli/v3"
 
 	apptoolchain "github.com/diggsweden/forge-ci/internal/app/toolchain"
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
-	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 	"github.com/diggsweden/forge-ci/internal/cli/planfile"
 	"github.com/diggsweden/forge-ci/internal/jobuser"
@@ -54,9 +51,8 @@ func goInstallDir() (string, error) {
 // the command path.
 const (
 	planScopeInstallMise              = "toolchain install-mise"
-	planScopeInstallMiseTools         = "toolchain install-mise-tools"
+	planScopeSetup                    = "toolchain setup"
 	planScopeInstallChangelogRenderer = "toolchain install-changelog-renderer"
-	planScopeSetupMiseEnv             = "toolchain setup-mise-env"
 
 	// flagTempDir is the scratch-directory flag.
 	flagTempDir = "temp-dir"
@@ -86,15 +82,11 @@ func New() *cli.Command {
 		Usage: "bootstrap and expose CI toolchains",
 		Commands: []*cli.Command{
 			cacheDiscriminatorCmd(),
-			exposeMiseToolsCmd(),
 			installChangelogRendererCmd(),
 			installMiseCmd(),
-			installMiseToolsCmd(),
+			setupCmd(),
 			setupGoEnvCmd(),
 			toolCacheEnvCmd(),
-			setupMiseEnvCmd(),
-			trustMiseConfigCmd(),
-			validateMiseInstallCmd(),
 		},
 	}
 }
@@ -118,81 +110,6 @@ func cacheDiscriminatorCmd() *cli.Command {
 
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				return d.OutputSink.Set(ctx, "hash", hash)
-			})
-		},
-	}
-}
-
-func exposeMiseToolsCmd() *cli.Command {
-	return &cli.Command{
-		Name:  "expose-mise-tools",
-		Usage: "expose installed mise tool binaries to later CI steps",
-		Description: `Lists installed mise tools, appends each existing mise bin-path to the
-runner path file, symlinks executable files into ~/.local/bin, and exposes
-rustup-managed cargo/rustc bins when the repository declares rustup and
-rust-toolchain.toml. Intended to run unconditionally after cache restore/install.`,
-		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagMiseRoot, Value: ".", Sources: cli.EnvVars("MISE_PROJECT_ROOT"), Usage: usageMiseRoot},
-			&cli.StringFlag{Name: flagPathFile, Required: true, Sources: cli.EnvVars("FORGEJO_PATH", "GITHUB_PATH"), Usage: "runner path file to append exposed bin directories to"},
-			&cli.StringFlag{Name: flagLocked, Value: lockedDefault, Sources: cli.EnvVars("MISE_LOCKED_INSTALL"), Usage: "whether rustup cargo exposure should use locked mise mode: true|false"},
-		},
-		Action: func(ctx context.Context, cmd *cli.Command) error {
-			binHome, err := localBinDir()
-			if err != nil {
-				return err
-			}
-
-			return apptoolchain.ExposeMiseTools(ctx, mise.New(), os.Stdout, apptoolchain.ExposeMiseToolsInput{
-				BinHome:  binHome,
-				Root:     cmd.String(flagMiseRoot),
-				PathFile: cmd.String(flagPathFile),
-				Locked:   cmd.String(flagLocked),
-			})
-		},
-	}
-}
-
-func installMiseToolsCmd() *cli.Command {
-	return &cli.Command{
-		Name:  "install-mise-tools",
-		Usage: "install mise-managed CI tools with runtime bootstrap and retry",
-		Description: `Runs the setup-toolchain mise install sequence: sanitize child env,
-install declared backend runtimes (uv/go/rust/rustup) first, then a
-caller-selected tool subset or the full config, retrying each mise install
-and the rustup calls that download the toolchain rust-toolchain.toml pins.
-Every mise call
-runs with MISE_HTTP_TIMEOUT set from --http-timeout-seconds: the time mise waits
-for a connection or between two reads of a response, 30 seconds by mise's own
-default. Tokens are inherited
-only as mise-specific env vars and are never passed on argv. Every flag may also be
-fed from the $FORGE_CI_PLAN plan file under the "toolchain install-mise-tools"
-scope (flag > plan > env > default).`,
-		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagMiseRoot, Value: ".", Sources: planfile.Vars(planScopeInstallMiseTools, flagMiseRoot, "MISE_PROJECT_ROOT"), Usage: usageMiseRoot},
-			&cli.StringFlag{Name: flagLocked, Value: lockedDefault, Sources: planfile.Vars(planScopeInstallMiseTools, flagLocked, "MISE_LOCKED_INSTALL"), Usage: "whether mise install should use locked mode: true|false"},
-			&cli.StringFlag{Name: flagTools, Sources: planfile.Vars(planScopeInstallMiseTools, flagTools, "TOOLSET_TOOLS"), Usage: "whitespace-separated mise tool selectors to install instead of the full config"},
-			&cli.StringFlag{Name: "mise-bin", Sources: planfile.Vars(planScopeInstallMiseTools, "mise-bin", "MISE_BIN"), Usage: "mise binary path (default: $HOME/.local/bin/mise when present, else mise from PATH)"},
-			commonflags.RetryAttempts(4, "attempts for each mise install and rustup toolchain download", planfile.Vars(planScopeInstallMiseTools, commonflags.FlagRetryAttempts, "MISE_INSTALL_RETRY_ATTEMPTS")),
-			commonflags.RetryDelay(10*time.Second, "wait before the first mise install retry; each later wait doubles, up to 30 seconds or this delay; negative waits none", planfile.Vars(planScopeInstallMiseTools, commonflags.FlagRetryDelay, "MISE_INSTALL_RETRY_DELAY")),
-			&cli.IntFlag{Name: "http-timeout-seconds", Value: 120, Sources: planfile.Vars(planScopeInstallMiseTools, "http-timeout-seconds", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS"), Usage: "seconds mise waits for a connection or between reads of a download (MISE_HTTP_TIMEOUT)"},
-		},
-		Action: func(ctx context.Context, cmd *cli.Command) error {
-			runner := mise.New()
-			runner.Bin = resolveMiseBin(cmd.String("mise-bin"))
-
-			home, err := jobuser.Home()
-			if err != nil {
-				return err
-			}
-
-			return apptoolchain.InstallMiseTools(ctx, runner, os.Stdout, apptoolchain.InstallMiseToolsInput{
-				Home:          home,
-				Root:          cmd.String(flagMiseRoot),
-				Locked:        cmd.String(flagLocked),
-				Tools:         cmd.String(flagTools),
-				RetryAttempts: cmd.Int(commonflags.FlagRetryAttempts),
-				RetryDelay:    cmd.Duration(commonflags.FlagRetryDelay),
-				HTTPTimeout:   time.Duration(cmd.Int("http-timeout-seconds")) * time.Second,
 			})
 		},
 	}
@@ -327,42 +244,6 @@ and a job that runs as another user cannot install a tool there.`,
 	}
 }
 
-func setupMiseEnvCmd() *cli.Command {
-	return &cli.Command{
-		Name:  "setup-mise-env",
-		Usage: "write setup-toolchain mise PATH/env file entries",
-		Description: `Every flag may also be fed from the $FORGE_CI_PLAN plan file under
-the "toolchain setup-mise-env" scope (flag > plan > env > default).`,
-		Flags: []cli.Flag{
-			&cli.BoolFlag{Name: "cache", Value: true, Sources: planfile.Chain(planScopeSetupMiseEnv, "cache", cli.ValueSourceChain{}), Usage: "setup-toolchain cache mode; false isolates the mise directories"},
-			&cli.StringFlag{Name: flagPathFile, Required: true, Sources: planfile.Vars(planScopeSetupMiseEnv, flagPathFile, "FORGEJO_PATH", "GITHUB_PATH"), Usage: "runner path file to append PATH entries to"},
-			&cli.StringFlag{Name: flagEnvFile, Required: true, Sources: planfile.Vars(planScopeSetupMiseEnv, flagEnvFile, "FORGEJO_ENV", "GITHUB_ENV"), Usage: "runner env file receiving MISE_* directory exports"},
-			&cli.StringFlag{Name: flagTempDir, Sources: planfile.Chain(planScopeSetupMiseEnv, flagTempDir, cienv.TempDir()), Usage: "scratch directory for the isolated mise dirs"},
-		},
-		Action: func(_ context.Context, cmd *cli.Command) error {
-			// Checked, not created: nothing changes before every path is planned.
-			home, err := jobuser.CheckHome()
-			if err != nil {
-				return err
-			}
-
-			temp, err := cienv.TempRoot(cmd.String(flagTempDir))
-			if err != nil {
-				return err
-			}
-
-			return apptoolchain.SetupMiseEnv(apptoolchain.SetupMiseEnvInput{
-				Home:       home,
-				BinHome:    filepath.Join(home, ".local", "bin"),
-				Cache:      cmd.Bool("cache"),
-				PathFile:   cmd.String(flagPathFile),
-				EnvFile:    cmd.String(flagEnvFile),
-				RunnerTemp: temp,
-			})
-		},
-	}
-}
-
 func resolveMiseBin(value string) string {
 	if value != "" {
 		return value
@@ -377,22 +258,6 @@ func resolveMiseBin(value string) string {
 	}
 
 	return "mise"
-}
-
-func trustMiseConfigCmd() *cli.Command {
-	return &cli.Command{
-		Name:  "trust-mise-config",
-		Usage: "trust the consumer repository mise config in the current directory",
-		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "mise-bin", Sources: cli.EnvVars("MISE_BIN"), Usage: "mise binary path (default: $HOME/.local/bin/mise when present, else mise from PATH)"},
-		},
-		Action: func(ctx context.Context, cmd *cli.Command) error {
-			runner := mise.New()
-			runner.Bin = resolveMiseBin(cmd.String("mise-bin"))
-
-			return apptoolchain.TrustMiseConfig(ctx, runner, os.Stdout)
-		},
-	}
 }
 
 func installMiseCmd() *cli.Command {
@@ -426,31 +291,6 @@ Every flag may also be fed from the $FORGE_CI_PLAN plan file under the
 			})
 
 			return err
-		},
-	}
-}
-
-func validateMiseInstallCmd() *cli.Command {
-	return &cli.Command{
-		Name:  "validate-mise-install",
-		Usage: "validate setup-toolchain's mise install mode before token-bearing work",
-		Description: `Checks the mise install policy used by CI setup wrappers: locked mode
-requires a committed mise.lock, unlocked repositories with mise config require the
-caller to confirm a GitHub rate-limit token is present, and locked backend tools
-must pin their runtime (uv for pipx, go for go, rust or rustup+rust-toolchain for cargo).`,
-		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagTools, Sources: cli.EnvVars("TOOLSET_TOOLS"), Usage: "whitespace-separated tool subset to validate; empty validates all declared tools"},
-			&cli.StringFlag{Name: flagMiseRoot, Value: ".", Sources: cli.EnvVars("MISE_PROJECT_ROOT"), Usage: usageMiseRoot},
-			&cli.StringFlag{Name: flagLocked, Value: lockedDefault, Sources: cli.EnvVars("MISE_LOCKED_INSTALL"), Usage: "whether mise install will run in locked mode: true|false"},
-			&cli.BoolFlag{Name: "github-token-present", Sources: cli.EnvVars("MISE_GITHUB_TOKEN_PRESENT"), Usage: "whether the caller has a GitHub rate-limit token; pass presence only, never the token"},
-		},
-		Action: func(_ context.Context, cmd *cli.Command) error {
-			return apptoolchain.ValidateMiseInstall(apptoolchain.ValidateMiseInstallInput{
-				Root:               cmd.String(flagMiseRoot),
-				Locked:             cmd.String(flagLocked),
-				GithubTokenPresent: cmd.Bool("github-token-present"),
-				Tools:              cmd.String(flagTools),
-			})
 		},
 	}
 }

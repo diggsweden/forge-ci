@@ -34,7 +34,7 @@ func (r rootedMiseRunner) Run(ctx context.Context, env []string, args ...string)
 	return r.MiseRunner.Run(ctx, env, append([]string{"--cd", r.root}, args...)...)
 }
 
-// ExposeMiseToolsInput drives `forge-ci toolchain expose-mise-tools`.
+// ExposeMiseToolsInput drives `forge-ci toolchain setup` (tool exposure).
 type ExposeMiseToolsInput struct {
 	Root     string
 	BinHome  string

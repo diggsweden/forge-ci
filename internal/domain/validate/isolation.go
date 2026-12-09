@@ -50,7 +50,7 @@ type IsolationViolation struct {
 //     with another token than the job's own;
 //  5. any actions/checkout step that does not set persist-credentials: false
 //     (a persisted token in a job that runs the project's code widens the
-//     blast radius), and a setup-toolchain step without cache: false.
+//     blast radius), and a setup-toolchain step without isolation: strict.
 //
 // It is pure — the caller supplies the raw YAML and owns IO and annotation — so
 // it is exhaustively table-testable without a filesystem.
@@ -516,11 +516,11 @@ func setupToolchainCacheViolations(jobs map[string]yaml.Node) []IsolationViolati
 				continue
 			}
 
-			cacheNode := mappingValue(mappingValue(&step, "with"), "cache")
-			if scalarValue(cacheNode) != "false" {
+			isolationNode := mappingValue(mappingValue(&step, "with"), "isolation")
+			if scalarValue(isolationNode) != "strict" {
 				violations = append(violations, IsolationViolation{
 					Line: step.Line,
-					Msg:  fmt.Sprintf("job %q: setup-toolchain step must set cache: false in release isolation mode", name),
+					Msg:  fmt.Sprintf("job %q: setup-toolchain step must set isolation: strict in release isolation mode", name),
 				})
 			}
 		}

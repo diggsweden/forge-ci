@@ -177,7 +177,7 @@ jobs:
           cache-key-suffix: release-build
           install-dev-tools: false
           # Release isolation: no cache in token-bearing release jobs.
-          cache: "false"
+          isolation: strict
 
       # Tests, the jar in target/ and the Build SBOM as target/bom.json. The
       # version and the commit are the prepared release's: the runner's own

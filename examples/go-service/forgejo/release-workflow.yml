@@ -185,7 +185,7 @@ jobs:
           # every tool, which tools from a forgejo: backend do not get.)
           mise-github-token: ${{ secrets.DEPENDENCY_GITHUB_TOKEN }}
           # Release isolation: no cache in token-bearing release jobs.
-          cache: "false"
+          isolation: strict
       # Tests and one binary per platform, as
       # dist/<os>-<arch>/<name>-<os>-<arch>. The version and the commit are the
       # prepared release's: the runner's own ref and commit are the request's.

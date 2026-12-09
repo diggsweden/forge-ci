@@ -17,7 +17,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
 
-// ValidateMiseInstallInput drives `forge-ci toolchain validate-mise-install`.
+// ValidateMiseInstallInput drives `forge-ci toolchain setup` (mise validation).
 type ValidateMiseInstallInput struct {
 	Root               string
 	Locked             string

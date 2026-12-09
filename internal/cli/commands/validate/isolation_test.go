@@ -485,6 +485,11 @@ func TestIsolation_PassesAForkReleasingItself(t *testing.T) {
 	}
 
 	for _, file := range layer {
+		// The fixture installs its own caller; skip installed fork self-* callers.
+		if strings.HasPrefix(filepath.Base(file), "self-") {
+			continue
+		}
+
 		body, readErr := os.ReadFile(file)
 		if readErr != nil {
 			t.Fatal(readErr)

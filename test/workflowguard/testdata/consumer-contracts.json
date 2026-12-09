@@ -723,11 +723,6 @@
   },
   ".forgejo/actions/setup-toolchain/action.yml": {
     "inputs": {
-      "cache": {
-        "required": false,
-        "type": "",
-        "default": "true"
-      },
       "cache-key-suffix": {
         "required": false,
         "type": "",
@@ -742,6 +737,11 @@
         "required": false,
         "type": "",
         "default": "false"
+      },
+      "isolation": {
+        "required": false,
+        "type": "",
+        "default": "cached"
       },
       "mise-forgejo-token": {
         "required": false,
