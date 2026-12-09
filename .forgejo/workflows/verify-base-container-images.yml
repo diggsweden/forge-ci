@@ -284,7 +284,7 @@ jobs:
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci platform checkout --ref "${CHECKOUT_REF}"
+            run_forge_ci platform checkout
 
       - name: Verify existing base images
         id: verify
@@ -350,7 +350,7 @@ jobs:
             # engine refuses any other count of expectations.
             flavor=$(jq -er '.[0].flavor' <<<"${BASE_INPUTS_JSON}")
             promoted=$(jq -cn --arg flavor "${flavor}" --arg ref "${EXPECTED_REF}" '[{flavor: $flavor, ref: $ref}]')
-            parents=$(FORGE_CI_PROVIDER=forgejo run_forge_ci container base-images authenticate-promoted "${auth[@]}" \
+            parents=$(FORGE_CI_PROVIDER=forgejo run_forge_ci container base-images validate-promoted "${auth[@]}" \
               --promoted-json "${promoted}" --base-inputs-json "${BASE_INPUTS_JSON}")
             parent=$(jq -ce --arg flavor "${flavor}" '.[$flavor]' <<<"${parents}")
             printf 'parent_base_json=%s\n' "${parent}" >>"${FORGEJO_OUTPUT:?}"

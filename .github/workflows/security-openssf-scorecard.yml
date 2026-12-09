@@ -124,4 +124,4 @@ jobs:
           CODE_SCANNING_TOKEN: ${{ secrets.CODE_SCANNING_TOKEN }}
           SARIF_FILE: results.sarif
           SARIF_CATEGORY: scorecard
-        run: forge-ci security report upload-sarif
+        run: forge-ci security upload-sarif

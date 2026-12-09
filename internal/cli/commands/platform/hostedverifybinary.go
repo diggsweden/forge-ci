@@ -16,7 +16,7 @@ import (
 
 func hostedVerifyBinaryCmd() *cli.Command {
 	return &cli.Command{
-		Name:        "hosted-verify-binary",
+		Name:        "validate-binary",
 		Usage:       "check the returned macOS binary against an authorized build plan",
 		Description: "Without running the binary, check its Mach-O architecture, declared macOS deployment floor, and any independently expected SHA-256. Print a JSON receipt. This does not verify build provenance or sign a release.",
 		Flags: []cli.Flag{

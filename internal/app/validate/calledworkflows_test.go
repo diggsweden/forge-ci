@@ -20,7 +20,7 @@ func TestIsolation_CalledLocalWorkflowsAreChecked(t *testing.T) {
 		call   = "  images:\n    uses: ./" + images + "\n"
 		clean  = "on:\n  workflow_call: {}\njobs:\n  build:\n    steps:\n" +
 			"      - uses: https://forge.example/examplescope/ci-layer/.forgejo/actions/setup-toolchain@1111111111111111111111111111111111111111\n" +
-			"        with:\n          cache: false\n"
+			"        with:\n          isolation: strict\n"
 	)
 
 	for name, tc := range map[string]struct {
@@ -30,8 +30,8 @@ func TestIsolation_CalledLocalWorkflowsAreChecked(t *testing.T) {
 	}{
 		"a clean local workflow": {files: map[string]string{images: clean}, call: call},
 		"a cached toolchain": {
-			files: map[string]string{images: strings.Replace(clean, "cache: false", "cache: true", 1)},
-			call:  call, want: "file=" + images + `,line=6::job "build": setup-toolchain step must set cache: false`,
+			files: map[string]string{images: strings.Replace(clean, "isolation: strict", "isolation: cached", 1)},
+			call:  call, want: "file=" + images + `,line=6::job "build": setup-toolchain step must set isolation: strict`,
 		},
 		"a persisted checkout": {
 			files: map[string]string{images: clean + "      - uses: actions/checkout@1111111111111111111111111111111111111111\n"},
@@ -44,9 +44,9 @@ func TestIsolation_CalledLocalWorkflowsAreChecked(t *testing.T) {
 		"a second local workflow it calls": {
 			files: map[string]string{
 				images:                          clean + "  nested:\n    uses: ./.forgejo/workflows/nested.yml\n",
-				".forgejo/workflows/nested.yml": strings.Replace(clean, "cache: false", "cache: true", 1),
+				".forgejo/workflows/nested.yml": strings.Replace(clean, "isolation: strict", "isolation: cached", 1),
 			},
-			call: call, want: `file=.forgejo/workflows/nested.yml,line=6::job "build": setup-toolchain step must set cache: false`,
+			call: call, want: `file=.forgejo/workflows/nested.yml,line=6::job "build": setup-toolchain step must set isolation: strict`,
 		},
 		"a local workflow that is not there": {
 			files: map[string]string{}, call: call,

@@ -6,8 +6,8 @@
 // The subcommand tree groups related operations:
 //
 //   - gpg.go         — `gpg <import|cleanup>` lifecycle of the release GPG key
-//   - resolve.go     — `resolve metadata` release metadata helper
-//   - attachments.go — `attachments upload` release attachments
+//   - resolve.go     — `resolve-metadata` release metadata helper
+//   - attachments.go — `upload-attachments` release attachments
 //   - assemble.go    — `assemble` (canonical release file set)
 //   - artifacts.go   — `sign`, `download-artifacts`, `sbom-bundle` (bundle layered SBOMs)
 //   - checksums.go   — `checksums` (write the SHA256 manifest)
@@ -35,8 +35,8 @@ func New() *cli.Command {
 		Usage: "release-flow helpers (GPG lifecycle, signing, checksums, notes, create, attachments, …)",
 		Commands: slices.Concat(
 			cmdmeta.WithCategory("Assemble & publish",
-				resolveGroup(), assembleCmd(), prepareDistCmd(), assembleDistCmd(), gatherExportsCmd(), downloadArtifactsCmd(), checksumsCmd(),
-				notesCmd(), sbomBundleCmd(), filesGroup(), attachmentsGroup(), signPublishContextCmd(), publishCmd(), publishSelfRuntimeCLICmd(),
+				resolveMetadataCmd(), assembleCmd(), prepareDistCmd(), assembleDistCmd(), gatherExportsCmd(), downloadArtifactsCmd(), checksumsCmd(),
+				notesCmd(), sbomBundleCmd(), filesGroup(), uploadAttachmentsCmd(), signPublishContextCmd(), publishCmd(), publishSelfRuntimeCLICmd(),
 				assetRetentionCmd()),
 			cmdmeta.WithCategory("Sign", gpgGroup(), sshGroup(), signCmd(), provenanceCmd()),
 			cmdmeta.WithCategory("Verify (trust boundary)", distDigestCmd()),

@@ -16,16 +16,6 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/regflags"
 )
 
-func imageGroup() *cli.Command {
-	return &cli.Command{
-		Name:  flagImage,
-		Usage: "single-image registry operations",
-		Commands: []*cli.Command{
-			imageUsableDigestCmd(),
-		},
-	}
-}
-
 func imageUsableDigestCmd() *cli.Command {
 	return &cli.Command{
 		DisableSliceFlagSeparator: true,

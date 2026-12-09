@@ -10,17 +10,13 @@ package platform
 
 import (
 	"context"
-	"fmt"
 	"os"
-	"strings"
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/diggsweden/forge-ci/internal/adapters/git"
 	appplatform "github.com/diggsweden/forge-ci/internal/app/platform"
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
-	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
 
 // Flag names shared by the platform commands and their tests. goconst counts a
@@ -42,20 +38,9 @@ func New() *cli.Command {
 		Usage: "CI-runtime git + workspace operations (check out a repo, resolve a ref, inspect the workspace, unpack a tool)",
 		Commands: []*cli.Command{
 			debugWorkspaceCmd(),
-			resolveRefCmd(),
 			checkoutCmd(),
 			stagePublicKeyCmd(),
 			requestRunnerCmd(),
-			hostedInitCmd(),
-			hostedDispatchCmd(),
-			hostedFetchCmd(),
-			hostedPackCmd(),
-			hostedPlanCmd(),
-			hostedUnpackCmd(),
-			hostedTransferCmd(),
-			hostedVerifyBinaryCmd(),
-			hostedCheckToolchainCmd(),
-			hostedBuildCmd(),
 			dependencyCmd(),
 			extractArchiveCmd(),
 		},
@@ -94,49 +79,6 @@ EXAMPLE:
 			})
 		},
 	}
-}
-
-func resolveRefCmd() *cli.Command {
-	return &cli.Command{
-		Name:  "resolve-ref",
-		Usage: "resolve a ref of this repository on its forge to a commit SHA output",
-		Description: `Publishes the resolved commit SHA as the sha output.
-
-EXAMPLE:
-   forge-ci platform resolve-ref --ref v1.2.3`,
-		Flags: []cli.Flag{
-			&cli.StringFlag{Name: flagRef, Sources: cienv.Ref(), Usage: "ref to resolve (tag, branch, or full refs/X/Y)"},
-		},
-		Action: func(ctx context.Context, cmd *cli.Command) error {
-			remoteURL, err := resolveRemoteURL(cienv.ServerURLOf(cmd), cienv.RepositoryOf(cmd))
-			if err != nil {
-				return err
-			}
-
-			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
-				_, err := appplatform.ResolveRef(ctx, git.New(), d.OutputSink, os.Stderr, appplatform.ResolveRefInput{
-					RemoteURL: remoteURL,
-					Ref:       cmd.String(flagRef),
-				})
-
-				return err
-			})
-		},
-	}
-}
-
-// resolveRemoteURL derives the remote from the run context (server-url +
-// repository) so `resolve-ref` targets the current repository on any forge
-// without a baked-in org default.
-func resolveRemoteURL(serverURL, repository string) (string, error) {
-	server := strings.TrimRight(strings.TrimSpace(serverURL), "/")
-	repo := strings.Trim(strings.TrimSpace(repository), "/")
-
-	if server != "" && repo != "" {
-		return server + "/" + repo, nil
-	}
-
-	return "", fmt.Errorf("platform resolve-ref: --server-url and --repository are required: %w", errs.ErrUsage)
 }
 
 func debugWorkspaceCmd() *cli.Command {

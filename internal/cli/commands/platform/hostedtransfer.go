@@ -16,7 +16,7 @@ import (
 
 func hostedTransferCmd() *cli.Command {
 	return &cli.Command{
-		Name:        "hosted-transfer",
+		Name:        "transfer",
 		Usage:       "upload or download one checksum-pinned hosted build input",
 		Description: "Transfer one file using a short-lived URL for an independently approved HTTPS storage origin. Checks SHA-256 before upload or saving a download. Refuses redirects and existing download paths; never prints the URL.",
 		Flags: []cli.Flag{

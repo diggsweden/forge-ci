@@ -65,9 +65,8 @@ func TestCommandEnvironment_UsesCanonicalNames(t *testing.T) {
 		"forge-ci version commit-changelog-release --changelog-file": "CHANGELOG_FILE",
 		"forge-ci validate changelog --changelog-file":               "CHANGELOG_FILE",
 		"forge-ci toolchain cache-discriminator --tools":             "TOOLSET_TOOLS",
-		"forge-ci toolchain install-mise-tools --tools":              "TOOLSET_TOOLS",
+		"forge-ci toolchain setup --tools":                           "TOOLSET_TOOLS",
 		"forge-ci toolchain setup-go-env --tools":                    "TOOLSET_TOOLS",
-		"forge-ci toolchain validate-mise-install --tools":           "TOOLSET_TOOLS",
 	} {
 		if !slices.Equal(bindings[site], []string{canonical}) {
 			t.Errorf("%s reads %v; want only %s", site, bindings[site], canonical)

@@ -15,30 +15,16 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 )
 
-// attachmentsGroup wires `forge-ci release attachments <verb>` —
-// the release-attachment lifecycle. Two verbs: `plan` (resolve the
-// attach-artifacts globs into a concrete file list) and `upload`
-// (push the planned files to the release).
-func attachmentsGroup() *cli.Command {
+func uploadAttachmentsCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "attachments",
-		Usage: "plan and upload release attachments",
-		Commands: []*cli.Command{
-			attachmentsUploadCmd(),
-		},
-	}
-}
-
-func attachmentsUploadCmd() *cli.Command {
-	return &cli.Command{
-		Name:  "upload",
+		Name:  "upload-attachments",
 		Usage: "expand a glob pattern and attach matching files to the platform release (gh release upload --clobber)",
 		Description: `A file that fails to upload does not stop the others. The command then
 fails and names each file the release lacks. A pattern that matches the
 release plan or the release image ledger is refused before anything uploads.
 
 EXAMPLE:
-   forge-ci release attachments upload --tag v1.2.3 --pattern "dist/*.zip"`,
+   forge-ci release upload-attachments --tag v1.2.3 --pattern "dist/*.zip"`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.ReleaseTag(), Usage: "tag of the existing release to attach to (e.g. v1.2.3)"},
 			&cli.StringFlag{Name: "pattern", Sources: cli.EnvVars("ATTACH_PATTERN"), Usage: "comma-separated globs to expand and upload"},

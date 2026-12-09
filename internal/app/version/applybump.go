@@ -31,7 +31,7 @@ type applyBumpOps interface {
 	ApplyPatch(ctx context.Context, patchPath string, checkOnly bool) error
 }
 
-// ApplyBumpInput drives `forge-ci version apply-bump`.
+// ApplyBumpInput drives `forge-ci version bump --patch`.
 type ApplyBumpInput struct {
 	ReleasePolicy string
 	PatchPath     string           // patch the key-free bump job uploaded

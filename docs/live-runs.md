@@ -694,8 +694,8 @@ repository is enough for the smoke test. Use one lender per trust boundary,
 not one GitHub repository for every Forgejo project. Clone the lender, then:
 
 ```text
-forge-ci platform hosted-init
-forge-ci platform hosted-init --repo-root /path/to/lender-checkout
+forge-ci hosted init
+forge-ci hosted init --root /path/to/lender-checkout
 ```
 
 The first command previews the exact workflow; the second installs only
@@ -719,7 +719,7 @@ Actions and Contents read suffice for the check;
 dispatch needs Actions write on the lender repo.
 
 ```text
-forge-ci platform hosted-dispatch --lender-repository OWNER/REPO --lender-repository-id ID \
+forge-ci hosted dispatch --lender-repository OWNER/REPO --lender-repository-id ID \
   --token-file /private/github-token --target darwin/arm64 --check-only
 ```
 
@@ -727,8 +727,8 @@ Remove `--check-only` to dispatch once and save the JSON run receipt to
 `dispatch.json`. When the run completes, use that receipt to retrieve the ZIP:
 
 ```text
-forge-ci platform hosted-fetch --receipt dispatch.json \
-  --token-file /private/github-read-token --out smoke.zip > artifact-receipt.json
+forge-ci hosted fetch --receipt dispatch.json \
+  --token-file /private/github-read-token --output smoke.zip > artifact-receipt.json
 ```
 
 Fetch is read-only. It requires the exact successful first attempt, runner,
@@ -742,8 +742,8 @@ again. This command does not verify signed provenance.
 The first source-handoff step runs entirely locally. In the project checkout:
 
 ```text
-forge-ci platform hosted-pack --repo-root . --commit "$(git rev-parse HEAD)" \
-  --out /private/builds/source.tar > /private/builds/source-receipt.json
+forge-ci hosted pack --root . --commit "$(git rev-parse HEAD)" \
+  --output /private/builds/source.tar > /private/builds/source-receipt.json
 ```
 
 The receipt binds the full source commit to the size and SHA-256 of the tar
@@ -755,12 +755,12 @@ authorized to leave the lab before uploading it. This command does not upload
 anything. A future receiving workflow must validate bounds and paths again
 before extracting or building the bundle.
 
-For an approved storage service, `platform hosted-transfer` uploads or
+For an approved storage service, `hosted transfer` uploads or
 downloads one file with a method-scoped, short-lived signed URL read from an
 owner-only file. For example, on the receiver:
 
 ```text
-forge-ci platform hosted-transfer --direction download \
+forge-ci hosted transfer --direction download \
   --origin "$APPROVED_STORAGE_ORIGIN" --url-file /private/one-object.get-url \
   --file source.tar --sha256 "$BUNDLE_SHA256"
 ```
@@ -779,7 +779,7 @@ Generate a checksum-bound plan for one language and one native architecture.
 For example, after computing the source and lock digests:
 
 ```text
-forge-ci platform hosted-plan --recipe go --target darwin/arm64 \
+forge-ci hosted plan --recipe go --target darwin/arm64 \
   --commit "$SOURCE_COMMIT" --bundle-sha256 "$BUNDLE_SHA256" \
   --toolchain-version "$GO_VERSION" --toolchain-lock-sha256 "$LOCK_SHA256" \
   --xcode-build "$XCODE_BUILD" --macos-minimum 13.0 \
@@ -803,7 +803,7 @@ Once the plan, bundle and lock have been transferred, the receiver can verify
 and unpack them locally:
 
 ```text
-forge-ci platform hosted-unpack --project-plan build-plan.json \
+forge-ci hosted unpack --project-plan build-plan.json \
   --project-plan-sha256 "$AUTHORIZED_PLAN_SHA256" --bundle source.tar \
   --toolchain-lock toolchain.lock --destination /private/jobs/new-build
 ```
@@ -813,7 +813,7 @@ received files. This command regenerates the fixed recipe, verifies all three
 digests and the Git archive commit marker, and extracts only validated files
 into a new private directory. It does not install tools or run the build.
 
-On the provisioned Mac, use `platform hosted-check-toolchain` with the same
+On the provisioned Mac, use `hosted validate-toolchain` with the same
 `--project-plan`, `--project-plan-sha256`, and `--toolchain-lock`, and pass trusted absolute
 `--compiler` and `--developer-dir` paths. This checks the selected executable
 against `compiler_sha256` before running its version probe, then checks the
@@ -827,7 +827,7 @@ A mutable runner image label is not a toolchain pin. These checks cover one
 executable and observed Xcode/SDK identities, not the integrity of the entire
 installed toolchain. Package/component verification is still required.
 
-On a disposable native Mac, `platform hosted-build` joins toolchain admission,
+On a disposable native Mac, `hosted build` joins toolchain admission,
 source intake, the fixed build, and output verification. In addition to the
 plan, lock, bundle, compiler and Xcode paths, pass a fresh `--workspace` and
 an absolute, pre-staged `--dependency-cache`. Rust execution additionally
@@ -849,7 +849,7 @@ After retrieving a binary from the exact run, check it locally without
 executing it:
 
 ```text
-forge-ci platform hosted-verify-binary --project-plan build-plan.json \
+forge-ci hosted validate-binary --project-plan build-plan.json \
   --project-plan-sha256 "$AUTHORIZED_PLAN_SHA256" --binary ./returned-binary
 ```
 

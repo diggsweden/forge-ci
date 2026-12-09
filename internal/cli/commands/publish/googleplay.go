@@ -16,67 +16,43 @@ import (
 )
 
 func googlePlayCmd() *cli.Command {
-	return &cli.Command{
-		Name:  "google-play",
-		Usage: "Google Play publish helpers",
-		Commands: []*cli.Command{
-			googlePlayFindAABCmd(),
-			googlePlayValidateCredentialsCmd(),
-		},
-	}
-}
-
-func googlePlayValidateCredentialsCmd() *cli.Command {
 	const envName = "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
 
 	return &cli.Command{
-		Name:  "validate-credentials",
-		Usage: "validate GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is present and looks like a Google service-account key",
+		Name:  "google-play",
+		Usage: "find an AAB artifact (emitting aab-file) and validate GOOGLE_PLAY_SERVICE_ACCOUNT_JSON",
 		Description: `EXAMPLE:
-   # Credential from $GOOGLE_PLAY_SERVICE_ACCOUNT_JSON
-   forge-ci publish google-play validate-credentials`,
-		Action: func(ctx context.Context, cmd *cli.Command) error {
-			annot := deps.Annotator(cmd)
-
-			value, err := secret.Resolve("", envName)
-			if err != nil {
-				return err
-			}
-
-			if value == "" {
-				annot.Errorf("add a service account JSON key with Google Play publishing permissions")
-
-				return errs.CredentialRequired(errs.Credential{What: "Google Play service-account key", Env: envName})
-			}
-
-			return apppublish.GooglePlayCheckCredentials(ctx, os.Stderr, apppublish.GooglePlayCheckCredentialsInput{
-				ServiceAccountJSON: value,
-			})
-		},
-	}
-}
-
-func googlePlayFindAABCmd() *cli.Command {
-	return &cli.Command{
-		Name:  "find-aab",
-		Usage: "find an AAB artifact and emit aab-file",
-		Description: `EXAMPLE:
-   forge-ci publish google-play find-aab --artifact-dir artifacts`,
+   forge-ci publish google-play --artifact-dir artifacts`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "artifact-dir", Value: "artifacts", Sources: cli.EnvVars("ARTIFACT_DIR"), Usage: "directory scanned for an .aab artifact"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				annot := deps.Annotator(cmd)
-				_, err := apppublish.FindArtifact(ctx, d.OutputSink, os.Stderr, annot, apppublish.FindArtifactInput{
+				if _, err := apppublish.FindArtifact(ctx, d.OutputSink, os.Stderr, annot, apppublish.FindArtifactInput{
 					Dir:       cmd.String("artifact-dir"),
 					Ext:       ".aab",
 					OutputKey: "aab-file",
 					Label:     "AAB",
 					Recursive: true,
-				})
+				}); err != nil {
+					return err
+				}
 
-				return err
+				value, err := secret.Resolve("", envName)
+				if err != nil {
+					return err
+				}
+
+				if value == "" {
+					annot.Errorf("add a service account JSON key with Google Play publishing permissions")
+
+					return errs.CredentialRequired(errs.Credential{What: "Google Play service-account key", Env: envName})
+				}
+
+				return apppublish.GooglePlayCheckCredentials(ctx, os.Stderr, apppublish.GooglePlayCheckCredentialsInput{
+					ServiceAccountJSON: value,
+				})
 			})
 		},
 	}

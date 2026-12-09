@@ -168,5 +168,5 @@ jobs:
         run: |
           set -euo pipefail
           [ -f "$SARIF_FILE" ] || exit 0
-          forge-ci security report enrich-sarif
-          forge-ci security report upload-sarif
+          forge-ci security enrich-sarif
+          forge-ci security upload-sarif

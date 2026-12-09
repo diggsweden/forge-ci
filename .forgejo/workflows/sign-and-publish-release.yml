@@ -502,7 +502,7 @@ jobs:
           # Tags too: validate release-tag reads the release tag's local object.
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci platform checkout --ref "${CHECKOUT_REF}" --fetch-tags
+            run_forge_ci platform checkout --fetch-tags
 
       - name: Download dist artifact
         env:
@@ -695,7 +695,7 @@ jobs:
           GPG_PRIVATE_KEY="${gpg_key}" GPG_PASSPHRASE="${gpg_password}" \
             run_forge_ci release gpg sign-packages \
               --fingerprint "${gpg_fingerprint}" \
-              --dir "${DIST_DIR:?}"
+              --dist-dir "${DIST_DIR:?}"
 
       # The statement is written before the release files are signed, and
       # this step holds no key: the one step below that signs the checksums
@@ -978,7 +978,7 @@ jobs:
           # Tags too: validate release-tag reads the release tag's local object.
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci platform checkout --ref "${CHECKOUT_REF}" --fetch-tags
+            run_forge_ci platform checkout --fetch-tags
 
       - name: Download dist artifact
         env:
@@ -1247,6 +1247,19 @@ jobs:
             FORGE_CI_PROVIDER=forgejo \
             run_forge_ci container release-images cleanup --allow-missing-ledger --dry-run=false
 
+      - name: Remove intermediate handoff artifacts
+        env:
+          FORGEJO_TOKEN: ${{ forgejo.token }}
+          INPUT_ARTIFACT_NAME: ${{ inputs['artifact-name'] }}
+        run: |
+          set -euo pipefail
+          # shellcheck source=.engine/bin/lib-forge-ci.sh
+          source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
+          FORGE_CI_PROVIDER=forgejo run_forge_ci artifact delete --name "${UNSIGNED_DIST_ARTIFACT:?}" --ignore-missing || true
+          if [ -n "${INPUT_ARTIFACT_NAME:-}" ] && [ "${INPUT_ARTIFACT_NAME}" != "${UNSIGNED_DIST_ARTIFACT}" ]; then
+            FORGE_CI_PROVIDER=forgejo run_forge_ci artifact delete --name "${INPUT_ARTIFACT_NAME}" --ignore-missing || true
+          fi
+
       - name: Cleanup signer workspace
         if: always()
         run: |
@@ -1347,7 +1360,7 @@ jobs:
           # Tags too: validate release-tag reads the release tag's local object.
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci platform checkout --ref "${CHECKOUT_REF}" --fetch-tags
+            run_forge_ci platform checkout --fetch-tags
 
       - name: Download signed dist artifact
         env:
@@ -1603,7 +1616,7 @@ jobs:
           # Tags too: validate release-tag reads the release tag's local object.
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci platform checkout --ref "${CHECKOUT_REF}" --fetch-tags
+            run_forge_ci platform checkout --fetch-tags
 
       - name: Download signed dist artifact
         env:

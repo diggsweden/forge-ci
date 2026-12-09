@@ -50,7 +50,6 @@ func New() *cli.Command {
 			generateDevCmd(),
 			bumpCmd(),
 			bumpPlanCmd(),
-			applyBumpCmd(),
 			filePatternCmd(),
 			historyPatternCmd(),
 		},
@@ -199,8 +198,26 @@ func bumpCmd() *cli.Command {
 				Usage:   "extra args forwarded to mvn (whitespace-separated, e.g. \"-B -ntp\")",
 			},
 			cargoLockOfflineFlag(),
+			&cli.StringFlag{Name: "release-policy", Value: "stable", Usage: "with --patch: accepted release versions (stable, stable-prerelease, or fork:WORD)"},
+			&cli.StringFlag{Name: "patch", Usage: "git diff from a key-free bump job; verifies and applies without running any build tool (requires --sha256 and --paths-file)"},
+			&cli.StringFlag{Name: "sha256", Usage: "with --patch: sha256 the bump job reported for the patch"},
+			&cli.StringFlag{Name: "paths-file", Usage: "with --patch: file the changed paths are written to, one per line"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			if patch := cmd.String("patch"); patch != "" {
+				_, err := appversion.ApplyBump(ctx, git.New(), os.Stderr, appversion.ApplyBumpInput{
+					ReleasePolicy: cmd.String("release-policy"),
+					PatchPath:     patch,
+					SHA256:        cmd.String("sha256"),
+					ProjectType:   projecttype.Type(cmd.String(flagProjectType)),
+					Version:       cmd.String(flagVersion),
+					WorkingDir:    cmd.String("working-dir"),
+					PathsFile:     cmd.String("paths-file"),
+				})
+
+				return err
+			}
+
 			in := appversion.BumpInput{
 				ProjectType:       projecttype.Type(cmd.String(flagProjectType)),
 				Version:           cmd.String(flagVersion),

@@ -146,7 +146,7 @@ jobs:
           rm -f "$HOME/.cargo/bin/cargo" "$HOME/.cargo/bin/rustc"
           cargo --version
       - name: Validate reusable workflow input defaults
-        run: go run ./cmd/forge-ci validate workflow input-defaults
+        run: go run ./cmd/forge-ci validate workflow-defaults
       - name: Run tests
         run: just test
   engine-binary:

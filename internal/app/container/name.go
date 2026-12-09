@@ -13,7 +13,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/container"
 )
 
-// ResolveNameInput drives the `forge-ci container ref resolve` use case.
+// ResolveNameInput drives the `forge-ci container resolve-ref` use case.
 type ResolveNameInput struct {
 	Registry        string
 	ImageName       string

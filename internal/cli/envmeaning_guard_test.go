@@ -83,8 +83,8 @@ func TestEnvVar_HasOneMeaningAcrossCommands(t *testing.T) {
 		t.Fatal("no env-backed flags found; the walk, not the command tree, is what was measured")
 	}
 
-	if !slices.Contains(readers["ARTIFACT_NAME"]["artifact-name"], "forge-ci release resolve metadata --artifact-name") {
-		t.Fatal("the walk never reached release resolve metadata --artifact-name; it is not auditing the tree")
+	if !slices.Contains(readers["ARTIFACT_NAME"]["artifact-name"], "forge-ci release resolve-metadata --artifact-name") {
+		t.Fatal("the walk never reached release resolve-metadata --artifact-name; it is not auditing the tree")
 	}
 
 	for _, key := range slices.Sorted(maps.Keys(readers)) {

@@ -61,7 +61,7 @@ func TestWorkflowInputDefaultsCmd_ReportsValidationFailure(t *testing.T) {
 
 	cmd := validatecmd.New()
 
-	err := cmd.Run(context.Background(), []string{"validate", "workflow", "input-defaults", "--root", fsys.Root})
+	err := cmd.Run(context.Background(), []string{"validate", "workflow-defaults", "--root", fsys.Root})
 	// A workflow that breaks the rule is a domain-rule failure (exit 1).
 	if !errors.Is(err, errs.ErrValidation) {
 		t.Fatalf("err = %v, want ErrValidation", err)

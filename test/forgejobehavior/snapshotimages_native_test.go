@@ -569,31 +569,34 @@ snapshot_plan
 	}
 
 	for name, test := range map[string]struct {
-		images, user, password, namespace string
-		refused                           string
+		user, password, namespace string
 	}{
-		"image without account":  {"web", "", "true", "snapshot", "registry-username is empty"},
-		"image without password": {"web", "ci-bot", "false", "snapshot", "SNAPSHOT_REGISTRY_PASSWORD is not set"},
-		"image with both":        {"web", "ci-bot", "true", "snapshot", ""},
-		"files alone":            {"", "", "false", "snapshot", ""},
-		"files, long namespace":  {"", "", "false", strings.Repeat("n", 49), "artifact-name is longer than 48"},
+		"image without account":  {"", "true", "snapshot"},
+		"image without password": {"ci-bot", "false", "snapshot"},
+		"image with both":        {"ci-bot", "true", "snapshot"},
+		"files, long namespace":  {"", "false", strings.Repeat("n", 49)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			program := `set -euo pipefail
 source "$1"
 snapshot_engine() {
-  test "$*" = "container snapshot-images read-plan --image-plan snapshot-plan.json --field image-names"
-  printf '%s' "$TEST_IMAGES"
+  printf '%s\n' "$@"
 }
 snapshot_require_publisher
 `
 			cmd := exec.CommandContext(t.Context(), testBash(t), "--noprofile", "--norc", "-c", program, "snapshot", script)
-			cmd.Env = snapshotTestEnvironment(t, "TEST_IMAGES="+test.images, "SNAPSHOT_REGISTRY_USER="+test.user,
+			cmd.Env = snapshotTestEnvironment(t, "SNAPSHOT_REGISTRY_USER="+test.user,
 				"SECRET_SNAPSHOT_REGISTRY_PASSWORD="+test.password, "SNAPSHOT_PUBLISH_FILES=true", "SNAPSHOT_NAMESPACE="+test.namespace)
 
 			output, err := cmd.CombinedOutput()
-			if (err != nil) != (test.refused != "") || !strings.Contains(string(output), test.refused) {
-				t.Fatalf("refusal %q, want %q: %v\n%s", output, test.refused, err, output)
+			if err != nil {
+				t.Fatalf("snapshot_require_publisher failed: %v\n%s", err, output)
+			}
+			got := string(output)
+			if !strings.Contains(got, "validate-publisher") ||
+				!strings.Contains(got, "--password-present="+test.password) ||
+				!strings.Contains(got, fmt.Sprintf("--namespace-length\n%d", len(test.namespace))) {
+				t.Fatalf("unexpected validate-publisher argv:\n%s", got)
 			}
 		})
 	}

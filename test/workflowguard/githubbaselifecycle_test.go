@@ -115,7 +115,7 @@ func TestGitHubBaseAuthentication_FailsWithoutEvidence(t *testing.T) {
       test "$MODE" != login-failure || return 92
       ;;
     'container base-images')
-      test "$3" = authenticate-promoted || return 93
+      test "$3" = validate-promoted || return 93
       test "$6" = --promoted-json && test "$7" = "$PROMOTED_JSON" || return 94
       test "$8" = --base-inputs-json && test "$9" = "$BASE_INPUTS_JSON" || return 94
       test "$MODE" != verification-failure || return 95

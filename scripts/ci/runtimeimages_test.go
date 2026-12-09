@@ -27,7 +27,7 @@ case "$1 $2" in
     jq '{target:"go",name:"forge-ci-runtime-go-1.27",archs:["amd64"],repository:(.ref|split("@")[0]),tag:"staging-123-1-aaaaaaaaaaaa",candidates:[{arch:"amd64",ref:.ref}]}' runtime-go-arch-amd64/runtime-go-amd64.json
     exit 0
   fi
-  if [ "$3" = verify-cli ]; then
+  if [ "$3" = validate-cli ]; then
     test "$4 $5 $6" = '--arch amd64 --image-ref'
     test "$8" = --auth-file
     test "$9" = "$REGISTRY_AUTH_FILE"
@@ -37,7 +37,7 @@ case "$1 $2" in
     fi
     exit 0
   fi
-  test "$3" = verify-smoke
+  test "$3" = validate-smoke
   test "$4" = --receipt
   test "$6" = --source-sha
   test "$8" = --target
@@ -224,7 +224,7 @@ func TestRuntimeStageCLI_VerifiesBeforeStaging(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "runtime-cli"), 0o750))
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "tools"), 0o750))
 	mockbinary.WriteExecutable(t, filepath.Join(root, "tools/forge-ci"), []byte(`#!/bin/sh
-test "$*" = 'container runtime-images verify-cli --arch amd64 --file runtime-cli/forge-ci-amd64' || exit 99
+test "$*" = 'container runtime-images validate-cli --arch amd64 --file runtime-cli/forge-ci-amd64' || exit 99
 exit "$CLI_STATUS"
 `))
 

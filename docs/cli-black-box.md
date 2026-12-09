@@ -113,8 +113,8 @@ are exact.
 | FIX-01 | Empty non-repo temp dir, no `.forge-ci/`. | Help/version, no-config diagnostics, commands that must not require a repo, `doctor` missing-artifacts FAIL. |
 | FIX-02 | Minimal repo with `.forge-ci/artifacts.yml` (one `meta` artifact, default sign). | `doctor` clean path, config discovery, read-only command checks. |
 | FIX-03 | `artifacts.yml` variants: missing, malformed YAML, schema-invalid, `sign.method: sigstore` without id-token. | Config-error (`78`), validation (`1`), and remediation-message scenarios. |
-| FIX-04 | Workflow fixtures under `.github/workflows/`: literal-default input, expression-default input, missing event-context guard. | `validate workflow input-defaults`, privileged-workflow invariants. |
-| FIX-05 | Loopback GitHub mock (`fakegitserver`) seeded with known releases, run artifacts (varied names for glob), and SARIF upload endpoints. | Release create/download, `artifact download` pattern/merge, `security report upload-sarif`. |
+| FIX-04 | Workflow fixtures under `.github/workflows/`: literal-default input, expression-default input, missing event-context guard. | `validate workflow-defaults`, privileged-workflow invariants. |
+| FIX-05 | Loopback GitHub mock (`fakegitserver`) seeded with known releases, run artifacts (varied names for glob), and SARIF upload endpoints. | Release create/download, `artifact download` pattern/merge, `security upload-sarif`. |
 | FIX-06 | Loopback GitLab mock (`fakegitserver.NewGitLab`). | GitLab provider parity for the same verbs. |
 | FIX-07 | Mock returning `401`/`403`, `404`, `429`, `5xx` on selected endpoints. | Exit-code mapping (`77`/`66`/`69`) and actionable hints. |
 | FIX-08 | Inputs containing control chars, ANSI/OSC, CR/BS, newlines, and Unicode (commit subjects, artifact names, SARIF messages, branch names). | Terminal-safety + JSON/SARIF/annotation escaping. |
@@ -144,8 +144,8 @@ are exact.
 | ID | Scenario | Expected observable result |
 |---|---|---|
 | OUT-01 | A command that emits machine data with `--format json`. | stdout is valid JSON; logs/diagnostics go to stderr; stdout parses without filtering. |
-| OUT-02 | A gate that emits CI annotations (e.g. `validate workflow input-defaults`, `validate event-context`) on failure, on a GitHub vs non-GitHub runner. | On a GitHub runner, `::error file=…,line=…::…` workflow commands with **every interpolated value escaped** (`EscapeWorkflowCommandData`/`Property`), so hostile scanned content cannot forge a command; on a non-GitHub runner, a plain `Error: <file>:<line>: …`/`Warning: …` with no workflow-command noise. Every annotation site goes through the format-aware `output.Annotator`. |
-| OUT-03 | A command that sets step outputs (e.g. `release resolve metadata`) with `GITHUB_OUTPUT` pointed at a temp file. | The `key=value` lines are appended to `$GITHUB_OUTPUT`; values are correctly escaped; no duplicate copy on stdout. |
+| OUT-02 | A gate that emits CI annotations (e.g. `validate workflow-defaults`, `validate event-context`) on failure, on a GitHub vs non-GitHub runner. | On a GitHub runner, `::error file=…,line=…::…` workflow commands with **every interpolated value escaped** (`EscapeWorkflowCommandData`/`Property`), so hostile scanned content cannot forge a command; on a non-GitHub runner, a plain `Error: <file>:<line>: …`/`Warning: …` with no workflow-command noise. Every annotation site goes through the format-aware `output.Annotator`. |
+| OUT-03 | A command that sets step outputs (e.g. `release resolve-metadata`) with `GITHUB_OUTPUT` pointed at a temp file. | The `key=value` lines are appended to `$GITHUB_OUTPUT`; values are correctly escaped; no duplicate copy on stdout. |
 | OUT-04 | `report status sbom-count` with an owned summary destination. | Markdown appends at configured relative or absolute paths; write/open errors propagate. An unset destination follows the runner's documented no-op/log-fallback policy. The harness owns path isolation. |
 | OUT-05 | Colour: default piped output, `--no-color`, `NO_COLOR=1`. | Piped/`--no-color`/`NO_COLOR` output has no ANSI; the `✓/✗` markers degrade to plain text. |
 | OUT-06 | Determinism: run the same machine-output command twice on identical state. | Byte-identical stdout except documented timestamps; stable field order. |
@@ -197,7 +197,7 @@ CLI flag/env wiring, provider selection, or process exit-code wiring.
 | VAL-01 | `validate prerequisites --ref-type branch` with controlled fixtures for the other prerequisite checks. | The ref-type check fails and the command exits `1`. This is a composite gate; isolate its Git/provider collaborators rather than assuming a standalone offline ref-type verb. |
 | VAL-02 | `validate tag release-guard --tag 1.0.0` (no `v`). | Exit `1`; `release tag must match vMAJOR.MINOR.PATCH`. |
 | VAL-03 | `validate auth registry` with an empty required `REGISTRY_PASSWORD`. | Exit `77`; `a registry credential is required`. |
-| VAL-04 | `validate workflow input-defaults` over FIX-04 literal vs expression default. | Literal → exit `0`; expression default → exit `1` with a `::error file=…,line=…::` annotation. |
+| VAL-04 | `validate workflow-defaults` over FIX-04 literal vs expression default. | Literal → exit `0`; expression default → exit `1` with a `::error file=…,line=…::` annotation. |
 | VAL-05 | `validate event-context` under a `pull_request` event with secrets in scope. | Refuses with the documented exit code; the message names the PR-context risk. |
 | VAL-06 | `doctor` over FIX-02 (clean) / FIX-01 (missing) / FIX-03 (sigstore w/o id-token). | Clean → exit `0`, `[OK]` lines, no `[FAIL]`; missing/invalid → exit `1` with a `[FAIL]` line and concrete remediation (`id-token: write`). |
 | VAL-07 | Malformed `artifacts.yml` (bad YAML / schema). | `config validate --file <file>` → exit `78` (configuration), message points at the file. `doctor` over the same file → exit `1`: it intentionally aggregates every check failure to "N failing check(s)" (validation), so `78` is asserted against a direct consumer, not doctor. |
@@ -208,8 +208,8 @@ CLI flag/env wiring, provider selection, or process exit-code wiring.
 |---|---|---|
 | CON-01 | `container login` with `REGISTRY_*` set, `$REGISTRY_AUTH_FILE` under temp. | Writes `{"auths":{"<reg>":{"auth":"<base64>"}}}` at `0600`; the password never appears in argv, stdout, stderr, or logs. |
 | CON-02 | `container login` precedence: `$REGISTRY_AUTH_FILE` → `$DOCKER_CONFIG/config.json` → `~/.docker/config.json`. | The first set path wins; the dir is created `0700`. |
-| CON-04 | `security report upload-sarif` against FIX-05 with `--category`. | The category is stamped into each run's `automationDetails.id`; the POST is gzip+base64; a `5xx` maps to `69`, `401/403` to `77`. |
-| REL-01 | `release resolve metadata` with `RELEASE_TAG`/`REPOSITORY`/`ARTIFACT_NAME`. | `$GITHUB_OUTPUT` gets `version=…`, `version-no-v=…`, `project-name=…`. |
+| CON-04 | `security upload-sarif` against FIX-05 with `--category`. | The category is stamped into each run's `automationDetails.id`; the POST is gzip+base64; a `5xx` maps to `69`, `401/403` to `77`. |
+| REL-01 | `release resolve-metadata` with `RELEASE_TAG`/`REPOSITORY`/`ARTIFACT_NAME`. | `$GITHUB_OUTPUT` gets `version=…`, `version-no-v=…`, `project-name=…`. |
 | REL-02 | `release publish` / `release download-artifacts` against FIX-05 mock. | Release is created/updated; planned artifacts download; a missing release maps to `66`. |
 
 ## SEC-*: Security & safety

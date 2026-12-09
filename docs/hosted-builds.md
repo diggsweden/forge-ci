@@ -27,7 +27,7 @@ does not need your Forgejo SSH key or token.
 
 ## 1. Install the workflow in GitHub
 
-Use a reviewed Forge CI build that has `platform hosted-init`, `hosted-dispatch`,
+Use a reviewed Forge CI build that has `hosted init`, `hosted dispatch`,
 and `hosted-fetch`. If your release doesn't have them, build from the reviewed
 Forge CI source checkout with
 `go install ./cmd/forge-ci` and put it on `PATH`. Use that same version on the
@@ -37,7 +37,7 @@ Create and clone an ordinary GitHub repository you administer, such as
 `YOUR-ORG/build-lender`. A private, empty repo is enough. From the clone:
 
 ```sh
-forge-ci platform hosted-init --repo-root .
+forge-ci hosted init --root .
 ```
 
 Review `.github/workflows/forge-ci-hosted-smoke.yml` and publish it on the repo's
@@ -96,7 +96,7 @@ jobs:
           umask 077
           : "${LENDER_TOKEN:?Set the HOSTED_BUILD_DISPATCH_TOKEN secret}"
           out=$(mktemp -d "${RUNNER_TEMP:?}/hosted-smoke.XXXXXX")
-          printf '%s' "$LENDER_TOKEN" | forge-ci platform hosted-dispatch \
+          printf '%s' "$LENDER_TOKEN" | forge-ci hosted dispatch \
             --lender-repository YOUR-ORG/build-lender --lender-repository-id 123456789 \
             --target "$TARGET" --token-file - | tee "$out/dispatch.json"
           printf 'directory=%s\n' "$out" >> "${FORGEJO_OUTPUT:?}"
@@ -109,9 +109,9 @@ jobs:
           set -euo pipefail
           umask 077
           printf '%s' "${READ_TOKEN:?Set the HOSTED_BUILD_READ_TOKEN secret}" |
-            forge-ci platform hosted-fetch \
+            forge-ci hosted fetch \
               --receipt "$RESULT_DIR/dispatch.json" \
-              --token-file - --wait 10m --out "$RESULT_DIR/smoke.zip" |
+              --token-file - --wait 10m --output "$RESULT_DIR/smoke.zip" |
             tee "$RESULT_DIR/artifact-receipt.json"
 ```
 
@@ -127,8 +127,8 @@ into `dispatch.json`. Fetch the **same run** from a terminal with an Actions
 read credential in an owner-only file:
 
 ```sh
-forge-ci platform hosted-fetch --receipt dispatch.json \
-  --token-file /private/github-read-token --out smoke.zip > artifact-receipt.json
+forge-ci hosted fetch --receipt dispatch.json \
+  --token-file /private/github-read-token --output smoke.zip > artifact-receipt.json
 ```
 
 The machine running fetch needs outbound HTTPS to GitHub's API and artifact
@@ -168,8 +168,8 @@ Forgejo revision, take the repository root and full commit from that checkout:
 ```sh
 source_root=$(git rev-parse --show-toplevel)
 source_commit=$(git -C "$source_root" rev-parse --verify 'HEAD^{commit}')
-forge-ci platform hosted-pack --repo-root "$source_root" \
-  --commit "$source_commit" --out source.tar
+forge-ci hosted pack --root "$source_root" \
+  --commit "$source_commit" --output source.tar
 ```
 
 Check that this commit matches the event or release candidate you intended
@@ -208,8 +208,8 @@ jobs:
           root=$(git rev-parse --show-toplevel)
           test "$(git -C "$root" rev-parse HEAD)" = "$SOURCE_COMMIT"
           out=$(mktemp -d "${RUNNER_TEMP:?}/hosted-source.XXXXXX")
-          forge-ci platform hosted-pack --repo-root "$root" \
-            --commit "$SOURCE_COMMIT" --out "$out/source.tar" \
+          forge-ci hosted pack --root "$root" \
+            --commit "$SOURCE_COMMIT" --output "$out/source.tar" \
             > "$out/source-receipt.json"
           cat "$out/source-receipt.json"
 ```
@@ -257,7 +257,7 @@ match `XCODE_BUILD` and the exact language version to that lock.
 `--cgo` only if the project needs it and the lender is provisioned for it.
 
 ```sh
-forge-ci platform hosted-plan --recipe go --target darwin/arm64 \
+forge-ci hosted plan --recipe go --target darwin/arm64 \
   --commit "$SOURCE_COMMIT" --bundle-sha256 "$BUNDLE_SHA256" \
   --toolchain-lock-sha256 "$LOCK_SHA256" --toolchain-version "$GO_VERSION" \
   --xcode-build "$XCODE_BUILD" --macos-minimum 13.0 \
@@ -268,7 +268,7 @@ forge-ci platform hosted-plan --recipe go --target darwin/arm64 \
 prepare the lender's Cargo dependency cache for an offline, locked build.
 
 ```sh
-forge-ci platform hosted-plan --recipe rust --target darwin/arm64 \
+forge-ci hosted plan --recipe rust --target darwin/arm64 \
   --commit "$SOURCE_COMMIT" --bundle-sha256 "$BUNDLE_SHA256" \
   --toolchain-lock-sha256 "$LOCK_SHA256" --toolchain-version "$RUST_VERSION" \
   --xcode-build "$XCODE_BUILD" --macos-minimum 13.0 \
@@ -299,7 +299,7 @@ export HOSTED_STAGE
 printf 'HOSTED_STAGE=%s\n' "$HOSTED_STAGE"
 cp plan.json "$HOSTED_STAGE/plan.json"
 printf '%s\n' "$PLAN_SHA" > "$HOSTED_STAGE/plan.sha256"
-forge-ci platform hosted-dispatch \
+forge-ci hosted dispatch \
   --lender-repository "$LENDER_REPO" --lender-repository-id "$LENDER_ID" \
   --tag "$LENDER_TAG" --commit "$LENDER_COMMIT" --target darwin/arm64 \
   --workflow-sha256 "$WORKFLOW_SHA" --project-plan-sha256 "$PLAN_SHA" \
@@ -317,11 +317,11 @@ reconciling it in GitHub.
 set -eu
 umask 077
 stage=${HOSTED_STAGE:?Use the staging directory printed at dispatch}
-receipt=$(forge-ci platform hosted-fetch --receipt "$stage/dispatch.json" \
+receipt=$(forge-ci hosted fetch --receipt "$stage/dispatch.json" \
   --project-plan "$stage/plan.json" --project-plan-sha256 "$(cat "$stage/plan.sha256")" \
   --wait 25m \
   --token-file /private/github-read-token \
-  --out "$stage/my-cli")
+  --output "$stage/my-cli")
 printf '%s\n' "$receipt" > "$stage/artifact-receipt.json"
 ```
 
@@ -471,7 +471,7 @@ and point directly to the reviewed workflow commit. Then check it without
 starting a job:
 
 ```sh
-forge-ci platform hosted-dispatch --lender-repository YOUR-ORG/build-lender \
+forge-ci hosted dispatch --lender-repository YOUR-ORG/build-lender \
   --lender-repository-id "$LENDER_ID" --tag forge-ci-smoke-v1 \
   --commit "$REVIEWED_SHA" --token-file /private/github-token --check-only
 ```

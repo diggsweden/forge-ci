@@ -48,7 +48,7 @@ var adminGates = []struct {
 	{regexp.MustCompile(`\bvalidate restricted-profile\b`), []string{"restricted-profile"}},
 	{regexp.MustCompile(`\bpolicy tests\b`), []string{"application-tests"}},
 	{regexp.MustCompile(`\bbuild (go|maven|npm|cargo|gradle|gradle-android) run\b`), []string{"application-tests"}},
-	{regexp.MustCompile(`\blint swift (format-lint|swiftlint)\b`), []string{"lint"}},
+	{regexp.MustCompile(`\blint (swift-format|swiftlint)\b`), []string{"lint"}},
 	{regexp.MustCompile(`\bvalidate (prerequisites|jvm-reproducibility)\b`), []string{"reproducible-builds"}},
 	{regexp.MustCompile(`\bcontainer build(\s|$)`), []string{"vulnerabilities"}},
 	{regexp.MustCompile(`\bcontainer snapshot-images build-artifact\b`), []string{"application-tests"}},

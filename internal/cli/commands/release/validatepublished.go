@@ -39,7 +39,7 @@ release, or on GitHub two, and when the release is still a draft without
 --draft. Only that one release is read.
 
 A file on the release that the plan does not name is a warning, not a
-failure: "release attachments upload" and a repository's own jobs add files
+failure: "release upload-attachments" and a repository's own jobs add files
 to a published release.
 
 A draft is compared like any other release. A forge hides a draft from a

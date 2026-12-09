@@ -45,7 +45,7 @@ case "$1 $2" in
     exit 0
   fi
   test -z "${FORGEJO_TOKEN:-}"
-  test "$3" = authenticate-promoted
+  test "$3" = validate-promoted
   test "$4" = --auth-file
   test "$6" = --promoted-json
   test "$7" = "${PROMOTED_JSON:?}"

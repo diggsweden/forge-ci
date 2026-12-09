@@ -23,7 +23,7 @@ import (
 
 func baseImagesAuthenticatePromotedCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "authenticate-promoted",
+		Name:  "validate-promoted",
 		Usage: "authenticate exact published bases and print their {ref,input_id} parent projections by flavor",
 		Description: `Takes --promoted-json, each flavor with its exact digest-pinned ref, such as
 the base_images_json output of base-images promote or one parent's ref, and

@@ -63,7 +63,7 @@ func TestResolveMetadataCmd_WritesOutputsFromEnv(t *testing.T) {
 	env.Setenv("ARTIFACT_NAME", "artifact-name")
 
 	cmd := releasecmd.New()
-	if err := cliroot.Run(context.Background(), cmd, []string{"release", "resolve", "metadata"}); err != nil {
+	if err := cliroot.Run(context.Background(), cmd, []string{"release", "resolve-metadata"}); err != nil {
 		t.Fatal(err)
 	}
 

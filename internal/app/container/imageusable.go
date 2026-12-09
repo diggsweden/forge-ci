@@ -19,7 +19,7 @@ type UsableImageDigestRegistry interface {
 	InspectImage(ctx context.Context, ref, arch string) (digest string, architecture string, labels map[string]string, err error)
 }
 
-// UsableImageDigestInput drives `container image usable-digest`.
+// UsableImageDigestInput drives `container usable-digest`.
 type UsableImageDigestInput struct {
 	Ref            string
 	Arch           string
@@ -84,17 +84,17 @@ func UsableImageDigest(ctx context.Context, registry UsableImageDigestRegistry, 
 
 func validateUsableImageDigestInput(registry UsableImageDigestRegistry, in UsableImageDigestInput) ([]requiredImageLabel, error) {
 	if registry == nil {
-		return nil, fmt.Errorf("container image usable-digest: registry adapter is required: %w", errs.ErrUsage)
+		return nil, fmt.Errorf("container usable-digest: registry adapter is required: %w", errs.ErrUsage)
 	}
 
 	ref := strings.TrimSpace(in.Ref)
 	if ref == "" || strings.ContainsAny(ref, " \t\n\r") {
-		return nil, fmt.Errorf("container image usable-digest: ref is empty or unsafe: %w", errs.ErrUsage)
+		return nil, fmt.Errorf("container usable-digest: ref is empty or unsafe: %w", errs.ErrUsage)
 	}
 
 	arch := strings.TrimSpace(in.Arch)
 	if arch == "" || strings.ContainsAny(arch, " \t\n\r") {
-		return nil, fmt.Errorf("container image usable-digest: arch is empty or unsafe: %w", errs.ErrUsage)
+		return nil, fmt.Errorf("container usable-digest: arch is empty or unsafe: %w", errs.ErrUsage)
 	}
 
 	return parseRequiredImageLabels(in.RequiredLabels)
@@ -107,7 +107,7 @@ func parseRequiredImageLabels(values []string) ([]requiredImageLabel, error) {
 
 		key, value, ok := strings.Cut(entry, "=")
 		if !ok || key == "" || strings.ContainsAny(key, " \t\n\r") {
-			return nil, fmt.Errorf("container image usable-digest: require-label must be key=value, got %q: %w", raw, errs.ErrUsage)
+			return nil, fmt.Errorf("container usable-digest: require-label must be key=value, got %q: %w", raw, errs.ErrUsage)
 		}
 
 		labels = append(labels, requiredImageLabel{key: key, value: value})

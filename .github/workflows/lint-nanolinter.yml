@@ -227,7 +227,7 @@ jobs:
         run: |
           set -eu
           [ -f "$SARIF_FILE" ] || exit 0
-          forge-ci security report enrich-sarif
+          forge-ci security enrich-sarif
       - name: Upload nanolinter SARIF to Code Scanning
         # Uses CODE_SCANNING_TOKEN (not GITHUB_TOKEN); continue-on-error so a
         # transient Code Scanning API failure doesn't turn the lint gate red.
@@ -240,4 +240,4 @@ jobs:
         run: |
           set -eu
           [ -f "$SARIF_FILE" ] || exit 0
-          forge-ci security report upload-sarif
+          forge-ci security upload-sarif

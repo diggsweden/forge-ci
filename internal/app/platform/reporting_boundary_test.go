@@ -59,59 +59,46 @@ func (w *reportingWriter) Write(body []byte) (int, error) {
 func TestPlatformReportingBoundary_ExactOutputAndCommitOrder(t *testing.T) {
 	t.Parallel()
 
-	for _, checkout := range []bool{false, true} {
-		for _, failure := range []string{"none", "writer", "sink"} {
-			var events []string
+	for _, failure := range []string{"none", "writer", "sink"} {
+		var events []string
 
-			sink := &reportingSink{Sink: fakeoutputsink.New(t), events: &events, fail: failure == "sink"}
-			writer := &reportingWriter{events: &events, fail: failure == "writer"}
-			sha := strings.Repeat("d", 40)
-			want := sha + "\n"
-			key := "sha"
+		sink := &reportingSink{Sink: fakeoutputsink.New(t), events: &events, fail: failure == "sink"}
+		writer := &reportingWriter{events: &events, fail: failure == "writer"}
+		sha := strings.Repeat("d", 40)
 
-			var (
-				got string
-				err error
-			)
+		git := &fakeCheckoutGit{}
+		in := baseInput(t, "refs/heads/main")
+		got, err := appplatform.Checkout(t.Context(), checkoutDestinations(), checkoutGitFactory(git), sink, writer, in)
+		key, want := "checkout-sha", "Checked out owner/repo at "+sha+" (sha1)\n"
 
-			if checkout {
-				git := &fakeCheckoutGit{}
-				in := baseInput(t, "refs/heads/main")
-				got, err = appplatform.Checkout(t.Context(), checkoutDestinations(), checkoutGitFactory(git), sink, writer, in)
-				key, want = "checkout-sha", "Checked out owner/repo at "+sha+" (sha1)\n"
+		last := git.events[len(git.events)-1]
+		if last.method != "rev-parse" || !reflect.DeepEqual(last.args, []string{"HEAD"}) {
+			t.Fatalf("HEAD lookup=%+v", last)
+		}
 
-				last := git.events[len(git.events)-1]
-				if last.method != "rev-parse" || !reflect.DeepEqual(last.args, []string{"HEAD"}) {
-					t.Fatalf("HEAD lookup=%+v", last)
-				}
-			} else {
-				got, err = appplatform.ResolveRef(t.Context(), fakeRefGit{out: sha + "\trefs/heads/main"}, sink, writer, appplatform.ResolveRefInput{RemoteURL: "https://forge.example/o/r", Ref: "main"})
+		wantEvents := []string{"sink", "writer"}
+		if failure == "sink" {
+			wantEvents = []string{"sink"}
+		}
+
+		if !reflect.DeepEqual(events, wantEvents) {
+			t.Fatalf("publication order=%v", events)
+		}
+
+		if failure == "none" {
+			if err != nil || got != sha || writer.String() != want {
+				t.Fatalf("got=%s err=%v text=%q", got, err, writer.String())
 			}
+		} else if !errors.Is(err, errReportingBoundary) || got != "" {
+			t.Fatalf("failure=%s err=%v got=%s", failure, err, got)
+		}
 
-			wantEvents := []string{"sink", "writer"}
-			if failure == "sink" {
-				wantEvents = []string{"sink"}
+		if failure == "sink" {
+			if len(sink.Keys()) != 0 || writer.Len() != 0 {
+				t.Fatal("sink refusal wrote output")
 			}
-
-			if !reflect.DeepEqual(events, wantEvents) {
-				t.Fatalf("publication order=%v", events)
-			}
-
-			if failure == "none" {
-				if err != nil || got != sha || writer.String() != want {
-					t.Fatalf("got=%s err=%v text=%q", got, err, writer.String())
-				}
-			} else if !errors.Is(err, errReportingBoundary) || got != "" {
-				t.Fatalf("failure=%s err=%v got=%s", failure, err, got)
-			}
-
-			if failure == "sink" {
-				if len(sink.Keys()) != 0 || writer.Len() != 0 {
-					t.Fatal("sink refusal wrote output")
-				}
-			} else if sink.Single(key) != sha {
-				t.Fatal("committed machine value lost")
-			}
+		} else if sink.Single(key) != sha {
+			t.Fatal("committed machine value lost")
 		}
 	}
 }

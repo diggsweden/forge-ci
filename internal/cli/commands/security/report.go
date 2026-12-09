@@ -22,26 +22,12 @@ const (
 	flagOutput = "output"
 )
 
-// reportGroup wires `forge-ci security report <subcmd>` — every
-// subcommand here transforms or uploads an existing security report.
-func reportGroup() *cli.Command {
-	return &cli.Command{
-		Name:  "report",
-		Usage: "transform or upload a security scan report",
-		Commands: []*cli.Command{
-			reportEnrichSARIFCmd(),
-			reportUploadSARIFCmd(),
-			reportToGitLabSASTCmd(),
-		},
-	}
-}
-
 func reportEnrichSARIFCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "enrich-sarif",
 		Usage: "populate partialFingerprints.primaryLocationLineHash on every SARIF result for GitHub Code Scanning dedupe",
 		Description: `EXAMPLE:
-   forge-ci security report enrich-sarif --sarif-file results.sarif`,
+   forge-ci security enrich-sarif --sarif-file results.sarif`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagSARIFFile, Sources: cli.EnvVars("SARIF_FILE"), Usage: "SARIF file to read, enrich, and write back (\"-\" reads stdin)"},
 		},
@@ -60,7 +46,7 @@ func reportUploadSARIFCmd() *cli.Command {
 		Name:  "upload-sarif",
 		Usage: "upload a SARIF file to the platform's code-scanning surface (GitHub Code Scanning; skipped on GitLab/Forgejo/local, which have no SARIF ingestion)",
 		Description: `EXAMPLE:
-   forge-ci security report upload-sarif --sarif-file results.sarif --category nanolinter-security`,
+   forge-ci security upload-sarif --sarif-file results.sarif --category nanolinter-security`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagSARIFFile, Sources: cli.EnvVars("SARIF_FILE"), Usage: "SARIF file to upload to Code Scanning (\"-\" reads stdin)"},
 			&cli.StringFlag{
@@ -115,7 +101,7 @@ func reportToGitLabSASTCmd() *cli.Command {
    present, otherwise from the SARIF level.
 
 EXAMPLE:
-   forge-ci security report to-gitlab-sast --input results.sarif --output gl-sast-report.json`,
+   forge-ci security to-gitlab-sast --input results.sarif --output gl-sast-report.json`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:     flagInput,

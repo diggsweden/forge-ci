@@ -94,13 +94,13 @@ func gpgSignPackagesCmd() *cli.Command {
 		Name:  "sign-packages",
 		Usage: "GPG detach-sign .deb/.rpm/.apk packages with binary .sig sidecars",
 		Description: `Imports the supplied GPG private key into an ephemeral GNUPGHOME,
-verifies the imported key fingerprint, signs distro packages under --dir, and
+verifies the imported key fingerprint, signs distro packages under --dist-dir, and
 then removes the temporary keyring. The private key is read from
 $GPG_PRIVATE_KEY and passed to gpg via stdin; the passphrase is read from
 $GPG_PASSPHRASE and passed via gpg --passphrase-fd 0.`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "fingerprint", Sources: cli.EnvVars("GPG_FINGERPRINT"), Usage: "expected imported key fingerprint (required)"},
-			&cli.StringFlag{Name: "dir", Value: defaultDistDir, Usage: "directory containing .deb/.rpm/.apk packages"},
+			&cli.StringFlag{Name: flagDistDir, Value: defaultDistDir, Usage: "directory containing .deb/.rpm/.apk packages"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			privateKey, err := secret.Resolve("", envGPGPrivateKey)
@@ -131,7 +131,7 @@ $GPG_PASSPHRASE and passed via gpg --passphrase-fd 0.`,
 					PrivateKey:  privateKey,
 					Fingerprint: fingerprint,
 					Passphrase:  passphrase,
-					Dir:         cmd.String("dir"),
+					Dir:         cmd.String(flagDistDir),
 				})
 
 				return err

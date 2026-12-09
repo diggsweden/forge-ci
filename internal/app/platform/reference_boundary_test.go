@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -23,106 +22,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/testutil/testfs"
 )
 
-type refRecorder struct {
-	fakeRefGit
-
-	calls [][]string
-}
-
-func (f *refRecorder) Run(_ context.Context, args ...string) (string, error) {
-	f.calls = append(f.calls, slices.Clone(args))
-
-	return f.out, f.err
-}
-
-func TestResolveBoundary_BoundRowsAndExactCall(t *testing.T) {
-	t.Parallel()
-
-	one, two, long := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 64)
-	for _, tc := range []struct{ name, ref, rows, want string }{
-		{"branch", "main", one + "\trefs/heads/main\n", one},
-		{"tag", "v1", one + "\trefs/tags/v1\n", one},
-		{"peel", "v1", one + "\trefs/tags/v1\n" + two + "\trefs/tags/v1^{}\n", two},
-		{"reverse peel", "v1", two + "\trefs/tags/v1^{}\n" + one + "\trefs/tags/v1\n", two},
-		{"explicit tag", "refs/tags/v1", one + "\trefs/tags/v1", one},
-		{"explicit branch", "refs/heads/main", one + "\trefs/heads/main", one},
-		{"head", "HEAD", one + "\tHEAD", one},
-		{"sha1", one, "", one}, {"sha256", long, "", long},
-		{"sha256 row", "main", long + "\trefs/heads/main", long},
-		{"identical duplicate", "main", one + "\trefs/heads/main\n" + one + "\trefs/heads/main", one},
-		{"short object", "main", "abc123\trefs/heads/main", ""},
-		{"invalid object", "main", strings.Repeat("z", 40) + "\trefs/heads/main", ""},
-		{"conflicting duplicate", "main", one + "\trefs/heads/main\n" + two + "\trefs/heads/main", ""},
-		{"ambiguous", "main", one + "\trefs/heads/main\n" + two + "\trefs/tags/main", ""},
-		{"ambiguous reversed", "main", two + "\trefs/tags/main\n" + one + "\trefs/heads/main", ""},
-		{"unbound peel", "v1", two + "\trefs/tags/v1^{}", ""},
-		{"unrelated peel", "main", two + "\trefs/tags/other^{}", ""},
-		{"unrelated", "main", one + "\trefs/heads/other", ""},
-		{"mixed unrelated", "main", one + "\trefs/heads/main\n" + two + "\trefs/heads/other", ""},
-		{"extra column", "main", one + "\trefs/heads/main\textra", ""},
-		{"mixed format", "v1", one + "\trefs/tags/v1\n" + long + "\trefs/tags/v1^{}", ""},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			recorder := &refRecorder{out: tc.rows}
-			sink := fakeoutputsink.New(t)
-
-			var out bytes.Buffer
-
-			got, err := appplatform.ResolveRef(t.Context(), recorder, sink, &out, appplatform.ResolveRefInput{RemoteURL: "https://forge.example/owner/repo.git", Ref: tc.ref})
-
-			patterns := []string{tc.ref}
-			if tc.ref == "v1" || tc.ref == "main" {
-				patterns = []string{"refs/heads/" + tc.ref, "refs/tags/" + tc.ref, "refs/tags/" + tc.ref + "^{}"}
-			}
-
-			if tc.ref == "refs/tags/v1" {
-				patterns = append(patterns, "refs/tags/v1^{}")
-			}
-
-			wantCall := append([]string{"ls-remote", "--", "https://forge.example/owner/repo.git"}, patterns...)
-			if !reflect.DeepEqual(recorder.calls, [][]string{wantCall}) {
-				t.Fatalf("calls=%v", recorder.calls)
-			}
-
-			if tc.want != "" {
-				if err != nil || got != tc.want || sink.Single("sha") != tc.want || out.String() != tc.want+"\n" {
-					t.Fatalf("got=%s err=%v out=%s", got, err, &out)
-				}
-			} else if err == nil || got != "" || len(sink.Keys()) != 0 || out.Len() != 0 {
-				t.Fatalf("bad rows published: got=%s err=%v keys=%v out=%s", got, err, sink.Keys(), &out)
-			}
-		})
-	}
-}
-
-func TestResolveBoundary_RefusalAndDependencyIdentity(t *testing.T) {
-	t.Parallel()
-
-	for _, in := range []appplatform.ResolveRefInput{
-		{RemoteURL: "--upload-pack=unexpected", Ref: "main"}, {RemoteURL: "https://forge.example/o/r\nextra", Ref: "main"},
-		{RemoteURL: "https://forge.example/o/r", Ref: "--heads"}, {RemoteURL: "https://forge.example/o/r", Ref: "main*"},
-		{RemoteURL: "https://forge.example/o/r", Ref: "HEAD~1"}, {RemoteURL: "https://forge.example/o/r", Ref: "a\xffb"},
-	} {
-		recorder := &refRecorder{}
-		sink := fakeoutputsink.New(t)
-
-		var out bytes.Buffer
-
-		_, err := appplatform.ResolveRef(t.Context(), recorder, sink, &out, in)
-		if err == nil || len(recorder.calls) != 0 || len(sink.Keys()) != 0 || out.Len() != 0 {
-			t.Fatalf("err=%v calls=%v keys=%v out=%s", err, recorder.calls, sink.Keys(), &out)
-		}
-	}
-
-	recorder := &refRecorder{err: errRefLookupOffline}
-
-	_, err := appplatform.ResolveRef(t.Context(), recorder, fakeoutputsink.New(t), &bytes.Buffer{}, appplatform.ResolveRefInput{RemoteURL: "https://forge.example/o/r", Ref: "main"})
-	if !errors.Is(err, errRefLookupOffline) || len(recorder.calls) != 1 {
-		t.Fatalf("err=%v calls=%v", err, recorder.calls)
-	}
-}
+var errRefLookupOffline = errors.New("offline")
 
 func TestCheckoutBoundary_CompleteOrderCredentialsAndFailures(t *testing.T) {
 	t.Parallel()

@@ -27,7 +27,7 @@ const (
 
 func hostedBuildCmd() *cli.Command {
 	return &cli.Command{
-		Name: "hosted-build", Usage: "build verified Go or Rust source on an already provisioned native Mac",
+		Name: "build", Usage: "build verified Go or Rust source on an already provisioned native Mac",
 		Description: "Verify the authorized plan, installed toolchain and source bundle, then run the fixed recipe and verify its binary. " +
 			"Use only reviewed project source and a disposable runner with no credentials. Dependencies must already be staged. Does not sandbox source, transfer files, sign, or publish.",
 		Flags: []cli.Flag{

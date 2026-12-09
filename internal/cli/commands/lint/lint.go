@@ -14,7 +14,8 @@ func New() *cli.Command {
 		Name:  "lint",
 		Usage: "code-style lint wrappers (swift-format, swiftlint)",
 		Commands: []*cli.Command{
-			swiftCmd(),
+			swiftFormatLintCmd(),
+			swiftLintLintCmd(),
 		},
 	}
 }

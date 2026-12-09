@@ -270,7 +270,7 @@ jobs:
           handoff=$(mktemp -d "${RUNNER_TEMP:?}/version-bump.XXXXXX")
           forge-ci artifact download --name "${PATCH_ARTIFACT:?}" --dir "${handoff}"
           test -f "${handoff}/native.patch" && test ! -L "${handoff}/native.patch"
-          forge-ci version apply-bump --project-type "${PROJECT_TYPE:?}" --version "${VERSION:?}" \
+          forge-ci version bump --project-type "${PROJECT_TYPE:?}" --version "${VERSION:?}" \
             --working-dir "${WORKING_DIRECTORY:?}" --patch "${handoff}/native.patch" \
             --sha256 "${PATCH_DIGEST:?}" --paths-file "${handoff}/paths.txt"
       - name: Download Full Changelog

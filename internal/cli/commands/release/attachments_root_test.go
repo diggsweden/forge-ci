@@ -69,7 +69,7 @@ func TestAttachmentsRoot_UploadTargetsTheGivenRepositoryNotAStrayProjectPath(t *
 	command.Writer, command.ErrWriter = os.Stdout, os.Stderr
 
 	require.NoError(t, command.Run(t.Context(), []string{"forge-ci", "--provider", "forgejo", "--format", "text",
-		"release", "attachments", "upload", "--repository", "own/repo", "--tag", "v1", "--pattern", "app.tgz"}))
+		"release", "upload-attachments", "--repository", "own/repo", "--tag", "v1", "--pattern", "app.tgz"}))
 
 	mu.Lock()
 	defer mu.Unlock()

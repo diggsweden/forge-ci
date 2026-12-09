@@ -259,7 +259,7 @@ func runNanolinterScriptWith(t *testing.T, dir, workspace string, inputs map[str
 	// Code Quality report was to go.
 	// It stands in for the SAST conversion too, with the status the test names,
 	// and for the Containerfile checks, which never fail.
-	const policyDriver = "#!/bin/sh\n[ \"$1 $2 $3\" != 'security report to-gitlab-sast' ] || exit \"${CONVERT_STATUS:-0}\"\n" +
+	const policyDriver = "#!/bin/sh\n[ \"$1 $2\" != 'security to-gitlab-sast' ] || exit \"${CONVERT_STATUS:-0}\"\n" +
 		"[ \"$1 $2\" != 'container validate' ] || exit 0\n" +
 		"if [ \"$1 $2\" = 'report pr' ]; then\n  [ \"${REPORT_STATUS:-0}\" = 0 ] || exit \"$REPORT_STATUS\"\n" +
 		"  test \"$FORGE_CI_PROVIDER $3 $4 $5\" = 'gitlab --compact --merge-request --job' || exit 97\n" +

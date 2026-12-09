@@ -276,7 +276,7 @@ jobs:
         id: release-metadata
         env:
           RELEASE_TAG: ${{ inputs['release-name'] }}
-        run: forge-ci release resolve metadata
+        run: forge-ci release resolve-metadata
       - name: Generate CISA-layer SBOMs
         if: &if_has_sboms ${{ inputs.sboms != 'none' }}
         env:

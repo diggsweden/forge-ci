@@ -131,15 +131,12 @@ jobs:
           DOWNLOAD_NAME: ${{ inputs['ipa-artifact-name'] }}
         run: forge-ci artifact download --name "$DOWNLOAD_NAME" --dir artifacts/
 
-      - name: Find IPA file
+      - name: Prepare IPA and App Store Connect API credentials
         id: find-ipa
-        run: forge-ci publish appstore find-ipa
-
-      - name: Setup App Store Connect API
         env:
           APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64 }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
-        run: forge-ci publish appstore prepare-credentials
+        run: forge-ci publish appstore prepare
 
       - name: Validate IPA
         if: ${{ !inputs['skip-validation'] }}

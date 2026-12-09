@@ -147,14 +147,11 @@ jobs:
           DOWNLOAD_NAME: ${{ inputs['aab-artifact-name'] }}
         run: forge-ci artifact download --name "$DOWNLOAD_NAME" --dir artifacts/
 
-      - name: Find AAB file
+      - name: Prepare AAB and validate service account secret
         id: find-aab
-        run: forge-ci publish google-play find-aab
-
-      - name: Validate service account secret
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-        run: forge-ci publish google-play validate-credentials
+        run: forge-ci publish google-play
 
       - name: Upload to Google Play
         uses: r0adkll/upload-google-play@935ef9c68bb393a8e6116b1575626a7f5be3a7fb # v1.1.3

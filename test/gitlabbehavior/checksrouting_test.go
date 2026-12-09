@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -242,25 +241,20 @@ rc_planned_jobs() { printf '%s' "${FAKE_PLANNED}" >"$1"; }; rc_release_summary`,
 				"RC_WORK=" + t.TempDir(), "FAKE_PLANNED=" + jobs, "RC_BASE_STAGES=" + map[bool]string{true: "base"}[len(planned) > 0]}
 
 			out, err := command.CombinedOutput()
-			// The plan's base jobs are listed with it, and the registry check they need.
-			bases := len(planned) > 0
-			if strings.Contains(string(out), "Images: base plan (base)=success") != bases || strings.Contains(string(out), "Images: bases promoted=success") != bases ||
-				strings.Contains(string(out), "Check: registry access=success") != bases {
-				t.Fatalf("summary misrepresents the base stage: %v\n%s", err, out)
-			}
-
-			if err != nil || !strings.Contains(string(out), "Check: consumer checks=success") || !strings.Contains(string(out), "Build: release files=success") {
-				t.Fatalf("summary misrepresents the checks or the release files: %v\n%s", err, out)
+			if err != nil {
+				t.Fatalf("rc_release_summary failed: %v\n%s", err, out)
 			}
 
 			if !strings.Contains(string(out), "checkout "+strings.Repeat("a", 40)) {
 				t.Errorf("summary did not plan the request:\n%s", out)
 			}
 
-			for _, job := range []string{"Prepare: version (rust)", "Prepare: version (java)", "Build: java", "Build: node", "Build: go"} {
-				if strings.Contains(string(out), job+"=success") != slices.Contains(planned, job) {
-					t.Errorf("summary misrepresents %s:\n%s", job, out)
-				}
+			if !strings.Contains(string(out), "--planned-jobs-file") || !strings.Contains(string(out), "--images-enabled=false") {
+				t.Fatalf("summary did not delegate planned-jobs selection to Go:\n%s", out)
+			}
+
+			if bases := len(planned) > 0; bases && !strings.Contains(string(out), "--base-stages\nbase") {
+				t.Fatalf("summary did not forward base-stages:\n%s", out)
 			}
 		})
 	}

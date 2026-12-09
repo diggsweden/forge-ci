@@ -241,7 +241,7 @@ jobs:
           IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
           PARENT_BASE_JSON: ${{ inputs['parent-base-json'] }}
         run: |
-          forge-ci container image usable-digest --ref "$JOB_IMAGE" --arch "$IMAGE_ARCH" \
+          forge-ci container usable-digest --ref "$JOB_IMAGE" --arch "$IMAGE_ARCH" \
             --require-label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$ENGINE_REPOSITORY" \
             --require-label 'org.opencontainers.image.title=forge-ci kaniko job image'
           printf '%s' "${IMAGE_PLAN_JSON:?}" >base-plan.json
@@ -496,7 +496,7 @@ jobs:
           printf '%s' "$token" | forge-ci container login --registry "$EXPECTED_REPOSITORY" \
             --registry-username "$REGISTRY_USER" --registry-password-file - --auth-file "$auth_file"
           unset token
-          parents=$(forge-ci container base-images authenticate-promoted --auth-file "$auth_file" \
+          parents=$(forge-ci container base-images validate-promoted --auth-file "$auth_file" \
             --promoted-json "${PROMOTED_JSON:?}" --base-inputs-json "$BASE_INPUTS_JSON" \
             --expected-repository "$EXPECTED_REPOSITORY" --expected-workflow "$EXPECTED_WORKFLOW" \
             --cosign-public-key-path cosign.pub --cosign-public-key-sha256 "$TRUSTED_KEY_SHA256")

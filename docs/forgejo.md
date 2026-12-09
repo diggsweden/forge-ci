@@ -2136,7 +2136,7 @@ it, so the protected branch is part of the boundary.
 A local reusable workflow a release workflow calls
 (`uses: ./.forgejo/workflows/...`), directly or through another, runs in the
 release: its jobs are held to the same secret, `secrets: inherit`, checkout
-and `setup-toolchain` `cache: false` rules, and one that is missing fails.
+and `setup-toolchain` `isolation: strict` rules, and one that is missing fails.
 Every `uses:` in those files, and in the local actions they use, must be a
 path in the repository, the layer at its one full-commit pin on the forge
 of the run, or a third-party action pinned to a full 40-hex commit, and a
@@ -2181,7 +2181,7 @@ It also refuses unknown inputs to the layer's actions and workflows.
 Forgejo ingests no SARIF report
 ([forgejo#3669](https://codeberg.org/forgejo/forgejo/issues/3669)).
 `lint-nanolinter` gates on its exit status and its findings are in the step
-log; it writes no SARIF file. `forge-ci security report upload-sarif` on a
+log; it writes no SARIF file. `forge-ci security upload-sarif` on a
 Forgejo runner prints a notice and exits 0.
 
 ## GHCR package retention
@@ -2389,7 +2389,7 @@ not enforce GitHub's `permissions:` field: configure the actual repository-token
 permissions. Untrusted pull-request code must not share persistent writable
 runner/tool state with release jobs or receive release credentials. For
 token-bearing release tool installation, use `setup-toolchain` with
-`cache: 'false'`, which isolates mise state as well as disabling cache restores.
+`isolation: strict`, which isolates mise state as well as disabling cache restores.
 
 ### Updating pins and checking a migration
 

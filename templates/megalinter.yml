@@ -200,7 +200,7 @@ spec:
             fetch_forge_ci
           fi
           SIGNER_STRICT=1 verify_forge_ci
-          run_forge_ci security report to-gitlab-sast --input "$SARIF_FILE" --output "$GL_SAST_FILE"
+          run_forge_ci security to-gitlab-sast --input "$SARIF_FILE" --output "$GL_SAST_FILE"
         )
         converted=$?
         set -e

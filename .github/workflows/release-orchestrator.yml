@@ -496,7 +496,7 @@ jobs:
         id: image-repository
         env:
           CONTAINER_REGISTRY: ghcr.io
-        run: forge-ci container ref resolve
+        run: forge-ci container resolve-ref
       - name: Checkout caller repository
         env:
           GITHUB_TOKEN: ${{ github.token }}

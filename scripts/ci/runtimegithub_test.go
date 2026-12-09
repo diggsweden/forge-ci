@@ -123,8 +123,8 @@ case "$1 $2 $3" in
     printf '{}' >dist/trivy-results-runtime-go-arm64.json
     if [[ $MODE == publish ]]; then exit 42; fi
     printf '{"manifests":[{"platform":{"os":"linux","architecture":"arm64"},"digest":"sha256:%064d"}]}' 1 >dist/index-runtime-go.json ;;
-  'container runtime-images verify-cli') ;;
-  'container runtime-images verify-smoke')
+  'container runtime-images validate-cli') ;;
+  'container runtime-images validate-smoke')
     [[ "$*" == *'--arch arm64 --image-ref registry.example/acme/runtime-go@sha256:'* ]]
     if [[ $MODE == receipt ]]; then exit 43; fi ;;
   'artifact download --name') ;;
@@ -173,7 +173,7 @@ esac
 				require.FileExists(t, filepath.Join(root, "dist/trivy-results-runtime-go-arm64.json"))
 
 				if mode == "publish" {
-					require.NotContains(t, string(calls), "verify-smoke")
+					require.NotContains(t, string(calls), "validate-smoke")
 				}
 			}
 		})

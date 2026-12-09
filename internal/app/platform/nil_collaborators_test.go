@@ -50,16 +50,6 @@ func TestPlatformUseCases_MissingCollaboratorsAreUsageErrorsWithoutEffects(t *te
 		t.Errorf("refusals created %v", entries)
 	}
 
-	refIn := appplatform.ResolveRefInput{RemoteURL: "https://forge.example/owner/repo.git", Ref: "main"}
-	if _, err := appplatform.ResolveRef(t.Context(), nil, fakeoutputsink.New(t), nil, refIn); !errors.Is(err, errs.ErrUsage) {
-		t.Errorf("resolve-ref nil git: err = %v", err)
-	}
-
-	recorder := &refRecorder{}
-	if _, err := appplatform.ResolveRef(t.Context(), recorder, nil, nil, refIn); !errors.Is(err, errs.ErrUsage) || len(recorder.calls) != 0 {
-		t.Errorf("resolve-ref nil sink: err = %v, git calls %v", err, recorder.calls)
-	}
-
 	if err := appplatform.DebugWorkspace(nil, appplatform.DebugWorkspaceInput{Root: testfs.NewReal(t).Root}); !errors.Is(err, errs.ErrUsage) {
 		t.Errorf("debug-workspace nil writer: err = %v", err)
 	}

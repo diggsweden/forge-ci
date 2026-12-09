@@ -132,7 +132,7 @@ cat %q
 		promoted += "," + promoted
 	}
 
-	args := []string{"forge-ci", "--provider", "forgejo", "container", "base-images", "authenticate-promoted",
+	args := []string{"forge-ci", "--provider", "forgejo", "container", "base-images", "validate-promoted",
 		"--expected-repository", repository, "--expected-source", "https://source.example/owner/app", "--expected-workflow", "bases.yml",
 		"--base-inputs-json", string(inputs), "--cosign-public-key-path", "key.pub", "--cosign-public-key-sha256", pin,
 		"--promoted-json", "[" + promoted + "]"}

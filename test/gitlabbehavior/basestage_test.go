@@ -115,7 +115,7 @@ rc_engine() {
     esac
     ;;
   *'base-images declared-inputs '*) echo '[]' ;;
-  *'base-images authenticate-promoted '*) printf '{"base":%s}\n' "$(cat -- "${CI_PROJECT_DIR}/_release-base-promote/base.json")" ;;
+  *'base-images validate-promoted '*) printf '{"base":%s}\n' "$(cat -- "${CI_PROJECT_DIR}/_release-base-promote/base.json")" ;;
   *'base-images select-parent '*'parent-verified.json'*) cat -- "${CI_PROJECT_DIR}/_release-base-promote/base.json" ;;
   *'base-images select-parent '*) cat parent-bases.json ;;
   *'validate dist '*) mkdir -p verified-payload/dist && : >verified-payload/dist/base-images.json ;;
@@ -217,7 +217,7 @@ func requireExpectedSource(t *testing.T, calls string) {
 	verified := 0
 
 	for call := range strings.SplitSeq(calls, "\n") {
-		for _, verb := range []string{"authenticate-promoted", "validate", "promote"} {
+		for _, verb := range []string{"validate-promoted", "validate", "promote"} {
 			if !strings.HasPrefix(call, "container base-images "+verb+" ") {
 				continue
 			}

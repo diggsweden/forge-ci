@@ -16,7 +16,7 @@ import (
 
 func hostedPlanCmd() *cli.Command {
 	return &cli.Command{
-		Name:        "hosted-plan",
+		Name:        "plan",
 		Usage:       "emit a checksum-bound Go or Rust macOS build plan",
 		Description: "Plan a fixed native Go or Rust recipe from reviewed inputs. Prints JSON and the plan SHA-256. Does not install toolchains, verify input files, upload source, or dispatch a job.",
 		Flags: []cli.Flag{

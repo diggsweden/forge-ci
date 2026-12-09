@@ -27,7 +27,7 @@ func runtimeImagesCmd() *cli.Command {
 
 func runtimeImagesVerifyCLICmd() *cli.Command {
 	return &cli.Command{
-		Name: "verify-cli", Usage: "verify downloaded or baked CLI bytes against the source checksum without executing them",
+		Name: "validate-cli", Usage: "validate downloaded or baked CLI bytes against the source checksum without executing them",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagArch, Required: true, Usage: "amd64 or arm64"},
 			&cli.StringFlag{Name: "root", Value: ".", Usage: "repository root containing .engine/bin checksum recordings"},

@@ -124,7 +124,7 @@ func TestGitHubImageBuilders_KeepHostArtifactsAndIsolateKaniko(t *testing.T) {
 				if strings.Contains(step.Run, "container prepare-kaniko-action") {
 					require.Contains(t, step.If, "needs."+config.prepare+".outputs.builder == 'kaniko'")
 					require.True(t, source, "source must be separated from the generated action payload")
-					require.Contains(t, step.Run, "container image usable-digest")
+					require.Contains(t, step.Run, "container usable-digest")
 					require.Contains(t, step.Run, "org.opencontainers.image.source=")
 					require.Contains(t, step.Run, "org.opencontainers.image.title=forge-ci kaniko job image")
 

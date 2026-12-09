@@ -425,6 +425,7 @@ func newRoot(info BuildInfo, versionString string) *cli.Command {
 			cmdmeta.WithCategory(categoryWorkflow,
 				cmdartifact.New(),
 				cmdbuild.New(),
+				cmdplatform.NewHosted(),
 				cmdlint.New(),
 				cmdplatform.New(),
 				cmdpolicy.New(),

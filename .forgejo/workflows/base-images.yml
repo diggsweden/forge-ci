@@ -417,7 +417,6 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           run_forge_ci platform checkout \
-            --ref "${CHECKOUT_REF:?}" \
             --depth 1 \
             --path source
 
@@ -537,7 +536,6 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           run_forge_ci platform checkout \
-            --ref "${CHECKOUT_REF:?}" \
             --depth 1 \
             --sparse .forge-ci \
             --path source

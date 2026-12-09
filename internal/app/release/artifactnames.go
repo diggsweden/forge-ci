@@ -14,7 +14,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/version"
 )
 
-// ResolveMetadataInput drives `release resolve metadata`.
+// ResolveMetadataInput drives `release resolve-metadata`.
 type ResolveMetadataInput struct {
 	Version      string
 	Repository   string

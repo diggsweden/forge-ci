@@ -30,7 +30,7 @@ func TestRefResolveCmd_WritesOutput(t *testing.T) {
 	env.Setenv("GITHUB_REPOSITORY_OWNER", "owner")
 
 	cmd := containercmd.New()
-	if err := cliroot.Run(context.Background(), cmd, []string{"container", "ref", "resolve"}); err != nil {
+	if err := cliroot.Run(context.Background(), cmd, []string{"container", "resolve-ref"}); err != nil {
 		t.Fatal(err)
 	}
 

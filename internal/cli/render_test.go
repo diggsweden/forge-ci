@@ -19,7 +19,7 @@ import (
 // change to this list rather than something the tests absorb.
 func publicGroups() []string {
 	return []string{
-		"artifact", "build", "config", "container", "docs", "doctor", "init", "lint", "pin", "plan", "platform",
+		"artifact", "build", "config", "container", "docs", "doctor", "hosted", "init", "lint", "pin", "plan", "platform",
 		"policy", "publish", "release", "report", "sbom", "security", "setup", "toolchain", "validate", "version",
 	}
 }
@@ -47,9 +47,9 @@ func TestRender_AgainstLiveRoot(t *testing.T) {
 	for _, want := range []string{
 		"### `forge-ci build maven`",
 		"#### `forge-ci build maven run`",
-		"#### `forge-ci lint swift format-lint`",
+		"### `forge-ci lint swift-format`",
 		"### `forge-ci sbom assemble`",
-		"#### `forge-ci security report upload-sarif`",
+		"### `forge-ci security upload-sarif`",
 		"#### `forge-ci report build android`",
 	} {
 		if !strings.Contains(body, want) {

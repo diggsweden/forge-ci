@@ -19,7 +19,7 @@ func TestHostedInit_PreviewsAndBootstrapsWithoutOverwrite(t *testing.T) {
 		var stdout bytes.Buffer
 
 		root := &cli.Command{Name: "test", Writer: &stdout, Commands: []*cli.Command{hostedInitCmd()}}
-		err := root.Run(t.Context(), append([]string{"test", "hosted-init"}, args...))
+		err := root.Run(t.Context(), append([]string{"test", "init"}, args...))
 
 		return stdout.String(), err
 	}
@@ -28,7 +28,7 @@ func TestHostedInit_PreviewsAndBootstrapsWithoutOverwrite(t *testing.T) {
 	}
 
 	repo := t.TempDir()
-	if _, err := invoke("--repo-root", repo); err == nil {
+	if _, err := invoke("--root", repo); err == nil {
 		t.Fatal("accepted a non-checkout")
 	}
 
@@ -37,7 +37,7 @@ func TestHostedInit_PreviewsAndBootstrapsWithoutOverwrite(t *testing.T) {
 	}
 
 	for range 2 {
-		if _, err := invoke("--repo-root", repo); err != nil {
+		if _, err := invoke("--root", repo); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -51,7 +51,7 @@ func TestHostedInit_PreviewsAndBootstrapsWithoutOverwrite(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := invoke("--repo-root", repo); err == nil {
+	if _, err := invoke("--root", repo); err == nil {
 		t.Fatal("accepted a conflicting workflow")
 	}
 

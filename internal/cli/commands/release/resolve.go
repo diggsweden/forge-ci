@@ -14,25 +14,12 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 )
 
-// resolveGroup wires `forge-ci release resolve <verb>` — name and
-// metadata resolution helpers used by downstream release-flow steps
-// to discover canonical artifact names, versions, and project paths.
-func resolveGroup() *cli.Command {
-	return &cli.Command{
-		Name:  "resolve",
-		Usage: "compute canonical artifact names / release metadata",
-		Commands: []*cli.Command{
-			resolveMetadataCmd(),
-		},
-	}
-}
-
 func resolveMetadataCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "metadata",
+		Name:  "resolve-metadata",
 		Usage: "compute version / version-no-v / project-name from the release tag and repository",
 		Description: `EXAMPLE:
-   forge-ci release resolve metadata --tag v1.2.3 --repository org/app`,
+   forge-ci release resolve-metadata --tag v1.2.3 --repository org/app`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagTag, Required: true, Sources: cienv.ReleaseTag(), Usage: "release tag (e.g. v1.2.3)"},
 			&cli.StringFlag{Name: flagArtifactName, Sources: cli.EnvVars("ARTIFACT_NAME"), Usage: "explicit project name override (skips the repo-basename heuristic)"},

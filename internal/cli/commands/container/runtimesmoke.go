@@ -13,7 +13,7 @@ import (
 
 func runtimeImagesVerifySmokeCmd() *cli.Command {
 	return &cli.Command{
-		Name: "verify-smoke", Usage: "verify a native smoke receipt matches the exact source and candidate digest",
+		Name: "validate-smoke", Usage: "validate a native smoke receipt matches the exact source and candidate digest",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "receipt", Required: true, Usage: "downloaded smoke receipt JSON file"},
 			&cli.StringFlag{Name: flagSourceSHA, Required: true, Usage: "expected full product source commit"},

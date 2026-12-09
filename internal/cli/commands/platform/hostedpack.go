@@ -16,22 +16,22 @@ import (
 
 func hostedPackCmd() *cli.Command {
 	return &cli.Command{
-		Name:        "hosted-pack",
+		Name:        "pack",
 		Usage:       "package a local commit for a future hosted build without uploading it",
 		Description: "Export committed source into a private tar archive (maximum 64 MiB) and emit a JSON SHA-256 receipt. Uses Git archive attributes. Does not read working-tree changes, fetch missing objects, upload source, or dispatch a workflow. Submodules and symlinks are unsupported.",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "repo-root", Required: true, Usage: "local source checkout root"},
+			&cli.StringFlag{Name: "root", Required: true, Usage: "local source checkout root"},
 			&cli.StringFlag{Name: flagCommit, Required: true, Usage: "full local source commit SHA, not a branch or tag"},
-			&cli.StringFlag{Name: "out", Required: true, Usage: "new tar archive path; an existing file is never overwritten"},
+			&cli.StringFlag{Name: "output", Required: true, Usage: "new tar archive path; an existing file is never overwritten"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 0 {
-				return fmt.Errorf("hosted-pack takes no positional arguments: %w", errs.ErrUsage)
+				return fmt.Errorf("hosted pack takes no positional arguments: %w", errs.ErrUsage)
 			}
 
-			repo := &git.Repo{Dir: cmd.String("repo-root")}
+			repo := &git.Repo{Dir: cmd.String("root")}
 
-			receipt, err := repo.PackSourceBundle(ctx, cmd.String(flagCommit), cmd.String("out"))
+			receipt, err := repo.PackSourceBundle(ctx, cmd.String(flagCommit), cmd.String("output"))
 			if err != nil {
 				return err
 			}

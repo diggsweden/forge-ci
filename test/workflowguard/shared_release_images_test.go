@@ -400,10 +400,10 @@ func TestGitHubImagePublishUploadsEachContainerScan(t *testing.T) {
 
 	steps := workflow.Jobs["publish"].Steps
 	require.NotEmpty(t, steps)
-	require.Contains(t, steps[len(steps)-1].Run, "forge-ci security report upload-sarif", "the upload is the publish job's last step")
+	require.Contains(t, steps[len(steps)-1].Run, "forge-ci security upload-sarif", "the upload is the publish job's last step")
 
 	for _, step := range steps {
-		if strings.Contains(step.Run, "forge-ci security report upload-sarif") {
+		if strings.Contains(step.Run, "forge-ci security upload-sarif") {
 			require.Empty(t, script, "one upload step")
 			require.Contains(t, step.If, "always()")
 			require.Equal(t, "${{ secrets.CODE_SCANNING_TOKEN }}", step.Env["CODE_SCANNING_TOKEN"])

@@ -41,12 +41,13 @@ then the environment variables listed per flag, then the flag default.
 
 ## Command groups (run by the workflows)
 
-- [`artifact`](#forge-ci-artifact) — upload/download per-run CI artifacts
+- [`artifact`](#forge-ci-artifact) — upload, download, or delete per-run CI artifacts
 - [`build`](#forge-ci-build) — toolchain build wrappers (go, cargo, maven, npm, gradle, gradle-android, xcode-ios)
 - [`config`](#forge-ci-config) — artifacts.yml schema helpers
 - [`container`](#forge-ci-container) — container-image helpers (build, sign, release promotion, name resolution, manifests, namespace policy, …)
 - [`docs`](#forge-ci-docs) — print the documentation shipped in this binary (artifacts.yml reference, forge guides, …)
 - [`doctor`](#forge-ci-doctor) — check local repository configuration for forge-ci
+- [`hosted`](#forge-ci-hosted) — hosted build lending and transfer operations (init, plan, pack, dispatch, fetch, build)
 - [`init`](#forge-ci-init) — write a repository's first Forge CI files from an example
 - [`lint`](#forge-ci-lint) — code-style lint wrappers (swift-format, swiftlint)
 - [`pin`](#forge-ci-pin) — move a repository's Forge CI pin to another commit
@@ -65,7 +66,30 @@ then the environment variables listed per flag, then the flag default.
 
 ## `forge-ci artifact`
 
-upload/download per-run CI artifacts
+upload, download, or delete per-run CI artifacts
+
+### `forge-ci artifact delete`
+
+delete a named artifact from a workflow run
+
+```
+Runs inside a CI job: the forge, repository, run and runner token come from
+the job environment (there is no --token flag). See `forge-ci --help`.
+
+Deletes every non-expired artifact of the run whose name matches --name
+exactly. Scoped to one repository and one run (both default to the current
+run); globs are not accepted.
+
+EXAMPLES (as a workflow cleanup step):
+   # Remove an intermediate layout artifact right after consuming it
+   forge-ci artifact delete --name runtime-layouts-base-amd64 --ignore-missing
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--name` | exact artifact name to delete (required) | string | `""` | n/a |
+| `--run-id` | run the artifact belongs to (default: current run) | string | `""` | `$CI_RUN_ID`, `$FORGEJO_RUN_ID`, `$GITHUB_RUN_ID` |
+| `--ignore-missing` | exit 0 when no matching artifact exists in the run | bool | `false` | n/a |
 
 ### `forge-ci artifact digest`
 
@@ -684,36 +708,6 @@ and promote verified candidate images to immutable final base tags. Checkout
 and pinned-binary bootstrap remain owned by the caller.
 ```
 
-#### `forge-ci container base-images authenticate-promoted`
-
-authenticate exact published bases and print their {ref,input_id} parent projections by flavor
-
-```
-Takes --promoted-json, each flavor with its exact digest-pinned ref, such as
-the base_images_json output of base-images promote or one parent's ref, and
-base-inputs-json, the caller's independent expectation of exactly those
-flavors. Requires explicit registry auth. Verifies each final tag's signature,
-CycloneDX and SLSA evidence with the pinned public key and expected
-source/workflow, and requires its digest to equal its ref. A missing base is a
-refusal, never a build request. Prints one JSON object that maps each flavor
-to its {ref,input_id}, the shape of validate's parent_bases_json, only on
-success. The output is comparison data, not a portable authority token or
-approval of a child plan. Does not build, sign or promote.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
-| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY` |
-| `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE` |
-| `--expected-workflow` | workflow filename expected in SLSA lineage | string | `""` | `$EXPECTED_WORKFLOW` |
-| `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
-| `--cosign-public-key-path` | relative path to the trusted Cosign public key in the consumer checkout | string | `""` | `$COSIGN_PUBLIC_KEY_PATH` |
-| `--cosign-public-key-sha256` | expected sha256 digest of the trusted Cosign public key | string | `""` | `$COSIGN_PUBLIC_KEY_SHA256` |
-| `--auth-file` | required explicit registry auth file; bounded private snapshot used for all reads | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
-| `--promoted-json` | JSON array of each flavor with its exact digest-pinned ref, such as the base_images_json output of base-images promote (required) | string | `""` | n/a |
-| `--base-inputs-json` | each flavor's expected base_input_id and optional immediate parent_base {ref,input_id}; not producer-declared authority (required) | string | `""` | n/a |
-
 #### `forge-ci container base-images build`
 
 build the stage's base images of one architecture to staged layouts, with no registry write
@@ -1054,7 +1048,7 @@ Outputs found (all, none or some of the flavors), all_images_json and
 missing_flavors_json. With
 --auth-file it also outputs parent_bases_json, an object that maps each found
 flavor to the {ref,input_id} parent projection of the digest its signature,
-SBOM and lineage verified on: the same projection authenticate-promoted prints
+SBOM and lineage verified on: the same projection validate-promoted prints
 for an exact ref. Without --auth-file the object is empty.
 ```
 
@@ -1071,6 +1065,36 @@ for an exact ref. Without --auth-file the object is empty.
 | `--base-input-id` | optional single sha256 base input ID expected for every flavor | string | `""` | `$BASE_INPUT_ID` |
 | `--base-inputs-json` | JSON array mapping flavors to sha256 base input IDs and optional parent_base {ref,input_id} expectations | string | `"[]"` | `$BASE_INPUTS_JSON` |
 | `--flavors-file` | newline-delimited flavor list in the consumer checkout (required: the engine does not assume a repository layout) | string | `""` | `$FLAVORS_FILE` |
+
+#### `forge-ci container base-images validate-promoted`
+
+authenticate exact published bases and print their {ref,input_id} parent projections by flavor
+
+```
+Takes --promoted-json, each flavor with its exact digest-pinned ref, such as
+the base_images_json output of base-images promote or one parent's ref, and
+base-inputs-json, the caller's independent expectation of exactly those
+flavors. Requires explicit registry auth. Verifies each final tag's signature,
+CycloneDX and SLSA evidence with the pinned public key and expected
+source/workflow, and requires its digest to equal its ref. A missing base is a
+refusal, never a build request. Prints one JSON object that maps each flavor
+to its {ref,input_id}, the shape of validate's parent_bases_json, only on
+success. The output is comparison data, not a portable authority token or
+approval of a child plan. Does not build, sign or promote.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
+| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY` |
+| `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE` |
+| `--expected-workflow` | workflow filename expected in SLSA lineage | string | `""` | `$EXPECTED_WORKFLOW` |
+| `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
+| `--cosign-public-key-path` | relative path to the trusted Cosign public key in the consumer checkout | string | `""` | `$COSIGN_PUBLIC_KEY_PATH` |
+| `--cosign-public-key-sha256` | expected sha256 digest of the trusted Cosign public key | string | `""` | `$COSIGN_PUBLIC_KEY_SHA256` |
+| `--auth-file` | required explicit registry auth file; bounded private snapshot used for all reads | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
+| `--promoted-json` | JSON array of each flavor with its exact digest-pinned ref, such as the base_images_json output of base-images promote (required) | string | `""` | n/a |
+| `--base-inputs-json` | each flavor's expected base_input_id and optional immediate parent_base {ref,input_id}; not producer-declared authority (required) | string | `""` | n/a |
 
 ### `forge-ci container build`
 
@@ -1142,28 +1166,6 @@ Prints a SHA-256 material ID by default: the consumer includes that value in its
 | `--kaniko-executor` | path of the kaniko executor (default /kaniko/executor) | string | `""` | `$KANIKO_EXECUTOR` |
 | `--kaniko-bootstrap-runtime-dir` | explicit absolute kaniko-bootstrap tool directory, disjoint from context/layout; requires its executor and verified forge-ci; not read from ambient KANIKO_DIR | string | `""` | n/a |
 | `--format` | output format: id or json | string | `"id"` | n/a |
-
-### `forge-ci container image`
-
-single-image registry operations
-
-#### `forge-ci container image usable-digest`
-
-print an existing image digest only when architecture and labels match
-
-```
-Inspects --ref and prints its digest to stdout only when the
-image has the required architecture and every --require-label key=value pair
-matches the image config labels. Intended for safe tag reuse in workflows: a
-non-matching or missing image exits non-zero and prints no digest.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--ref` | registry image ref to inspect, e.g. registry.example/owner/app:staging-amd64 (required) | string | `""` | `$IMAGE_USABLE_DIGEST_REF` |
-| `--arch` | required image architecture, e.g. amd64 or arm64 (required) | string | `""` | `$IMAGE_USABLE_DIGEST_ARCH` |
-| `--require-label` | required image config label as key=value (repeatable) | string | `""` | `$IMAGE_USABLE_DIGEST_REQUIRE_LABELS` |
-| `--auth-file` | registry auth file for digest/metadata inspection | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 
 ### `forge-ci container ledger`
 
@@ -1309,27 +1311,6 @@ prepare the GitHub workflows' isolated native Kaniko Docker action; no build or 
 | `--release-sha` | independently retained source commit; required for source-publication plans | string | `""` | n/a |
 | `--stage-flavors` | the stage's flavors, separated by commas; a plan with another set of flavors is refused | string | `""` | n/a |
 | `--parent-base-json` | explicit caller-verified immediate parent as {ref: digest-pinned-ref, input_id: opaque-sha256-ID}, not producer authentication; given, the stage is a child stage of it, left out, a root stage; an empty value is refused | string | `""` | n/a |
-
-### `forge-ci container ref`
-
-image-reference helpers: compose a canonical reference from repo context
-
-#### `forge-ci container ref resolve`
-
-compute the canonical image reference and emit name=&lt;value&gt;
-
-```
-EXAMPLES:
-   # Canonical ghcr.io reference for a repo (emits name=ghcr.io/owner/app)
-   forge-ci container ref resolve --registry ghcr.io --repository org/app --repository-owner org
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--registry` | registry hostname (e.g. ghcr.io) (required) | string | `""` | `$CONTAINER_REGISTRY` |
-| `--image-name` | explicit image name override (defaults to <owner>/<repo>) | string | `""` | `$IMAGE_NAME` |
-| `--repository-owner` | namespace for bare Docker Hub image overrides; resolved OCI repositories are fully qualified and lowercased (required) | string | `""` | `$REPOSITORY_OWNER`, `$CI_PROJECT_NAMESPACE`, `$FORGEJO_REPOSITORY_OWNER`, `$GITHUB_REPOSITORY_OWNER` |
-| `--name` | optional sub-name for multi-container projects | string | `""` | `$CONTAINER_NAME` |
 
 ### `forge-ci container release-images`
 
@@ -1686,6 +1667,23 @@ sign and attest release images from the confined release-image ledger
 | `--trusted-root` | trust material cosign verifies the new signature against, as produced by "cosign trusted-root create" (default: cosign's own). Required for a self-hosted CA: cosign verifies the certificate it was just issued and cannot learn a private root any other way. Forbidden for --method=kms. | string | `""` | `$SIGN_TRUSTED_ROOT` |
 | `--rekor-url` | transparency log for --method=sigstore (default: public Sigstore). Where to publish, not whether: see FORGE_CI_COSIGN_TRANSPARENCY for that. Forbidden for --method=kms. | string | `""` | `$SIGN_REKOR_URL` |
 
+### `forge-ci container resolve-ref`
+
+compute the canonical image reference and emit name=&lt;value&gt;
+
+```
+EXAMPLES:
+   # Canonical ghcr.io reference for a repo (emits name=ghcr.io/owner/app)
+   forge-ci container resolve-ref --registry ghcr.io --repository org/app --repository-owner org
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--registry` | registry hostname (e.g. ghcr.io) (required) | string | `""` | `$CONTAINER_REGISTRY` |
+| `--image-name` | explicit image name override (defaults to <owner>/<repo>) | string | `""` | `$IMAGE_NAME` |
+| `--repository-owner` | namespace for bare Docker Hub image overrides; resolved OCI repositories are fully qualified and lowercased (required) | string | `""` | `$REPOSITORY_OWNER`, `$CI_PROJECT_NAMESPACE`, `$FORGEJO_REPOSITORY_OWNER`, `$GITHUB_REPOSITORY_OWNER` |
+| `--name` | optional sub-name for multi-container projects | string | `""` | `$CONTAINER_NAME` |
+
 ### `forge-ci container runtime-images`
 
 source-bound native runtime publication
@@ -1773,9 +1771,9 @@ Run from shared publication evidence containing release-images.json, index-<name
 | `--require-smoke` | download successful native smoke receipts and require the exact source and child digests before signing | bool | `false` | n/a |
 | `--flavor` | product runtime target recorded in the source provenance (required) | string | `""` | n/a |
 
-#### `forge-ci container runtime-images verify-cli`
+#### `forge-ci container runtime-images validate-cli`
 
-verify downloaded or baked CLI bytes against the source checksum without executing them
+validate downloaded or baked CLI bytes against the source checksum without executing them
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
@@ -1785,9 +1783,9 @@ verify downloaded or baked CLI bytes against the source checksum without executi
 | `--image-ref` | digest-pinned retained runtime image (exclusive with file) | string | `""` | n/a |
 | `--auth-file` | registry auth file for reading --image-ref | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 
-#### `forge-ci container runtime-images verify-smoke`
+#### `forge-ci container runtime-images validate-smoke`
 
-verify a native smoke receipt matches the exact source and candidate digest
+validate a native smoke receipt matches the exact source and candidate digest
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
@@ -1962,6 +1960,7 @@ read typed snapshot transport fields, one value per line
 | `--image-plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
 | `--field` | field to read: source-sha, source-branch, artifact-names, image-names, archs, scan, sbom, build-sbom or files-artifact-name (required) | string | `""` | n/a |
 | `--name` | with archs, scan or sbom the planned image, with build-sbom the producer or file output, with files-artifact-name the file output | string | `""` | n/a |
+| `--expect-branch` | fail closed if the plan's source-branch differs from this expected branch | string | `""` | n/a |
 
 #### `forge-ci container snapshot-images restore-context`
 
@@ -1971,6 +1970,18 @@ verify a frozen producer bundle and restore only its planned dependency files an
 |------|-------------|------|---------|----------|
 | `--image-plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
 | `--input` | frozen context bundle snapshot-images gather-context --output wrote (required) | string | `""` | n/a |
+
+#### `forge-ci container snapshot-images validate-publisher`
+
+validate registry credentials and file-artifact namespace against a frozen snapshot plan
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--image-plan` | snapshot plan file snapshot-images plan --output wrote (required) | string | `""` | n/a |
+| `--registry-username` | registry username configured for snapshot publication | string | `""` | n/a |
+| `--password-present` | whether the snapshot registry password secret is configured | bool | `false` | n/a |
+| `--publish-files` | whether snapshot file outputs are enabled | bool | `false` | n/a |
+| `--namespace-length` | character length of the artifact-name namespace prefix for snapshot file outputs | int | `0` | n/a |
 
 ### `forge-ci container suffix-extracted-binaries`
 
@@ -1986,6 +1997,24 @@ EXAMPLE:
 | `--binaries-dir` | directory holding the extracted binaries (required) | string | `""` | `$BINARIES_DIR` |
 | `--arch` | target CPU architecture appended to each binary name (e.g. amd64, arm64) (required) | string | `""` | `$ARCH` |
 | `--expected-names` | comma/space/newline-separated allow-list of base filenames to rename (default: all binaries in --dir) | string | `""` | `$EXPECTED_BINARY_NAMES` |
+
+### `forge-ci container usable-digest`
+
+print an existing image digest only when architecture and labels match
+
+```
+Inspects --ref and prints its digest to stdout only when the
+image has the required architecture and every --require-label key=value pair
+matches the image config labels. Intended for safe tag reuse in workflows: a
+non-matching or missing image exits non-zero and prints no digest.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--ref` | registry image ref to inspect, e.g. registry.example/owner/app:staging-amd64 (required) | string | `""` | `$IMAGE_USABLE_DIGEST_REF` |
+| `--arch` | required image architecture, e.g. amd64 or arm64 (required) | string | `""` | `$IMAGE_USABLE_DIGEST_ARCH` |
+| `--require-label` | required image config label as key=value (repeatable) | string | `""` | `$IMAGE_USABLE_DIGEST_REQUIRE_LABELS` |
+| `--auth-file` | registry auth file for digest/metadata inspection | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 
 ### `forge-ci container validate`
 
@@ -2113,6 +2142,177 @@ Exit codes:
 | `--artifacts-file` | path to the artifacts.yml to inspect (default: <root>/.forge-ci/artifacts.yml) | string | `""` | `$FORGE_CI_DOCTOR_ARTIFACTS` |
 | `--forge-ci-repository` | owner/repo this binary belongs to, for the workflow-pin check (default: derived from the binary's own module path) | string | `""` | `$FORGE_CI_REPO_SLUG` |
 
+## `forge-ci hosted`
+
+hosted build lending and transfer operations (init, plan, pack, dispatch, fetch, build)
+
+### `forge-ci hosted build`
+
+build verified Go or Rust source on an already provisioned native Mac
+
+```
+Verify the authorized plan, installed toolchain and source bundle, then run the fixed recipe and verify its binary. Use only reviewed project source and a disposable runner with no credentials. Dependencies must already be staged. Does not sandbox source, transfer files, sign, or publish.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--project-plan` | received JSON plan receipt (required) | string | `""` | n/a |
+| `--project-plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
+| `--bundle` | received source tar archive (required) | string | `""` | n/a |
+| `--toolchain-lock` | reviewed JSON toolchain lock (required) | string | `""` | n/a |
+| `--workspace` | new private build workspace (required) | string | `""` | n/a |
+| `--compiler` | absolute path to provisioned go or real rustc (with sibling Cargo) (required) | string | `""` | n/a |
+| `--developer-dir` | absolute path to the trusted Xcode Contents/Developer directory (required) | string | `""` | n/a |
+| `--dependency-cache` | absolute path to a prepared, credential-free Go module cache or Cargo home (required) | string | `""` | n/a |
+
+### `forge-ci hosted dispatch`
+
+check or dispatch a hosted smoke or reviewed project workflow
+
+```
+Verify the lender's immutable repository ID and exact workflow from hosted init. Resolve the default branch, or require a reviewed tag and commit. For a project build, provide both SHA-256 pins and a protected tag in a private lender. Print a JSON receipt. With --check-only, make read-only API calls. Otherwise dispatch once and return the run ID.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--lender-repository` | GitHub OWNER/REPO of the lender (required) | string | `""` | n/a |
+| `--lender-repository-id` | immutable GitHub repository ID (required) | int | `0` | n/a |
+| `--commit` | full SHA that the chosen workflow ref must match; required with --tag | string | `""` | n/a |
+| `--tag` | operator-protected lightweight lender tag instead of the default branch | string | `""` | n/a |
+| `--project-plan-sha256` | authorized project build plan object digest; enables project mode with --workflow-sha256 | string | `""` | n/a |
+| `--workflow-sha256` | SHA-256 of the reviewed forge-ci-hosted-project.yml bytes | string | `""` | n/a |
+| `--target` | darwin/arm64, darwin/amd64 or linux/amd64 | string | `"darwin/arm64"` | n/a |
+| `--check-only` | verify the installation without starting a job | bool | `false` | n/a |
+| `--token-file` | explicit GitHub token file, or - for stdin; never uses ambient CI credentials (required) | string | `""` | n/a |
+
+### `forge-ci hosted fetch`
+
+save the verified result of one exact hosted run
+
+```
+Read the original hosted dispatch receipt. Save a verified smoke ZIP, or stage a verified unsigned project binary with an independently authorized plan. Project verification is not signed provenance. Optionally wait; never dispatches or executes the artifact.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--receipt` | local JSON receipt from hosted dispatch (required) | string | `""` | n/a |
+| `--output` | new output file (smoke ZIP or unsigned project binary) (required) | string | `""` | n/a |
+| `--project-plan` | local build plan receipt for a project run | string | `""` | n/a |
+| `--project-plan-sha256` | independently authorized project plan object digest | string | `""` | n/a |
+| `--token-file` | explicit GitHub Actions read credential file, or - for stdin (required) | string | `""` | n/a |
+| `--wait` | wait for this exact run to complete, up to 30m (default: do not wait) | duration | `0s` | n/a |
+
+### `forge-ci hosted init`
+
+preview or install the fixed GitHub-hosted smoke workflow in a local lender checkout
+
+```
+Without --root, print the reviewed workflow. With --root, install it in that local Git checkout. This never contacts GitHub, commits changes, reads credentials or starts a job. Review and publish the workflow to the lender's default branch before dispatching it.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--root` | root of an existing local Git checkout, including an empty clone | string | `""` | n/a |
+
+### `forge-ci hosted pack`
+
+package a local commit for a future hosted build without uploading it
+
+```
+Export committed source into a private tar archive (maximum 64 MiB) and emit a JSON SHA-256 receipt. Uses Git archive attributes. Does not read working-tree changes, fetch missing objects, upload source, or dispatch a workflow. Submodules and symlinks are unsupported.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--root` | local source checkout root (required) | string | `""` | n/a |
+| `--commit` | full local source commit SHA, not a branch or tag (required) | string | `""` | n/a |
+| `--output` | new tar archive path; an existing file is never overwritten (required) | string | `""` | n/a |
+
+### `forge-ci hosted plan`
+
+emit a checksum-bound Go or Rust macOS build plan
+
+```
+Plan a fixed native Go or Rust recipe from reviewed inputs. Prints JSON and the plan SHA-256. Does not install toolchains, verify input files, upload source, or dispatch a job.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--recipe` | go or rust (required) | string | `""` | n/a |
+| `--target` | darwin/arm64 or darwin/amd64 (required) | string | `""` | n/a |
+| `--commit` | full source commit SHA (required) | string | `""` | n/a |
+| `--bundle-sha256` | SHA-256 reported by hosted-pack (required) | string | `""` | n/a |
+| `--toolchain-version` | exact Go or Rust version, major.minor.patch (required) | string | `""` | n/a |
+| `--toolchain-lock-sha256` | SHA-256 of the reviewed toolchain lock (required) | string | `""` | n/a |
+| `--xcode-build` | exact Xcode build ID expected on the runner (required) | string | `""` | n/a |
+| `--macos-minimum` | macOS deployment target, major.minor (required) | string | `""` | n/a |
+| `--binary` | output basename, or the Cargo binary target (required) | string | `""` | n/a |
+| `--go-package` | Go main package; defaults to . | string | `""` | n/a |
+| `--cgo` | enable cgo for the Go recipe | bool | `false` | n/a |
+| `--expected-binary-sha256` | optional expected SHA-256 of an independently built unsigned binary | string | `""` | n/a |
+
+### `forge-ci hosted transfer`
+
+upload or download one checksum-pinned hosted build input
+
+```
+Transfer one file using a short-lived URL for an independently approved HTTPS storage origin. Checks SHA-256 before upload or saving a download. Refuses redirects and existing download paths; never prints the URL.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--direction` | upload (PUT) or download (GET) (required) | string | `""` | n/a |
+| `--origin` | independently approved HTTPS storage origin, without path or query (required) | string | `""` | n/a |
+| `--url-file` | owner-only file containing one short-lived signed URL for this operation (required) | string | `""` | n/a |
+| `--file` | local source file or new download path (required) | string | `""` | n/a |
+| `--sha256` | expected SHA-256 of the entire file (required) | string | `""` | n/a |
+
+### `forge-ci hosted unpack`
+
+verify a received build plan, toolchain lock and source bundle before extraction
+
+```
+Require the expected plan SHA-256 from the authorized request, not from the received files. Verify and extract source into a new private destination. Does not install toolchains or run project code.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--project-plan` | received JSON plan receipt (required) | string | `""` | n/a |
+| `--project-plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
+| `--bundle` | received source tar archive (required) | string | `""` | n/a |
+| `--toolchain-lock` | received toolchain lock file (required) | string | `""` | n/a |
+| `--destination` | new private directory to hold the verified source (required) | string | `""` | n/a |
+
+### `forge-ci hosted validate-binary`
+
+check the returned macOS binary against an authorized build plan
+
+```
+Without running the binary, check its Mach-O architecture, declared macOS deployment floor, and any independently expected SHA-256. Print a JSON receipt. This does not verify build provenance or sign a release.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--project-plan` | received JSON plan receipt (required) | string | `""` | n/a |
+| `--project-plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
+| `--binary` | local path of the returned Mach-O binary (required) | string | `""` | n/a |
+
+### `forge-ci hosted validate-toolchain`
+
+verify the installed Go or Rust driver, Xcode and SDK on a native Mac
+
+```
+Check the reviewed build plan and toolchain lock, then compare the compiler's SHA-256 and version, native target, Xcode build, and macOS SDK. Emits a JSON observation. Does not install tools or run source code.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--project-plan` | received JSON plan receipt (required) | string | `""` | n/a |
+| `--project-plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
+| `--toolchain-lock` | reviewed JSON toolchain lock (required) | string | `""` | n/a |
+| `--compiler` | absolute path to the provisioned go or real rustc executable (required) | string | `""` | n/a |
+| `--developer-dir` | absolute path to the trusted Xcode Contents/Developer directory (required) | string | `""` | n/a |
+
 ## `forge-ci init`
 
 write a repository's first Forge CI files from an example
@@ -2174,17 +2374,13 @@ EXAMPLES:
 
 code-style lint wrappers (swift-format, swiftlint)
 
-### `forge-ci lint swift`
-
-Swift/macOS lint wrappers (swift-format, swiftlint)
-
-#### `forge-ci lint swift format-lint`
+### `forge-ci lint swift-format`
 
 enumerate Swift files via `git ls-files`, run `swift-format lint -s`, and write the step-summary block
 
 ```
 EXAMPLE:
-   forge-ci lint swift format-lint --working-dir .
+   forge-ci lint swift-format --working-dir .
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -2192,13 +2388,13 @@ EXAMPLE:
 | `--working-dir` | directory the file walk is rooted at | string | `"."` | `$WORKING_DIRECTORY` |
 | `--file-pattern` | git pathspec pattern matched against tracked files | string | `"*.swift"` | `$FILE_PATTERN` |
 
-#### `forge-ci lint swift swiftlint`
+### `forge-ci lint swiftlint`
 
 run `swiftlint lint` with optional --config and write the step-summary block
 
 ```
 EXAMPLE:
-   forge-ci lint swift swiftlint --config .swiftlint.yml
+   forge-ci lint swiftlint --config .swiftlint.yml
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -2238,6 +2434,7 @@ EXAMPLES:
 | `--ref` | tag or commit SHA to pin (default: the newest release tag under the release policy) | string | `""` | n/a |
 | `--release-policy` | stable, or fork:WORD for a fork's vX.Y.Z-WORD.N builds (default: as forge-ci init chooses it) | string | `""` | n/a |
 | `--url` | the fork's address the workflows name, https://<host>/<owner>/<repository> (default: from the checkout's origin) | string | `""` | n/a |
+| `--dry-run` | preview pin file writes (lists the files that would change) without performing them | bool | `false` | n/a |
 
 ## `forge-ci plan`
 
@@ -2698,173 +2895,6 @@ EXAMPLE:
 | `--archive` | the .tar.gz, .tgz or .tar.xz to unpack (required) | string | `""` | n/a |
 | `--output-dir` | directory the entries are written to (required) | string | `""` | n/a |
 
-### `forge-ci platform hosted-build`
-
-build verified Go or Rust source on an already provisioned native Mac
-
-```
-Verify the authorized plan, installed toolchain and source bundle, then run the fixed recipe and verify its binary. Use only reviewed project source and a disposable runner with no credentials. Dependencies must already be staged. Does not sandbox source, transfer files, sign, or publish.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--project-plan` | received JSON plan receipt (required) | string | `""` | n/a |
-| `--project-plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
-| `--bundle` | received source tar archive (required) | string | `""` | n/a |
-| `--toolchain-lock` | reviewed JSON toolchain lock (required) | string | `""` | n/a |
-| `--workspace` | new private build workspace (required) | string | `""` | n/a |
-| `--compiler` | absolute path to provisioned go or real rustc (with sibling Cargo) (required) | string | `""` | n/a |
-| `--developer-dir` | absolute path to the trusted Xcode Contents/Developer directory (required) | string | `""` | n/a |
-| `--dependency-cache` | absolute path to a prepared, credential-free Go module cache or Cargo home (required) | string | `""` | n/a |
-
-### `forge-ci platform hosted-check-toolchain`
-
-verify the installed Go or Rust driver, Xcode and SDK on a native Mac
-
-```
-Check the reviewed build plan and toolchain lock, then compare the compiler's SHA-256 and version, native target, Xcode build, and macOS SDK. Emits a JSON observation. Does not install tools or run source code.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--project-plan` | received JSON plan receipt (required) | string | `""` | n/a |
-| `--project-plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
-| `--toolchain-lock` | reviewed JSON toolchain lock (required) | string | `""` | n/a |
-| `--compiler` | absolute path to the provisioned go or real rustc executable (required) | string | `""` | n/a |
-| `--developer-dir` | absolute path to the trusted Xcode Contents/Developer directory (required) | string | `""` | n/a |
-
-### `forge-ci platform hosted-dispatch`
-
-check or dispatch a hosted smoke or reviewed project workflow
-
-```
-Verify the lender's immutable repository ID and exact workflow from platform hosted-init. Resolve the default branch, or require a reviewed tag and commit. For a project build, provide both SHA-256 pins and a protected tag in a private lender. Print a JSON receipt. With --check-only, make read-only API calls. Otherwise dispatch once and return the run ID.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--lender-repository` | GitHub OWNER/REPO of the lender (required) | string | `""` | n/a |
-| `--lender-repository-id` | immutable GitHub repository ID (required) | int | `0` | n/a |
-| `--commit` | full SHA that the chosen workflow ref must match; required with --tag | string | `""` | n/a |
-| `--tag` | operator-protected lightweight lender tag instead of the default branch | string | `""` | n/a |
-| `--project-plan-sha256` | authorized project build plan object digest; enables project mode with --workflow-sha256 | string | `""` | n/a |
-| `--workflow-sha256` | SHA-256 of the reviewed forge-ci-hosted-project.yml bytes | string | `""` | n/a |
-| `--target` | darwin/arm64, darwin/amd64 or linux/amd64 | string | `"darwin/arm64"` | n/a |
-| `--check-only` | verify the installation without starting a job | bool | `false` | n/a |
-| `--token-file` | explicit GitHub token file, or - for stdin; never uses ambient CI credentials (required) | string | `""` | n/a |
-
-### `forge-ci platform hosted-fetch`
-
-save the verified result of one exact hosted run
-
-```
-Read the original hosted-dispatch receipt. Save a verified smoke ZIP, or stage a verified unsigned project binary with an independently authorized plan. Project verification is not signed provenance. Optionally wait; never dispatches or executes the artifact.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--receipt` | local JSON receipt from hosted-dispatch (required) | string | `""` | n/a |
-| `--out` | new output file (smoke ZIP or unsigned project binary) (required) | string | `""` | n/a |
-| `--project-plan` | local build plan receipt for a project run | string | `""` | n/a |
-| `--project-plan-sha256` | independently authorized project plan object digest | string | `""` | n/a |
-| `--token-file` | explicit GitHub Actions read credential file, or - for stdin (required) | string | `""` | n/a |
-| `--wait` | wait for this exact run to complete, up to 30m (default: do not wait) | duration | `0s` | n/a |
-
-### `forge-ci platform hosted-init`
-
-preview or install the fixed GitHub-hosted smoke workflow in a local lender checkout
-
-```
-Without --repo-root, print the reviewed workflow. With --repo-root, install it in that local Git checkout. This never contacts GitHub, commits changes, reads credentials or starts a job. Review and publish the workflow to the lender's default branch before dispatching it.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--repo-root` | root of an existing local Git checkout, including an empty clone | string | `""` | n/a |
-
-### `forge-ci platform hosted-pack`
-
-package a local commit for a future hosted build without uploading it
-
-```
-Export committed source into a private tar archive (maximum 64 MiB) and emit a JSON SHA-256 receipt. Uses Git archive attributes. Does not read working-tree changes, fetch missing objects, upload source, or dispatch a workflow. Submodules and symlinks are unsupported.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--repo-root` | local source checkout root (required) | string | `""` | n/a |
-| `--commit` | full local source commit SHA, not a branch or tag (required) | string | `""` | n/a |
-| `--out` | new tar archive path; an existing file is never overwritten (required) | string | `""` | n/a |
-
-### `forge-ci platform hosted-plan`
-
-emit a checksum-bound Go or Rust macOS build plan
-
-```
-Plan a fixed native Go or Rust recipe from reviewed inputs. Prints JSON and the plan SHA-256. Does not install toolchains, verify input files, upload source, or dispatch a job.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--recipe` | go or rust (required) | string | `""` | n/a |
-| `--target` | darwin/arm64 or darwin/amd64 (required) | string | `""` | n/a |
-| `--commit` | full source commit SHA (required) | string | `""` | n/a |
-| `--bundle-sha256` | SHA-256 reported by hosted-pack (required) | string | `""` | n/a |
-| `--toolchain-version` | exact Go or Rust version, major.minor.patch (required) | string | `""` | n/a |
-| `--toolchain-lock-sha256` | SHA-256 of the reviewed toolchain lock (required) | string | `""` | n/a |
-| `--xcode-build` | exact Xcode build ID expected on the runner (required) | string | `""` | n/a |
-| `--macos-minimum` | macOS deployment target, major.minor (required) | string | `""` | n/a |
-| `--binary` | output basename, or the Cargo binary target (required) | string | `""` | n/a |
-| `--go-package` | Go main package; defaults to . | string | `""` | n/a |
-| `--cgo` | enable cgo for the Go recipe | bool | `false` | n/a |
-| `--expected-binary-sha256` | optional expected SHA-256 of an independently built unsigned binary | string | `""` | n/a |
-
-### `forge-ci platform hosted-transfer`
-
-upload or download one checksum-pinned hosted build input
-
-```
-Transfer one file using a short-lived URL for an independently approved HTTPS storage origin. Checks SHA-256 before upload or saving a download. Refuses redirects and existing download paths; never prints the URL.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--direction` | upload (PUT) or download (GET) (required) | string | `""` | n/a |
-| `--origin` | independently approved HTTPS storage origin, without path or query (required) | string | `""` | n/a |
-| `--url-file` | owner-only file containing one short-lived signed URL for this operation (required) | string | `""` | n/a |
-| `--file` | local source file or new download path (required) | string | `""` | n/a |
-| `--sha256` | expected SHA-256 of the entire file (required) | string | `""` | n/a |
-
-### `forge-ci platform hosted-unpack`
-
-verify a received build plan, toolchain lock and source bundle before extraction
-
-```
-Require the expected plan SHA-256 from the authorized request, not from the received files. Verify and extract source into a new private destination. Does not install toolchains or run project code.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--project-plan` | received JSON plan receipt (required) | string | `""` | n/a |
-| `--project-plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
-| `--bundle` | received source tar archive (required) | string | `""` | n/a |
-| `--toolchain-lock` | received toolchain lock file (required) | string | `""` | n/a |
-| `--destination` | new private directory to hold the verified source (required) | string | `""` | n/a |
-
-### `forge-ci platform hosted-verify-binary`
-
-check the returned macOS binary against an authorized build plan
-
-```
-Without running the binary, check its Mach-O architecture, declared macOS deployment floor, and any independently expected SHA-256. Print a JSON receipt. This does not verify build provenance or sign a release.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--project-plan` | received JSON plan receipt (required) | string | `""` | n/a |
-| `--project-plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
-| `--binary` | local path of the returned Mach-O binary (required) | string | `""` | n/a |
-
 ### `forge-ci platform request-runner`
 
 ask a lender for one ephemeral runner before a job the pool cannot run
@@ -2894,21 +2924,6 @@ EXAMPLES:
 | `--platform` | os/arch of the job the runner is for: linux/amd64, linux/arm64 or darwin/arm64 | string | `""` | n/a |
 | `--arch` | the job's Linux architecture, amd64 or arm64: the same as --platform linux/<arch> | string | `""` | n/a |
 | `--token-file` | the lender's token, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
-
-### `forge-ci platform resolve-ref`
-
-resolve a ref of this repository on its forge to a commit SHA output
-
-```
-Publishes the resolved commit SHA as the sha output.
-
-EXAMPLE:
-   forge-ci platform resolve-ref --ref v1.2.3
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--ref` | ref to resolve (tag, branch, or full refs/X/Y) | string | `""` | `$REF`, `$FORGEJO_REF`, `$GITHUB_REF` |
 
 ### `forge-ci platform stage-public-key`
 
@@ -2975,19 +2990,6 @@ publish-side validators, output helpers, and registry uploads
 
 Apple App Store publish helpers
 
-#### `forge-ci publish appstore find-ipa`
-
-find an IPA artifact and emit ipa-file
-
-```
-EXAMPLE:
-   forge-ci publish appstore find-ipa --artifact-dir artifacts
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--artifact-dir` | directory scanned for an .ipa artifact | string | `"artifacts"` | `$ARTIFACT_DIR` |
-
 #### `forge-ci publish appstore parse-upload-result`
 
 parse altool upload-result JSON and emit request-id
@@ -3001,16 +3003,18 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--path` | path to the altool upload-result JSON to parse | string | `"upload-result.json"` | `$UPLOAD_RESULT` |
 
-#### `forge-ci publish appstore prepare-credentials`
+#### `forge-ci publish appstore prepare`
 
-decode the App Store Connect API private key to private_keys/AuthKey_&lt;KEY_ID&gt;.p8 (mode 0600)
+find an IPA artifact (emitting ipa-file) and decode the App Store Connect API key to private_keys/AuthKey_&lt;KEY_ID&gt;.p8
 
 ```
 EXAMPLE:
-   # Key ID from $APP_STORE_CONNECT_API_KEY_ID; base64 key from
-   # $APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64
-   forge-ci publish appstore prepare-credentials
+   forge-ci publish appstore prepare --artifact-dir artifacts
 ```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--artifact-dir` | directory scanned for an .ipa artifact | string | `"artifacts"` | `$ARTIFACT_DIR` |
 
 ### `forge-ci publish forge-packages`
 
@@ -3134,30 +3138,16 @@ EXAMPLE:
 
 ### `forge-ci publish google-play`
 
-Google Play publish helpers
-
-#### `forge-ci publish google-play find-aab`
-
-find an AAB artifact and emit aab-file
+find an AAB artifact (emitting aab-file) and validate GOOGLE_PLAY_SERVICE_ACCOUNT_JSON
 
 ```
 EXAMPLE:
-   forge-ci publish google-play find-aab --artifact-dir artifacts
+   forge-ci publish google-play --artifact-dir artifacts
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--artifact-dir` | directory scanned for an .aab artifact | string | `"artifacts"` | `$ARTIFACT_DIR` |
-
-#### `forge-ci publish google-play validate-credentials`
-
-validate GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is present and looks like a Google service-account key
-
-```
-EXAMPLE:
-   # Credential from $GOOGLE_PLAY_SERVICE_ACCOUNT_JSON
-   forge-ci publish google-play validate-credentials
-```
 
 ### `forge-ci publish maven-central`
 
@@ -3412,29 +3402,6 @@ EXAMPLE:
 | `--keep-files` | regular expression of the file names older releases keep | string | `"(?i)(checksums\\.(txt\|sha256)\|sha256sums)\|-sboms\\.(tar\\.gz\|zip)$\|\\.(bundle\|sig\|asc\|pem\|intoto\\.jsonl?)$\|\\.(sbom\|cdx\|cyclonedx\|spdx)\\.json$\|^(sbom-[a-z0-9][a-z0-9._-]*\|release-plan)\\.json$"` | `$RELEASE_ASSET_RETENTION_KEEP_FILES` |
 | `--max-delete` | refuse a pass that would delete more files than this (0 disables the bound) | int | `200` | `$RELEASE_ASSET_RETENTION_MAX_DELETE` |
 | `--dry-run` | report what would be deleted without deleting it (default: true; pass --dry-run=false to delete) | bool | `true` | `$RELEASE_ASSET_RETENTION_DRY_RUN` |
-
-### `forge-ci release attachments`
-
-plan and upload release attachments
-
-#### `forge-ci release attachments upload`
-
-expand a glob pattern and attach matching files to the platform release (gh release upload --clobber)
-
-```
-A file that fails to upload does not stop the others. The command then
-fails and names each file the release lacks. A pattern that matches the
-release plan or the release image ledger is refused before anything uploads.
-
-EXAMPLE:
-   forge-ci release attachments upload --tag v1.2.3 --pattern "dist/*.zip"
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--tag` | tag of the existing release to attach to (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG` |
-| `--pattern` | comma-separated globs to expand and upload | string | `""` | `$ATTACH_PATTERN` |
-| `--working-dir` | directory the globs are resolved relative to | string | `"."` | `$WORKING_DIRECTORY` |
 
 ### `forge-ci release checksums`
 
@@ -3722,7 +3689,7 @@ GPG detach-sign .deb/.rpm/.apk packages with binary .sig sidecars
 
 ```
 Imports the supplied GPG private key into an ephemeral GNUPGHOME,
-verifies the imported key fingerprint, signs distro packages under --dir, and
+verifies the imported key fingerprint, signs distro packages under --dist-dir, and
 then removes the temporary keyring. The private key is read from
 $GPG_PRIVATE_KEY and passed to gpg via stdin; the passphrase is read from
 $GPG_PASSPHRASE and passed via gpg --passphrase-fd 0.
@@ -3731,7 +3698,7 @@ $GPG_PASSPHRASE and passed via gpg --passphrase-fd 0.
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--fingerprint` | expected imported key fingerprint (required) | string | `""` | `$GPG_FINGERPRINT` |
-| `--dir` | directory containing .deb/.rpm/.apk packages | string | `"dist"` | n/a |
+| `--dist-dir` | directory containing .deb/.rpm/.apk packages | string | `"dist"` | n/a |
 
 ### `forge-ci release notes`
 
@@ -3907,17 +3874,13 @@ EXAMPLES:
 | `--dist-dir` | dist directory containing GoReleaser artifacts.json and release files; use a workspace-relative path for manifest/asset operations | string | `"dist"` | n/a |
 | `--manifest` | release file manifest path; a manifest named here must exist | string | `"dist/release-files.json"` | `$RELEASE_FILES_MANIFEST` |
 
-### `forge-ci release resolve`
-
-compute canonical artifact names / release metadata
-
-#### `forge-ci release resolve metadata`
+### `forge-ci release resolve-metadata`
 
 compute version / version-no-v / project-name from the release tag and repository
 
 ```
 EXAMPLE:
-   forge-ci release resolve metadata --tag v1.2.3 --repository org/app
+   forge-ci release resolve-metadata --tag v1.2.3 --repository org/app
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -4047,6 +4010,25 @@ EXAMPLE:
 | `--author-email` | write user.email | string | `""` | `$COMMIT_AUTHOR_EMAIL` |
 | `--git-commit-sign` | additionally write commit.gpgsign=true | bool | `false` | `$GIT_COMMIT_GPGSIGN` |
 | `--git-config-global` | use --global on the git config writes (env $FORGE_CI_GIT_CONFIG_GLOBAL — NOT git's reserved $GIT_CONFIG_GLOBAL, which is a path) | bool | `false` | `$FORGE_CI_GIT_CONFIG_GLOBAL` |
+
+### `forge-ci release upload-attachments`
+
+expand a glob pattern and attach matching files to the platform release (gh release upload --clobber)
+
+```
+A file that fails to upload does not stop the others. The command then
+fails and names each file the release lacks. A pattern that matches the
+release plan or the release image ledger is refused before anything uploads.
+
+EXAMPLE:
+   forge-ci release upload-attachments --tag v1.2.3 --pattern "dist/*.zip"
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--tag` | tag of the existing release to attach to (e.g. v1.2.3) (required) | string | `""` | `$RELEASE_TAG` |
+| `--pattern` | comma-separated globs to expand and upload | string | `""` | `$ATTACH_PATTERN` |
+| `--working-dir` | directory the globs are resolved relative to | string | `"."` | `$WORKING_DIRECTORY` |
 
 ## `forge-ci report`
 
@@ -4271,6 +4253,10 @@ EXAMPLE:
 | `--build-stage-result-json` | inline JSON of the build-stage result table; overrides --job-results | string | `""` | n/a |
 | `--publish-stage-result-json` | inline JSON of the publish-stage result table; overrides --job-results | string | `""` | n/a |
 | `--job` | job outcome as "Name=result" (repeatable); lists these jobs in the status table instead of GitHub's stage targets, for GitLab and Forgejo | string | `""` | n/a |
+| `--planned-jobs-file` | path to planned-jobs file (GitLab release summary); derives --job entries in Go instead of bash | string | `""` | n/a |
+| `--images-enabled` | with --planned-jobs-file: whether container release images ran | bool | `false` | n/a |
+| `--arm64-tags-json` | with --planned-jobs-file: JSON array of arm64 runner tags (empty/[] omits arm64 image build) | string | `""` | n/a |
+| `--base-stages` | with --planned-jobs-file: base image stages enabled for this release | string | `""` | n/a |
 
 ### `forge-ci report snapshot-release`
 
@@ -4523,24 +4509,20 @@ or the accuracy of the producer's package inventory. Nothing is fetched.
 
 security report converters
 
-### `forge-ci security report`
-
-transform or upload a security scan report
-
-#### `forge-ci security report enrich-sarif`
+### `forge-ci security enrich-sarif`
 
 populate partialFingerprints.primaryLocationLineHash on every SARIF result for GitHub Code Scanning dedupe
 
 ```
 EXAMPLE:
-   forge-ci security report enrich-sarif --sarif-file results.sarif
+   forge-ci security enrich-sarif --sarif-file results.sarif
 ```
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--sarif-file` | SARIF file to read, enrich, and write back ("-" reads stdin) | string | `""` | `$SARIF_FILE` |
 
-#### `forge-ci security report to-gitlab-sast`
+### `forge-ci security to-gitlab-sast`
 
 convert a generic SARIF file to a GitLab SAST report
 
@@ -4552,7 +4534,7 @@ Converts a generic SARIF v2.1.0 document (e.g. from nanolinter) into the
    present, otherwise from the SARIF level.
 
 EXAMPLE:
-   forge-ci security report to-gitlab-sast --input results.sarif --output gl-sast-report.json
+   forge-ci security to-gitlab-sast --input results.sarif --output gl-sast-report.json
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -4560,13 +4542,13 @@ EXAMPLE:
 | `--input` | SARIF report to convert (required) | string | `""` | `$INPUT_FILE` |
 | `--output` | destination path for the GitLab SAST report (required) | string | `""` | `$OUTPUT_FILE` |
 
-#### `forge-ci security report upload-sarif`
+### `forge-ci security upload-sarif`
 
 upload a SARIF file to the platform's code-scanning surface (GitHub Code Scanning; skipped on GitLab/Forgejo/local, which have no SARIF ingestion)
 
 ```
 EXAMPLE:
-   forge-ci security report upload-sarif --sarif-file results.sarif --category nanolinter-security
+   forge-ci security upload-sarif --sarif-file results.sarif --category nanolinter-security
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -4713,23 +4695,6 @@ emit setup-toolchain's stable tool-cache discriminator
 | `--install-dev-tools` | whether consumer dev-tool installers are enabled | string | `""` | `$TOOLSET_INSTALL_DEV_TOOLS` |
 | `--extra-cache-paths` | additional newline-separated cache paths | string | `""` | `$TOOLSET_EXTRA_CACHE_PATHS` |
 
-### `forge-ci toolchain expose-mise-tools`
-
-expose installed mise tool binaries to later CI steps
-
-```
-Lists installed mise tools, appends each existing mise bin-path to the
-runner path file, symlinks executable files into ~/.local/bin, and exposes
-rustup-managed cargo/rustc bins when the repository declares rustup and
-rust-toolchain.toml. Intended to run unconditionally after cache restore/install.
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--root` | repository root containing mise config | string | `"."` | `$MISE_PROJECT_ROOT` |
-| `--path-file` | runner path file to append exposed bin directories to (required) | string | `""` | `$FORGEJO_PATH`, `$GITHUB_PATH` |
-| `--locked` | whether rustup cargo exposure should use locked mise mode: true\|false | string | `"false"` | `$MISE_LOCKED_INSTALL` |
-
 ### `forge-ci toolchain install-changelog-renderer`
 
 install a pinned changelog renderer from its verified release archive
@@ -4775,33 +4740,25 @@ Every flag may also be fed from the $FORGE_CI_PLAN plan file under the
 | `--linux-arm64-sha256` | SHA-256 of mise-v<version>-linux-arm64-musl.tar.gz (required) | string | `""` | `$MISE_LINUX_ARM64_MUSL_TAR_GZ_SHA256` |
 | `--base-url` | override release base URL for tests/mirrors (default: GitHub mise releases) | string | `""` | `$MISE_RELEASE_BASE_URL` |
 
-### `forge-ci toolchain install-mise-tools`
+### `forge-ci toolchain setup`
 
-install mise-managed CI tools with runtime bootstrap and retry
-
-```
-Runs the setup-toolchain mise install sequence: sanitize child env,
-install declared backend runtimes (uv/go/rust/rustup) first, then a
-caller-selected tool subset or the full config, retrying each mise install
-and the rustup calls that download the toolchain rust-toolchain.toml pins.
-Every mise call
-runs with MISE_HTTP_TIMEOUT set from --http-timeout-seconds: the time mise waits
-for a connection or between two reads of a response, 30 seconds by mise's own
-default. Tokens are inherited
-only as mise-specific env vars and are never passed on argv. Every flag may also be
-fed from the $FORGE_CI_PLAN plan file under the "toolchain install-mise-tools"
-scope (flag > plan > env > default).
-```
+configure mise isolation, trust config, validate install mode, install and expose tools in one step
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--root` | repository root containing mise config | string | `"."` | `$MISE_PROJECT_ROOT` |
-| `--locked` | whether mise install should use locked mode: true\|false | string | `"false"` | `$MISE_LOCKED_INSTALL` |
-| `--tools` | whitespace-separated mise tool selectors to install instead of the full config | string | `""` | `$TOOLSET_TOOLS` |
-| `--mise-bin` | mise binary path (default: $HOME/.local/bin/mise when present, else mise from PATH) | string | `""` | `$MISE_BIN` |
-| `--retry-attempts` | attempts for each mise install and rustup toolchain download | int | `4` | `$MISE_INSTALL_RETRY_ATTEMPTS` |
-| `--retry-delay` | wait before the first mise install retry; each later wait doubles, up to 30 seconds or this delay; negative waits none | duration | `10s` | `$MISE_INSTALL_RETRY_DELAY` |
-| `--http-timeout-seconds` | seconds mise waits for a connection or between reads of a download (MISE_HTTP_TIMEOUT) | int | `120` | `$MISE_INSTALL_HTTP_TIMEOUT_SECONDS` |
+| `--isolation` | isolation mode: cached or strict (strict isolates mise dirs under temp-dir) | string | `"cached"` | `$SETUP_ISOLATION` |
+| `--locked` | whether mise install runs in locked mode: true\|false | string | `"false"` | `$MISE_LOCKED_INSTALL` |
+| `--tools` | whitespace-separated mise tool selectors (empty installs full config) | string | `""` | `$TOOLSET_TOOLS` |
+| `--github-token-present` | whether MISE_GITHUB_TOKEN is set for unlocked GitHub downloads (auto-detected from MISE_GITHUB_TOKEN when unset) | bool | `false` | n/a |
+| `--skip-install` | skip mise tool installation (e.g. on cache hit) and only expose tools | bool | `false` | n/a |
+| `--path-file` | runner path file (required) | string | `""` | `$FORGEJO_PATH`, `$GITHUB_PATH` |
+| `--env-file` | runner env file (required) | string | `""` | `$FORGEJO_ENV`, `$GITHUB_ENV` |
+| `--temp-dir` | temporary directory for strict isolation | string | `""` | `$CI_TEMP_DIR`, `$RUNNER_TEMP` |
+| `--mise-bin` | mise binary path | string | `""` | `$MISE_BIN` |
+| `--retry-attempts` | attempts for each mise install | int | `4` | `$MISE_INSTALL_RETRY_ATTEMPTS` |
+| `--retry-delay` | initial retry delay | duration | `10s` | `$MISE_INSTALL_RETRY_DELAY` |
+| `--http-timeout-seconds` | MISE_HTTP_TIMEOUT in seconds | int | `120` | `$MISE_INSTALL_HTTP_TIMEOUT_SECONDS` |
 
 ### `forge-ci toolchain setup-go-env`
 
@@ -4828,22 +4785,6 @@ or as a selected go: tool's dependency; an omitted runtime fails before env writ
 | `--env-file` | runner env file receiving GOTOOLCHAIN (required) | string | `""` | `$FORGEJO_ENV`, `$GITHUB_ENV` |
 | `--tools` | mise tool subset used by the install step; empty selects all declared tools | string | `""` | `$TOOLSET_TOOLS` |
 
-### `forge-ci toolchain setup-mise-env`
-
-write setup-toolchain mise PATH/env file entries
-
-```
-Every flag may also be fed from the $FORGE_CI_PLAN plan file under
-the "toolchain setup-mise-env" scope (flag > plan > env > default).
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--cache` | setup-toolchain cache mode; false isolates the mise directories | bool | `true` | n/a |
-| `--path-file` | runner path file to append PATH entries to (required) | string | `""` | `$FORGEJO_PATH`, `$GITHUB_PATH` |
-| `--env-file` | runner env file receiving MISE_* directory exports (required) | string | `""` | `$FORGEJO_ENV`, `$GITHUB_ENV` |
-| `--temp-dir` | scratch directory for the isolated mise dirs | string | `""` | `$CI_TEMP_DIR`, `$RUNNER_TEMP` |
-
 ### `forge-ci toolchain tool-cache-env`
 
 give the actions/setup-\* steps a tool cache this job can write
@@ -4860,32 +4801,6 @@ and a job that runs as another user cannot install a tool there.
 | `--tool-cache` | the runner's tool cache directory | string | `""` | `$RUNNER_TOOL_CACHE` |
 | `--temp-dir` | the job's temp directory, which holds the fallback cache | string | `""` | `$CI_TEMP_DIR`, `$RUNNER_TEMP` |
 | `--env-file` | runner env file receiving RUNNER_TOOL_CACHE (required) | string | `""` | `$FORGEJO_ENV`, `$GITHUB_ENV` |
-
-### `forge-ci toolchain trust-mise-config`
-
-trust the consumer repository mise config in the current directory
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--mise-bin` | mise binary path (default: $HOME/.local/bin/mise when present, else mise from PATH) | string | `""` | `$MISE_BIN` |
-
-### `forge-ci toolchain validate-mise-install`
-
-validate setup-toolchain's mise install mode before token-bearing work
-
-```
-Checks the mise install policy used by CI setup wrappers: locked mode
-requires a committed mise.lock, unlocked repositories with mise config require the
-caller to confirm a GitHub rate-limit token is present, and locked backend tools
-must pin their runtime (uv for pipx, go for go, rust or rustup+rust-toolchain for cargo).
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--tools` | whitespace-separated tool subset to validate; empty validates all declared tools | string | `""` | `$TOOLSET_TOOLS` |
-| `--root` | repository root containing mise config | string | `"."` | `$MISE_PROJECT_ROOT` |
-| `--locked` | whether mise install will run in locked mode: true\|false | string | `"false"` | `$MISE_LOCKED_INSTALL` |
-| `--github-token-present` | whether the caller has a GitHub rate-limit token; pass presence only, never the token | bool | `false` | `$MISE_GITHUB_TOKEN_PRESENT` |
 
 ## `forge-ci validate`
 
@@ -5140,7 +5055,7 @@ that no workflow of the directory calls is exempt: it never runs with this
 repository's secrets (the layer's own workflows, in a fork that releases
 itself). In the release workflows, no job may pass
 secrets: inherit, every actions/checkout step must set
-persist-credentials: false, every setup-toolchain step cache: false, and a
+persist-credentials: false, every setup-toolchain step isolation: strict, and a
 job that references any secret but the job token and read-only DEPENDENCY_*
 credentials, in its steps, its env or the workflow env it inherits, may run
 only the subject's actions that run the engine alone (check-l3-isolation, check-restricted-profile, guard-release-tag, pr-check-results, prune-base-images, publish-forge-packages, registry-login, setup-forge-ci, upload-dist, verify-forgejo-token;
@@ -5295,7 +5210,7 @@ release, or on GitHub two, and when the release is still a draft without
 --draft. Only that one release is read.
 
 A file on the release that the plan does not name is a warning, not a
-failure: "release attachments upload" and a repository's own jobs add files
+failure: "release upload-attachments" and a repository's own jobs add files
 to a published release.
 
 A draft is compared like any other release. A forge hides a draft from a
@@ -5425,6 +5340,25 @@ refuse implicit public transparency for private or unknown repositories before s
 | `--transparency` | explicit public or none; omission defaults to public but is not consent | string | `""` | `$TRANSPARENCY_LOG` |
 | `--enabled` | whether this phase signs or attests | bool | `true` | `$SIGN_ENABLED` |
 
+### `forge-ci validate ssh-signing-key`
+
+verify an unencrypted OpenSSH signing key matches a key registered for a bot user on the forge
+
+```
+Parses the OpenSSH private key in memory (never writing key material to disk)
+and verifies its SHA-256 fingerprint matches a public key served at
+<server-url>/<username>.keys (works on GitHub, GitLab, and Forgejo).
+
+EXAMPLE:
+   SSH_SIGNING_KEY="$RELEASE_SSH_SIGNING_KEY" \
+   forge-ci validate ssh-signing-key --username release-bot --server-url https://codefloe.com
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--username` | forge username whose registered <server-url>/<username>.keys must contain this key (required) | string | `""` | n/a |
+| `--secret-env` | environment variable holding the unencrypted OpenSSH private key (default: SSH_SIGNING_KEY) | string | `"SSH_SIGNING_KEY"` | n/a |
+
 ### `forge-ci validate tag`
 
 validate one aspect of a release tag
@@ -5477,17 +5411,13 @@ EXAMPLE:
 | `--allowed-signers-file` | override the default SSH allowed_signers path (default: .forge-ci/allowed_signers) | string | `""` | `$ALLOWED_SIGNERS_FILE` |
 | `--allowed-gpg-keys-file` | override the default armored allowed-GPG-keys bundle path (default: .forge-ci/allowed_gpg_keys.asc); its keys are both verification material and the authorised set | string | `""` | `$ALLOWED_GPG_KEYS_FILE` |
 
-### `forge-ci validate workflow`
-
-scan reusable workflow YAML for structural rules
-
-#### `forge-ci validate workflow input-defaults`
+### `forge-ci validate workflow-defaults`
 
 verify reusable workflow_call input defaults are literal values, not expressions
 
 ```
 EXAMPLE:
-   forge-ci validate workflow input-defaults --root .
+   forge-ci validate workflow-defaults --root .
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -5497,34 +5427,6 @@ EXAMPLE:
 ## `forge-ci version`
 
 version-bump and tag-management helpers
-
-### `forge-ci version apply-bump`
-
-verify a version-bump patch from a key-free job and apply it, without running a build tool
-
-```
-The patch must match its reported sha256, change only the project files of
-the type (Maven POMs, or the selected npm/Cargo root manifest and lockfile),
-and change nothing but the root project's
-current version into --version. The changed paths are written to --paths-file
-for commit-changelog-release --include-paths-file. npm/Cargo documents are also
-compared semantically so scripts, dependencies and workspace membership cannot
-be changed by disguising a version token; existing active lockfiles must agree.
-
-EXAMPLE:
-   forge-ci version apply-bump --project-type maven --version 1.2.3 \
-     --patch version-bump.patch --sha256 <hex> --paths-file bump-paths.txt
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--release-policy` | accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N | string | `"stable"` | n/a |
-| `--patch` | git diff the bump job uploaded (required) | string | `""` | n/a |
-| `--sha256` | sha256 the bump job reported for the patch (required) | string | `""` | n/a |
-| `--project-type` | ecosystem whose project files the patch may change (maven/npm/cargo) (required) | string | `""` | n/a |
-| `--version` | release version, with or without a leading v (required) | string | `""` | n/a |
-| `--working-dir` | repository-relative directory of the root project file | string | `"."` | n/a |
-| `--paths-file` | file the changed paths are written to, one per line (required) | string | `""` | n/a |
 
 ### `forge-ci version bump`
 
@@ -5552,6 +5454,10 @@ EXAMPLES:
 | `--xcode-version-file` | path to the xcconfig file holding MARKETING_VERSION (xcode-ios only) | string | `""` | `$XCODE_VERSION_FILE` |
 | `--maven-cli-opts` | extra args forwarded to mvn (whitespace-separated, e.g. "-B -ntp") | string | `""` | `$MAVEN_CLI_OPTS` |
 | `--cargo-lock-offline` | refresh an existing Cargo.lock using staged dependencies only; fail rather than retry online | bool | `false` | n/a |
+| `--release-policy` | with --patch: accepted release versions (stable, stable-prerelease, or fork:WORD) | string | `"stable"` | n/a |
+| `--patch` | git diff from a key-free bump job; verifies and applies without running any build tool (requires --sha256 and --paths-file) | string | `""` | n/a |
+| `--sha256` | with --patch: sha256 the bump job reported for the patch | string | `""` | n/a |
+| `--paths-file` | with --patch: file the changed paths are written to, one per line | string | `""` | n/a |
 
 ### `forge-ci version bump-plan`
 
@@ -5587,7 +5493,7 @@ EXAMPLE:
 | `--tag` | final release tag to create under release-policy (required) | string | `""` | `$RELEASE_TAG` |
 | `--branch` | branch to push the signed changelog commit to | string | `"main"` | n/a |
 | `--changelog-file` | pre-generated changelog file to commit | string | `"CHANGELOG.md"` | `$CHANGELOG_FILE` |
-| `--include-paths-file` | file naming further repository-relative files to commit beside the changelog, one per line (apply-bump --paths-file) | string | `""` | n/a |
+| `--include-paths-file` | file naming further repository-relative files to commit beside the changelog, one per line (version bump --patch --paths-file) | string | `""` | n/a |
 | `--author-name` | git user.name for the release bump commit (required; no org default) | string | `""` | `$COMMIT_AUTHOR_NAME` |
 | `--author-email` | git user.email for the release bump commit (required; no org default) | string | `""` | `$COMMIT_AUTHOR_EMAIL` |
 | `--private-key-file` | path to the OpenSSH private signing key (use '-' for stdin; defaults to $SSH_SIGNING_KEY) | string | `""` | n/a |

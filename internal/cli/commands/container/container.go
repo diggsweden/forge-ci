@@ -6,10 +6,10 @@
 // Subcommand tree:
 //
 //   - validate.go — `validate <artifacts|containerfile|namespace>`
-//   - image.go — `image usable-digest`
+//   - image.go — `usable-digest`
 //   - manifest.go — `manifest <digest|tag>`
 //   - container.go (this file) — flat ops: login
-//   - refhelpers.go — `ref resolve`
+//   - refhelpers.go — `resolve-ref`
 //   - binaries.go — `suffix-extracted-binaries`
 //
 // `container --help` groups these into categories (Build & sign / Image
@@ -60,8 +60,8 @@ func New() *cli.Command {
 		Name:  "container",
 		Usage: "container-image helpers (build, sign, release promotion, name resolution, manifests, namespace policy, …)",
 		Commands: slices.Concat(
-			cmdmeta.WithCategory("Build & sign", setupImageBuilderCmd(), buildCmd(), imageGroup(), loginCmd(), attestCmd()),
-			cmdmeta.WithCategory("Image metadata & manifests", builderIdentityCmd(), refGroup(), manifestGroup()),
+			cmdmeta.WithCategory("Build & sign", setupImageBuilderCmd(), buildCmd(), imageUsableDigestCmd(), loginCmd(), attestCmd()),
+			cmdmeta.WithCategory("Image metadata & manifests", builderIdentityCmd(), refResolveCmd(), manifestGroup()),
 			cmdmeta.WithCategory("Release promotion", ledgerGroup(), releaseImagesGroup(), snapshotImagesGroup(), baseImagesGroup(), packageRetentionCmd(), runtimeImagesCmd()),
 			cmdmeta.WithCategory("Validation", validateGroup()),
 			cmdmeta.WithCategory("Workflow plumbing", prepareKanikoActionCmd(), suffixBinariesCmd()),

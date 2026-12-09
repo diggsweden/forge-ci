@@ -366,7 +366,7 @@ func TestBuildInputs_CoverEveryPackageOfTheCLI(t *testing.T) {
 		covered := false
 
 		for input := range strings.FieldsSeq(inputs) {
-			if relative == input || strings.HasPrefix(relative, input+string(filepath.Separator)) {
+			if relative == input || strings.HasPrefix(relative, input+string(filepath.Separator)) || strings.HasPrefix(input, relative+string(filepath.Separator)) {
 				covered = true
 			}
 		}

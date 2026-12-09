@@ -23,29 +23,29 @@ const hostedWorkflowDir = ".github/workflows"
 
 func hostedInitCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "hosted-init",
+		Name:  "init",
 		Usage: "preview or install the fixed GitHub-hosted smoke workflow in a local lender checkout",
-		Description: "Without --repo-root, print the reviewed workflow. With --repo-root, install it in that local Git checkout. " +
+		Description: "Without --root, print the reviewed workflow. With --root, install it in that local Git checkout. " +
 			"This never contacts GitHub, commits changes, reads credentials or starts a job. Review and publish the workflow to the lender's default branch before dispatching it.",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "repo-root", Usage: "root of an existing local Git checkout, including an empty clone"},
+			&cli.StringFlag{Name: "root", Usage: "root of an existing local Git checkout, including an empty clone"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 0 {
-				return fmt.Errorf("hosted-init takes no positional arguments: %w", errs.ErrUsage)
+				return fmt.Errorf("hosted init takes no positional arguments: %w", errs.ErrUsage)
 			}
 
 			if err := ctx.Err(); err != nil {
 				return err
 			}
 
-			if !cmd.IsSet("repo-root") {
+			if !cmd.IsSet("root") {
 				_, err := io.WriteString(cmd.Root().Writer, hostedworkflow.Smoke())
 
 				return err
 			}
 
-			if err := installHostedWorkflow(cmd.String("repo-root")); err != nil {
+			if err := installHostedWorkflow(cmd.String("root")); err != nil {
 				return err
 			}
 
@@ -58,7 +58,7 @@ func hostedInitCmd() *cli.Command {
 
 func installHostedWorkflow(repo string) error {
 	if repo == "" {
-		return fmt.Errorf("--repo-root must name the checkout root: %w", errs.ErrUsage)
+		return fmt.Errorf("--root must name the checkout root: %w", errs.ErrUsage)
 	}
 
 	root, err := os.OpenRoot(repo)
@@ -70,7 +70,7 @@ func installHostedWorkflow(repo string) error {
 
 	marker, err := root.Lstat(".git")
 	if err != nil || (!marker.IsDir() && !marker.Mode().IsRegular()) {
-		return fmt.Errorf("--repo-root must be a Git checkout root; clone or initialize the lender repo first: %w", errs.ErrUsage)
+		return fmt.Errorf("--root must be a Git checkout root; clone or initialize the lender repo first: %w", errs.ErrUsage)
 	}
 
 	for _, dir := range []string{".github", hostedWorkflowDir} {

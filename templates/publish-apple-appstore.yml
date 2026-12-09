@@ -9,8 +9,8 @@
 # (`xcrun altool`), so this flow is forge-neutral — identical to GitHub, just on
 # a GitLab macOS runner. Sequence: validate event-context → find the IPA →
 # prepare the API key → (optional) altool --validate-app → altool --upload-app →
-# parse the result → write the summary. The binary does find-ipa /
-# prepare-credentials / parse-upload-result; altool does the validate + upload.
+# parse the result → write the summary. The binary does prepare /
+# parse-upload-result; altool does the validate + upload.
 #
 # RUNNER: requires a macOS runner with Xcode (altool). Set runner-tags-darwin-arm64 to your
 # macOS runner's tags (e.g. saas-macos-medium-m1 on GitLab SaaS) and --macos-image
@@ -78,13 +78,12 @@ spec:
     # Defense-in-depth: refuse MR-context triggers — App Store Connect
     # credentials are in this job's env and must never run with MR-HEAD code.
     - forge-ci validate event-context
-    # find-ipa locates the IPA under artifacts/ and emits a literal IPA_FILE.
-    - forge-ci publish appstore find-ipa
+    # prepare locates the IPA under artifacts/, emits IPA_FILE, and stages API credentials.
+    - forge-ci publish appstore prepare
     - |
       while IFS= read -r line || [ -n "$line" ]; do
         case "$line" in IPA_FILE=*) export IPA_FILE="${line#IPA_FILE=}" ;; esac
       done < "$CI_OUTPUT"
-    - forge-ci publish appstore prepare-credentials
     - |
       if [ "$SKIP_VALIDATION" != "true" ]; then
         xcrun altool --validate-app \

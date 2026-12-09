@@ -16,7 +16,7 @@ import (
 
 func hostedUnpackCmd() *cli.Command {
 	return &cli.Command{
-		Name:        "hosted-unpack",
+		Name:        "unpack",
 		Usage:       "verify a received build plan, toolchain lock and source bundle before extraction",
 		Description: "Require the expected plan SHA-256 from the authorized request, not from the received files. Verify and extract source into a new private destination. Does not install toolchains or run project code.",
 		Flags: []cli.Flag{

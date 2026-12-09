@@ -13,25 +13,13 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 )
 
-// refGroup wires `forge-ci container ref resolve`, which composes a canonical
-// image reference from CI repository context.
-func refGroup() *cli.Command {
-	return &cli.Command{
-		Name:  "ref",
-		Usage: "image-reference helpers: compose a canonical reference from repo context",
-		Commands: []*cli.Command{
-			refResolveCmd(),
-		},
-	}
-}
-
 func refResolveCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "resolve",
+		Name:  "resolve-ref",
 		Usage: "compute the canonical image reference and emit name=<value>",
 		Description: `EXAMPLES:
    # Canonical ghcr.io reference for a repo (emits name=ghcr.io/owner/app)
-   forge-ci container ref resolve --registry ghcr.io --repository org/app --repository-owner org`,
+   forge-ci container resolve-ref --registry ghcr.io --repository org/app --repository-owner org`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagRegistry, Required: true, Sources: cli.EnvVars("CONTAINER_REGISTRY"), Usage: "registry hostname (e.g. ghcr.io)"},
 			&cli.StringFlag{Name: flagImageName, Sources: cli.EnvVars("IMAGE_NAME"), Usage: "explicit image name override (defaults to <owner>/<repo>)"},

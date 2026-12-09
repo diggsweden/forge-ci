@@ -9,7 +9,7 @@
 # How it works:
 # 1. Checks out the repository
 # 2. Installs swift-format (and optionally SwiftLint)
-# 3. Runs linting via `forge-ci lint swift …` — Go owns the file
+# 3. Runs linting via `forge-ci lint …` — Go owns the file
 #    enumeration, exit-code handling, and step-summary rendering.
 # 4. Aggregates results via `forge-ci report swift-lint`.
 #
@@ -127,7 +127,7 @@ jobs:
           ADMIN_LINT: ${{ inputs['enforce-lint'] }}
           WORKING_DIRECTORY: ${{ inputs['working-directory'] }}
           FILE_PATTERN: ${{ inputs['file-pattern'] }}
-        run: forge-ci lint swift format-lint --enforce lint="$ADMIN_LINT"
+        run: forge-ci lint swift-format --enforce lint="$ADMIN_LINT"
   swiftlint:
     needs: [resolve-bootstrap]
     name: SwiftLint
@@ -164,7 +164,7 @@ jobs:
           ADMIN_LINT: ${{ inputs['enforce-lint'] }}
           WORKING_DIRECTORY: ${{ inputs['working-directory'] }}
           SWIFTLINT_CONFIG_PATH: ${{ inputs['swiftlint-config'] }}
-        run: forge-ci lint swift swiftlint --enforce lint="$ADMIN_LINT"
+        run: forge-ci lint swiftlint --enforce lint="$ADMIN_LINT"
   summary:
     name: Lint Summary
     runs-on: ${{ fromJSON(inputs['runs-on']) }}

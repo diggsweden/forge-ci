@@ -281,7 +281,7 @@ jobs:
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci platform checkout --ref "${CHECKOUT_REF}"
+            run_forge_ci platform checkout
 
       - name: Verify signatures and promote base tags
         id: promote

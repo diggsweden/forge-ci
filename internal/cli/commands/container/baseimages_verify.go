@@ -28,7 +28,7 @@ func baseImagesVerifyCmd() *cli.Command {
 missing_flavors_json. With
 --auth-file it also outputs parent_bases_json, an object that maps each found
 flavor to the {ref,input_id} parent projection of the digest its signature,
-SBOM and lineage verified on: the same projection authenticate-promoted prints
+SBOM and lineage verified on: the same projection validate-promoted prints
 for an exact ref. Without --auth-file the object is empty.`,
 		Flags: append(baseImagesCommonFlags(),
 			regflags.AuthFile(regflags.AuthFileOpts{Usage: "explicit registry auth file for digest, signature and attestation reads; omitted uses isolated anonymous access"}),

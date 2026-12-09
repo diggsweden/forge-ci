@@ -239,7 +239,7 @@ esac
 				t.Fatalf("status=%d outputs=%q stderr=%s", got.status, output, got.stderr)
 			}
 
-			if len(argv) < 3 || argv[2] != "authenticate-promoted" || !slices.Contains(argv, "--auth-file") {
+			if len(argv) < 3 || argv[2] != "validate-promoted" || !slices.Contains(argv, "--auth-file") {
 				t.Fatalf("argv=%v", argv)
 			}
 

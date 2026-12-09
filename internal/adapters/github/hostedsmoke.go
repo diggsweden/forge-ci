@@ -236,7 +236,7 @@ func checkHostedWorkflow(ctx context.Context, api *sdk.Client, owner, name, path
 
 	file, _, res, err := api.Repositories.GetContents(ctx, owner, name, path, &sdk.RepositoryContentGetOptions{Ref: commit})
 	if err != nil {
-		return hostedSmokeAPIError("read lender workflow; install it with platform hosted-init", res, err)
+		return hostedSmokeAPIError("read lender workflow; install it with hosted init", res, err)
 	}
 
 	if file.GetType() != "file" || file.GetPath() != path || file.GetSize() <= 0 || file.GetSize() > 64<<10 {

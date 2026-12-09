@@ -20,11 +20,11 @@ import (
 
 func hostedFetchCmd() *cli.Command {
 	return &cli.Command{
-		Name: "hosted-fetch", Usage: "save the verified result of one exact hosted run",
-		Description: "Read the original hosted-dispatch receipt. Save a verified smoke ZIP, or stage a verified unsigned project binary with an independently authorized plan. Project verification is not signed provenance. Optionally wait; never dispatches or executes the artifact.",
+		Name: "fetch", Usage: "save the verified result of one exact hosted run",
+		Description: "Read the original hosted dispatch receipt. Save a verified smoke ZIP, or stage a verified unsigned project binary with an independently authorized plan. Project verification is not signed provenance. Optionally wait; never dispatches or executes the artifact.",
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "receipt", Required: true, Usage: "local JSON receipt from hosted-dispatch"},
-			&cli.StringFlag{Name: "out", Required: true, Usage: "new output file (smoke ZIP or unsigned project binary)"},
+			&cli.StringFlag{Name: "receipt", Required: true, Usage: "local JSON receipt from hosted dispatch"},
+			&cli.StringFlag{Name: "output", Required: true, Usage: "new output file (smoke ZIP or unsigned project binary)"},
 			&cli.StringFlag{Name: flagProjectPlan, Usage: "local build plan receipt for a project run"},
 			&cli.StringFlag{Name: flagProjectPlanSHA, Usage: "independently authorized project plan object digest"},
 			&cli.StringFlag{Name: "token-file", Required: true, Usage: "explicit GitHub Actions read credential file, or - for stdin"},
@@ -32,7 +32,7 @@ func hostedFetchCmd() *cli.Command {
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Args().Len() != 0 {
-				return fmt.Errorf("hosted-fetch takes no positional arguments: %w", errs.ErrUsage)
+				return fmt.Errorf("hosted fetch takes no positional arguments: %w", errs.ErrUsage)
 			}
 
 			if err := ctx.Err(); err != nil {
@@ -61,9 +61,9 @@ func hostedFetchCmd() *cli.Command {
 					return readErr
 				}
 
-				result, err = github.FetchHostedProject(ctx, receipt, cmd.String("out"), token, cmd.Duration("wait"), planBytes, cmd.String(flagProjectPlanSHA))
+				result, err = github.FetchHostedProject(ctx, receipt, cmd.String("output"), token, cmd.Duration("wait"), planBytes, cmd.String(flagProjectPlanSHA))
 			} else {
-				result, err = github.FetchHostedSmoke(ctx, receipt, cmd.String("out"), token, cmd.Duration("wait"))
+				result, err = github.FetchHostedSmoke(ctx, receipt, cmd.String("output"), token, cmd.Duration("wait"))
 			}
 
 			if err != nil {

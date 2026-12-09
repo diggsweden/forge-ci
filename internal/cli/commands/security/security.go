@@ -26,7 +26,9 @@ func New() *cli.Command {
 		Name:  "security",
 		Usage: "security report converters",
 		Commands: []*cli.Command{
-			reportGroup(),
+			reportEnrichSARIFCmd(),
+			reportUploadSARIFCmd(),
+			reportToGitLabSASTCmd(),
 		},
 	}
 }

@@ -66,10 +66,10 @@ publish)
   while read -r arch; do
     digest=$(jq -er --arg arch "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' "dist/index-runtime-$RUNTIME_TARGET.json")
     ref="$repo@$digest"
-    forge-ci container runtime-images verify-cli --arch "$arch" --image-ref "$ref" \
+    forge-ci container runtime-images validate-cli --arch "$arch" --image-ref "$ref" \
       --auth-file "${DOCKER_CONFIG}/config.json"
     forge-ci artifact download --name "runtime-smoke-$RUNTIME_TARGET-$arch" --dir "smoke-$arch"
-    forge-ci container runtime-images verify-smoke --receipt "smoke-$arch/receipt.json" \
+    forge-ci container runtime-images validate-smoke --receipt "smoke-$arch/receipt.json" \
       --source-sha "$GITHUB_SHA" --target "$RUNTIME_TARGET" --arch "$arch" --image-ref "$ref"
   done < <(jq -er '.plan.builds[].arch' <<<"$row")
   ;;

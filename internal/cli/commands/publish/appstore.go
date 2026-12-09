@@ -20,75 +20,62 @@ func appStoreCmd() *cli.Command {
 		Name:  "appstore",
 		Usage: "Apple App Store publish helpers",
 		Commands: []*cli.Command{
-			appStoreFindIPACmd(),
+			appStorePrepareCmd(),
 			appStoreParseUploadResultCmd(),
-			appStorePrepareCredentialsCmd(),
 		},
 	}
 }
 
-func appStorePrepareCredentialsCmd() *cli.Command {
+func appStorePrepareCmd() *cli.Command {
 	const (
 		keyIDEnv = "APP_STORE_CONNECT_API_KEY_ID"
 		b64Env   = "APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64"
 	)
 
 	return &cli.Command{
-		Name:  "prepare-credentials",
-		Usage: "decode the App Store Connect API private key to private_keys/AuthKey_<KEY_ID>.p8 (mode 0600)",
+		Name:  "prepare",
+		Usage: "find an IPA artifact (emitting ipa-file) and decode the App Store Connect API key to private_keys/AuthKey_<KEY_ID>.p8",
 		Description: `EXAMPLE:
-   # Key ID from $APP_STORE_CONNECT_API_KEY_ID; base64 key from
-   # $APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64
-   forge-ci publish appstore prepare-credentials`,
-		Action: func(ctx context.Context, _ *cli.Command) error {
-			keyID, err := secret.Resolve("", keyIDEnv)
-			if err != nil {
-				return err
-			}
-
-			if keyID == "" {
-				return errs.CredentialRequired(errs.Credential{What: "App Store Connect API key ID", Env: keyIDEnv})
-			}
-
-			b64, err := secret.Resolve("", b64Env)
-			if err != nil {
-				return err
-			}
-
-			if b64 == "" {
-				return errs.CredentialRequired(errs.Credential{What: "App Store Connect API private key", Env: b64Env})
-			}
-
-			return apppublish.PrepareAppStoreCredentials(ctx, os.Stderr, apppublish.AppStorePrepareCredentialsInput{
-				Dir:           "private_keys",
-				KeyID:         keyID,
-				PrivateKeyB64: b64,
-			})
-		},
-	}
-}
-
-func appStoreFindIPACmd() *cli.Command {
-	return &cli.Command{
-		Name:  "find-ipa",
-		Usage: "find an IPA artifact and emit ipa-file",
-		Description: `EXAMPLE:
-   forge-ci publish appstore find-ipa --artifact-dir artifacts`,
+   forge-ci publish appstore prepare --artifact-dir artifacts`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "artifact-dir", Value: "artifacts", Sources: cli.EnvVars("ARTIFACT_DIR"), Usage: "directory scanned for an .ipa artifact"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				annot := deps.Annotator(cmd)
-				_, err := apppublish.FindArtifact(ctx, d.OutputSink, os.Stderr, annot, apppublish.FindArtifactInput{
+				if _, err := apppublish.FindArtifact(ctx, d.OutputSink, os.Stderr, annot, apppublish.FindArtifactInput{
 					Dir:       cmd.String("artifact-dir"),
 					Ext:       ".ipa",
 					OutputKey: "ipa-file",
 					Label:     "IPA",
 					Recursive: true,
-				})
+				}); err != nil {
+					return err
+				}
 
-				return err
+				keyID, err := secret.Resolve("", keyIDEnv)
+				if err != nil {
+					return err
+				}
+
+				if keyID == "" {
+					return errs.CredentialRequired(errs.Credential{What: "App Store Connect API key ID", Env: keyIDEnv})
+				}
+
+				b64, err := secret.Resolve("", b64Env)
+				if err != nil {
+					return err
+				}
+
+				if b64 == "" {
+					return errs.CredentialRequired(errs.Credential{What: "App Store Connect API private key", Env: b64Env})
+				}
+
+				return apppublish.PrepareAppStoreCredentials(ctx, os.Stderr, apppublish.AppStorePrepareCredentialsInput{
+					Dir:           "private_keys",
+					KeyID:         keyID,
+					PrivateKeyB64: b64,
+				})
 			})
 		},
 	}

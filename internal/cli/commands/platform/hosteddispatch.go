@@ -22,9 +22,9 @@ const (
 
 func hostedDispatchCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "hosted-dispatch",
+		Name:  "dispatch",
 		Usage: "check or dispatch a hosted smoke or reviewed project workflow",
-		Description: "Verify the lender's immutable repository ID and exact workflow from platform hosted-init. Resolve the default branch, or require a reviewed tag and commit. " +
+		Description: "Verify the lender's immutable repository ID and exact workflow from hosted init. Resolve the default branch, or require a reviewed tag and commit. " +
 			"For a project build, provide both SHA-256 pins and a protected tag in a private lender. Print a JSON receipt. With --check-only, make read-only API calls. Otherwise dispatch once and return the run ID.",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "lender-repository", Required: true, Usage: "GitHub OWNER/REPO of the lender"},

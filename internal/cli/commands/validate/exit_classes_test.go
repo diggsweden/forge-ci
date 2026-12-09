@@ -44,10 +44,10 @@ func TestValidateCommands_EachRefusalHasItsExitClassAndNoEffects(t *testing.T) {
 		{name: "missing SSH allowlist", argv: []string{"validate", "allowed-signers", "--path", fsys.Path("absent-signers")}, exit: errs.ExitCodeNoInput, cause: "absent-signers"},
 		{name: "missing GPG allowlist", argv: []string{"validate", "gpg-keys", "--path", fsys.Path("absent-keys.asc")}, exit: errs.ExitCodeNoInput, cause: "absent-keys.asc"},
 		{name: "tag release-guard", argv: []string{"validate", "tag", "release-guard", "--tag", "not-a-tag"}, exit: errs.ExitCodeValidation, cause: `(got "not-a-tag")`},
-		{name: "expression default", argv: []string{"validate", "workflow", "input-defaults", "--root", fsys.Path("expression")}, exit: errs.ExitCodeValidation, cause: "workflow input defaults validation failed"},
+		{name: "expression default", argv: []string{"validate", "workflow-defaults", "--root", fsys.Path("expression")}, exit: errs.ExitCodeValidation, cause: "workflow input defaults validation failed"},
 		{name: "malformed workflow", argv: []string{"validate", "job-graph", "--root", fsys.Path("malformed")}, exit: errs.ExitCodeDataErr, cause: "broken.yml: parse workflow yaml"},
 		{name: "missing workflow file", argv: []string{"validate", "job-graph", "--root", fsys.Root, "--workflow", fsys.Path("missing.yml")}, exit: errs.ExitCodeNoInput, cause: "missing.yml"},
-		{name: "missing workflow directory", argv: []string{"validate", "workflow", "input-defaults", "--root", fsys.Path("absent")}, exit: errs.ExitCodeNoInput, cause: ".github/workflows"},
+		{name: "missing workflow directory", argv: []string{"validate", "workflow-defaults", "--root", fsys.Path("absent")}, exit: errs.ExitCodeNoInput, cause: ".github/workflows"},
 		{name: "missing required changelog", argv: []string{"validate", "changelog", "--changelog-file", fsys.Path("missing.md"), "--required"}, exit: errs.ExitCodeNoInput, cause: "full changelog"},
 		{name: "malformed config plan", argv: []string{"validate", "cargo", "--config-plan-json", "{"}, exit: errs.ExitCodeConfiguration, cause: "parse config-plan-json"},
 		{

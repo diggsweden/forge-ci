@@ -347,7 +347,7 @@ jobs:
           CODE_SCANNING_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           for report in dist/*.sarif; do
-            forge-ci security report upload-sarif --sarif-file "$report" --category "${report##*/}"
+            forge-ci security upload-sarif --sarif-file "$report" --category "${report##*/}"
           done
       - name: Prune old image versions
         if: ${{ success() && vars.RUNTIME_IMAGE_RETENTION != '' }}

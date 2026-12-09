@@ -16,7 +16,7 @@
 #   2. The security SARIF is converted to the GitLab SAST schema and published as
 #      `artifacts:reports:sast`, so blocking findings land on the merge-request
 #      Security tab (the GitLab analog of GitHub Code Scanning). The conversion
-#      uses `forge-ci security report to-gitlab-sast`. The other findings of the
+#      uses `forge-ci security to-gitlab-sast`. The other findings of the
 #      same run are published as `artifacts:reports:codequality`, for the merge
 #      request's Code Quality widget. forge-ci is not baked
 #      into the flavour image, so the job checks out forge-ci-repository at this
@@ -264,7 +264,7 @@ spec:
           # The SAST report is what the merge request shows: a conversion that
           # fails, fails the job, after the gate has printed its verdict.
           if [ "$ENABLE_GITLAB_SAST" = "true" ] && [ -f "$SARIF_FILE" ]; then
-            if ! run_forge_ci security report to-gitlab-sast --input "$SARIF_FILE" --output "$GL_SAST_FILE"; then
+            if ! run_forge_ci security to-gitlab-sast --input "$SARIF_FILE" --output "$GL_SAST_FILE"; then
               echo "ERROR: the GitLab SAST report could not be written; the SARIF is kept as a plain artifact (a pipeline error, not a lint finding)." >&2
               if [ "$gate" -eq 0 ]; then gate=1; fi
             fi

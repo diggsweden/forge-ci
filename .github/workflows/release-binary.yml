@@ -247,6 +247,6 @@ jobs:
             --checksums-file dist/checksums.sha256 \
             --output dist/forge-ci.intoto.json \
             --bundle dist/forge-ci.intoto.jsonl
-          "$RUNNER_TEMP/forge-ci" release attachments upload \
+          "$RUNNER_TEMP/forge-ci" release upload-attachments \
             --tag "$RELEASE_TAG" \
             --pattern "dist/forge-ci_*.tar.gz,dist/forge-ci_*.tar.gz.cdx.sbom.json,dist/checksums.sha256,dist/checksums.sha256.bundle,dist/forge-ci.intoto.json,dist/forge-ci.intoto.jsonl"

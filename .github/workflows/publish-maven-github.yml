@@ -199,7 +199,7 @@ jobs:
           # The release's own tag: this run's ref is the release request.
           RELEASE_TAG: ${{ inputs.version }}
           WORKING_DIRECTORY: ${{ inputs['working-directory'] }}
-        run: forge-ci release attachments upload --tag "${RELEASE_TAG:?the version input names the release tag and is required here}"
+        run: forge-ci release upload-attachments --tag "${RELEASE_TAG:?the version input names the release tag and is required here}"
       - name: Generate publish summary
         env:
           PACKAGE_TYPE: ${{ inputs['package-type'] }}

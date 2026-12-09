@@ -52,10 +52,10 @@ ledger validate" and "release files validate".
 "report status" renders collected outcomes; it is not a validation gate.`,
 		Commands: slices.Concat(
 			cmdmeta.WithCategory("Release pre-flight gates",
-				prerequisitesCmd(), releaseAuthorCmd(), releaseProviderCmd(), eventContextCmd(), signingPrivacyCmd(), isolationCmd(), jobGraphCmd(), tagGroup(), workflowGroup(), changelogCmd(), allowedSignersCmd(), gpgKeysCmd()),
+				prerequisitesCmd(), releaseAuthorCmd(), releaseProviderCmd(), eventContextCmd(), signingPrivacyCmd(), isolationCmd(), jobGraphCmd(), tagGroup(), workflowDefaultsCmd(), changelogCmd(), allowedSignersCmd(), gpgKeysCmd()),
 			cmdmeta.WithCategory("Release trust boundary", cmdrelease.ValidateCommands()...),
 			cmdmeta.WithCategory("Auth & secrets", authGroup()),
-			cmdmeta.WithCategory("Signature verification", artifactSignatureCmd(), containerSignatureCmd(), signingKeyCmd()),
+			cmdmeta.WithCategory("Signature verification", artifactSignatureCmd(), containerSignatureCmd(), signingKeyCmd(), sshSigningKeyCmd()),
 			cmdmeta.WithCategory("Ecosystem checks", cargoCmd(), jvmReproducibilityCmd(), restrictedProfileCmd()),
 		),
 	}

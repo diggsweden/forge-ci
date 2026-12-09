@@ -124,7 +124,7 @@ func (w *bundleLimit) Write(p []byte) (int, error) {
 func (r *Repo) validateBundleTree(ctx context.Context, commit string) error {
 	var info bytes.Buffer
 	if err := r.bundleGit(ctx, &bundleLimit{out: &info, left: 1024}, "rev-parse", "--is-inside-work-tree", "--show-prefix"); err != nil || info.String() != "true\n\n" {
-		return fmt.Errorf("--repo-root must be a Git checkout root: %w", errs.ErrValidation)
+		return fmt.Errorf("--root must be a Git checkout root: %w", errs.ErrValidation)
 	}
 
 	info.Reset()

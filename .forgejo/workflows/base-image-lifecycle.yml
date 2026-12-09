@@ -507,7 +507,6 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           run_forge_ci platform checkout \
-            --ref "${CHECKOUT_REF:?}" \
             --depth 1 \
             --path source
 
@@ -639,7 +638,6 @@ jobs:
           # shellcheck source=.engine/bin/lib-forge-ci.sh
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           run_forge_ci platform checkout \
-            --ref "${CHECKOUT_REF:?}" \
             --depth 1 \
             --sparse .forge-ci \
             --path source
@@ -1053,7 +1051,7 @@ jobs:
       - name: Checkout consumer at release SHA
         if: ${{ inputs['stage-required'] }}
         env:
-          CHECKOUT_REF: ${{ inputs.release-sha }}
+          CHECKOUT_REF: ${{ inputs['release-sha'] }}
         run: |
           set -euo pipefail
           if [ "${STAGE_REQUIRED:?}" = false ]; then exit 0; fi
@@ -1062,7 +1060,7 @@ jobs:
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci platform checkout --ref "${CHECKOUT_REF}"
+            run_forge_ci platform checkout
 
       - name: Verify signatures and promote base tags
         if: ${{ inputs['stage-required'] }}
@@ -1227,7 +1225,7 @@ jobs:
       - name: Checkout consumer at release SHA
         if: ${{ inputs['stage-required'] }}
         env:
-          CHECKOUT_REF: ${{ inputs.release-sha }}
+          CHECKOUT_REF: ${{ inputs['release-sha'] }}
         run: |
           set -euo pipefail
           if [ "${STAGE_REQUIRED:?}" = false ]; then exit 0; fi
@@ -1236,7 +1234,7 @@ jobs:
           source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"
           FORGEJO_WORKSPACE="${CONSUMER_WORKSPACE:?}" \
             FORGE_CI_PROVIDER=forgejo \
-            run_forge_ci platform checkout --ref "${CHECKOUT_REF}"
+            run_forge_ci platform checkout
 
       - name: Authenticate promoted bases
         if: ${{ inputs['stage-required'] }}
@@ -1289,7 +1287,7 @@ jobs:
           unset REGISTRY_USER
           # Authentication of every exact promoted base, never discovery: a
           # missing or different one fails the stage.
-          parents=$(FORGE_CI_PROVIDER=forgejo run_forge_ci container base-images authenticate-promoted --auth-file "${auth_file}" \
+          parents=$(FORGE_CI_PROVIDER=forgejo run_forge_ci container base-images validate-promoted --auth-file "${auth_file}" \
             --promoted-json "${PROMOTED_JSON}" --base-inputs-json "${BASE_INPUTS_JSON}")
           printf 'ledger_json=%s\n' "${LEDGER_JSON}" >>"${FORGEJO_OUTPUT:?}"
           printf 'parent_bases_json=%s\n' "${parents}" >>"${FORGEJO_OUTPUT:?}"

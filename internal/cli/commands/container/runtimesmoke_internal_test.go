@@ -28,7 +28,7 @@ func TestRuntimeSmokeCommand_ForwardsAllExpectedIdentities(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	args := []string{"verify-smoke", "--receipt", file, "--source-sha", expected.Source, "--target", expected.Target, "--arch", expected.Arch, "--image-ref", expected.Ref}
+	args := []string{"validate-smoke", "--receipt", file, "--source-sha", expected.Source, "--target", expected.Target, "--arch", expected.Arch, "--image-ref", expected.Ref}
 	if err := runtimeImagesVerifySmokeCmd().Run(t.Context(), args); err != nil {
 		t.Fatal(err)
 	}

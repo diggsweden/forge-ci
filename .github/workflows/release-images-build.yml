@@ -534,7 +534,7 @@ jobs:
             [ -f "$report" ] || continue
             category=${report#dist/trivy-results-}
             category="container-scan-${category%.sarif}"
-            if ! SARIF_FILE="$report" SARIF_CATEGORY="$category" forge-ci security report upload-sarif; then
+            if ! SARIF_FILE="$report" SARIF_CATEGORY="$category" forge-ci security upload-sarif; then
               printf '::warning::Code Scanning did not take %s; the report stays in the scan-reports artifact\n' "$category"
             fi
           done

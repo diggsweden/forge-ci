@@ -123,9 +123,10 @@ printf 'engine %s\n' "$*"
 						"RELEASE_REQUEST_SHA=" + strings.Repeat("a", 40), "RC_WORK=" + t.TempDir()}
 
 					out, err := command.CombinedOutput()
-					if err != nil || strings.Contains(string(out), "Check: registry access=success") != needed ||
-						!strings.Contains(string(out), "Check: signing access=success") || !strings.Contains(string(out), "Check: publishing access=success") {
-						t.Fatalf("summary misrepresents scheduled access checks: %v\n%s", err, out)
+					wantImagesFlag := "--images-enabled=" + strconv.FormatBool(images)
+					wantBases := bases && strings.Contains(string(out), "--base-stages\nbase")
+					if err != nil || !strings.Contains(string(out), "--planned-jobs-file") || !strings.Contains(string(out), wantImagesFlag) || (bases && !wantBases) {
+						t.Fatalf("summary did not forward scheduled access check flags: %v\n%s", err, out)
 					}
 				})
 			}

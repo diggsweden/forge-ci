@@ -1378,7 +1378,7 @@ A job of your own can run `forge-ci release sign --method=sigstore` or
 ## Code scanning (SARIF)
 
 GitLab does not ingest SARIF. The lint components convert their SARIF to the
-GitLab SAST schema with `forge-ci security report to-gitlab-sast` and publish
+GitLab SAST schema with `forge-ci security to-gitlab-sast` and publish
 it as `artifacts:reports:sast`, so findings appear on the merge request's
 Security tab. Producing the report works on every tier; displaying it needs
 GitLab Ultimate. `enable-gitlab-sast: false` keeps the SARIF as a plain
@@ -1449,7 +1449,7 @@ component's commit, so a component included by version needs the engine of
 that version's commit published; see
 [Publish the recorded build](#publish-the-recorded-build). A failed
 conversion fails the job after the gate has printed its verdict, and the
-SARIF is kept. `forge-ci security report upload-sarif` on GitLab prints a
+SARIF is kept. `forge-ci security upload-sarif` on GitLab prints a
 notice and exits 0.
 
 ## Forks

@@ -350,7 +350,7 @@ func TestIsolation_ForgejoStrictViolations(t *testing.T) {
 		"cached_toolchain": {strings.Replace(forgejoIsolationCleanWorkflow,
 			"steps: []",
 			`steps:
-      - uses: https://forge.example/examplescope/ci-layer/actions/setup-toolchain@1111111111111111111111111111111111111111`, 1), []string{"cache: false"}},
+      - uses: https://forge.example/examplescope/ci-layer/actions/setup-toolchain@1111111111111111111111111111111111111111`, 1), []string{"isolation: strict"}},
 	}
 
 	for name, tc := range tests {

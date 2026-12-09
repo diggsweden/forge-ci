@@ -37,7 +37,7 @@ that no workflow of the directory calls is exempt: it never runs with this
 repository's secrets (the layer's own workflows, in a fork that releases
 itself). In the release workflows, no job may pass
 secrets: inherit, every actions/checkout step must set
-persist-credentials: false, every setup-toolchain step cache: false, and a
+persist-credentials: false, every setup-toolchain step isolation: strict, and a
 job that references any secret but the job token and read-only DEPENDENCY_*
 credentials, in its steps, its env or the workflow env it inherits, may run
 only the subject's actions that run the engine alone (` + strings.Join(validate.PrivilegedActions(), ", ") + `;

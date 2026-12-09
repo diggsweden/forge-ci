@@ -17,23 +17,12 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli/deps"
 )
 
-func swiftCmd() *cli.Command {
-	return &cli.Command{
-		Name:  "swift",
-		Usage: "Swift/macOS lint wrappers (swift-format, swiftlint)",
-		Commands: []*cli.Command{
-			swiftFormatLintCmd(),
-			swiftLintLintCmd(),
-		},
-	}
-}
-
 func swiftFormatLintCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "format-lint",
+		Name:  "swift-format",
 		Usage: "enumerate Swift files via `git ls-files`, run `swift-format lint -s`, and write the step-summary block",
 		Description: `EXAMPLE:
-   forge-ci lint swift format-lint --working-dir .`,
+   forge-ci lint swift-format --working-dir .`,
 		Flags: []cli.Flag{
 			commonflags.WorkingDir("directory the file walk is rooted at"),
 			&cli.StringFlag{Name: "file-pattern", Value: "*.swift", Sources: cli.EnvVars("FILE_PATTERN"), Usage: "git pathspec pattern matched against tracked files"},
@@ -56,7 +45,7 @@ func swiftLintLintCmd() *cli.Command {
 		Name:  "swiftlint",
 		Usage: "run `swiftlint lint` with optional --config and write the step-summary block",
 		Description: `EXAMPLE:
-   forge-ci lint swift swiftlint --config .swiftlint.yml`,
+   forge-ci lint swiftlint --config .swiftlint.yml`,
 		Flags: []cli.Flag{
 			commonflags.WorkingDir("directory the linter is rooted at"),
 			&cli.StringFlag{Name: "config", Sources: cli.EnvVars("SWIFTLINT_CONFIG_PATH"), Usage: "path to a .swiftlint.yml config file (passed via --config)"},

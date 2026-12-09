@@ -496,7 +496,7 @@ jobs:
           ENGINE_REPOSITORY: ${{ needs.plan.outputs.engine-repository }}
           IMAGE_ARCH: ${{ matrix.build.arch }}
         run: |
-          forge-ci container image usable-digest --ref "$JOB_IMAGE" --arch "$IMAGE_ARCH" \
+          forge-ci container usable-digest --ref "$JOB_IMAGE" --arch "$IMAGE_ARCH" \
             --require-label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$ENGINE_REPOSITORY" \
             --require-label 'org.opencontainers.image.title=forge-ci kaniko job image'
           forge-ci container prepare-kaniko-action --snapshot --job-image "$JOB_IMAGE" \

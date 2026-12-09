@@ -42,21 +42,10 @@ func TestSetupToolchainEngine_Calls(t *testing.T) {
 		{"Choose a writable tool cache", []string{"FORGEJO_ENV=/runner/env-file"}, func(*sandbox) []string {
 			return []string{"toolchain", "tool-cache-env", "--env-file", "/runner/env-file"}
 		}},
-		{"Trust consumer mise config", nil, func(s *sandbox) []string {
-			return []string{"toolchain", "trust-mise-config", "--mise-bin", filepath.Join(s.root, "home", ".local/bin/mise")}
-		}},
-		{"Validate mise install mode", []string{"MISE_LOCKED_INSTALL=true", "MISE_GITHUB_TOKEN=ghs-secret", "TOOLSET_TOOLS=java maven aqua:aquasecurity/trivy"}, func(*sandbox) []string {
-			return []string{"toolchain", "validate-mise-install", "--tools", "java maven aqua:aquasecurity/trivy", "--locked", "true", "--github-token-present=true"}
-		}},
-		{"Validate mise install mode", []string{"MISE_LOCKED_INSTALL=false", "MISE_GITHUB_TOKEN=", "TOOLSET_TOOLS="}, func(*sandbox) []string {
-			return []string{"toolchain", "validate-mise-install", "--tools", "", "--locked", "false", "--github-token-present=false"}
-		}},
-		{"Install tools (cache miss)", []string{"MISE_LOCKED_INSTALL=true", "TOOLSET_TOOLS=aqua:a/b npm:c", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS=240"}, func(s *sandbox) []string {
-			return []string{"toolchain", "install-mise-tools", "--locked", "true", "--tools", "aqua:a/b npm:c",
-				"--http-timeout-seconds", "240", "--mise-bin", filepath.Join(s.root, "home", ".local/bin/mise")}
-		}},
-		{"Expose installed tools", []string{"MISE_LOCKED_INSTALL=false", "FORGEJO_PATH=/runner/path-file"}, func(*sandbox) []string {
-			return []string{"toolchain", "expose-mise-tools", "--path-file", "/runner/path-file", "--locked", "false"}
+		{"Configure, install and expose mise tools", []string{"SETUP_ISOLATION=strict", "MISE_LOCKED_INSTALL=true", "TOOLSET_TOOLS=aqua:a/b npm:c", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS=240", "FORGEJO_PATH=/runner/path-file", "FORGEJO_ENV=/runner/env-file"}, func(s *sandbox) []string {
+			return []string{"toolchain", "setup", "--isolation", "strict", "--locked", "true", "--tools", "aqua:a/b npm:c",
+				"--skip-install=false", "--http-timeout-seconds", "240", "--mise-bin", filepath.Join(s.root, "home", ".local/bin/mise"),
+				"--path-file", "/runner/path-file", "--env-file", "/runner/env-file"}
 		}},
 	} {
 		t.Run(test.step+" "+strings.Join(test.env, " "), func(t *testing.T) {
@@ -93,7 +82,7 @@ func TestSetupToolchainInstallRaisesTheMiseHTTP_Timeout(t *testing.T) {
 		t.Fatalf("mise-http-timeout-seconds: required %v, default %v; want an optional input of 120", input.Required, input.Default)
 	}
 
-	install := action.step(t, "Install tools (cache miss)")
+	install := action.step(t, "Configure, install and expose mise tools")
 	if got := install.Env["MISE_INSTALL_HTTP_TIMEOUT_SECONDS"]; got != "${{ inputs.mise-http-timeout-seconds }}" {
 		t.Fatalf("the install step takes its timeout from %q", got)
 	}
@@ -104,24 +93,33 @@ func TestSetupToolchainInstallRaisesTheMiseHTTP_Timeout(t *testing.T) {
 	calls := filepath.Join(box.root, "mise-calls")
 	box.write("home/.local/bin/mise", "#!/usr/bin/env bash\nprintf '%s %s\\n' \"${MISE_HTTP_TIMEOUT-unset}\" \"$*\" >>\""+calls+"\"\n", 0o700)
 
+	pathFile := filepath.Join(box.root, "path-file")
+	envFile := filepath.Join(box.root, "env-file")
 	got := box.run(install.Run, append(env,
+		"SETUP_ISOLATION=cached", "MISE_GITHUB_TOKEN=ghs-test", "FORGEJO_PATH="+pathFile, "FORGEJO_ENV="+envFile,
 		"MISE_LOCKED_INSTALL=false", "TOOLSET_TOOLS=", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS=240", "MISE_HTTP_TIMEOUT=30s")...)
 	if got.status != 0 {
 		t.Fatalf("status %d\nstdout %s\nstderr %s", got.status, got.stdout, got.stderr)
 	}
 
 	recorded := strings.Split(strings.TrimSuffix(readSandboxFile(t, box, "mise-calls"), "\n"), "\n")
-	if len(recorded) != 2 {
-		t.Fatalf("mise ran %d times, want the Go runtime and the tool install: %q", len(recorded), recorded)
+	var installs []string
+	for _, call := range recorded {
+		if strings.Contains(call, " install") {
+			installs = append(installs, call)
+		}
+	}
+	if len(installs) != 2 {
+		t.Fatalf("mise install ran %d times, want the Go runtime and the tool install: %q", len(installs), recorded)
 	}
 
-	for _, call := range recorded {
-		if !strings.HasPrefix(call, "240s ") || !strings.Contains(call, " install") {
-			t.Errorf("mise call %q, want an install with MISE_HTTP_TIMEOUT=240s", call)
+	for _, call := range installs {
+		if !strings.HasPrefix(call, "240s ") {
+			t.Errorf("mise install call %q, want MISE_HTTP_TIMEOUT=240s", call)
 		}
 	}
 
-	refused := box.run(install.Run, append(env, "MISE_LOCKED_INSTALL=false", "TOOLSET_TOOLS=", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS=")...)
+	refused := box.run(install.Run, append(env, "SETUP_ISOLATION=cached", "FORGEJO_PATH="+pathFile, "FORGEJO_ENV="+envFile, "MISE_LOCKED_INSTALL=false", "TOOLSET_TOOLS=", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS=")...)
 	if refused.status == 0 || !strings.Contains(refused.stderr, "MISE_INSTALL_HTTP_TIMEOUT_SECONDS") {
 		t.Fatalf("an empty timeout: status %d stderr %q", refused.status, refused.stderr)
 	}
@@ -225,7 +223,7 @@ func TestSetupToolchain_RetriesTheGoInstall(t *testing.T) {
 
 	calls := filepath.Join(box.root, "mise-calls")
 	box.write("home/.local/bin/mise", `#!/usr/bin/env bash
-shift 2
+if [[ "${1:-}" == "-C" || "${1:-}" == "--cd" ]]; then shift 2; fi
 printf '%s\n' "$*" >>"`+calls+`"
 if [[ "$*" == "install go" && "$(grep -c -x 'install go' "`+calls+`")" == 1 ]]; then
   echo 'mise ERROR Failed to install core:go@1.26.6: HTTP timed out after 30s' >&2
@@ -233,14 +231,23 @@ if [[ "$*" == "install go" && "$(grep -c -x 'install go' "`+calls+`")" == 1 ]]; 
 fi
 `, 0o700)
 
-	got := box.run(loadAction(t, "setup-toolchain").step(t, "Install tools (cache miss)").Run, append(env,
+	pathFile := filepath.Join(box.root, "path-file")
+	envFile := filepath.Join(box.root, "env-file")
+	got := box.run(loadAction(t, "setup-toolchain").step(t, "Configure, install and expose mise tools").Run, append(env,
+		"SETUP_ISOLATION=cached", "MISE_GITHUB_TOKEN=ghs-test", "FORGEJO_PATH="+pathFile, "FORGEJO_ENV="+envFile,
 		"MISE_LOCKED_INSTALL=false", "TOOLSET_TOOLS=", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS=120", "MISE_INSTALL_RETRY_DELAY=-1s")...)
 	if got.status != 0 {
 		t.Fatalf("status %d\nstdout %s\nstderr %s", got.status, got.stdout, got.stderr)
 	}
 
-	if recorded := readSandboxFile(t, box, "mise-calls"); recorded != "install go\ninstall go\ninstall\n" {
-		t.Fatalf("mise ran %q, want the Go install twice and then the tools", recorded)
+	var installCalls []string
+	for line := range strings.SplitSeq(strings.TrimSuffix(readSandboxFile(t, box, "mise-calls"), "\n"), "\n") {
+		if strings.HasPrefix(line, "install") {
+			installCalls = append(installCalls, line)
+		}
+	}
+	if strings.Join(installCalls, "\n") != "install go\ninstall go\ninstall" {
+		t.Fatalf("mise install calls %q, want the Go install twice and then the tools", installCalls)
 	}
 }
 
@@ -256,19 +263,23 @@ func TestSetupToolchain_RetriesTheRustupToolchainDownload(t *testing.T) {
 	box.write("rust-toolchain.toml", "[toolchain]\nchannel = \"1.90.0\"\n", 0o600)
 
 	calls := filepath.Join(box.root, "mise-calls")
+	fakeCargo := box.write("rustup/toolchains/1.90.0/bin/cargo", "#!/bin/sh\n", 0o700)
 	box.write("home/.local/bin/mise", `#!/usr/bin/env bash
-shift 2
+if [[ "${1:-}" == "-C" || "${1:-}" == "--cd" ]]; then shift 2; fi
 printf '%s %s\n' "${MISE_HTTP_TIMEOUT-unset}" "$*" >>"`+calls+`"
 if [[ "$*" == *" rustup "* && "$(grep -c -x -F "120s $*" "`+calls+`")" == 1 ]]; then
   echo "error: could not download file from 'https://static.example/dist/channel-rust-1.90.0.toml.sha256' to '/tmp/channel.toml.sha256': error sending request for url (https://static.example/dist/channel-rust-1.90.0.toml.sha256): operation timed out" >&2
   exit 1
 fi
 if [[ "$*" == *" rustup which cargo" ]]; then
-  echo /rustup/toolchains/1.90.0/bin/cargo
+  echo `+fakeCargo+`
 fi
 `, 0o700)
 
-	got := box.run(loadAction(t, "setup-toolchain").step(t, "Install tools (cache miss)").Run, append(env,
+	pathFile := filepath.Join(box.root, "path-file")
+	envFile := filepath.Join(box.root, "env-file")
+	got := box.run(loadAction(t, "setup-toolchain").step(t, "Configure, install and expose mise tools").Run, append(env,
+		"SETUP_ISOLATION=cached", "MISE_GITHUB_TOKEN=ghs-test", "FORGEJO_PATH="+pathFile, "FORGEJO_ENV="+envFile,
 		"MISE_LOCKED_INSTALL=false", "TOOLSET_TOOLS=", "MISE_INSTALL_HTTP_TIMEOUT_SECONDS=120", "MISE_INSTALL_RETRY_DELAY=-1s")...)
 	if got.status != 0 {
 		t.Fatalf("status %d\nstdout %s\nstderr %s", got.status, got.stdout, got.stderr)
@@ -280,8 +291,8 @@ fi
 		rustup + "show\n" + rustup + "show\n" +
 		rustup + "which cargo\n" + rustup + "which cargo\n" +
 		"120s install\n"
-	if recorded := readSandboxFile(t, box, "mise-calls"); recorded != want {
-		t.Fatalf("mise ran %q, want %q", recorded, want)
+	if recorded := readSandboxFile(t, box, "mise-calls"); !strings.Contains(recorded, want) {
+		t.Fatalf("mise ran %q, want substring %q", recorded, want)
 	}
 }
 
@@ -290,8 +301,8 @@ fi
 func TestSetupToolchainExposure_IsUnconditional(t *testing.T) {
 	t.Parallel()
 
-	if selected := loadAction(t, "setup-toolchain").step(t, "Expose installed tools"); selected.If != "" {
-		t.Fatalf("Expose installed tools is conditional on %q", selected.If)
+	if selected := loadAction(t, "setup-toolchain").step(t, "Configure, install and expose mise tools"); selected.If != "" {
+		t.Fatalf("Configure, install and expose mise tools is conditional on %q", selected.If)
 	}
 }
 

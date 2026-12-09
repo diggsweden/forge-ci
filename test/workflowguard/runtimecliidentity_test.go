@@ -112,6 +112,6 @@ func TestRuntimeNativeSubsets_DriveVerificationBuildsAndMerge(t *testing.T) {
 	helper := string(reporoot.ReadFile(t, "scripts/ci/runtime-github.sh"))
 	require.Contains(t, helper, `.plan.builds[].arch`)
 	require.Contains(t, helper, `--layout-source "$arch=layouts-$arch"`)
-	require.Contains(t, helper, `container runtime-images verify-smoke`)
+	require.Contains(t, helper, `container runtime-images validate-smoke`)
 	require.NotContains(t, string(body), "--pattern")
 }

@@ -87,7 +87,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | GitLab | `request-allowed-signers` | `release-request-allowed-signers` |
 | GitLab | `request-tag` (`publish-maven-central`) | `release-request-tag` |
 | CLI | `--forge-ci-binary-ref`, `FORGE_CI_BINARY_REF` | `--forge-ci-sha`, `FORGE_CI_SHA` |
-| CLI | `--release-version` (`release notes`, `report release`), `--release-tag` (`container release-images`), `--version` (`release sbom-bundle`, `release assemble`, `release resolve metadata`, `release files {declare,import-goreleaser,manifest}`, `publish forge-packages android-release`, `sbom assemble --artifacts-config`); `RELEASE_VERSION`, `TAG_NAME`, and `VERSION` of those commands | `--tag`, `RELEASE_TAG` |
+| CLI | `--release-version` (`release notes`, `report release`), `--release-tag` (`container release-images`), `--version` (`release sbom-bundle`, `release assemble`, `release resolve-metadata`, `release files {declare,import-goreleaser,manifest}`, `publish forge-packages android-release`, `sbom assemble --artifacts-config`); `RELEASE_VERSION`, `TAG_NAME`, and `VERSION` of those commands | `--tag`, `RELEASE_TAG` |
 | CLI | `--release-tag` (`container prepare-kaniko-action --release-images`) | pass `--tag` explicitly; this command does not read `RELEASE_TAG` |
 | CLI | `--release-commit`, `RELEASE_COMMIT` | `--release-sha`, `RELEASE_SHA` |
 | CLI | `--release-repository`, `RELEASE_REPOSITORY` (`plan snapshot-release`, `report snapshot-release`) | the global `--repository` |
@@ -129,7 +129,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | CLI | `--sign-method`, `--sign-key` (`sbom assemble`) | `--method`, `--key` |
 | CLI | `PLATFORM` (`sbom assemble --platform`) | `IMAGE_PLATFORM` |
 | CLI | `--build-types`, `BUILD_TYPES` (`report status prerequisites`) | `--artifact-build-types`, `ARTIFACT_BUILD_TYPES` |
-| CLI | `--workspace` (`validate restricted-profile`, `container runtime-images verify-cli`) | `--root` |
+| CLI | `--workspace` (`validate restricted-profile`, `container runtime-images validate-cli`) | `--root` |
 | CLI | `--destination` (`platform extract-archive`; `platform stage-public-key`) | `--output-dir`; `--output` |
 | CLI | `--validate-only` (`build gradle export-publications`, `container release-images publish`, `publish maven-central deploy`, `publish maven-central snapshot`) | `--dry-run` |
 | CLI | `container release-images cleanup`, `rollback`, `container base-images cleanup` deleting by default | they preview; pass `--dry-run=false` to delete |
