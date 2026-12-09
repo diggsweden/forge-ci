@@ -274,6 +274,12 @@ func (trial *GitHubTrial) EnsureEngine(root, platforms string) GitHubEngine {
 	}
 
 	trial.forcePush(root, trial.remote(name), "HEAD:refs/heads/main")
+	trial.waitWorkflows(name, filepath.Join(root, ".github", "workflows"), githubEngineWorkflow)
+
+	if _, _, err := trial.api.Actions.CreateWorkflowDispatchEventByFileName(ctx, trial.org, name, githubEngineWorkflow,
+		github.CreateWorkflowDispatchEventRequest{Ref: defaultBranch, Inputs: map[string]any{"publish": variableTrue}}); err != nil {
+		trial.tb.Fatalf("livetest: dispatch %s for %s at %s: %v", githubEngineWorkflow, name, commit, err)
+	}
 
 	run := trial.engineRun(name, commit, true)
 
@@ -1616,7 +1622,22 @@ func (trial *GitHubTrial) restoreVariableAfter(repo, name, value string) {
 func (trial *GitHubTrial) engineRun(repo, commit string, rerunFailed bool) *github.WorkflowRun {
 	trial.tb.Helper()
 
-	run := trial.WaitRun(repo, githubEngineWorkflow, eventPush, commit, githubEngineTimeout)
+	event := EventWorkflowDispatch
+	if !rerunFailed {
+		// Reusing an already-prepared engine commit prefers workflow_dispatch,
+		// falling back to a legacy push run if one already exists for commit.
+		dispatchRuns, _, dispatchErr := trial.api.Actions.ListWorkflowRunsByFileName(trial.tb.Context(), trial.org, repo, githubEngineWorkflow,
+			&github.ListWorkflowRunsOptions{HeadSHA: commit, Event: EventWorkflowDispatch})
+		if dispatchErr != nil || len(dispatchRuns.WorkflowRuns) == 0 {
+			pushRuns, _, pushErr := trial.api.Actions.ListWorkflowRunsByFileName(trial.tb.Context(), trial.org, repo, githubEngineWorkflow,
+				&github.ListWorkflowRunsOptions{HeadSHA: commit, Event: eventPush})
+			if pushErr == nil && len(pushRuns.WorkflowRuns) > 0 {
+				event = eventPush
+			}
+		}
+	}
+
+	run := trial.WaitRun(repo, githubEngineWorkflow, event, commit, githubEngineTimeout)
 	if !rerunFailed || (run.GetConclusion() != runFailure && run.GetConclusion() != runCancelled) {
 		return run
 	}

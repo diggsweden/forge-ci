@@ -164,3 +164,33 @@ func TestGitHubRuntimeAliasCompatibility(t *testing.T) {
 	_, err := pipeline.PlanRuntimeImages(in)
 	require.ErrorContains(t, err, "policy tag")
 }
+
+func TestGitHubRuntimeReleaseRequestTagEmitsOnlyShortSHA(t *testing.T) {
+	in := runtimePolicy()
+	in.AliasPolicy = "github"
+	in.Ref = "refs/tags/release-request/v0.96.4"
+
+	plan, err := pipeline.PlanRuntimeImages(in)
+	require.NoError(t, err)
+	require.Equal(t, []string{"sha-aaaaaaa"}, plan.Publications[0].PromotionTags)
+
+	for name, mutate := range map[string]func(*pipeline.RuntimeImagesInput){
+		"invalid-tag": func(in *pipeline.RuntimeImagesInput) { in.Ref = "refs/tags/release-request/not-semver" },
+		"build-meta":  func(in *pipeline.RuntimeImagesInput) { in.Ref = "refs/tags/release-request/v0.96.4+meta" },
+		"weekly":      func(in *pipeline.RuntimeImagesInput) { in.Weekly = true },
+		"channel": func(in *pipeline.RuntimeImagesInput) {
+			in.Channel = "v0.90.0-pre"
+			in.BuildStamp = "20261126-120000"
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bad := runtimePolicy()
+			bad.AliasPolicy = "github"
+			bad.Ref = "refs/tags/release-request/v0.96.4"
+			mutate(&bad)
+
+			_, err := pipeline.PlanRuntimeImages(bad)
+			require.Error(t, err)
+		})
+	}
+}

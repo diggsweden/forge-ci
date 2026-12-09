@@ -51,7 +51,7 @@ func TestReuseGitHubEngine_OnlyReadsPreparedSessionEngine(t *testing.T) {
 		case "/repos/example-org/fc-forge-ci/git/ref/heads/main":
 			body = map[string]any{"object": map[string]string{"sha": commit}}
 		case "/repos/example-org/fc-forge-ci/actions/workflows/" + githubEngineWorkflow + "/runs":
-			if request.URL.Query().Get("head_sha") != commit || request.URL.Query().Get("event") != "push" {
+			if request.URL.Query().Get("head_sha") != commit || request.URL.Query().Get("event") != EventWorkflowDispatch {
 				t.Errorf("engine build lookup not pinned: %s", request.URL)
 			}
 

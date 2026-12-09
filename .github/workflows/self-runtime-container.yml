@@ -18,7 +18,8 @@ on:
       - .github/workflows/self-runtime-container.yml
       - .github/workflows/build-cli.yml
   push:
-    branches: ['**']
+    tags:
+      - 'release-request/v*'
   release:
     types: [published]
   schedule:
@@ -45,6 +46,7 @@ jobs:
       build-cache-repo: ${{ steps.coordinates.outputs.build-cache-repo }}
       enforce-vulnerabilities: ${{ steps.vulnerabilities.outputs.enforce-vulnerabilities }}
       on-publication-branch: ${{ steps.coordinates.outputs.on-publication-branch }}
+      on-release-request: ${{ steps.coordinates.outputs.on-release-request }}
     steps:
       - name: Validate the transparency setting
         env:
@@ -75,8 +77,11 @@ jobs:
           set -euo pipefail
           on_publication_branch=false
           if [[ "$GITHUB_REF" == "refs/heads/$PUBLICATION_BRANCH" ]]; then on_publication_branch=true; fi
+          on_release_request=false
+          if [[ "${GITHUB_EVENT_NAME:-}" == "push" && "$GITHUB_REF" == refs/tags/release-request/v* ]]; then on_release_request=true; fi
           {
             printf 'on-publication-branch=%s\n' "$on_publication_branch"
+            printf 'on-release-request=%s\n' "$on_release_request"
             printf 'image-namespace=%s\n' "${IMAGE_NAMESPACE:-ghcr.io/${GITHUB_REPOSITORY_OWNER,,}}"
             printf 'build-cache-repo=%s\n' "$REQUESTED_CACHE_REPO"
           } >>"$GITHUB_OUTPUT"
@@ -90,9 +95,9 @@ jobs:
       id-token: write
     uses: ./.github/workflows/build-cli.yml
     with:
-      version-tag: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.90.0-pre' }}
+      version-tag: ${{ github.event_name == 'release' && github.ref_type == 'tag' && github.ref_name || 'v0.90.0-pre' }}
       artifact-name: cli-dist
-      sign: ${{ needs.image-coordinates.outputs.on-publication-branch == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)) && vars.FORGE_CI_COSIGN_TRANSPARENCY != 'none' }}
+      sign: ${{ (needs.image-coordinates.outputs.on-release-request == 'true' || (needs.image-coordinates.outputs.on-publication-branch == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish)))) && vars.FORGE_CI_COSIGN_TRANSPARENCY != 'none' }}
   platforms:
     name: Plan Platforms
     needs: [build-cli]
@@ -185,7 +190,7 @@ jobs:
     name: Build publication layout (${{ matrix.name }} - ${{ matrix.arch }})
     needs: [image-coordinates, verify, build-cli, platforms]
     if: >-
-      (github.event_name == 'release' && github.ref_type == 'tag') || (needs.image-coordinates.outputs.on-publication-branch == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)))
+      (github.event_name == 'release' && github.ref_type == 'tag') || needs.image-coordinates.outputs.on-release-request == 'true' || (needs.image-coordinates.outputs.on-publication-branch == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish)))
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
     strategy:
       fail-fast: false
@@ -196,7 +201,7 @@ jobs:
     env:
       RUNTIME_IMAGE_NAMESPACE: ${{ needs.image-coordinates.outputs.image-namespace }}
       RUNTIME_PUBLICATION_BRANCH: ${{ vars.FORGE_CI_PRERELEASE_BRANCH || 'main' }}
-      RUNTIME_RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      RUNTIME_RELEASE_TAG: ${{ github.event_name == 'release' && github.ref_type == 'tag' && github.ref_name || '' }}
       RUNTIME_WEEKLY: ${{ github.event_name == 'schedule' }}
       RUNTIME_CHANNEL: ${{ github.ref_type != 'tag' && 'v0.90.0-pre' || '' }}
       RUNTIME_TARGET: ${{ matrix.target }}
@@ -248,7 +253,7 @@ jobs:
     name: Publish Manifest (${{ matrix.name }})
     needs: [image-coordinates, publish-arch, build-cli, platforms]
     if: >-
-      (github.event_name == 'release' && github.ref_type == 'tag') || (needs.image-coordinates.outputs.on-publication-branch == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)))
+      (github.event_name == 'release' && github.ref_type == 'tag') || needs.image-coordinates.outputs.on-release-request == 'true' || (needs.image-coordinates.outputs.on-publication-branch == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish)))
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
@@ -262,7 +267,7 @@ jobs:
     env:
       RUNTIME_IMAGE_NAMESPACE: ${{ needs.image-coordinates.outputs.image-namespace }}
       RUNTIME_PUBLICATION_BRANCH: ${{ vars.FORGE_CI_PRERELEASE_BRANCH || 'main' }}
-      RUNTIME_RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      RUNTIME_RELEASE_TAG: ${{ github.event_name == 'release' && github.ref_type == 'tag' && github.ref_name || '' }}
       RUNTIME_WEEKLY: ${{ github.event_name == 'schedule' }}
       RUNTIME_CHANNEL: ${{ github.ref_type != 'tag' && 'v0.90.0-pre' || '' }}
       RUNTIME_TARGET: ${{ matrix.target }}

@@ -10,8 +10,8 @@
 # (override with the RELEASE_BRANCH variable), the external suite repository
 # can be overridden with FORGE_CI_TESTSUITE_REPOSITORY, and runtime images
 # come from ghcr.io/<owner> (or FORGE_CI_IMAGE_NAMESPACE) at this commit's
-# sha-<short> tags, which Self Runtime Container publishes when the commit lands
-# on the pre-release branch. A fork can therefore release from any branch.
+# sha-<short> tags, which Self Runtime Container builds when the
+# release-request/v* tag is pushed. A fork can therefore release from any branch.
 name: Self Release
 on:
   push:
@@ -238,16 +238,17 @@ jobs:
 
   wait-for-images:
     # The release orchestrator runs on the runtime images built from this
-    # commit (sha-<short> tags, published by Self Runtime Container). Those
-    # images are built asynchronously — pushing the release-request tag does
-    # not wait for them. This job allows up to 10 minutes for any images still
-    # being published, then fails with an actionable message if they never
+    # commit (sha-<short> tags, published by Self Runtime Container). Because
+    # self-runtime-container.yml triggers on release-request/v*, sha-<short>
+    # builds alongside self-release.yml asynchronously — pushing the tag does
+    # not wait for them. This job allows up to 30 minutes for the images to
+    # finish publishing, then fails with an actionable message if they never
     # appear. Check anonymously so a token cannot hide a private package.
     name: Wait for runtime images
     # No condition of its own: it runs only when every gate it needs passed.
     needs: [resolve-branch, checksums]
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 40
     permissions:
       contents: read
     outputs:
@@ -273,7 +274,7 @@ jobs:
           IMAGE_TAG: ${{ needs.resolve-branch.outputs.image-tag }}
         run: |
           set -euo pipefail
-          timeout=600  # 10 minutes
+          timeout=1800  # 30 minutes
           interval=30  # check every 30 seconds
           elapsed=0
           while [ "$elapsed" -lt "$timeout" ]; do

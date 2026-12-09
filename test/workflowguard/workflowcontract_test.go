@@ -36,8 +36,9 @@ func TestWorkflowGuard_RuntimeArchitectureAndManifestPublicationShareBranchPolic
 	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/self-runtime-container.yml"), &workflow))
 
 	const policy = "(github.event_name == 'release' && github.ref_type == 'tag') || " +
+		"needs.image-coordinates.outputs.on-release-request == 'true' || " +
 		"(needs.image-coordinates.outputs.on-publication-branch == 'true' && " +
-		"(github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)))"
+		"(github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish)))"
 	for _, job := range []string{"publish-arch", "publish-merge"} {
 		require.Equal(t, policy, workflow.Jobs[job].If, job)
 	}
@@ -737,8 +738,14 @@ func TestProductionReleaseCeremony_UsesRequestThenFinalTag(t *testing.T) {
 	require.NoError(t, releaseTrigger.Decode(&releaseEvents))
 	require.NoError(t, pushTrigger.Decode(&pushFilters))
 	require.Equal(t, []string{"published"}, releaseEvents["types"])
-	require.NotContains(t, pushFilters, "tags", "the release event replaces the final-tag push trigger")
-	require.Contains(t, pushFilters, "branches", "rolling publication must still run on branch pushes")
+	require.NotContains(t, pushFilters, "branches", "ordinary branch pushes must not rebuild all runtime images")
+	require.Contains(t, pushFilters, "tags", "release-request tag pushes must trigger runtime image publication")
+
+	pushTagsNode := pushFilters["tags"]
+
+	var pushTags []string
+	require.NoError(t, pushTagsNode.Decode(&pushTags))
+	require.Equal(t, []string{"release-request/v*"}, pushTags, "only release-request/v* tags may trigger push builds")
 
 	for _, name := range []string{"publish-arch", "publish-merge"} {
 		require.Contains(t, runtime.Jobs[name].If, "github.event_name == 'release'", name)

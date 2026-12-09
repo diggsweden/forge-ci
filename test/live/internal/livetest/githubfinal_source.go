@@ -145,12 +145,12 @@ const finalCalls = `base-image-lifecycle build-cargo build-cli build-go build-gr
 
 // Event admission follows the reviewed inert blob staging helper. The final
 // runtime map updates PR path filters and the manual input description; its
-// branch-only push and published-release triggers remain explicitly bound.
+// release-request/v* push and published-release triggers remain explicitly bound.
 var finalEvents = map[string]string{
 	"release-binary":         "834c9c88cff228002d0f45fb06b2f905b33bce7a60c62b513a6242989a8710f0",
 	"self-pullrequest":       "4e0b36505d41a168c47dfafe74c25cae80f02b573724872af5b49db126e48640",
 	"self-release":           "946b407e7cbc650e6f47232d1abfd3b2cf4dc9545ce97242be588c5b7767df5a",
-	"self-runtime-container": "f140473091c7e905ac0269525d2107cde0ef00781bafc195d6781e581aeb03d8",
+	"self-runtime-container": "e529e3499a6a0b2adc420b8c6e427136118e091bd74e45ccfa05fbab2ab6b9f2",
 }
 
 func finalEvent(path string, body []byte) error {

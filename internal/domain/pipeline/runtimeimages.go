@@ -108,8 +108,18 @@ func PlanRuntimeImages(in RuntimeImagesInput) (RuntimeImagesPlan, error) {
 	return plan, nil
 }
 
+const runtimeReleaseRequestRefPrefix = "refs/tags/release-request/"
+
 func runtimePublicationRef(in RuntimeImagesInput, branch string) (string, error) {
 	if in.ReleaseTag == "" {
+		if tag, ok := strings.CutPrefix(in.Ref, runtimeReleaseRequestRefPrefix); ok {
+			if _, valid := version.ParseSemverTag(tag); !valid || strings.Contains(tag, "+") || in.Weekly || in.Channel != "" || in.BuildStamp != "" {
+				return "", fmt.Errorf("runtime release-request requires a semantic tag and no branch channels: %w", errs.ErrInvalidConfig)
+			}
+
+			return "refs/heads/" + branch, nil
+		}
+
 		return in.Ref, nil
 	}
 
@@ -154,6 +164,11 @@ func githubRuntimeAliases(in RuntimeImagesInput, branch string, tags []string) [
 	// GitHub release events never emitted a SHA tag.
 	if in.ReleaseTag != "" {
 		return tags
+	}
+
+	// Release-request tag builds only prepare sha-<short> for self-release.
+	if strings.HasPrefix(in.Ref, runtimeReleaseRequestRefPrefix) {
+		return append(tags, domaincontainer.RuntimeSHATagPrefix+provider.ShortSHA(in.SourceSHA))
 	}
 
 	if branchTag := domaincontainer.RefTag(branch); branchTag != "" {

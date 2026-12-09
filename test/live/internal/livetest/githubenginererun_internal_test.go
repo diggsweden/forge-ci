@@ -31,7 +31,7 @@ func engineBuildTrial(t *testing.T, tb TB, commit, first, second string) (*GitHu
 		case "GET /repos/example-org/fc-forge-ci/git/ref/heads/main":
 			_, _ = fmt.Fprintf(response, `{"object":{"sha":%q}}`, commit)
 		case "GET /repos/example-org/fc-forge-ci/actions/workflows/" + githubEngineWorkflow + "/runs":
-			if request.URL.Query().Get("head_sha") != commit || request.URL.Query().Get("event") != "push" {
+			if request.URL.Query().Get("head_sha") != commit || request.URL.Query().Get("event") != EventWorkflowDispatch {
 				t.Errorf("engine build lookup not pinned to the commit: %s", request.URL)
 			}
 

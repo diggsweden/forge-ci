@@ -65,7 +65,7 @@ func TestFinalRuntimeAll43EventsAndInertPush(t *testing.T) {
 
 	runtime, err := os.ReadFile(filepath.Join(root, finalWorkflow))
 	require.NoError(t, err)
-	require.Error(t, finalEvent(finalWorkflow, []byte(strings.Replace(string(runtime), "branches: ['**']", "tags: ['**']", 1))))
+	require.Error(t, finalEvent(finalWorkflow, []byte(strings.Replace(string(runtime), "'release-request/v*'", "'**'", 1))))
 
 	for _, ref := range []string{"refs/heads/main", "refs/tags/release-request/v0.0.0", "refs/tags/other"} {
 		_, err := finalPushArgs(root, "https://github.com/hanklankorg/fci-engine.git", FinalGitHubCommit, ref)
