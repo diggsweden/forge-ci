@@ -598,6 +598,7 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
           RUNTIME_IMAGES_ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
+          FORGEJO_TOKEN: ${{ forgejo.token }}
         run: |
           set -euo pipefail
           source "$RUNTIME_LAYER_ROOT/scripts/bootstrap/install-trivy.sh"

@@ -100,6 +100,33 @@ func Upload(ctx context.Context, up provider.RunArtifactUploader, sink domainci.
 	return info, nil
 }
 
+// Delete validates the artifact name, delegates deletion to the provider's
+// RunArtifactDeleter, and prints a one-line summary to out (stderr).
+func Delete(ctx context.Context, del provider.RunArtifactDeleter, out io.Writer, in provider.RunArtifactDelete) (int, error) {
+	if in.Name == "" {
+		return 0, fmt.Errorf("delete needs --name: %w", errs.ErrUsage)
+	}
+
+	if err := domainartifact.ValidateName(in.Name); err != nil {
+		return 0, err
+	}
+
+	deleted, err := del.DeleteRunArtifact(ctx, in)
+	if err != nil {
+		return 0, err
+	}
+
+	if out != nil {
+		if deleted == 0 {
+			_, _ = fmt.Fprintf(out, "No artifact named %s to delete\n", in.Name)
+		} else {
+			_, _ = fmt.Fprintf(out, "Deleted %s (%d artifact(s))\n", in.Name, deleted)
+		}
+	}
+
+	return deleted, nil
+}
+
 // emit writes the machine-readable result to the sink and a single human
 // summary line to w. Sink keys are stable for downstream steps.
 func emit(ctx context.Context, sink domainci.OutputSink, out io.Writer, info provider.RunArtifactInfo, verb, dir string) error {

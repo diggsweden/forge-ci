@@ -91,6 +91,72 @@ func (p *Provider) ListRunArtifacts(ctx context.Context) ([]string, error) {
 	return names, nil
 }
 
+// DeleteRunArtifact removes every non-expired artifact of one workflow run
+// whose name matches in.Name exactly through the GitHub REST artifacts API.
+func (p *Provider) DeleteRunArtifact(ctx context.Context, in provider.RunArtifactDelete) (int, error) {
+	if err := domainartifact.ValidateName(in.Name); err != nil {
+		return 0, err
+	}
+
+	runIDStr := strings.TrimSpace(cmp.Or(in.RunID, p.envFunc()("GITHUB_RUN_ID")))
+	if runIDStr == "" {
+		return 0, fmt.Errorf("GITHUB_RUN_ID is required: %w", errs.ErrUsage)
+	}
+
+	runID, err := strconv.ParseInt(runIDStr, 10, 64)
+	if err != nil || runID <= 0 {
+		return 0, fmt.Errorf("parse run-id %q: %w", runIDStr, errs.ErrUsage)
+	}
+
+	owner, repo, err := resolveOwnerRepo(p, in.Repository)
+	if err != nil {
+		return 0, err
+	}
+
+	client, err := p.releaseClient(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("github client: %w", err)
+	}
+
+	artifacts, err := listRunArtifacts(ctx, client, owner, repo, runID)
+	if err != nil {
+		return 0, err
+	}
+
+	var matched []int64
+
+	for _, art := range artifacts {
+		if art.GetName() == in.Name && !art.GetExpired() && art.GetID() > 0 {
+			matched = append(matched, art.GetID())
+		}
+	}
+
+	if len(matched) == 0 {
+		if in.IgnoreMissing {
+			return 0, nil
+		}
+
+		return 0, fmt.Errorf("github delete run artifact %q in run %d: %w", in.Name, runID, errs.ErrMissingInput)
+	}
+
+	deleted := 0
+
+	for _, id := range matched {
+		resp, delErr := client.Actions.DeleteArtifact(ctx, owner, repo, id)
+		if delErr != nil {
+			if resp != nil && resp.StatusCode == http.StatusNotFound {
+				continue
+			}
+
+			return deleted, fmt.Errorf("github delete run artifact %q (id %d): %w", in.Name, id, classifyArtifactResponse(resp, delErr))
+		}
+
+		deleted++
+	}
+
+	return deleted, nil
+}
+
 // downloadMatchingArtifacts implements the pattern/merge-multiple download:
 // list the run's artifacts, keep those whose name matches the glob, and
 // download each — flattened into Dir (MergeMultiple) or into Dir/<name>/.

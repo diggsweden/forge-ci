@@ -44,10 +44,11 @@ const flagBlobStore = "blob-store"
 func New() *cli.Command {
 	return &cli.Command{
 		Name:  "artifact",
-		Usage: "upload/download per-run CI artifacts",
+		Usage: "upload, download, or delete per-run CI artifacts",
 		Commands: []*cli.Command{
 			uploadCmd(),
 			downloadCmd(),
+			deleteCmd(),
 			digestCmd(),
 		},
 	}
@@ -215,6 +216,44 @@ func downloadCmd() *cli.Command {
 				}
 
 				_, err = appartifact.Download(ctx, dl, dep.OutputSink, os.Stderr, in)
+
+				return err
+			})
+		},
+	}
+}
+
+func deleteCmd() *cli.Command {
+	return &cli.Command{
+		Name:  "delete",
+		Usage: "delete a named artifact from a workflow run",
+		Description: cmdmeta.InCINote + `Deletes every non-expired artifact of the run whose name matches --name
+exactly. Scoped to one repository and one run (both default to the current
+run); globs are not accepted.
+
+EXAMPLES (as a workflow cleanup step):
+   # Remove an intermediate layout artifact right after consuming it
+   forge-ci artifact delete --name runtime-layouts-base-amd64 --ignore-missing`,
+		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "name", Required: true, Usage: "exact artifact name to delete"},
+			&cli.StringFlag{Name: "run-id", Sources: cienv.RunID(), Usage: "run the artifact belongs to (default: current run)"},
+			&cli.BoolFlag{Name: "ignore-missing", Usage: "exit 0 when no matching artifact exists in the run"},
+		},
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
+				del, err := dep.RequireRunArtifactDeleter()
+				if err != nil {
+					return err
+				}
+
+				in := provider.RunArtifactDelete{
+					Name:          cmd.String("name"),
+					RunID:         cmd.String("run-id"),
+					Repository:    cienv.RepositoryOf(cmd),
+					IgnoreMissing: cmd.Bool("ignore-missing"),
+				}
+
+				_, err = appartifact.Delete(ctx, del, os.Stderr, in)
 
 				return err
 			})

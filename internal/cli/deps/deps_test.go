@@ -230,6 +230,7 @@ func TestRequireRoles_ConformanceMatrix(t *testing.T) {
 		{"run-artifact upload", func(d *deps.Deps) error { return errOf(d.RequireRunArtifactUploader()) }, gh | fj},
 		{"run-artifact download", func(d *deps.Deps) error { return errOf(d.RequireRunArtifactDownloader()) }, gh | fj},
 		{"run-artifact listing", func(d *deps.Deps) error { return errOf(d.RequireRunArtifactLister()) }, gh | fj},
+		{"run-artifact delete", func(d *deps.Deps) error { return errOf(d.RequireRunArtifactDeleter()) }, gh | fj},
 		{"forge-packages Maven deploy", func(d *deps.Deps) error { return errOf(d.RequireForgeMavenRegistryResolver()) }, gh | gl | fj},
 		{"forge-packages npm publish", func(d *deps.Deps) error { return errOf(d.RequireForgeNPMRegistryResolver()) }, gh | gl | fj},
 		{"SARIF upload to Code Scanning", func(d *deps.Deps) error { return errOf(d.RequireSARIFUploader()) }, gh},

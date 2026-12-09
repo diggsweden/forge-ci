@@ -711,6 +711,24 @@ type RunArtifactLister interface {
 	ListRunArtifacts(ctx context.Context) ([]string, error)
 }
 
+// RunArtifactDeleter removes named artifacts belonging to a workflow run.
+// Deletion is scoped strictly to one repository, one run, and one exact
+// artifact name (no globs), so a workflow cleanup step can remove only the
+// intermediate handoff artifact it just consumed.
+type RunArtifactDeleter interface {
+	DeleteRunArtifact(ctx context.Context, in RunArtifactDelete) (int, error)
+}
+
+// RunArtifactDelete describes an artifact deletion within a single run.
+// Empty RunID or Repository means the current run or repository.
+// IgnoreMissing treats an absent or already-deleted artifact as success (0).
+type RunArtifactDelete struct {
+	Name          string
+	RunID         string
+	Repository    string
+	IgnoreMissing bool
+}
+
 // IfNoFilesPolicy selects what UploadRunArtifact does when the input
 // matches no files — mirroring actions/upload-artifact's if-no-files-found.
 type IfNoFilesPolicy string

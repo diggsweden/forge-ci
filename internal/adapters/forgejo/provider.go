@@ -241,6 +241,7 @@ var (
 	_ provider.RunArtifactDownloader   = (*Provider)(nil)
 	_ provider.RunArtifactUploader     = (*Provider)(nil)
 	_ provider.RunArtifactLister       = (*Provider)(nil)
+	_ provider.RunArtifactDeleter      = (*Provider)(nil)
 	_ provider.SigningIdentityResolver = (*Provider)(nil)
 	_ provider.RegistryAuthResolver    = (*Provider)(nil)
 	_ provider.ForgePackageLinker      = (*Provider)(nil)

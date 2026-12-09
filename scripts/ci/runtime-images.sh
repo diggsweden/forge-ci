@@ -22,7 +22,7 @@ runtime_images() {
 # The Go owner inspects retained bytes without running candidate tools and
 # owns its temporary files independently of the scanner's authentication.
 verify_runtime_cli() {
-  forge-ci container runtime-images verify-cli --arch "${1:?}" \
+  forge-ci container runtime-images validate-cli --arch "${1:?}" \
     --image-ref "${2:?}" --auth-file "${REGISTRY_AUTH_FILE:?}"
 }
 
@@ -33,7 +33,7 @@ verify_smoke() (
   work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/runtime-smoke-check.XXXXXX")
   trap 'rm -rf -- "$work"' EXIT
   forge-ci artifact download --name "runtime-smoke-$target-$arch" --dir "$work/receipt"
-  forge-ci container runtime-images verify-smoke --receipt "$work/receipt/receipt.json" \
+  forge-ci container runtime-images validate-smoke --receipt "$work/receipt/receipt.json" \
     --source-sha "${SOURCE_SHA:?}" --target "$target" --arch "$arch" --image-ref "$ref"
 )
 
@@ -43,7 +43,7 @@ plan | collect)
   ;;
 stage-cli)
   arch=${2:?}
-  forge-ci container runtime-images verify-cli --arch "$arch" --file "runtime-cli/forge-ci-$arch"
+  forge-ci container runtime-images validate-cli --arch "$arch" --file "runtime-cli/forge-ci-$arch"
   mkdir -p cli-prebuilt
   install -m 0755 "runtime-cli/forge-ci-$arch" cli-prebuilt/forge-ci
   ;;
@@ -102,6 +102,11 @@ assemble)
   # the published digests; their receipts must succeed before the signer starts.
   cp .git/runtime-plan.json evidence/runtime-plan.json
   bash scripts/ci/runtime-evidence.sh "runtime-evidence-$target" evidence/
+  # Reclaim multi-GB intermediate layout artifacts once assembled and pushed.
+  while read -r arch; do
+    forge-ci artifact delete --name "runtime-layouts-$target-$arch" --ignore-missing ||
+      printf 'runtime-images: warning: could not delete intermediate artifact runtime-layouts-%s-%s\n' "$target" "$arch" >&2
+  done <<<"$archs"
   ;;
 *) fail 'expected plan, stage-cli, verify-cli, verify-smoke, build, collect or assemble' ;;
 esac

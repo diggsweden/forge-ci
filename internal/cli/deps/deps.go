@@ -173,6 +173,12 @@ func (d *Deps) RequireRunArtifactDownloader() (provider.RunArtifactDownloader, e
 	return requireRole[provider.RunArtifactDownloader](d, "run-artifact download")
 }
 
+// RequireRunArtifactDeleter returns the RunArtifactDeleter role when the
+// active forge can delete artifacts of a workflow run (GitHub, Forgejo).
+func (d *Deps) RequireRunArtifactDeleter() (provider.RunArtifactDeleter, error) {
+	return requireRole[provider.RunArtifactDeleter](d, "run-artifact delete")
+}
+
 // RequireSARIFUploader returns the SARIFUploader role when the active
 // provider implements it. Today only github does — gitlab consumes
 // the JSON SAST report directly from trivy/opengrep.

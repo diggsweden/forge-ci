@@ -51,7 +51,7 @@ func TestDownload_IgnoresAmbientProjectSettings(t *testing.T) {
 func TestTransferFlags_ReadNoEnvironment(t *testing.T) {
 	t.Parallel()
 
-	runContext := map[string]bool{"download --run-id": true, "download --repository": true, "upload --temp-dir": true}
+	runContext := map[string]bool{"download --run-id": true, "download --repository": true, "delete --run-id": true, "upload --temp-dir": true}
 
 	for _, sub := range artifact.New().Commands {
 		for _, flag := range sub.Flags {
