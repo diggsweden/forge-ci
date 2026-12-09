@@ -4341,6 +4341,7 @@ EXAMPLE:
 | `--checks-file` | the checks' outcomes 'validate prerequisites --checks-file' wrote; the report opens with their verdict | string | `""` | `$PREREQUISITE_CHECKS_FILE` |
 | `--has-release-gpg-private-key` | the GPG private-key secret is configured | bool | `false` | `$HAS_RELEASE_GPG_PRIVATE_KEY` |
 | `--has-release-gpg-passphrase` | the GPG passphrase secret is configured | bool | `false` | `$HAS_RELEASE_GPG_PASSPHRASE` |
+| `--has-release-ssh-signing-key` | the SSH signing-key secret is configured | bool | `false` | `$HAS_RELEASE_SSH_SIGNING_KEY` |
 | `--has-release-token` | the release-bot token secret is configured | bool | `false` | `$HAS_RELEASE_TOKEN` |
 | `--has-release-gpg-public-key` | the GPG public-key secret is configured | bool | `false` | `$HAS_RELEASE_GPG_PUBLIC_KEY` |
 | `--has-maven-central-username` | the Maven Central username secret is configured | bool | `false` | `$HAS_MAVEN_CENTRAL_USERNAME` |
@@ -5225,6 +5226,10 @@ EXAMPLE:
 | `--require-allowlisted-signer` | require the tag signer to be allowlisted in .forge-ci/allowed_signers (SSH) or .forge-ci/allowed_gpg_keys.asc (GPG) | bool | `false` | `$REQUIRE_ALLOWLISTED_SIGNER` |
 | `--sign-artifacts` | release-artifact signing is enabled | bool | `false` | `$SIGN_ARTIFACTS` |
 | `--requires-gpg-signing` | artifact signing and/or git-object signing uses GPG (enables public-key check) | bool | `false` | `$REQUIRES_GPG_SIGNING` |
+| `--requires-ssh-signing` | git-object signing uses SSH (enables RELEASE_SSH_SIGNING_KEY presence and author checks) | bool | `false` | `$REQUIRES_SSH_SIGNING` |
+| `--has-release-ssh-signing-key` | the workflow has RELEASE_SSH_SIGNING_KEY configured (presence only; no key value) | bool | `false` | `$HAS_RELEASE_SSH_SIGNING_KEY` |
+| `--author-name` | release commit author name for Git SSH signing | string | `""` | `$COMMIT_AUTHOR_NAME` |
+| `--author-email` | bare release commit author email address for Git SSH signing | string | `""` | `$COMMIT_AUTHOR_EMAIL` |
 | `--has-maven-central-target` | the plan targets Maven Central (enables credential check) | bool | `false` | `$HAS_MAVEN_CENTRAL_TARGET` |
 | `--has-release-gpg-private-key` | the workflow has the private signing key needed by Maven Central (presence only; no key value) | bool | `false` | `$HAS_RELEASE_GPG_PRIVATE_KEY` |
 | `--has-cargo-target` | the plan targets crates.io (enables Cargo prerequisites check) | bool | `false` | `$HAS_CARGO_TARGET` |

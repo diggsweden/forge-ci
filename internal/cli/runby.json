@@ -158,7 +158,7 @@
   "validate isolation": [".forgejo/actions/check-l3-isolation",".forgejo/workflows/prepare-release.yml",".github/workflows/release-orchestrator.yml"],
   "validate prerequisites": [".github/workflows/validate-release-prerequisites.yml"],
   "validate published": [".forgejo/workflows/sign-and-publish-release.yml",".github/workflows/release-create-github.yml",".gitlab/bin/release.sh"],
-  "validate release-author": [".forgejo/workflows/prepare-release.yml",".github/workflows/validate-release-prerequisites.yml"],
+  "validate release-author": [".forgejo/workflows/prepare-release.yml"],
   "validate release-provider": [".github/workflows/release-orchestrator.yml"],
   "validate release-request": [".forgejo/actions/prepare-release",".gitlab/bin/release.sh"],
   "validate release-tag": [".forgejo/workflows/sign-and-publish-release.yml",".github/workflows/release-create-github.yml",".github/workflows/release-orchestrator.yml",".gitlab/bin/release.sh"],
