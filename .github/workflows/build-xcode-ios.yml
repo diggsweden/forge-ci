@@ -205,7 +205,9 @@ jobs:
         env:
           XCODE_VERSION: ${{ inputs.xcode-version }}
         run: |
-          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          if [ -n "$XCODE_VERSION" ]; then
+            sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          fi
           xcodebuild -version
 
       - &xcode-install-build-dependencies

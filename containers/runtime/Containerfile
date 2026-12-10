@@ -342,8 +342,13 @@ FROM tools AS node
 # renovate: datasource=node-version depName=node
 ARG NODE_VERSION=24.22.1
 
+# Native Node addons (better-sqlite3, sharp, etc.) compile with node-gyp during
+# npm ci; include the minimal Python/C++ build toolchain alongside Node.
 # hadolint ignore=DL3008,SC2155
-RUN arch="$(dpkg --print-architecture)" \
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends python3 make g++ \
+  && rm -rf /var/lib/apt/lists/* \
+  && arch="$(dpkg --print-architecture)" \
   && case "$arch" in \
        amd64) node_arch=x64 ;; \
        arm64) node_arch=arm64 ;; \
