@@ -231,6 +231,11 @@ on:
       # These name the GitHub Environments whose protection rules gate the
       # staging and release promotions; the dev promotion is automatic.
       # Fork-friendly: a fork can point these at its own environments.
+      promote-stage-ladder:
+        description: "Run the dev -> staging -> production stage-tag promotion ladder (stage-dev, stage-staging, stage-production) after the immutable release tag promotion. Automatically enabled when promote-release-repo is set; false by default so simple releases publish only vX.Y.Z / vX.Y / vX."
+        required: false
+        default: false
+        type: boolean
       promote-staging-environment:
         description: "GitHub Environment gating the staging image promotion (its protection rules / reviewers pause the job). Empty = no gate."
         required: false
@@ -890,9 +895,10 @@ jobs:
       stage: release
       environment: ${{ inputs['promote-release-environment'] }}
       # A pre-release stops at the immutable release and cleans up there;
-      # a stable release cleans up after production.
+      # a stable release runs the dev/staging/production ladder only when
+      # promote-stage-ladder is true or promote-release-repo is configured.
       cleanup: true
-      ladder: ${{ !fromJson(needs.parse-config.outputs['release-plan-json']).policy.prerelease && fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.containers.runs }}
+      ladder: ${{ (inputs['promote-stage-ladder'] || inputs['promote-release-repo'] != '') && !fromJson(needs.parse-config.outputs['release-plan-json']).policy.prerelease && fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.containers.runs }}
       staging-environment: ${{ inputs['promote-staging-environment'] }}
       production-environment: ${{ inputs['promote-release-environment'] }}
       # Optional digital-sovereignty destination for the named production stage.

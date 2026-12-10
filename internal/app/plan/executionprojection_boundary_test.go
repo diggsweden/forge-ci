@@ -89,7 +89,7 @@ func TestExecutionProjectionBoundary_LateRefusalsPreserveState(t *testing.T) {
 							{Kind: "build_sbom", Name: "api-go-build-sbom", Path: "./release-artifacts/", Required: true},
 							{Kind: "build_artifact", Name: "lib-build-artifacts", Path: "./release-artifacts/", Required: true},
 							{Kind: "build_sbom", Name: "lib-build-sbom", Path: "./release-artifacts/", Required: true},
-							{Kind: "analyzed_container_sbom", NameTemplate: "analyzed-container-sbom-{run_id}-late-amd64", Path: "./sbom-artifacts/", Required: true},
+							{Kind: "analyzed_container_sbom", NameTemplate: "analyzed-container-sbom-{run_id}", Path: "./sbom-artifacts/", Required: true},
 						}, release.ArtifactTransfers.Items)
 						require.Len(t, events, 5)
 					} else {

@@ -2140,6 +2140,11 @@
         "type": "string",
         "default": ""
       },
+      "promote-stage-ladder": {
+        "required": false,
+        "type": "boolean",
+        "default": false
+      },
       "promote-staging-environment": {
         "required": false,
         "type": "string",
