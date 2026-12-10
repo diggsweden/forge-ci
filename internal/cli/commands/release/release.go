@@ -38,7 +38,7 @@ func New() *cli.Command {
 				resolveMetadataCmd(), assembleCmd(), prepareDistCmd(), assembleDistCmd(), gatherExportsCmd(), downloadArtifactsCmd(), checksumsCmd(),
 				notesCmd(), sbomBundleCmd(), filesGroup(), uploadAttachmentsCmd(), signPublishContextCmd(), publishCmd(), publishSelfRuntimeCLICmd(),
 				assetRetentionCmd()),
-			cmdmeta.WithCategory("Sign", gpgGroup(), sshGroup(), signCmd(), provenanceCmd()),
+			cmdmeta.WithCategory("Sign", gpgGroup(), sshGroup(), signCmd(), signStageCmd(), provenanceCmd()),
 			cmdmeta.WithCategory("Verify (trust boundary)", distDigestCmd()),
 		),
 	}

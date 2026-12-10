@@ -3958,6 +3958,34 @@ export the sign-and-publish workflow env contract
 | `--env-file` | runner env file receiving RELEASE_*, DIST_DIR, and state-dir entries (required) | string | `""` | `$FORGEJO_ENV`, `$GITHUB_ENV` |
 | `--temp-dir` | scratch directory for the sign-and-publish state dir | string | `""` | `$CI_TEMP_DIR`, `$RUNNER_TEMP` |
 
+### `forge-ci release sign-stage`
+
+run the complete release signing stage in-process (optional distro package signing, SLSA provenance, file signing, optional evidence signing, and manifest finalization)
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--manifest` | release file manifest path | string | `""` | `$RELEASE_FILES_MANIFEST` |
+| `--dist-dir` | release dist directory | string | `"dist"` | `$DIST_DIR` |
+| `--workflow` | workflow path recorded in SLSA provenance, e.g. gitlab/release.yml (required) | string | `""` | n/a |
+| `--go-sum` | optional go.sum path for resolved Go module dependencies | string | `""` | n/a |
+| `--ref-name` | release tag name | string | `""` | `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--source-sha` | release commit SHA | string | `""` | n/a |
+| `--started-on` | explicit RFC3339 build start timestamp | string | `""` | n/a |
+| `--started-on-commit` | commit SHA whose timestamp supplies provenance startedOn and GPG SOURCE_DATE_EPOCH | string | `""` | n/a |
+| `--profile` | provenance profile (generic or forgejo-actions) | string | `""` | n/a |
+| `--output` | provenance statement output path (defaults to <dist-dir>/slsa-provenance.intoto.json) | string | `""` | n/a |
+| `--sign-distro-packages` | GPG-sign .deb/.rpm packages in --dist-dir before provenance and file signing | bool | `false` | n/a |
+| `--sign-evidence` | sign the manifest evidence section with Cosign KMS (--evidence-key) | bool | `false` | n/a |
+| `--evidence-key` | Cosign KMS key ref used when --sign-evidence is set | string | `"env://COSIGN_KEY"` | n/a |
+| `--method` | signing backend: gpg (default; key from $GPG_PRIVATE_KEY, passphrase from $GPG_PASSPHRASE), sigstore (keyless cosign + OIDC), or kms (cosign + --key) | string | `"gpg"` | `$SIGN_METHOD` |
+| `--key` | cosign --key reference for --method=kms: KMS URI (awskms:///alias/X, hashivault://transit/keys/X, gcpkms://..., azurekms://...), PKCS#11 URI, or local key-file path. Forbidden for --method=gpg/sigstore. | string | `""` | `$SIGN_KEY` |
+| `--oidc-issuer` | OIDC issuer URL for --method=sigstore (default: auto-detected — GitHub Actions / GitLab CI / $CI_SERVER_URL). Forbidden for --method=gpg/kms. | string | `""` | `$SIGN_OIDC_ISSUER` |
+| `--source-date-epoch` | Unix timestamp used for deterministic OpenPGP signatures; requires a v4 RSA or EdDSA key | string | `""` | `$SOURCE_DATE_EPOCH` |
+| `--fulcio-url` | certificate authority for --method=sigstore (default: public Sigstore). Set this for a self-hosted Sigstore: --oidc-issuer alone does not redirect it, so the token is minted by your issuer and then presented to the public CA. Forbidden for --method=gpg/kms. | string | `""` | `$SIGN_FULCIO_URL` |
+| `--trusted-root` | trust material cosign verifies the new signature against, as produced by "cosign trusted-root create" (default: cosign's own). Required for a self-hosted CA: cosign verifies the certificate it was just issued and cannot learn a private root any other way. Forbidden for --method=gpg/kms. | string | `""` | `$SIGN_TRUSTED_ROOT` |
+| `--rekor-url` | transparency log for --method=sigstore (default: public Sigstore). Where to publish, not whether: see FORGE_CI_COSIGN_TRANSPARENCY for that. Forbidden for --method=gpg/kms. | string | `""` | `$SIGN_REKOR_URL` |
+| `--fingerprint` | primary-key fingerprint the GPG key must have for --method=gpg, 40 uppercase hex digits; a key with another is refused before anything is signed. Forbidden for --method=sigstore/kms. | string | `""` | n/a |
+
 ### `forge-ci release ssh`
 
 configure SSH-based git commit/tag signing (setup / cleanup)
