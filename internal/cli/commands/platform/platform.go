@@ -64,18 +64,22 @@ func stagePublicKeyCmd() *cli.Command {
 EXAMPLE:
    forge-ci platform stage-public-key --source keys/cosign.pub      --digest-file keys/cosign.pub.sha256 --output .trust/cosign.pub`,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "source", Required: true, Usage: "reviewed public key file, read without following a symlink"},
-			&cli.StringFlag{Name: "digest-file", Required: true, Usage: "sha256sum-format sidecar recording the source key's digest"},
+			&cli.StringFlag{Name: "source", Usage: "reviewed public key file, read without following a symlink"},
+			&cli.StringFlag{Name: "digest-file", Usage: "sha256sum-format sidecar recording the source key's digest"},
+			&cli.StringFlag{Name: "public-key", Usage: "inline PEM public key (normalized to end in one newline; alternative to --source)"},
+			&cli.StringFlag{Name: "sha256", Usage: "expected 64-hex SHA-256 of --public-key (alternative to --digest-file)"},
 			&cli.StringFlag{Name: flagOutput, Required: true, Usage: "workspace-relative path to write the key to"},
 			&cli.StringFlag{Name: flagWorkspace, Sources: cienv.Workspace(), Usage: "workspace root the destination is confined to (default: the working directory)"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				return appplatform.StagePublicKey(ctx, d.OutputSink, os.Stderr, appplatform.StagePublicKeyInput{
-					Source:      cmd.String("source"),
-					DigestFile:  cmd.String("digest-file"),
-					Destination: cmd.String(flagOutput),
-					Workspace:   cmd.String(flagWorkspace),
+					Source:         cmd.String("source"),
+					DigestFile:     cmd.String("digest-file"),
+					KeyContent:     cmd.String("public-key"),
+					ExpectedSHA256: cmd.String("sha256"),
+					Destination:    cmd.String(flagOutput),
+					Workspace:      cmd.String(flagWorkspace),
 				})
 			})
 		},

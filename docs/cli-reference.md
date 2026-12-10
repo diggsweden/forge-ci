@@ -2930,8 +2930,10 @@ EXAMPLE:
 
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
-| `--source` | reviewed public key file, read without following a symlink (required) | string | `""` | n/a |
-| `--digest-file` | sha256sum-format sidecar recording the source key's digest (required) | string | `""` | n/a |
+| `--source` | reviewed public key file, read without following a symlink | string | `""` | n/a |
+| `--digest-file` | sha256sum-format sidecar recording the source key's digest | string | `""` | n/a |
+| `--public-key` | inline PEM public key (normalized to end in one newline; alternative to --source) | string | `""` | n/a |
+| `--sha256` | expected 64-hex SHA-256 of --public-key (alternative to --digest-file) | string | `""` | n/a |
 | `--output` | workspace-relative path to write the key to (required) | string | `""` | n/a |
 | `--workspace` | workspace root the destination is confined to (default: the working directory) | string | `""` | `$CI_WORKSPACE`, `$FORGEJO_WORKSPACE`, `$GITHUB_WORKSPACE` |
 

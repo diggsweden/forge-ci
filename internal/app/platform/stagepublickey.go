@@ -27,12 +27,15 @@ const (
 	digestOutputKey = "sha256"
 )
 
-// StagePublicKeyInput drives StagePublicKey.
+// StagePublicKeyInput drives StagePublicKey. Callers supply either file inputs
+// (Source + DigestFile) or inline inputs (KeyContent + ExpectedSHA256).
 type StagePublicKeyInput struct {
-	Source      string // reviewed public key, read without following a symlink
-	DigestFile  string // sha256sum-format sidecar recording Source's digest
-	Destination string // workspace-relative path to write
-	Workspace   string // workspace root; empty means the working directory
+	Source         string // reviewed public key, read without following a symlink
+	DigestFile     string // sha256sum-format sidecar recording Source's digest
+	KeyContent     string // inline PEM public key (normalized to end in one newline)
+	ExpectedSHA256 string // expected 64-hex SHA-256 of the normalized KeyContent
+	Destination    string // workspace-relative path to write
+	Workspace      string // workspace root; empty means the working directory
 }
 
 // StagePublicKey copies a reviewed public key into the workspace and publishes
@@ -49,16 +52,12 @@ type StagePublicKeyInput struct {
 // reviewed checkout; which key is trusted is the caller's policy, as it is for
 // `validate signing-key`.
 func StagePublicKey(ctx context.Context, sink domainci.OutputSink, out io.Writer, in StagePublicKeyInput) error {
-	if in.Source == "" || in.DigestFile == "" || in.Destination == "" {
-		return fmt.Errorf("stage-public-key: source, digest-file and destination are required: %w", errs.ErrUsage)
-	}
-
-	destination, err := workspaceRelative(in.Destination)
+	want, inlineBytes, fileMode, err := resolveStagePublicKeySource(in)
 	if err != nil {
 		return err
 	}
 
-	want, err := recordedDigest(in.DigestFile)
+	destination, err := workspaceRelative(in.Destination)
 	if err != nil {
 		return err
 	}
@@ -74,12 +73,50 @@ func StagePublicKey(ctx context.Context, sink domainci.OutputSink, out io.Writer
 	}
 	defer func() { _ = root.Close() }()
 
-	digest, err := stageInto(root, in.Source, destination, want)
+	digest, err := stageKeyIntoRoot(root, fileMode, in.Source, inlineBytes, destination, want)
 	if err != nil {
 		return err
 	}
 
 	return publishStaged(ctx, sink, out, destination, digest)
+}
+
+func resolveStagePublicKeySource(in StagePublicKeyInput) (string, []byte, bool, error) {
+	fileMode := in.Source != "" || in.DigestFile != ""
+	inlineMode := in.KeyContent != "" || in.ExpectedSHA256 != ""
+
+	if in.Destination == "" || (fileMode == inlineMode) {
+		return "", nil, false, fmt.Errorf("stage-public-key: supply either source+digest-file or public-key+sha256, plus destination: %w", errs.ErrUsage)
+	}
+
+	if fileMode {
+		if in.Source == "" || in.DigestFile == "" {
+			return "", nil, false, fmt.Errorf("stage-public-key: source and digest-file are both required: %w", errs.ErrUsage)
+		}
+
+		want, err := recordedDigest(in.DigestFile)
+
+		return want, nil, true, err
+	}
+
+	if in.KeyContent == "" || in.ExpectedSHA256 == "" {
+		return "", nil, false, fmt.Errorf("stage-public-key: public-key and sha256 are both required: %w", errs.ErrUsage)
+	}
+
+	want := strings.ToLower(strings.TrimSpace(in.ExpectedSHA256))
+	if !domaincontainer.ValidSHA256Hex(want) {
+		return "", nil, false, fmt.Errorf("stage-public-key: sha256 must be 64 lowercase hex characters: %w", errs.ErrValidation)
+	}
+
+	return want, []byte(strings.TrimRight(in.KeyContent, "\r\n") + "\n"), false, nil
+}
+
+func stageKeyIntoRoot(root *os.Root, fileMode bool, source string, inlineBytes []byte, destination, want string) (string, error) {
+	if fileMode {
+		return stageInto(root, source, destination, want)
+	}
+
+	return stageBytesInto(root, inlineBytes, destination, want)
 }
 
 // publishStaged reports the staged key to the workflow and to the operator.
@@ -97,17 +134,26 @@ func publishStaged(ctx context.Context, sink domainci.OutputSink, out io.Writer,
 	return nil
 }
 
-// stageInto writes source to destination under root and returns its digest.
+// stageInto reads source and writes it to destination under root.
 func stageInto(root *os.Root, source, destination, want string) (string, error) {
+	key, err := readPublicKey(source)
+	if err != nil {
+		return "", err
+	}
+
+	return stageBytesInto(root, key, destination, want)
+}
+
+// stageBytesInto writes key bytes to destination under root and returns their digest.
+func stageBytesInto(root *os.Root, key []byte, destination, want string) (string, error) {
+	if len(key) == 0 || len(key) > maxPublicKeyBytes {
+		return "", fmt.Errorf("stage-public-key: public key is empty or larger than %d bytes: %w", maxPublicKeyBytes, errs.ErrValidation)
+	}
+
 	if parent := path.Dir(destination); parent != "." {
 		if err := root.MkdirAll(parent, 0o755); err != nil {
 			return "", fmt.Errorf("stage-public-key: create destination directory: %w", err)
 		}
-	}
-
-	key, err := readPublicKey(source)
-	if err != nil {
-		return "", err
 	}
 
 	digest := sha256.Sum256(key)
