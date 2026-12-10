@@ -447,11 +447,10 @@ jobs:
           REGISTRY_USER: ${{ inputs['registry-username'] }}
         run: |
           set -euo pipefail
-          key=$(printf '%s' "$TRUSTED_KEY")
-          printf '%s\n' "$key" >cosign.pub
-          printf '%s' "${LEDGER_JSON:?}" >base-images.ledger.json
           token="${REGISTRY_TOKEN:?}"
           unset REGISTRY_TOKEN
+          forge-ci platform stage-public-key --public-key "$TRUSTED_KEY" --sha256 "$TRUSTED_KEY_SHA256" --output cosign.pub
+          printf '%s' "${LEDGER_JSON:?}" >base-images.ledger.json
           printf '%s' "$token" | forge-ci container base-images promote --ledger base-images.ledger.json \
             --expected-repository "$EXPECTED_REPOSITORY" --expected-workflow "$EXPECTED_WORKFLOW" \
             --cosign-public-key-path cosign.pub --cosign-public-key-sha256 "$TRUSTED_KEY_SHA256" \
@@ -487,10 +486,9 @@ jobs:
           REGISTRY_USER: ${{ inputs['registry-username'] }}
         run: |
           set -euo pipefail
-          key=$(printf '%s' "$TRUSTED_KEY")
-          printf '%s\n' "$key" >cosign.pub
           token="${REGISTRY_TOKEN:?}"
           unset REGISTRY_TOKEN
+          forge-ci platform stage-public-key --public-key "$TRUSTED_KEY" --sha256 "$TRUSTED_KEY_SHA256" --output cosign.pub
           auth_file=$(mktemp "$RUNNER_TEMP/registry-auth.XXXXXXXX")
           trap 'rm -f -- "$auth_file"' EXIT
           printf '%s' "$token" | forge-ci container login --registry "$EXPECTED_REPOSITORY" \

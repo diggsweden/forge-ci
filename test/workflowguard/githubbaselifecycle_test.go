@@ -114,6 +114,9 @@ func TestGitHubBaseAuthentication_FailsWithoutEvidence(t *testing.T) {
       test "$(cat)" = fixture-token || return 91
       test "$MODE" != login-failure || return 92
       ;;
+    'platform stage-public-key')
+      printf '%s\n' "$4" >"$8"
+      ;;
     'container base-images')
       test "$3" = validate-promoted || return 93
       test "$6" = --promoted-json && test "$7" = "$PROMOTED_JSON" || return 94
