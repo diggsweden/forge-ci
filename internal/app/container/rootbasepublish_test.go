@@ -287,9 +287,12 @@ func TestContainer_RootBasePublicationCanonicalUnsignedOutput(t *testing.T) {
 	require.FileExists(t, "payload/premade-sboms/index-root.json")
 	require.Len(t, fixture.registry.writes, 3)
 
-	for _, ref := range fixture.registry.writes {
-		require.Contains(t, ref, ":staging-")
+	for _, ref := range fixture.registry.writes[:2] {
+		require.Contains(t, ref, "@sha256:")
+		require.NotContains(t, ref, ":staging-")
 	}
+
+	require.Contains(t, fixture.registry.writes[2], ":staging-")
 
 	require.NotContains(t, fixture.registry.raw, entry.FinalTag)
 	require.NoFileExists(t, "payload/dist/release-images.json")

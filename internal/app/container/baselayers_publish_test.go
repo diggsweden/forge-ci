@@ -152,9 +152,13 @@ func TestPublishReleaseImagesFetchesTheLeftOutBaseLayers(t *testing.T) {
 
 	require.Equal(t, []string{baseRef + " " + strings.Join(digests, ",")}, registry.mounts)
 
-	pushed, err := name.NewTag(fixture.in.Plan.Images[0].ImageRepository+":staging-v1.2.3-amd64", name.Insecure)
+	pushed, err := name.NewTag(fixture.in.Plan.Images[0].ImageRepository+":staging-v1.2.3", name.Insecure)
 	require.NoError(t, err)
-	image, err := remote.Image(pushed)
+	idx, err := remote.Index(pushed)
+	require.NoError(t, err)
+	idxManifest, err := idx.IndexManifest()
+	require.NoError(t, err)
+	image, err := idx.Image(idxManifest.Manifests[0].Digest)
 	require.NoError(t, err)
 	manifest, err := image.Manifest()
 	require.NoError(t, err)

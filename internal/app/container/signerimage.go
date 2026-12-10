@@ -493,7 +493,15 @@ func (s *StagedSignerImage) Publish(ctx context.Context, registry StagedSignerRe
 		return nil, err
 	}
 
-	if uploadErr := publishVerifiedImageLayouts(ctx, registry, out, s.inputs, s.digests, in.RetryAttempts, in.RetryDelay); uploadErr != nil {
+	// Push per-arch layouts by digest (untagged) so registries such as GHCR
+	// are not littered with orphan staging-<tag>-<arch> tags; the multi-arch
+	// index assembled below references every child directly by digest.
+	pushInputs := append([]LayoutRecordInput(nil), s.inputs...)
+	for i := range pushInputs {
+		pushInputs[i].ImageRef = domaincontainer.StripTag(pushInputs[i].ImageRef)
+	}
+
+	if uploadErr := publishVerifiedImageLayouts(ctx, registry, out, pushInputs, s.digests, in.RetryAttempts, in.RetryDelay); uploadErr != nil {
 		return nil, uploadErr
 	}
 
