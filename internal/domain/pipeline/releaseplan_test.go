@@ -162,7 +162,7 @@ func TestNewReleasePlan_ComputesExplicitContainerTransfers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !hasTransferTemplate(plan.ArtifactTransfers.Items, "analyzed_container_sbom", "analyzed-container-sbom-{run_id}-api-amd64") {
+	if !hasTransferTemplate(plan.ArtifactTransfers.Items, "analyzed_container_sbom", "analyzed-container-sbom-{run_id}") {
 		t.Errorf("missing analyzed container transfer: %+v", plan.ArtifactTransfers.Items)
 	}
 
@@ -208,13 +208,12 @@ func TestNewReleasePlan_ReleasePlatformsNarrowContainerTransfers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !hasTransferTemplate(plan.ArtifactTransfers.Items, "analyzed_container_sbom", "analyzed-container-sbom-{run_id}-api-amd64") ||
+	if !hasTransferTemplate(plan.ArtifactTransfers.Items, "analyzed_container_sbom", "analyzed-container-sbom-{run_id}") ||
 		!hasTransfer(plan.ArtifactTransfers.Items, "extracted_binaries", "api-binaries-amd64") {
 		t.Errorf("selected platform transfers missing: %+v", plan.ArtifactTransfers.Items)
 	}
 
-	if hasTransferTemplate(plan.ArtifactTransfers.Items, "analyzed_container_sbom", "analyzed-container-sbom-{run_id}-api-arm64") ||
-		hasTransfer(plan.ArtifactTransfers.Items, "extracted_binaries", "api-binaries-arm64") {
+	if hasTransfer(plan.ArtifactTransfers.Items, "extracted_binaries", "api-binaries-arm64") {
 		t.Errorf("unselected platform still expected: %+v", plan.ArtifactTransfers.Items)
 	}
 

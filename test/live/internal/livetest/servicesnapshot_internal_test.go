@@ -130,7 +130,7 @@ func TestServiceSnapshotSBOMPolicyRelease_Boundary(t *testing.T) {
 				}
 
 				if selection.container {
-					want = append(want, pipeline.ArtifactTransfer{Kind: pipeline.ArtifactTransferAnalyzedContainerSBOM, NameTemplate: "analyzed-container-sbom-{run_id}-service-amd64", Path: "./sbom-artifacts/", Required: true})
+					want = append(want, pipeline.ArtifactTransfer{Kind: pipeline.ArtifactTransferAnalyzedContainerSBOM, NameTemplate: "analyzed-container-sbom-{run_id}", Path: "./sbom-artifacts/", Required: true})
 				}
 
 				if !slices.Equal(got, want) {

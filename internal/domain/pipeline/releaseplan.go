@@ -658,19 +658,23 @@ func newReleaseArtifactTransferPlan(configPlan ConfigPlan, policy ReleasePolicy)
 	}
 
 	if policyIncludesSBOMLayer(policy.SBOMs, config.SBOMLayerAnalyzedContainer) {
-		for _, container := range configPlan.Containers.All {
-			if !container.EnableAnalyzedContainerSBOM {
-				continue
-			}
+		hasAnalyzedContainerSBOM := false
 
-			for _, suffix := range transferPlatformSuffixes(container.Platforms) {
-				items = append(items, ArtifactTransfer{
-					Kind:         ArtifactTransferAnalyzedContainerSBOM,
-					NameTemplate: fmt.Sprintf("analyzed-container-sbom-{run_id}-%s-%s", transferContainerName(container.Name), suffix),
-					Path:         "./sbom-artifacts/",
-					Required:     true,
-				})
+		for _, container := range configPlan.Containers.All {
+			if container.EnableAnalyzedContainerSBOM && len(transferPlatformSuffixes(container.Platforms)) > 0 {
+				hasAnalyzedContainerSBOM = true
+
+				break
 			}
+		}
+
+		if hasAnalyzedContainerSBOM {
+			items = append(items, ArtifactTransfer{
+				Kind:         ArtifactTransferAnalyzedContainerSBOM,
+				NameTemplate: "analyzed-container-sbom-{run_id}",
+				Path:         "./sbom-artifacts/",
+				Required:     true,
+			})
 		}
 	}
 

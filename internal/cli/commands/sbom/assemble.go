@@ -88,6 +88,7 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 			&cli.StringFlag{Name: "artifact-types", Sources: cli.EnvVars("ARTIFACT_TYPES"), Usage: "container mode: ecosystems embedded in the multi-artifact container SBOM"},
 			&cli.StringFlag{Name: "platform", Sources: cli.EnvVars("IMAGE_PLATFORM"), Usage: "container mode: platform the digest is the image of, os/arch[/variant]; named in the SBOM filenames"},
 			&cli.StringFlag{Name: "ref-name", Sources: cienv.RefName(), Usage: "container mode: git ref name (leading \"v\" stripped) used in the SBOM filename"},
+			&cli.StringFlag{Name: "sha", Usage: "commit SHA embedded in SBOM filenames (defaults to git rev-parse HEAD)"},
 			// Signing (any mode): cosign-sign each assembled SBOM into a .bundle.
 			&cli.BoolFlag{Name: "sign", Sources: cli.EnvVars("SIGN_SBOMS"), Usage: "cosign-sign each assembled SBOM (produces <file>.bundle); reuses the \"release sign\" signing path"},
 		}, assembleSignFlags()...),
@@ -159,6 +160,7 @@ func runAssembleMode(ctx context.Context, cmd *cli.Command) ([]string, error) {
 			ImageName:     cmd.String("image-name"),
 			ImageDigest:   cmd.String("image-digest"),
 			Platform:      cmd.String("platform"),
+			SHA:           cmd.String("sha"),
 		})
 	default:
 		return appsbom.Generate(ctx, scanner, maven.New(), git.New(), buildSBOMGenerator{}, os.Stderr, os.Stderr, appsbom.GenerateInput{

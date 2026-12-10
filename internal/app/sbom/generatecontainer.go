@@ -40,6 +40,8 @@ type GenerateContainerInput struct {
 	// each platform of a multi-platform image has an SBOM of its own, named
 	// for it.
 	Platform string
+	// SHA overrides git rev-parse HEAD when no source checkout is present.
+	SHA string
 }
 
 // GenerateContainer is the thin wrapper around the SBOM generator for
@@ -89,6 +91,7 @@ func GenerateContainer(
 		Name:              projectName,
 		ContainerImage:    image,
 		ContainerPlatform: in.Platform,
+		SHA:               in.SHA,
 	}
 
 	// The declared artifact types are reported, not iterated over: the

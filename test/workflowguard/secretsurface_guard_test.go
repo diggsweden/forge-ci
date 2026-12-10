@@ -85,7 +85,6 @@ func declaredJobSecretReferences() map[string]map[string][]string {
 			"plan":              {"github.token"},
 			"fetch-inputs":      {"github.token", "secrets.REGISTRY_READ_PASSWORD"},
 			"build":             {"github.token", "secrets.FORGE_CI_BUILD_SECRETS_JSON"},
-			"public-sbom":       {"github.token", "secrets.REGISTRY_READ_PASSWORD"},
 			"publish":           {"github.token", "secrets.CODE_SCANNING_TOKEN", "secrets.IMAGE_REGISTRY_PASSWORD"},
 			"dry-run":           {"github.token"},
 		},

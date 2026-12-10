@@ -121,12 +121,13 @@ func TestReleaseExecution_RepeatedPlatformsStayProducerLocal(t *testing.T) {
 			planBefore, err := json.Marshal(plan)
 			require.NoError(t, err)
 
-			analyzed := make([]pipeline.ArtifactTransfer, 0, 2*len(testCase.suffixes))
+			analyzed := []pipeline.ArtifactTransfer{
+				{Kind: "analyzed_container_sbom", NameTemplate: "analyzed-container-sbom-{run_id}", Path: "./sbom-artifacts/", Required: true},
+			}
 
 			extracted := make([]pipeline.ArtifactTransfer, 0, 2*len(testCase.suffixes))
 			for _, name := range []string{"image", "other"} {
 				for _, suffix := range testCase.suffixes {
-					analyzed = append(analyzed, pipeline.ArtifactTransfer{Kind: "analyzed_container_sbom", NameTemplate: "analyzed-container-sbom-{run_id}-" + name + "-" + suffix, Path: "./sbom-artifacts/", Required: true})
 					extracted = append(extracted, pipeline.ArtifactTransfer{Kind: "extracted_binaries", Name: name + "-binaries-" + suffix, Path: "./release-artifacts/binaries/", Required: true})
 				}
 			}

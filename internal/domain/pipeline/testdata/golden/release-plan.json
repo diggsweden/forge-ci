@@ -322,13 +322,7 @@
       },
       {
         "kind": "analyzed_container_sbom",
-        "name_template": "analyzed-container-sbom-{run_id}-api-amd64",
-        "path": "./sbom-artifacts/",
-        "required": true
-      },
-      {
-        "kind": "analyzed_container_sbom",
-        "name_template": "analyzed-container-sbom-{run_id}-api-arm64",
+        "name_template": "analyzed-container-sbom-{run_id}",
         "path": "./sbom-artifacts/",
         "required": true
       },

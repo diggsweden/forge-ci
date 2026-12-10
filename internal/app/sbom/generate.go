@@ -94,6 +94,9 @@ type GenerateInput struct {
 	// ContainerPlatform is the platform of ContainerImage, os/arch[/variant],
 	// when the image is one platform's; it names the analyzed-container files.
 	ContainerPlatform string
+	// SHA overrides git rev-parse HEAD for filename traceability when no git
+	// checkout is present (e.g. inside the container publish job).
+	SHA string
 	// RequireFreshOutputs prevents generated release evidence from overwriting
 	// acquired producer members that already have a canonical SBOM filename.
 	RequireFreshOutputs bool
@@ -176,8 +179,13 @@ func generate(
 	// Short SHA for filename traceability (best-effort), of the one length
 	// every SBOM name has and the release checks: git's own abbreviation
 	// grows with the repository.
-	sha, _ := gitRepo.Run(ctx, "rev-parse", "HEAD")
-	if sha = strings.TrimSpace(sha); len(sha) > version.SnapshotShortSHALen {
+	sha := strings.TrimSpace(in.SHA)
+	if sha == "" && gitRepo != nil {
+		sha, _ = gitRepo.Run(ctx, "rev-parse", "HEAD")
+		sha = strings.TrimSpace(sha)
+	}
+
+	if len(sha) > version.SnapshotShortSHALen {
 		sha = sha[:version.SnapshotShortSHALen]
 	}
 

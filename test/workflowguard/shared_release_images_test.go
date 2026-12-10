@@ -319,7 +319,7 @@ func TestSourcePublicationConsumersReceiveIndependentWorkflowSHA(t *testing.T) {
 	}
 	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/release-images-build.yml"), &workflow))
 
-	for job, name := range map[string]string{"public-sbom": "Select plan-bound public evidence inputs", "build": "Prepare admitted shared Kaniko action"} {
+	for job, name := range map[string]string{"publish": "Generate public SPDX and CycloneDX inventories", "build": "Prepare admitted shared Kaniko action"} {
 		found := false
 
 		for _, step := range workflow.Jobs[job].Steps {
@@ -332,10 +332,6 @@ func TestSourcePublicationConsumersReceiveIndependentWorkflowSHA(t *testing.T) {
 			require.Equal(t, "${{ inputs['release-sha'] }}", step.Env["RELEASE_SHA"])
 			require.Contains(t, step.Run, `--release-sha "$RELEASE_SHA"`)
 			require.NotContains(t, step.If, "push-image")
-
-			if job == "public-sbom" {
-				require.Empty(t, step.If)
-			}
 		}
 
 		require.True(t, found, name)

@@ -375,12 +375,12 @@ func TestHostedPublicInventorySelection(t *testing.T) {
 		in.Plan.Images[i].EnableAnalyzedContainerSBOM = new(true)
 	}
 
-	names := []string{"analyzed-container-sbom-42-app-amd64", "analyzed-container-sbom-42-minimal-amd64"}
+	names := []string{"analyzed-container-sbom-42"}
 	if err := hostedPublicSBOMArtifacts(in.Plan, 42, names); err != nil {
 		t.Fatal(err)
 	}
 
-	for _, bad := range [][]string{nil, names[:1], append(append([]string{}, names...), names[0]), {"analyzed-container-sbom-41-app-amd64"}} {
+	for _, bad := range [][]string{nil, append(append([]string{}, names...), names[0]), {"analyzed-container-sbom-41"}} {
 		if err := hostedPublicSBOMArtifacts(in.Plan, 42, bad); err == nil {
 			t.Fatalf("accepted incomplete/mismatched inventories: %v", bad)
 		}

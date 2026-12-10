@@ -273,7 +273,7 @@ func hostedPublicSBOMArtifacts(plan pipeline.ReleaseImagesPlan, runID int64, nam
 
 		for _, build := range plan.Builds {
 			if build.Name == image.Name {
-				want[fmt.Sprintf("analyzed-container-sbom-%d-%s-%s", runID, build.Name, build.Arch)] = true
+				want[fmt.Sprintf("analyzed-container-sbom-%d", runID)] = true
 			}
 		}
 	}
@@ -353,7 +353,7 @@ func hostedImageWorkflowInputs(body []byte) (map[string]string, error) {
 			return nil, errHostedReleaseCount
 		}
 
-		found = map[string]string{"release-sign-artifacts": "true"}
+		found = map[string]string{"release-sign-artifacts": variableTrue}
 
 		for _, key := range []string{"promote-release-repo", "release-sign-artifacts"} {
 			if value, ok := job.With[key]; ok {

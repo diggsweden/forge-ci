@@ -135,7 +135,7 @@ jobs:
         with:
           forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
-          runtime-image: ${{ (github.job == 'publish' || github.job == 'dry-run' || github.job == 'public-sbom') && inputs['runtime-image-full'] || inputs['runtime-image'] }}
+          runtime-image: ${{ (github.job == 'publish' || github.job == 'dry-run') && inputs['runtime-image-full'] || inputs['runtime-image'] }}
           source: ${{ inputs['forge-ci-source'] }}
           canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           tool-profile: host
@@ -230,87 +230,6 @@ jobs:
           name: ${{ inputs['artifact-name'] }}-inputs
           dir: registry-inputs
           blob-store: ${{ inputs['artifact-name'] }}-blob
-          retention-days: '5'
-  public-sbom:
-    # No row value in the name: GitHub appends the row's name and arch.
-    name: "Images: public SBOM"
-    needs: [resolve-bootstrap, plan, publish]
-    if: ${{ !cancelled() && needs.resolve-bootstrap.result == 'success' && needs.plan.result == 'success' && needs.publish.result == 'success' && inputs['push-image'] && needs.plan.outputs.public-sbom-required == 'true' }}
-    runs-on: ubuntu-26.04
-    container:
-      image: ${{ inputs['runtime-image-full'] }}
-      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.public-sbom-matrix) }}
-    permissions:
-      contents: read
-      actions: read
-      packages: read
-    steps:
-      - *canonical-checkout
-      - name: Consume canonical CLI in the approved full runtime
-        uses: ./_forge_ci_bootstrap/.github/actions/consume-canonical-cli
-        with:
-          forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
-          runtime-image: ${{ (github.job == 'publish' || github.job == 'dry-run' || github.job == 'public-sbom') && inputs['runtime-image-full'] || inputs['runtime-image'] }}
-          source: ${{ inputs['forge-ci-source'] }}
-          canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
-          tool-profile: runtime
-      - *event-context
-      - *source-checkout
-      - *download-plan
-      - name: Verify publication handoff
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ARTIFACT: ${{ needs.publish.outputs.artifact-name }}
-          DIGEST: ${{ needs.publish.outputs.digest }}
-        run: |
-          forge-ci artifact download --name "$ARTIFACT" --dir downloaded-publication
-          forge-ci validate dist --dist-dir downloaded-publication --manifest-root dist --expected-digest "$DIGEST" --stage-dir dist
-      - name: Select plan-bound public evidence inputs
-        id: image
-        env:
-          IMAGE: ${{ matrix.name }}
-          IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
-          RELEASE_TAG: ${{ inputs['release-tag'] }}
-          RELEASE_SHA: ${{ inputs['release-sha'] }}
-        run: |
-          forge-ci container release-images describe --image-plan plan/plan.json --image "$IMAGE" \
-            --image-repository "$IMAGE_REPOSITORY" --tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" --ledger "dist/$IMAGE-release-images.json"
-      - name: Authenticate public evidence reads
-        if: ${{ steps.image.outputs.public-sbom == 'true' }}
-        env:
-          REGISTRY_PASSWORD: ${{ inputs['registry-read-username'] == '' && inputs['use-ci-token'] && github.token || secrets.REGISTRY_READ_PASSWORD }}
-          REGISTRY_USER: ${{ inputs['registry-read-username'] || (inputs['use-ci-token'] && github.actor) || '' }}
-          USE_CI_TOKEN: ${{ inputs['registry-read-username'] == '' && inputs['use-ci-token'] }}
-          IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
-        run: |
-          if [ -n "$REGISTRY_USER" ]; then
-            forge-ci validate auth registry --registry "${IMAGE_REPOSITORY%%/*}" --use-ci-token="$USE_CI_TOKEN"
-            forge-ci container login --registry "${IMAGE_REPOSITORY%%/*}" --registry-username "$REGISTRY_USER"
-          fi
-      - name: Generate public SPDX and CycloneDX inventories
-        if: ${{ steps.image.outputs.public-sbom == 'true' }}
-        working-directory: source
-        env:
-          IMAGE_ARTIFACT_NAME: ${{ matrix.name }}
-          ARTIFACT_TYPES: ${{ steps.image.outputs.artifact-types }}
-          REF_NAME: ${{ inputs['release-tag'] }}
-          IMAGE_NAME: ${{ steps.image.outputs.image-repository }}
-          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
-          IMAGE_PLATFORM: linux/${{ matrix.arch }}
-        run: forge-ci sbom assemble --artifact-name "$IMAGE_ARTIFACT_NAME"
-      - name: Upload selected public inventories
-        if: ${{ steps.image.outputs.public-sbom == 'true' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: analyzed-container-sbom-${{ github.run_id }}-${{ matrix.name }}-${{ matrix.arch }}
-          path: |
-            source/*-sbom.spdx.json
-            source/*-sbom.cyclonedx.json
-          if-no-files-found: error
           retention-days: '5'
   build:
     # No row value in the name: GitHub appends the row's name and arch.
@@ -453,7 +372,7 @@ jobs:
         with:
           forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
-          runtime-image: ${{ (github.job == 'publish' || github.job == 'dry-run' || github.job == 'public-sbom') && inputs['runtime-image-full'] || inputs['runtime-image'] }}
+          runtime-image: ${{ (github.job == 'publish' || github.job == 'dry-run') && inputs['runtime-image-full'] || inputs['runtime-image'] }}
           source: ${{ inputs['forge-ci-source'] }}
           canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           tool-profile: runtime
@@ -528,6 +447,54 @@ jobs:
         with:
           name: ${{ steps.handoff.outputs.artifact-name }}
           path: dist/
+          if-no-files-found: error
+          retention-days: '5'
+      - name: Generate public SPDX and CycloneDX inventories
+        if: ${{ needs.plan.outputs.public-sbom-required == 'true' }}
+        env:
+          PUBLIC_SBOM_MATRIX: ${{ needs.plan.outputs.public-sbom-matrix }}
+          REGISTRY_PASSWORD: ${{ inputs['use-ci-token'] && github.token || secrets.IMAGE_REGISTRY_PASSWORD }}
+          REGISTRY_USER: ${{ inputs['registry-username'] || github.actor }}
+          USE_CI_TOKEN: ${{ inputs['use-ci-token'] }}
+          IMAGE_REPOSITORY: ${{ inputs['image-repository'] }}
+          RELEASE_TAG: ${{ inputs['release-tag'] }}
+          RELEASE_SHA: ${{ inputs['release-sha'] }}
+        run: |
+          set -euo pipefail
+          forge-ci validate auth registry --registry "${IMAGE_REPOSITORY%%/*}" --use-ci-token="$USE_CI_TOKEN"
+          forge-ci container login --registry "${IMAGE_REPOSITORY%%/*}" --registry-username "$REGISTRY_USER"
+          mkdir -p public-sboms
+          desc_out=$(mktemp "$RUNNER_TEMP/public-sbom-describe.XXXXXXXX")
+          trap 'rm -f -- "$desc_out"' EXIT
+          jq -r '.include[] | "\(.name)\t\(.arch)"' <<<"$PUBLIC_SBOM_MATRIX" | while IFS=$'\t' read -r image_name image_arch; do
+            : >"$desc_out"
+            GITHUB_OUTPUT="$desc_out" forge-ci container release-images describe \
+              --image-plan plan/plan.json --image "$image_name" \
+              --image-repository "$IMAGE_REPOSITORY" --tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
+              --ledger "dist/$image_name-release-images.json"
+            public_sbom=$(awk -F= '$1 == "public-sbom" { print $2 }' "$desc_out")
+            [ "$public_sbom" = "true" ] || continue
+            artifact_types=$(awk -F= '$1 == "artifact-types" { print $2 }' "$desc_out")
+            image_repo=$(awk -F= '$1 == "image-repository" { print $2 }' "$desc_out")
+            image_digest=$(awk -F= '$1 == "digest" { print $2 }' "$desc_out")
+            (
+              cd public-sboms
+              ARTIFACT_TYPES="$artifact_types" \
+              REF_NAME="$RELEASE_TAG" \
+              IMAGE_NAME="$image_repo" \
+              IMAGE_DIGEST="$image_digest" \
+              IMAGE_PLATFORM="linux/$image_arch" \
+              forge-ci sbom assemble --artifact-name "$image_name" --sha "$RELEASE_SHA"
+            )
+          done
+      - name: Upload selected public inventories
+        if: ${{ needs.plan.outputs.public-sbom-required == 'true' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: analyzed-container-sbom-${{ github.run_id }}
+          path: |
+            public-sboms/*-sbom.spdx.json
+            public-sboms/*-sbom.cyclonedx.json
           if-no-files-found: error
           retention-days: '5'
       - name: Upload container scan results to Code Scanning

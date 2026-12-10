@@ -231,6 +231,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 	require.Contains(t, root.Jobs["validate-prerequisites"].If, "needs.canonical-cli.result == 'skipped'")
 	require.Contains(t, root.Jobs["create-release"].If, "needs.canonical-cli.result == 'skipped'")
 	require.Contains(t, root.Jobs["create-release"].If, "!failure() && !cancelled()")
+
 	for _, dep := range []string{"resolve-bootstrap", "parse-config", "execute-prepare-stage", "validate-release-tag", "execute-publish-stage"} {
 		require.Contains(t, root.Jobs["create-release"].If, "needs."+dep+".result == 'success'", "create-release must require direct dependency %s", dep)
 	}
@@ -298,7 +299,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 		"lint-megalinter.yml":               {"megalinter-lint"},
 		"release-orchestrator.yml":          {"parse-config", "validate-release-tag", "release-summary"},
 		"release-prepare-stage.yml":         {"prepare-version-files", "version-bump", "summarize-prepare-stage"},
-		"release-images-build.yml":          {"build", "publish", "public-sbom"},
+		"release-images-build.yml":          {"build", "publish"},
 		"release-images-sign.yml":           {"sign", "checkpoint"},
 		"release-images-promote.yml":        {"promote"},
 		"release-create-github.yml":         {"sign-release-gpg", "create-release"},
@@ -311,6 +312,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 			} `yaml:"jobs"`
 		}
 		require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/"+file), &wf), file)
+
 		for _, job := range jobs {
 			steps := wf.Jobs[job].Steps
 			consume := steps[consumeIndex(t, steps)]

@@ -65,7 +65,7 @@ func TestReleaseImageJobsAfterOptionalFetch(t *testing.T) {
 	jobs := mappingChild(doc.Content[0], "jobs")
 
 	workflow := struct{ Jobs map[string]gateJob }{Jobs: make(map[string]gateJob)}
-	for _, name := range []string{"publish", "public-sbom", "dry-run"} {
+	for _, name := range []string{"publish", "dry-run"} {
 		job := workflow.Jobs[name]
 		require.NoError(t, mappingChild(jobs, name).Decode(&job))
 		workflow.Jobs[name] = job
@@ -116,7 +116,7 @@ func TestReleaseImageJobsAfterOptionalFetch(t *testing.T) {
 				if item.Kind == "analyzed_container_sbom" {
 					found = true
 
-					require.Equal(t, "analyzed-container-sbom-{run_id}-my-service-amd64", item.NameTemplate)
+					require.Equal(t, "analyzed-container-sbom-{run_id}", item.NameTemplate)
 					require.True(t, item.Required)
 				}
 			}
@@ -135,15 +135,12 @@ func TestReleaseImageJobsAfterOptionalFetch(t *testing.T) {
 
 			ancestorSuccess := variant == "prepared-inputs"
 
-			for _, name := range []string{"publish", "public-sbom", "dry-run"} {
+			for _, name := range []string{"publish", "dry-run"} {
 				job := workflow.Jobs[name]
 
 				want := push
-				switch name {
-				case "dry-run":
+				if name == "dry-run" {
 					want = !push
-				case "public-sbom":
-					want = push && public
 				}
 
 				require.Equal(t, want, releaseGate(t, job.If, values, ancestorSuccess, false), name)
@@ -161,16 +158,16 @@ func TestReleaseImageJobsAfterOptionalFetch(t *testing.T) {
 
 			checked := 0
 
-			for _, step := range workflow.Jobs["public-sbom"].Steps {
+			for _, step := range workflow.Jobs["publish"].Steps {
 				if step.Name != "Upload selected public inventories" {
 					continue
 				}
 
 				checked++
 
-				require.Equal(t, "analyzed-container-sbom-${{ github.run_id }}-${{ matrix.name }}-${{ matrix.arch }}", step.With["name"])
+				require.Equal(t, "analyzed-container-sbom-${{ github.run_id }}", step.With["name"])
 				require.Equal(t, "error", step.With["if-no-files-found"])
-				require.Equal(t, public, releaseGate(t, step.If, map[string]string{"steps.image.outputs.public-sbom": strconv.Quote(strconv.FormatBool(public))}, true, false))
+				require.Equal(t, public, releaseGate(t, step.If, map[string]string{"needs.plan.outputs.public-sbom-required": strconv.Quote(strconv.FormatBool(public))}, true, false))
 			}
 
 			require.Equal(t, 1, checked)
@@ -189,6 +186,7 @@ func TestReleaseOrchestrator_CreateReleaseRunsWhenBuildStageSkipped(t *testing.T
 	// ancestor (execute-build-stage) was skipped.
 	require.Contains(t, createRelease.If, "!failure()")
 	require.Contains(t, createRelease.If, "!cancelled()")
+
 	for _, need := range createRelease.Needs {
 		require.Contains(t, createRelease.If, "needs."+need+".result == 'success'")
 	}

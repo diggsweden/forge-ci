@@ -4441,6 +4441,7 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 | `--artifact-types` | container mode: ecosystems embedded in the multi-artifact container SBOM | string | `""` | `$ARTIFACT_TYPES` |
 | `--platform` | container mode: platform the digest is the image of, os/arch[/variant]; named in the SBOM filenames | string | `""` | `$IMAGE_PLATFORM` |
 | `--ref-name` | container mode: git ref name (leading "v" stripped) used in the SBOM filename | string | `""` | `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
+| `--sha` | commit SHA embedded in SBOM filenames (defaults to git rev-parse HEAD) | string | `""` | n/a |
 | `--sign` | cosign-sign each assembled SBOM (produces <file>.bundle); reuses the "release sign" signing path | bool | `false` | `$SIGN_SBOMS` |
 | `--method` | signing backend: sigstore (keyless cosign + OIDC) or kms (cosign + --key). Applies with --sign; sigstore when omitted. | string | `""` | `$SIGN_METHOD` |
 | `--key` | cosign --key for --method=kms: KMS/PKCS#11 URI (awskms://, gcpkms://, hashivault://, azurekms://, pkcs11:), env://VAR, or file path. Forbidden for --method=sigstore. Applies with --sign. | string | `""` | `$SIGN_KEY` |
