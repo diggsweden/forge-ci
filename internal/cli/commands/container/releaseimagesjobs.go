@@ -83,6 +83,7 @@ EXAMPLE:
    forge-ci container release-images build --image-plan plan.json --arch amd64 --image-repository registry.example.com/group/app --tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --created 2026-01-02T03:04:05Z --source-dir consumer --metadata-dir staged`,
 		Flags: append(append(jobFlags,
 			&cli.StringFlag{Name: "cache-repo", Usage: "optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers"},
+			&cli.BoolFlag{Name: "cache-from-published", Usage: "best-effort read-only layer cache from each image's own published repository when --cache-repo is empty and the repository is anonymously readable; never exports cache layers"},
 			&cli.StringFlag{Name: flagArch, Required: true, Usage: "architecture to build, the host's own: amd64 or arm64"},
 			&cli.StringFlag{Name: flagSourceDir, Value: ".", Usage: "release checkout the plan's Containerfile and context paths are relative to"},
 			&cli.StringFlag{Name: flagCreated, Required: true, Usage: "RFC3339 creation time for the image label and backend timestamp policy"},
@@ -93,60 +94,87 @@ EXAMPLE:
 			&cli.StringFlag{Name: flagBuildSecretsFile, Usage: "file holding the build-secrets envelope, a JSON object {\"NAME\":\"value\"} with every name the plan's builds declare (\"-\" reads stdin); the values never reach argv, a log or the layout"},
 		), imageBuilderFlags()...),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			plan, err := readPlan(cmd)
-			if err != nil {
-				return err
-			}
-
-			builder, err := imageBuilderFromCmd(cmd)
-			if err != nil {
-				return err
-			}
-
-			arch := cmd.String(flagArch)
-			if cache := cmd.String("cache-repo"); cache != "" && !domaincontainer.ValidRepositoryName(cache) {
-				return fmt.Errorf("cache-repo must be an explicit registry repository: %w", errs.ErrUsage)
-			}
-
-			builds := releaseImageBuildsOf(plan, arch)
-
-			if name := cmd.String(flagImage); name != "" {
-				builds = slices.DeleteFunc(builds, func(build pipeline.ReleaseImageBuild) bool { return build.Name != name })
-				if len(builds) == 0 {
-					return fmt.Errorf("the plan builds no image %q on %s: %w", name, arch, errs.ErrUsage)
-				}
-			}
-
-			if root := cmd.String(flagInputsDir); root != "" && !filepath.IsLocal(root) {
-				return fmt.Errorf("inputs-dir must be a safe relative directory: %w", errs.ErrUsage)
-			}
-
-			envelope, err := regflags.FileOrEnv(cmd.String(flagBuildSecretsFile))
-			if err != nil {
-				return fmt.Errorf("read --%s: %w", flagBuildSecretsFile, err)
-			}
-
-			if err := admitReleaseImageBuilds(cmd, builder, builds, envelope); err != nil {
-				return err
-			}
-
-			if len(builds) > 0 {
-				if err := appcontainer.AdmitBuildCacheRepository(ctx, ociregistry.NewAnonymous(), cmd.String("cache-repo")); err != nil {
-					return err
-				}
-			}
-
-			for _, build := range builds {
-				if err := stageReleaseImageBuild(ctx, cmd, builder, build, releaseImageBaseRef(plan, build.Name), envelope); err != nil {
-					return fmt.Errorf("release image %s (%s): %w", build.Name, build.Arch, err)
-				}
-			}
-
-			_, _ = fmt.Fprintf(os.Stderr, "release images: %d %s layout(s) staged\n", len(builds), arch)
-
-			return nil
+			return runNativeImagesBuild(ctx, cmd, readPlan)
 		},
 	}
+}
+
+func runNativeImagesBuild(ctx context.Context, cmd *cli.Command, readPlan func(*cli.Command) (pipeline.ReleaseImagesPlan, error)) error {
+	plan, err := readPlan(cmd)
+	if err != nil {
+		return err
+	}
+
+	builder, err := imageBuilderFromCmd(cmd)
+	if err != nil {
+		return err
+	}
+
+	builds, err := selectNativeImageBuilds(cmd, plan)
+	if err != nil {
+		return err
+	}
+
+	envelope, err := regflags.FileOrEnv(cmd.String(flagBuildSecretsFile))
+	if err != nil {
+		return fmt.Errorf("read --%s: %w", flagBuildSecretsFile, err)
+	}
+
+	if err := admitReleaseImageBuilds(cmd, builder, builds, envelope); err != nil {
+		return err
+	}
+
+	explicitCache := cmd.String("cache-repo")
+	if len(builds) > 0 {
+		if err := appcontainer.AdmitBuildCacheRepository(ctx, ociregistry.NewAnonymous(), explicitCache); err != nil {
+			return err
+		}
+	}
+
+	for _, build := range builds {
+		cacheRepo := resolveNativeBuildCacheRepo(ctx, explicitCache, cmd.Bool("cache-from-published"), build.ImageRepository)
+		if err := stageReleaseImageBuild(ctx, cmd, builder, build, releaseImageBaseRef(plan, build.Name), cacheRepo, envelope); err != nil {
+			return fmt.Errorf("release image %s (%s): %w", build.Name, build.Arch, err)
+		}
+	}
+
+	_, _ = fmt.Fprintf(os.Stderr, "release images: %d %s layout(s) staged\n", len(builds), cmd.String(flagArch))
+
+	return nil
+}
+
+func selectNativeImageBuilds(cmd *cli.Command, plan pipeline.ReleaseImagesPlan) ([]pipeline.ReleaseImageBuild, error) {
+	arch := cmd.String(flagArch)
+	if cache := cmd.String("cache-repo"); cache != "" && !domaincontainer.ValidRepositoryName(cache) {
+		return nil, fmt.Errorf("cache-repo must be an explicit registry repository: %w", errs.ErrUsage)
+	}
+
+	builds := releaseImageBuildsOf(plan, arch)
+
+	if name := cmd.String(flagImage); name != "" {
+		builds = slices.DeleteFunc(builds, func(build pipeline.ReleaseImageBuild) bool { return build.Name != name })
+		if len(builds) == 0 {
+			return nil, fmt.Errorf("the plan builds no image %q on %s: %w", name, arch, errs.ErrUsage)
+		}
+	}
+
+	if root := cmd.String(flagInputsDir); root != "" && !filepath.IsLocal(root) {
+		return nil, fmt.Errorf("inputs-dir must be a safe relative directory: %w", errs.ErrUsage)
+	}
+
+	return builds, nil
+}
+
+func resolveNativeBuildCacheRepo(ctx context.Context, explicitCache string, cacheFromPublished bool, imageRepo string) string {
+	if explicitCache != "" || !cacheFromPublished {
+		return explicitCache
+	}
+
+	if appcontainer.AdmitBuildCacheRepository(ctx, ociregistry.NewAnonymous(), imageRepo) == nil {
+		return imageRepo
+	}
+
+	return ""
 }
 
 // releaseImageBaseRef is the digest-pinned base the plan names for image
@@ -246,7 +274,7 @@ func checkReleaseImageSecrets(build pipeline.ReleaseImageBuild, envelope string)
 // itself, without a credential, leaves the base's layers out of its layout:
 // publish fetches them. A fetched parent's build keeps them, as publish holds
 // no credential for it.
-func stageReleaseImageBuild(ctx context.Context, cmd *cli.Command, builder imageBuilder, build pipeline.ReleaseImageBuild, baseRef, envelope string) error {
+func stageReleaseImageBuild(ctx context.Context, cmd *cli.Command, builder imageBuilder, build pipeline.ReleaseImageBuild, baseRef, cacheRepo, envelope string) error {
 	root, err := cienv.TempRoot("")
 	if err != nil {
 		return err
@@ -259,6 +287,7 @@ func stageReleaseImageBuild(ctx context.Context, cmd *cli.Command, builder image
 	defer removeSecrets()
 
 	input := releaseImageBuildInput(cmd, build)
+	input.CacheRepo = cacheRepo
 	input.Secrets = mounts
 
 	if cmd.String(flagInputsDir) != "" && len(build.RegistryInputs) > 0 {

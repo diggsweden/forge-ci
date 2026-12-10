@@ -724,6 +724,7 @@ into its store, kaniko reads it from its base-image cache.
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
 | `--cache-repo` | optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers | string | `""` | n/a |
+| `--cache-from-published` | best-effort read-only layer cache from each image's own published repository when --cache-repo is empty and the repository is anonymously readable; never exports cache layers | bool | `false` | n/a |
 | `--arch` | architecture to build, the host's own: amd64 or arm64 (required) | string | `""` | n/a |
 | `--source-dir` | release checkout the plan's Containerfile and context paths are relative to | string | `"."` | n/a |
 | `--created` | RFC3339 creation time for the image label and backend timestamp policy (required) | string | `""` | n/a |
@@ -1363,6 +1364,7 @@ EXAMPLE:
 | `--release-sha` | release commit the images are built from and labelled with, unless the plan names a revision (required) | string | `""` | n/a |
 | `--retry-attempts` | registry attempts | int | `3` | n/a |
 | `--cache-repo` | optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers | string | `""` | n/a |
+| `--cache-from-published` | best-effort read-only layer cache from each image's own published repository when --cache-repo is empty and the repository is anonymously readable; never exports cache layers | bool | `false` | n/a |
 | `--arch` | architecture to build, the host's own: amd64 or arm64 (required) | string | `""` | n/a |
 | `--source-dir` | release checkout the plan's Containerfile and context paths are relative to | string | `"."` | n/a |
 | `--created` | RFC3339 creation time for the image label and backend timestamp policy (required) | string | `""` | n/a |

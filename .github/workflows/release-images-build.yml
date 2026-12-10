@@ -329,7 +329,7 @@ jobs:
             --image-plan plan/plan.json --image "$IMAGE_NAME" --arch "$IMAGE_ARCH" \
             --image-repository "$IMAGE_REPOSITORY" --tag "$RELEASE_TAG" --release-sha "$RELEASE_SHA" \
             --created "$created" --source-dir source --metadata-dir staged --binaries-dir binaries \
-            --inputs-dir registry-inputs "${secret_flags[@]}"
+            --inputs-dir registry-inputs --cache-from-published "${secret_flags[@]}"
       - name: Upload retained layout through action-scoped results credentials
         uses: ./_forge_ci_bootstrap/.github/actions/upload-blob-store
         with:

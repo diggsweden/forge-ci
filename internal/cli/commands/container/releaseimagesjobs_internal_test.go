@@ -393,7 +393,7 @@ func TestStageReleaseImageBuild_RemovesSecretsAfterBuilderFailure(t *testing.T) 
 	cmd.Action = func(ctx context.Context, cmd *cli.Command) error {
 		return stageReleaseImageBuild(ctx, cmd, builder, pipeline.ReleaseImageBuild{
 			Name: "app", Arch: runtime.GOARCH, Context: ".", ContainerFile: "Containerfile", BuildSecrets: []string{"PRIVATE_TOKEN"},
-		}, "", `{"PRIVATE_TOKEN":"secret-canary"}`)
+		}, "", "", `{"PRIVATE_TOKEN":"secret-canary"}`)
 	}
 	err := cliroot.Run(t.Context(), cmd, []string{"build", "--image-plan", "unused.json", "--image-repository", "registry.example/org/app", "--tag", "v1.2.3", "--arch", runtime.GOARCH, "--created", "2026-01-02T03:04:05Z", "--release-sha", strings.Repeat("b", 40), "--server-url", "https://forge.invalid", "--repository", "org/app", "--metadata-dir", "staged"})
 	require.ErrorIs(t, err, builder.fault)
