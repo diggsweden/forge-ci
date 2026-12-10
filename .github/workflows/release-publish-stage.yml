@@ -189,6 +189,8 @@ jobs:
       job-name: "Check: publish stage pins"
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
+        runtime-image-rust?=${{ inputs['runtime-image-rust'] }}
+        runtime-image-go?=${{ inputs['runtime-image-go'] }}
   # Cross-cutting publish jobs depend on the build stage as a whole.
   # Platform-specific store publishing still checks the relevant build-stage result.
   forge-packages:
@@ -342,45 +344,150 @@ jobs:
     needs: [resolve-bootstrap]
     name: "Build: Cargo SBOM"
     if: ${{ fromJson(inputs['publish-stage-plan-json']).targets.cargo_container_first.runs }}
+    runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    timeout-minutes: 15
     strategy:
       matrix:
         artifact: ${{ fromJson(inputs['publish-stage-plan-json']).targets.cargo_container_first.items }}
       fail-fast: false
+    container:
+      image: ${{ inputs['runtime-image-rust'] || inputs['runtime-image'] }}
+      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
     permissions:
       contents: read
-    # sbom-cargo uses only auto-provided GITHUB_TOKEN.
-    uses: ./.github/workflows/sbom-cargo.yml
-    with:
-      runs-on: ${{ inputs['runs-on'] }}
-      working-directory: ${{ matrix.artifact.working_directory }}
-      branch: ${{ inputs.branch }}
-      enable-build-sbom: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
-      # Per-artefact unique upload name. Without this, multi-cargo-artefact
-      # workspaces (e.g., a workspace shipping worker AND api-service
-      # as separate cargo artefacts in artifacts.yml) would all upload as
-      # `cargo-build-sbom` and the second matrix leg's actions/upload-artifact
-      # would conflict with the first. Mirrors build-gradle's pattern.
-      artifact-name: ${{ matrix.artifact.name }}
-      runtime-image: ${{ inputs['runtime-image-rust'] }}
+    steps:
+      - name: Guard working-directory stays inside the workspace
+        env:
+          WORKING_DIRECTORY: ${{ matrix.artifact.working_directory }}
+        run: |
+          case "$WORKING_DIRECTORY" in
+            "") echo "ERROR: working-directory must not be empty: expected a path inside the repository; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+            /*) echo "ERROR: working-directory must be workspace-relative: expected a path inside the repository, got $WORKING_DIRECTORY; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+          esac
+          case "/$WORKING_DIRECTORY/" in
+            */../*) echo "ERROR: working-directory must not contain parent-directory steps: expected a path inside the repository, got $WORKING_DIRECTORY; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+          esac
+      - name: Checkout repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECKOUT_REF: ${{ inputs.branch }}
+        run: forge-ci platform checkout
+      - name: Locate the cargo home
+        id: cargo-home
+        run: printf 'path=%s\n' "${CARGO_HOME:-$HOME/.cargo}" >>"$GITHUB_OUTPUT"
+      - name: Cache cargo registry
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: |
+            ${{ steps.cargo-home.outputs.path }}/registry/index
+            ${{ steps.cargo-home.outputs.path }}/registry/cache
+            ${{ steps.cargo-home.outputs.path }}/git/db
+          key: cargo-sbom-${{ runner.os }}-${{ hashFiles(format('{0}/Cargo.lock', matrix.artifact.working_directory)) }}
+          restore-keys: |
+            cargo-sbom-${{ runner.os }}-
+      - name: Generate Build SBOM
+        id: sbom
+        if: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
+        working-directory: ${{ matrix.artifact.working_directory }}
+        run: forge-ci sbom build --project-type cargo
+      - name: Upload Cargo SBOM
+        if: steps.sbom.outcome == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ matrix.artifact.name != '' && format('{0}-cargo-build-sbom', matrix.artifact.name) || 'cargo-build-sbom' }}
+          path: |
+            ${{ matrix.artifact.working_directory }}/bom.json
+            ${{ matrix.artifact.working_directory }}/**/bom.json
+          retention-days: "7"
+          if-no-files-found: error
+      - name: Write SBOM status to step summary
+        if: always()
+        env:
+          SBOM_KIND: cargo
+          SBOM_OUTCOME: ${{ steps.sbom.outcome }}
+          WORKING_DIRECTORY: ${{ matrix.artifact.working_directory }}
+        run: forge-ci report status sbom-count
   go-container-first:
     needs: [resolve-bootstrap]
     name: "Build: Go SBOM"
     if: ${{ fromJson(inputs['publish-stage-plan-json']).targets.go_container_first.runs }}
+    runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    timeout-minutes: 15
     strategy:
       matrix:
         artifact: ${{ fromJson(inputs['publish-stage-plan-json']).targets.go_container_first.items }}
       fail-fast: false
+    container:
+      image: ${{ inputs['runtime-image-go'] || inputs['runtime-image'] }}
+      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
     permissions:
       contents: read
-    # sbom-go uses only auto-provided GITHUB_TOKEN.
-    uses: ./.github/workflows/sbom-go.yml
-    with:
-      runs-on: ${{ inputs['runs-on'] }}
-      working-directory: ${{ matrix.artifact.working_directory }}
-      branch: ${{ inputs.branch }}
-      artifact-name: ${{ matrix.artifact.name }}
-      enable-build-sbom: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
-      runtime-image: ${{ inputs['runtime-image-go'] }}
+    steps:
+      - name: Guard working-directory stays inside the workspace
+        env:
+          WORKING_DIRECTORY: ${{ matrix.artifact.working_directory }}
+        run: |
+          case "$WORKING_DIRECTORY" in
+            "") echo "ERROR: working-directory must not be empty: expected a path inside the repository; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+            /*) echo "ERROR: working-directory must be workspace-relative: expected a path inside the repository, got $WORKING_DIRECTORY; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+          esac
+          case "/$WORKING_DIRECTORY/" in
+            */../*) echo "ERROR: working-directory must not contain parent-directory steps: expected a path inside the repository, got $WORKING_DIRECTORY; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+          esac
+      - name: Checkout repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECKOUT_REF: ${{ inputs.branch }}
+          CHECKOUT_FETCH_ALL_REFS: "true"
+        run: forge-ci platform checkout
+      - name: Locate Go caches
+        id: go-cache
+        run: |
+          printf 'modules=%s\n' "$(go env GOMODCACHE)" >>"$GITHUB_OUTPUT"
+          printf 'build=%s\n' "$(go env GOCACHE)" >>"$GITHUB_OUTPUT"
+      - name: Cache Go modules
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: |
+            ${{ steps.go-cache.outputs.modules }}
+            ${{ steps.go-cache.outputs.build }}
+          key: go-sbom-${{ runner.os }}-${{ hashFiles(format('{0}/go.sum', matrix.artifact.working_directory), format('{0}/go.mod', matrix.artifact.working_directory)) }}
+          restore-keys: |
+            go-sbom-${{ runner.os }}-
+      - name: Download dependencies
+        if: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
+        env:
+          WORKING_DIRECTORY: ${{ matrix.artifact.working_directory }}
+        run: forge-ci build go download
+      - name: Resolve Go SBOM metadata
+        id: metadata
+        if: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
+        env:
+          WORKING_DIRECTORY: ${{ matrix.artifact.working_directory }}
+          ARTIFACT_NAME: ${{ matrix.artifact.name }}
+        run: forge-ci build go metadata
+      - name: Generate Build SBOM
+        id: sbom
+        if: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
+        env:
+          WORKING_DIRECTORY: ${{ matrix.artifact.working_directory }}
+          ARTIFACT_NAME: ${{ matrix.artifact.name || steps.metadata.outputs.binary-name }}
+        run: forge-ci sbom build --project-type go
+      - name: Upload Go SBOM
+        if: steps.sbom.outcome == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ matrix.artifact.name != '' && format('{0}-go-build-sbom', matrix.artifact.name) || 'go-build-sbom' }}
+          path: ${{ matrix.artifact.working_directory }}/.forge-ci/go-build-sbom/**/bom.json
+          retention-days: "7"
+          if-no-files-found: error
+      - name: Write SBOM status to step summary
+        if: always()
+        env:
+          SBOM_KIND: go
+          SBOM_OUTCOME: ${{ steps.sbom.outcome }}
+          WORKING_DIRECTORY: ${{ matrix.artifact.working_directory }}
+        run: forge-ci report status sbom-count
   summarize-publish-stage:
     name: "Summary: publish"
     needs: [resolve-bootstrap, forge-packages, maven-central, xcode-ios, google-play, containers, cargo-container-first, go-container-first]

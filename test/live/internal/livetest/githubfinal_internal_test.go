@@ -38,7 +38,7 @@ func TestFinalRuntimeAll43EventsAndInertPush(t *testing.T) {
 	root := reporoot.Path(t)
 	files, err := filepath.Glob(filepath.Join(root, ".github/workflows/*.yml"))
 	require.NoError(t, err)
-	require.Len(t, files, 41)
+	require.Len(t, files, 39)
 
 	for _, file := range files {
 		body, err := os.ReadFile(file)
