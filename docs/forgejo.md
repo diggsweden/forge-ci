@@ -313,11 +313,8 @@ the caller passes them by name. Never use `secrets: inherit`.
 |---|---|---|
 | `prepare-release.yml` | Checks that every secret the release will need is configured, before its own checkout; guards the request tag; requires the request at the head of the release branch; renders the changelog; bumps the version files of the projects `artifacts.yml` plans, in one key-free job per toolchain family, and verifies that bump; makes the signed release commit and the final tag once. Outputs `release-tag`, `release-sha` and the `artifacts-config` it planned from. | `RELEASE_SSH_SIGNING_KEY`; presence only of the others; none in the version-plan and version jobs |
 | `sign-and-publish-release.yml` | Five separately privileged jobs after a secret-free preflight: `sign` (checksums, SBOMs, provenance, images, distro packages), `promote` (final image tags), `publish` (the Forgejo release), `packages` (distro packages to the owner's registries; it starts only when they are declared), `cleanup` (the images' link to the repository, candidate tags). | Cosign, GPG, `RELEASE_TOKEN`, `RELEASE_REGISTRY_TOKEN`, each only in the job that needs it |
-| `base-images.yml` | Builds one stage of the caller's graph: a root or children of one authenticated parent. Native jobs build layouts; a separate job scans and publishes unsigned candidates. See [Base images](#base-images). | `PARENT_REGISTRY_READ_TOKEN` in the parent-fetch step only; `RELEASE_REGISTRY_TOKEN` in publication only |
-| `sign-container-images.yml` | Signs and attests a base-image ledger in one engine call. | Cosign, `RELEASE_REGISTRY_TOKEN` |
 | `base-image-lifecycle.yml` | Executes one cold stage, a root or siblings of one parent, through native build, scan/staging publication, signing, promotion and exact-reference authentication of every promoted flavor as direct jobs. The consumer owns reuse and graph ordering; authentication removes the staging candidates. | Pull-only token in parent fetch; registry token in publication/signing/promotion/authentication; Cosign key in signing only |
 | `verify-base-container-images.yml` | Verifies existing base images against the trusted key; optional explicit registry authentication supports private bases. Only missing images (or anonymous access refusal) are cache misses. With the token, `parent-bases-json` names every found base as a parent. With `expected-ref` it authenticates exactly one published base as a parent instead, and a missing base is a failure. | optional `RELEASE_REGISTRY_TOKEN`, `registry-username` for external registries; required with `expected-ref` |
-| `promote-base-container-images.yml` | Verifies base-image signatures, then moves the final tags. | `RELEASE_REGISTRY_TOKEN` |
 | `release-images.yml` | Builds the release images `artifacts.yml` declares, one native build job per container and architecture, with the organization's image builder, then one publish job that scans every image, publishes each under its staging tag and records them for the signer. See [Release images](#release-images). | `RELEASE_REGISTRY_TOKEN`, in the fetch-inputs and publish jobs only; the optional `FORGE_CI_BUILD_SECRETS_JSON` in the build step only |
 | `snapshot-images.yml` | Builds and publishes the unsigned snapshot images of a branch. See [Snapshots](#snapshots). | `SNAPSHOT_REGISTRY_PASSWORD` |
 | `package-retention.yml` | Previews which old GHCR package versions a retention rule would delete, and deletes them only with `dry-run: false`. See [GHCR package retention](#ghcr-package-retention). | `RELEASE_REGISTRY_TOKEN` |
@@ -342,7 +339,7 @@ description. The inputs they share:
 | `transparency-log` | no, in the four signer workflows | `none` (the default) or `public`: whether signatures are also written to the public Sigstore transparency log. One value for every workflow of an organization; see [The transparency log](#the-transparency-log). |
 | `release-asset-retention` | no, in `sign-and-publish-release.yml` | How many of the newest releases keep every file; older ones keep their checksums and signatures. Empty, the default, deletes nothing. See [Old releases' files](#old-releases-files). |
 | `registry-tag-scoped-deletion` | no, in `sign-and-publish-release.yml` | Set `true` when publishing release images to an external OCI registry (such as Zot) whose `DELETE` removes only the named tag while keeping sibling tags on the same manifest. Default `false`; refused on the forge's own registry and `ghcr.io`. |
-| `enforce-vulnerabilities`, `enforce-application-tests` | no, in `release-images.yml`, `base-images.yml` and `runtime-images.yml` (vulnerabilities) and `snapshot-images.yml` (both) | [Check enforcement](admin-policy.md), default `false`; checks still run. Write mandated values as literals in a protected, code-owner-reviewed workflow; no workflow reads them from a variable. |
+| `enforce-vulnerabilities`, `enforce-application-tests` | no, in `release-images.yml`, `base-image-lifecycle.yml` and `runtime-images.yml` (vulnerabilities) and `snapshot-images.yml` (both) | [Check enforcement](admin-policy.md), default `false`; checks still run. Write mandated values as literals in a protected, code-owner-reviewed workflow; no workflow reads them from a variable. |
 
 A secret-free `coordinates` job validates the repository and the image
 coordinate before any container starts: no credentials, query or fragment in
@@ -1278,35 +1275,7 @@ The lifecycle removes the candidates only after it has authenticated every
 final tag. Native cold/warm/mixed and downstream-retry live acceptance is required
 before a consumer adopts a published pin containing this workflow.
 
-#### Standalone stages
-
-A project that ships base images owns their graph: which image starts from
-which, what an image's input ID covers, and its content-addressed tags. The
-layer builds one stage of that graph at a time: a root, or the children of
-one parent. A stage goes through four workflows, in this order:
-
-1. **`base-images.yml`** takes the plan of the stage, `image-plan-json`, in
-   the shape of a [resolved consumer image policy](#resolved-consumer-image-policy):
-   images of `image-kind: base` only, with no `base-ref` or moving tag; a
-   root stage is exactly one image. It admits the plan
-   before any build starts, builds each image and architecture natively in a
-   job with no secret, scans every layout and only then pushes the unsigned
-   `staging-<final tag>` candidates. Its outputs are the
-   stage's `ledger-json` and `base-inputs-json`, the input map the build
-   declares; the SBOMs the ledger pins are the artifact
-   `<artifact-name>-sboms`.
-2. **`sign-container-images.yml`** signs and attests that ledger, with the
-   SBOM artifact as `sbom-artifact`, in the one job that holds the key.
-3. **`promote-base-container-images.yml`** takes the same `ledger-json` and
-   `base-inputs-json`, verifies the signature, the SBOM and the lineage
-   against your key, and only then moves the final tag. `base-inputs-json`
-   is required of every caller: a JSON array that names each promoted flavor
-   once, with its `base_input_id` and, for a child, its `parent_base`
-   `{"ref","input_id"}`. A caller that does not build with `base-images.yml`
-   passes the map it gives `verify-base-container-images.yml`.
-4. **`verify-base-container-images.yml`** with `expected-ref`, the promoted
-   digest, authenticates that one image as a parent. Its `parent-base-json`
-   output, `{"ref","input_id"}`, is the only value a child is planned from.
+#### Existing base reuse and child lineage
 
 A base that is already published is not built again, and is a parent on the
 same terms. Called without `expected-ref` and with `RELEASE_REGISTRY_TOKEN`,
@@ -1321,16 +1290,16 @@ parent-base-json: ${{ toJSON(fromJSON(needs.existing.outputs.parent-bases-json)[
 ```
 
 A flavor that is missing has no entry, and without the token the map is
-empty; `base-images.yml` refuses the child planned from either.
+empty; `base-image-lifecycle.yml` refuses a child planned from either.
 
-A child is the same four steps with `parent-base-json` passed to
-`base-images.yml`. Its plan must name that parent three times, and the layer
-refuses a plan that names anything else: the one registry input of every
-build, the build argument that carries it, and `parent_base` in the image's
-`provenance-json`. Each native build job fetches the parent by digest before
-building. No parent layout is uploaded as an Actions artifact. The child's
-signed lineage then names its parent's digest and
-input ID, and promotion holds the image's own statement to it.
+A child stage passes `parent-base-json` to `base-image-lifecycle.yml`. Its plan
+must name that parent three times, and the layer refuses a plan that names
+anything else: the one registry input of every build, the build argument that
+carries it, and `parent_base` in the image's `provenance-json`. Each native
+build job fetches the parent by digest before building. No parent layout is
+uploaded as an Actions artifact. The child's signed lineage then names its
+parent's digest and input ID, and promotion holds the image's own statement to
+it.
 
 Public pulls are anonymous. For a private parent, set
 `parent-registry-repository` to its exact OCI repository (without a tag or

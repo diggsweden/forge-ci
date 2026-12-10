@@ -603,7 +603,7 @@ func TestCheckIsolation_ReleaseCallSiteInvariants(t *testing.T) {
 			want: []string{`job "sign" inherits every caller secret`},
 		},
 		"a signer workflow call inheriting the secrets": {
-			body: base(remote, called, dotWith, digestOutput) + "  base-sign:\n    uses: org/forge-ci/.forgejo/workflows/sign-container-images.yml@0123456789abcdef0123456789abcdef01234567\n" +
+			body: base(remote, called, dotWith, digestOutput) + "  base-sign:\n    uses: org/forge-ci/.forgejo/workflows/base-image-lifecycle.yml@0123456789abcdef0123456789abcdef01234567\n" +
 				"    secrets: inherit\n",
 			want: []string{`job "base-sign" inherits every caller secret`},
 		},
@@ -635,7 +635,7 @@ func TestCheckIsolation_ReleaseCallSiteInvariants(t *testing.T) {
 			want: []string{`job "build" inherits signing secret "RELEASE_GPG_PRIVATE_KEY" through workflow env "KEY"`},
 		},
 		"a signer workflow call may take the key": {
-			body: base(remote, called, dotWith, digestOutput) + "  base-sign:\n    uses: org/forge-ci/.forgejo/workflows/sign-container-images.yml@0123456789abcdef0123456789abcdef01234567\n" +
+			body: base(remote, called, dotWith, digestOutput) + "  base-sign:\n    uses: org/forge-ci/.forgejo/workflows/base-image-lifecycle.yml@0123456789abcdef0123456789abcdef01234567\n" +
 				"    secrets:\n      RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}\n",
 		},
 		"another workflow call may not": {

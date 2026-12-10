@@ -37,8 +37,8 @@ func TestBaseLifecycle_KeepsDirectJobsAndSeparateAuthorities(t *testing.T) {
 	wantNames := map[string]string{
 		"coordinates": "Check: layer and builder coordinates", "plan": "Check: base plan",
 		"build": "Build: base", "publish": "Publish: unsigned base candidate",
-		"sign": "Sign base container images", "promote": "Promote base container images",
-		"authenticate": "Verify and clean base container images",
+		"sign": "Sign: base images", "promote": "Promote: base images",
+		"authenticate": "Check: base images",
 	}
 	for id, name := range wantNames {
 		if scalarString(mappingValue(lifecycle.jobs[id].node, "name")) != name {
@@ -251,7 +251,7 @@ func TestBaseLifecycleCoordinatesAdmitStageFlavorsAndBothBuilders(t *testing.T) 
 func TestBaseLifecyclePreservesNativeBuilderExecutionImage(t *testing.T) {
 	t.Parallel()
 
-	for _, file := range []string{baseLifecycleWorkflow, ".forgejo/workflows/base-images.yml", ".forgejo/workflows/release-images.yml"} {
+	for _, file := range []string{baseLifecycleWorkflow, ".forgejo/workflows/release-images.yml"} {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
 			checkNativeBuilderExecutionImage(t, file)

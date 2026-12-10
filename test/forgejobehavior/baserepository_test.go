@@ -22,25 +22,21 @@ import (
 func TestForgejoBehavior_BaseRepositoryWorkflowOverrides(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"sign-container-images", "promote-base-container-images", "sign-and-publish-release"} {
+	for _, tc := range []struct {
+		name, workflow, job, step, flag, envExpr string
+	}{
+		{"base-image-lifecycle-sign", "base-image-lifecycle", "sign", "Sign and attest images", "--expected-repository", "${{ inputs['image-repository'] }}"},
+		{"base-image-lifecycle-promote", "base-image-lifecycle", "promote", "Verify signatures and promote base tags", "--expected-repository", "${{ inputs['image-repository'] }}"},
+		{"sign-and-publish-release", "sign-and-publish-release", "sign", "Sign and attest container images", "--expected-base-repository", "${{ inputs.base-repository }}"},
+	} {
 		for _, repository := range []string{"", "forgejo.invalid/owner/persistent-bases"} {
-			job, stepName := name, "Verify signatures and promote base tags"
-			flag, expected := "--expected-repository", repository
-
-			switch name {
-			case "sign-container-images":
-				stepName = "Sign and attest images"
-			case "sign-and-publish-release":
-				job, stepName, flag = "sign", "Sign and attest container images", "--expected-base-repository"
-			}
-
-			t.Run(name+"/"+repository, func(t *testing.T) {
+			t.Run(tc.name+"/"+repository, func(t *testing.T) {
 				t.Parallel()
 
-				args := baseRepositoryEngineArgs(t, name, job, stepName, repository)
-				requireFlagValue(t, args, flag, expected)
+				args := baseRepositoryEngineArgs(t, tc.workflow, tc.job, tc.step, tc.envExpr, repository)
+				requireFlagValue(t, args, tc.flag, repository)
 
-				if name != "sign-container-images" {
+				if tc.name != "base-image-lifecycle-sign" {
 					return
 				}
 
@@ -55,12 +51,12 @@ func TestForgejoBehavior_BaseRepositoryWorkflowOverrides(t *testing.T) {
 // baseRepositoryEngineArgs checks that the step's base repository is the
 // workflow's optional input, runs the step with repository as that input, and
 // returns what the fake engine was called with.
-func baseRepositoryEngineArgs(t *testing.T, name, job, stepName, repository string) []string {
+func baseRepositoryEngineArgs(t *testing.T, name, job, stepName, envExpr, repository string) []string {
 	t.Helper()
 
 	selected := workflowStep(t, name+".yml", job, stepName)
-	if selected.Env["BASE_IMAGE_REPOSITORY"] != "${{ inputs.base-repository }}" {
-		t.Fatal("base repository does not come from the declared input")
+	if selected.Env["BASE_IMAGE_REPOSITORY"] != envExpr {
+		t.Fatalf("base repository %q does not come from the declared input %q", selected.Env["BASE_IMAGE_REPOSITORY"], envExpr)
 	}
 
 	var document struct {
@@ -72,9 +68,16 @@ func baseRepositoryEngineArgs(t *testing.T, name, job, stepName, repository stri
 	}
 	loadYAML(t, ".forgejo/workflows/"+name+".yml", &document)
 
-	input, exists := document.On.Call.Inputs["base-repository"]
-	if !exists || input.Required || input.Default != "" {
-		t.Fatal("base repository must be optional and default to empty")
+	if name == "base-image-lifecycle" {
+		input, exists := document.On.Call.Inputs["image-repository"]
+		if !exists || !input.Required {
+			t.Fatal("image-repository must be declared and required")
+		}
+	} else {
+		input, exists := document.On.Call.Inputs["base-repository"]
+		if !exists || input.Required || input.Default != "" {
+			t.Fatal("base repository must be optional and default to empty")
+		}
 	}
 
 	box := newSandbox(t, name)
@@ -85,6 +88,7 @@ func baseRepositoryEngineArgs(t *testing.T, name, job, stepName, repository stri
 	}
 
 	got := box.run(selected.Run,
+		"STAGE_REQUIRED=true",
 		"PATH="+filepath.Join(box.root, ".engine", "bin")+":/usr/bin:/bin",
 		"HELPERS_DIR="+box.root, "SIGNER_WORK_DIR="+box.root, "SIGNER_WORKSPACE="+private,
 		"CONSUMER_WORKSPACE="+box.root, "FORGEJO_SERVER=https://forgejo.invalid",

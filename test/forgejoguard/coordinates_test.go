@@ -49,17 +49,14 @@ const (
 // variables instead.
 func coordinateWorkflows() map[string]coordinateContract {
 	return map[string]coordinateContract{
-		".forgejo/workflows/base-image-lifecycle.yml":          {"forge-ci-sha", 6, false},
-		".forgejo/workflows/prepare-release.yml":               {"forge-ci-sha", 5, false},
-		".forgejo/workflows/sign-and-publish-release.yml":      {"forge-ci-sha", 6, false},
-		".forgejo/workflows/sign-container-images.yml":         {"forge-ci-sha", 1, false},
-		".forgejo/workflows/promote-base-container-images.yml": {"forge-ci-sha", 1, false},
-		".forgejo/workflows/verify-base-container-images.yml":  {"forge-ci-sha", 1, false},
-		".forgejo/workflows/release-images.yml":                {"forge-ci-sha", 4, true},
-		baseImagesWorkflow:                                     {"forge-ci-sha", 3, true},
-		".forgejo/workflows/snapshot-images.yml":               {"forge-ci-sha", 7, true},
-		".forgejo/workflows/runtime-images.yml":                {"forge-ci-sha", 9, false},
-		".forgejo/workflows/package-retention.yml":             {"forge-ci-sha", 1, false},
+		".forgejo/workflows/base-image-lifecycle.yml":         {"forge-ci-sha", 6, false},
+		".forgejo/workflows/prepare-release.yml":              {"forge-ci-sha", 5, false},
+		".forgejo/workflows/sign-and-publish-release.yml":     {"forge-ci-sha", 6, false},
+		".forgejo/workflows/verify-base-container-images.yml": {"forge-ci-sha", 1, false},
+		".forgejo/workflows/release-images.yml":               {"forge-ci-sha", 4, true},
+		".forgejo/workflows/snapshot-images.yml":              {"forge-ci-sha", 7, true},
+		".forgejo/workflows/runtime-images.yml":               {"forge-ci-sha", 9, false},
+		".forgejo/workflows/package-retention.yml":            {"forge-ci-sha", 1, false},
 	}
 }
 
@@ -379,7 +376,7 @@ func assertCoordinateConsumerJob(t *testing.T, relative string, contract coordin
 			t.Errorf("%s: job %s runs container %q, want the validated %q", relative, name, image, builderJobImage)
 		}
 
-		if relative != baseImagesWorkflow && relative != ".forgejo/workflows/base-image-lifecycle.yml" && anyString(target.node, mentionsOtherSecrets) {
+		if relative != ".forgejo/workflows/base-image-lifecycle.yml" && anyString(target.node, mentionsOtherSecrets) {
 			t.Errorf("%s: builder job %s mentions secrets", relative, name)
 		}
 

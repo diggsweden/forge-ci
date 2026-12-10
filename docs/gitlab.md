@@ -1111,7 +1111,7 @@ waits for it.
 ```
 
 and reads the stage's plan from its output, in the shape
-[`base-images.yml`](../.forgejo/workflows/base-images.yml) describes. The
+[`base-image-lifecycle.yml`](../.forgejo/workflows/base-image-lifecycle.yml) describes. The
 graph, the input IDs and the content-addressed tags are the project's. An
 input ID must cover everything the image is built from, its platforms
 included: final tags are immutable, so an unchanged ID reuses the existing

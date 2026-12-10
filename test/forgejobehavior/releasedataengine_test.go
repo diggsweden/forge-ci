@@ -142,7 +142,8 @@ func TestForgejoBehavior_UnsignedHandOffStepThroughTheEngine(t *testing.T) {
 	for _, test := range []struct{ name, planted string }{
 		{name: "admits an unsigned hand-off"},
 		{name: "refuses a planted package signature", planted: "dist/app.tar.gz.sig"},
-		{name: "refuses a planted bundle", planted: "dist/checksums.sha256.bundle"},
+		{name: "refuses a planted sigstore bundle", planted: "dist/checksums.sha256.sigstore.json"},
+		{name: "refuses a planted legacy bundle", planted: "dist/checksums.sha256.bundle"},
 		{name: "refuses a planted provenance statement", planted: "dist/slsa-provenance.intoto.json"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -193,7 +194,7 @@ func forgejoRunnerEnv() []string {
 	}
 }
 
-// The signing step of sign-container-images.yml runs here, its own shell
+// The signing step of base-image-lifecycle.yml runs here, its own shell
 // against the engine built from this tree. Every ledger
 // names an SBOM outside premade-sboms/, which the engine refuses after its
 // local registry login and before it resolves or signs anything, so no case
@@ -264,8 +265,9 @@ func TestForgejoBehavior_BaseImageSigningThroughTheEngine(t *testing.T) {
 			box.write(".engine/bin/forge-ci", passthroughEngine, 0o700)
 			calls := filepath.Join(box.root, "calls")
 
-			got := box.run(workflowStep(t, "sign-container-images.yml", "sign-container-images", "Sign and attest images").Run,
+			got := box.run(workflowStep(t, "base-image-lifecycle.yml", "sign", "Sign and attest images").Run,
 				append(forgejoRunnerEnv(),
+					"STAGE_REQUIRED=true",
 					"REAL_FORGE_CI="+engine, "ENGINE_CALL_LOG="+calls, "HELPERS_DIR="+box.root,
 					"SIGNER_WORK_DIR="+box.root, "FORGEJO_SERVER=https://forgejo.invalid", "FORGEJO_REPO=Owner/Project",
 					"LEDGER_JSON="+ledger, "REPOSITORY_SUFFIX="+test.suffix, "BASE_IMAGE_REPOSITORY="+test.repository,

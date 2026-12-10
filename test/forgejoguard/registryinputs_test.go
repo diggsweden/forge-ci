@@ -17,7 +17,7 @@ var registryInputWorkflows = []struct{ file, download, build string }{
 
 const (
 	releaseImagesWorkflow = ".forgejo/workflows/release-images.yml"
-	baseImagesWorkflow    = ".forgejo/workflows/base-images.yml"
+	baseImagesWorkflow    = ".forgejo/workflows/base-image-lifecycle.yml"
 )
 
 func TestRegistryInputFetch_SerializesArtifactFinalization(t *testing.T) {
@@ -128,44 +128,10 @@ func TestPrivateRegistryFetch_IsSeparatedFromConsumerBuild(t *testing.T) {
 	}
 }
 
-// A base stage separates pull and publication authority, and neither a
-// failed plan nor a failed build reaches the next job.
-func TestBaseImagesStage_KeepsItsTokenAndItsGates(t *testing.T) {
-	t.Parallel()
-
-	workflow := loadWorkflow(t, baseImagesWorkflow)
-
-	for name, job := range workflow.jobs {
-		holds := anyString(job.node, secretsWord.MatchString)
-		if may := name == "build" || name == "publish"; holds != may {
-			t.Errorf("job %s: reads a secret = %t, want %t", name, holds, may)
-		}
-
-		if anyString(job.node, func(value string) bool { return strings.Contains(value, "secrets.RELEASE_REGISTRY_TOKEN") }) != (name == "publish") {
-			t.Errorf("job %s: only publish may read RELEASE_REGISTRY_TOKEN", name)
-		}
-	}
-
-	// The plan admits a child for either builder: Buildah and kaniko both
-	// build it from the fetched parent, so the plan does not learn which.
-	if got := mappingValue(mappingValue(workflow.jobs["plan"].node, "env"), "CI_IMAGE_BUILDER"); got != nil {
-		t.Errorf("job plan admits the stage for builder %q, want no builder", scalarString(got))
-	}
-
-	for job, want := range map[string]string{
-		"build":   "${{ needs.coordinates.result == 'success' && needs.plan.result == 'success' }}",
-		"publish": "${{ always() && needs.coordinates.result == 'success' && needs.plan.result == 'success' && needs.build.result == 'success' }}",
-	} {
-		if got := strings.Join(strings.Fields(scalarString(mappingValue(workflow.jobs[job].node, "if"))), " "); got != want {
-			t.Errorf("job %s runs if %q, want %q", job, got, want)
-		}
-	}
-}
-
 func TestBaseImagesPullsParent_WithoutArtifactHandoff(t *testing.T) {
 	t.Parallel()
 
-	for _, file := range []string{baseImagesWorkflow, ".forgejo/workflows/base-image-lifecycle.yml"} {
+	for _, file := range []string{baseImagesWorkflow} {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
 			checkBaseParentPull(t, file)

@@ -24,7 +24,7 @@ func TestDirectParentEvidence_MatchesWorkflowStepNames(t *testing.T) {
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".forgejo/workflows/base-images.yml"), &workflow))
+	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".forgejo/workflows/base-image-lifecycle.yml"), &workflow))
 	// Exercise the evidence reader with the actual source names returned by
 	// Forgejo, without assuming interpolation of a step's display name.
 	job := parentPullJob{

@@ -19,7 +19,6 @@ func TestImagePublishers_ForwardTrustedTrivyInputs(t *testing.T) {
 	t.Parallel()
 
 	for workflow, name := range map[string]string{
-		"base-images.yml":          "Scan and publish the unsigned candidate",
 		"base-image-lifecycle.yml": "Scan and publish the unsigned candidate",
 		"release-images.yml":       "Scan and publish the image candidates",
 		"snapshot-images.yml":      "Publish verified snapshot and receipt",

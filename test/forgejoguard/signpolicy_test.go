@@ -22,7 +22,7 @@ import (
 
 const (
 	signPublishWorkflowPath   = ".forgejo/workflows/sign-and-publish-release.yml"
-	signContainerWorkflowPath = ".forgejo/workflows/sign-container-images.yml"
+	signContainerWorkflowPath = ".forgejo/workflows/base-image-lifecycle.yml"
 )
 
 // allStrings returns every mapping key and scalar value beneath the node.
@@ -155,7 +155,7 @@ func TestCosignSigning_BindsKeyToTrustAnchor(t *testing.T) {
 
 	const stepName = "Bind Cosign signing key to trusted public key"
 
-	for _, path := range []string{signPublishWorkflowPath, signContainerWorkflowPath} {
+	for _, path := range []string{signPublishWorkflowPath} {
 		parsed := loadWorkflow(t, path)
 
 		var runs []string
@@ -200,98 +200,7 @@ func TestCosignSigning_BindsKeyToTrustAnchor(t *testing.T) {
 	}
 }
 
-// sign-container-images.yml hands the whole base-image signing rule set to one
-// engine process: ledger admission, the provenance statement, the registry
-// login and the signatures. The step keeps the orchestration: it fetches the
-// SBOM artifact, writes the ledger input to a file, supplies the timestamp and
-// pipes the registry token on stdin. The token is cleared from the environment
-// before the child-capable resolver is sourced, and the step leaves the
-// runner's own source variables, which the signed statement reads, untouched.
-func TestBaseImageSigning_IsOneEngineCall(t *testing.T) {
-	t.Parallel()
-
-	const stepName = "Sign and attest images"
-
-	parsed := loadWorkflow(t, signContainerWorkflowPath)
-
-	step, found := parsed.findStep(stepName)
-	if !found {
-		t.Fatalf("step %q is missing", stepName)
-	}
-
-	run := scalarString(mappingValue(step, "run"))
-	assertOrderedFragments(t, stepName, run, []string{
-		`registry_token="${REGISTRY_TOKEN:?}"`,
-		"unset COSIGN_KEY COSIGN_PASSWORD REGISTRY_TOKEN REGISTRY_USER",
-		`source "${HELPERS_DIR:?}/.engine/bin/lib-forge-ci.sh"`,
-		"run_forge_ci artifact download",
-		"--dir premade-sboms",
-		`printf '%s' "${LEDGER_JSON:?}" > base-images.ledger.json`,
-		`printf '%s' "${registry_token}" | COSIGN_KEY="${cosign_key}" COSIGN_PASSWORD="${cosign_password}"`,
-		"run_forge_ci container base-images sign",
-		"--ledger base-images.ledger.json",
-		`--repository-suffix "${REPOSITORY_SUFFIX}"`,
-		`--expected-repository "${BASE_IMAGE_REPOSITORY}"`,
-		`--workflow "${CALLER_WORKFLOW:?}"`,
-		`--source-sha "${SOURCE_SHA}"`,
-		`--started-on "$(date -u +%Y-%m-%dT%H:%M:%SZ)"`,
-		`--registry-username "${registry_user}"`,
-		"--registry-password-file -",
-		"--sbom-path-pattern '^premade-sboms/",
-		"--method kms",
-		"--key env://COSIGN_KEY",
-	})
-
-	if calls := strings.Count(run, "run_forge_ci "); calls != 2 {
-		t.Errorf("step %q makes %d engine calls, want the artifact download and the one signing call", stepName, calls)
-	}
-
-	job := mappingValue(parsed.jobs["sign-container-images"].node, "env")
-	for _, name := range runnerSourceOverrides(run, parsed.env, job, mappingValue(step, "env")) {
-		t.Errorf("step %q runs with the runner variable %s set by the workflow, which the provenance statement reads", stepName, name)
-	}
-}
-
-// The engine signs and promotes base images in the one base-image repository
-// and logs in to that repository's registry; whether it is the forge's own or
-// another one, the engine reads from its host. Neither workflow passes
-// --registry or sets CONTAINER_REGISTRY, which would rename the forge's own
-// registry, and each input description states the rule its caller meets.
-func TestForgejoGuard_BaseImageSigningAndPromotionNameTheirRegistry(t *testing.T) {
-	t.Parallel()
-
-	namesRegistry := regexp.MustCompile(`--registry([ =]|$)|CONTAINER_REGISTRY`)
-
-	for path, stepName := range map[string]string{
-		signContainerWorkflowPath:                              "Sign and attest images",
-		".forgejo/workflows/promote-base-container-images.yml": "Verify signatures and promote base tags",
-	} {
-		root, err := parseDocument(reporoot.ReadFile(t, path))
-		if err != nil {
-			t.Fatalf("%s: %v", path, err)
-		}
-
-		requireWalkReaches(t, root, `--expected-repository "${BASE_IMAGE_REPOSITORY}"`, path)
-
-		if anyString(root, namesRegistry.MatchString) {
-			t.Errorf("%s names a registry host; the base-image registry must stay the forge's own", path)
-		}
-
-		parsed := loadWorkflow(t, path)
-		if _, found := parsed.findStep(stepName); !found {
-			t.Errorf("%s: step %q is missing", path, stepName)
-		}
-
-		inputs := mappingValue(mappingValue(mappingValue(root, "on"), "workflow_call"), "inputs")
-
-		description := strings.Join(strings.Fields(scalarString(mappingValue(mappingValue(inputs, "base-repository"), "description"))), " ")
-		for _, rule := range []string{"this forge's registry or on another one", "which its host says", "the login goes to that registry"} {
-			if !strings.Contains(description, rule) {
-				t.Errorf("%s: the base-repository description does not state %q", path, rule)
-			}
-		}
-	}
-}
+// Base-image lifecycle invariants are verified in baselifecycle_test.go.
 
 var miseTokenKey = regexp.MustCompile(`^MISE_(GITHUB|FORGEJO)_TOKEN$`)
 

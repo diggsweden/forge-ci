@@ -146,7 +146,7 @@ func TestRunSteps_InterpolateNoExpression(t *testing.T) {
 		}))
 	}
 
-	require.Greater(t, checked, 75, "the walk found too few workflows and actions; did the layout change?")
+	require.Greater(t, checked, 70, "the walk found too few workflows and actions; did the layout change?")
 }
 
 // The walk finds an expression in any run: of a job step or a composite

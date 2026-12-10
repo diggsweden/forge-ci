@@ -5108,7 +5108,7 @@ check static release isolation over a workflow directory (signing secrets reach 
 Static release-isolation checks over a repository's workflow directory.
 The release workflows are found, not named: every workflow under
 --workflows-dir with a job that calls one of the --single-pin-subject's
-signer workflows, the ones that take signing secrets (.forgejo/workflows/prepare-release.yml, .forgejo/workflows/sign-and-publish-release.yml, .forgejo/workflows/sign-container-images.yml, .forgejo/workflows/runtime-images.yml, .forgejo/workflows/base-image-lifecycle.yml, .github/workflows/release-orchestrator.yml), and every workflow with a
+signer workflows, the ones that take signing secrets (.forgejo/workflows/prepare-release.yml, .forgejo/workflows/sign-and-publish-release.yml, .forgejo/workflows/runtime-images.yml, .forgejo/workflows/base-image-lifecycle.yml, .github/workflows/release-orchestrator.yml), and every workflow with a
 job that calls a release workflow as a local reusable workflow (uses:
 ./.forgejo/workflows/...), through any number of them. None found fails.
 

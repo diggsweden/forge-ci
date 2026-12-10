@@ -129,7 +129,6 @@ func DefaultSigningSecrets() []string { return slices.Clone(defaultSigningSecret
 var signerWorkflows = []string{
 	forgejoWorkflows + prepareReleaseWorkflow,
 	forgejoWorkflows + signAndPublishWorkflow,
-	forgejoWorkflows + "sign-container-images.yml",
 	forgejoWorkflows + "runtime-images.yml",
 	forgejoWorkflows + "base-image-lifecycle.yml",
 	githubWorkflows + releaseOrchestratorWorkflow,

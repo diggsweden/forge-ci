@@ -15,7 +15,7 @@ import (
 func TestBootstrapRepositoryNames_MatchAdapterAddressing(t *testing.T) {
 	t.Parallel()
 
-	for _, workflow := range []string{"prepare-release.yml", "sign-and-publish-release.yml", "sign-container-images.yml", "verify-base-container-images.yml", "promote-base-container-images.yml", "release-images.yml"} {
+	for _, workflow := range []string{"prepare-release.yml", "sign-and-publish-release.yml", "base-image-lifecycle.yml", "verify-base-container-images.yml", "release-images.yml"} {
 		stepName := "Validate trust coordinates"
 		if workflow == "prepare-release.yml" {
 			stepName = "Validate trust coordinate"
@@ -34,7 +34,7 @@ func TestBootstrapRepositoryNames_MatchAdapterAddressing(t *testing.T) {
 					t.Parallel()
 					box := newSandbox(t, "coordinates")
 
-					got := box.run(selected.Run, "HELPERS_REPOSITORY_INPUT="+raw,
+					got := box.run(selected.Run, "STAGE_REQUIRED=true", "FLAVORS_INPUT=core", "HELPERS_REPOSITORY_INPUT="+raw,
 						"SERVER_URL=https://forge.example", "TRANSPARENCY_LOG_INPUT=none",
 						"SIGNER_IMAGE_INPUT=forge.example/org/app__tools--signer@sha256:"+strings.Repeat("a", 64))
 					if (got.status == 0) != tc.Valid {

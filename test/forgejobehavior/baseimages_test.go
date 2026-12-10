@@ -28,7 +28,7 @@ const (
 func TestBaseImagesWorkflow_PlansTheStageItsParentNames(t *testing.T) {
 	t.Parallel()
 
-	for _, file := range []string{"base-images.yml", "base-image-lifecycle.yml"} {
+	for _, file := range []string{"base-image-lifecycle.yml"} {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
 			checkBaseStagePlanning(t, file)
@@ -96,7 +96,7 @@ func checkBaseStagePlanning(t *testing.T, file string) {
 func TestBaseImagesWorkflow_PassesTheVulnerabilitySettingToPublication(t *testing.T) {
 	t.Parallel()
 
-	for _, file := range []string{"base-images.yml", "base-image-lifecycle.yml"} {
+	for _, file := range []string{"base-image-lifecycle.yml"} {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
 			checkBaseStageScanGate(t, file)
@@ -266,7 +266,7 @@ func TestImageWorkflows_EmitTheLedgerOnOneLine(t *testing.T) {
 		env                         []string
 	}{
 		{
-			workflow: "base-images.yml", job: "publish", step: "Scan and publish the unsigned candidate",
+			workflow: "base-image-lifecycle.yml", job: "publish", step: "Scan and publish the unsigned candidate",
 			engine: `case "$2 ${3:-}" in
 'login '*) cat >/dev/null ;;
 'base-images declared-inputs') printf '[]\n' ;;
@@ -276,7 +276,7 @@ func TestImageWorkflows_EmitTheLedgerOnOneLine(t *testing.T) {
 *) exit 99 ;;
 esac`,
 			env: []string{
-				"IMAGE_PLAN_JSON={}", "PARENT_BASE_JSON=", "IMAGE_REPOSITORY=registry.example/owner/base", "RELEASE_SHA=cccc",
+				"STAGE_REQUIRED=true", "STAGE_FLAVORS=core", "IMAGE_PLAN_JSON={}", "PARENT_BASE_JSON=", "IMAGE_REPOSITORY=registry.example/owner/base", "RELEASE_SHA=cccc",
 				"REGISTRY_TOKEN=fixture-token", "REGISTRY_USER=", "BASE_IMAGES_ADMIN_VULNERABILITIES=true",
 			},
 		},

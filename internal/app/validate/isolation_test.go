@@ -39,7 +39,7 @@ jobs:
     needs: build
     # The layer's signer workflow, the one kind of job that may receive a
     # key. A local one could be changed by the pull request.
-    uses: examplescope/ci-layer/.forgejo/workflows/sign-container-images.yml@1111111111111111111111111111111111111111
+    uses: examplescope/ci-layer/.forgejo/workflows/base-image-lifecycle.yml@1111111111111111111111111111111111111111
     secrets:
       RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
 ` + isolationEntry
@@ -412,7 +412,7 @@ func TestIsolation_FindsTheReleaseWorkflows(t *testing.T) {
 		},
 		"no release workflow": {
 			files: map[string]string{"pullrequest.yml": "jobs:\n  lint:\n    uses: examplescope/ci-layer/.forgejo/workflows/lint.yml@" + isolationPin + "\n"},
-			want:  []string{"no workflow under .forgejo/workflows calls examplescope/ci-layer's .forgejo/workflows/prepare-release.yml, .forgejo/workflows/sign-and-publish-release.yml, .forgejo/workflows/sign-container-images.yml"},
+			want:  []string{"no workflow under .forgejo/workflows calls examplescope/ci-layer's .forgejo/workflows/prepare-release.yml, .forgejo/workflows/sign-and-publish-release.yml, .forgejo/workflows/runtime-images.yml, .forgejo/workflows/base-image-lifecycle.yml"},
 		},
 		// fxD of the second review: a call of another signer workflow makes
 		// a release workflow, and its other jobs are held to the release
@@ -996,8 +996,8 @@ func TestIsolation_SigningSecretsGoToTheSubject(t *testing.T) {
 			"examplescope/ci-layer is referenced at https://evil.example",
 		},
 		"a signer of another repository in a sibling file": {
-			forgejoIsolationCleanWorkflow, "jobs:\n  images:\n    uses: other/ci-layer/.forgejo/workflows/sign-container-images.yml" + pin + "\n", "",
-			`job "images" calls other/ci-layer/.forgejo/workflows/sign-container-images.yml`,
+			forgejoIsolationCleanWorkflow, "jobs:\n  images:\n    uses: other/ci-layer/.forgejo/workflows/base-image-lifecycle.yml" + pin + "\n", "",
+			`job "images" calls other/ci-layer/.forgejo/workflows/base-image-lifecycle.yml`,
 		},
 		"another repository's workflow that is no signer": {
 			forgejoIsolationCleanWorkflow, "jobs:\n  notify:\n    uses: other/tools/.forgejo/workflows/notify.yml" + pin + "\n", "", "",

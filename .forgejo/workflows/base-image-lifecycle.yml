@@ -769,7 +769,7 @@ jobs:
             --retention-days 1 --if-no-files error
 
   sign:
-    name: Sign base container images
+    name: "Sign: base images"
     needs: [coordinates, publish]
     if: ${{ inputs['stage-required'] && !cancelled() && needs.coordinates.result == 'success' && needs.publish.result == 'success' }}
     runs-on: ${{ fromJSON(inputs['signer-runs-on']) }}
@@ -952,7 +952,7 @@ jobs:
           fi
 
   promote:
-    name: Promote base container images
+    name: "Promote: base images"
     needs: [coordinates, publish, sign]
     if: ${{ inputs['stage-required'] && !cancelled() && needs.coordinates.result == 'success' && needs.publish.result == 'success' && needs.sign.result == 'success' }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
@@ -1125,7 +1125,7 @@ jobs:
           fi
 
   authenticate:
-    name: Verify and clean base container images
+    name: "Check: base images"
     needs: [coordinates, publish, promote]
     if: ${{ inputs['stage-required'] && !cancelled() && needs.coordinates.result == 'success' && needs.publish.result == 'success' && needs.promote.result == 'success' }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}

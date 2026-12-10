@@ -178,17 +178,14 @@ func TestWorkflowGuard_ForgejoRunnerInputsPerWorkflow(t *testing.T) {
 	images := []string{"build-runs-on-linux-amd64", "build-runs-on-linux-arm64", "runs-on"}
 	signing := []string{"runs-on", "signer-runs-on"}
 	expected := map[string][]string{
-		"prepare-release.yml":               ordinary,
-		"package-retention.yml":             ordinary,
-		"promote-base-container-images.yml": ordinary,
-		"verify-base-container-images.yml":  ordinary,
-		"runtime-images.yml":                {"build-runs-on-linux-amd64", "build-runs-on-linux-arm64", "runs-on", "runs-on-linux-arm64", "signer-runs-on"},
-		"release-images.yml":                images,
-		"base-images.yml":                   images,
-		"base-image-lifecycle.yml":          {"build-runs-on-linux-amd64", "build-runs-on-linux-arm64", "runs-on", "signer-runs-on"},
-		"snapshot-images.yml":               images,
-		"sign-and-publish-release.yml":      signing,
-		"sign-container-images.yml":         signing,
+		"prepare-release.yml":              ordinary,
+		"package-retention.yml":            ordinary,
+		"verify-base-container-images.yml": ordinary,
+		"runtime-images.yml":               {"build-runs-on-linux-amd64", "build-runs-on-linux-arm64", "runs-on", "runs-on-linux-arm64", "signer-runs-on"},
+		"release-images.yml":               images,
+		"base-image-lifecycle.yml":         {"build-runs-on-linux-amd64", "build-runs-on-linux-arm64", "runs-on", "signer-runs-on"},
+		"snapshot-images.yml":              images,
+		"sign-and-publish-release.yml":     signing,
 	}
 
 	for _, path := range workflowInputFiles(t, ".forgejo/workflows") {

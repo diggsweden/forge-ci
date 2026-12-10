@@ -384,7 +384,7 @@ func TestStrictMode_DownloadsOnlyInTheFetchStep(t *testing.T) {
 	}
 
 	// The step as every signer job has it, and then an engine call.
-	step := workflowStep(t, "sign-container-images.yml", "sign-container-images", "Fetch engine binary")
+	step := workflowStep(t, "sign-and-publish-release.yml", "sign", "Fetch engine binary")
 	if len(step.Env) != 0 {
 		t.Fatalf("the fetch step sets %v; it reads the job's FORGE_CI_REPOSITORY_URL and no secret", step.Env)
 	}

@@ -33,8 +33,8 @@ printf '%s' "${digest}" >"${SEEN_TRUST_ROOT}/digest"
 func trustRootSites() []struct{ file, job, step string } {
 	return []struct{ file, job, step string }{
 		{"sign-and-publish-release.yml", "sign", "Bind Cosign signing key to trusted public key"},
-		{"sign-container-images.yml", "sign-container-images", "Bind Cosign signing key to trusted public key"},
-		{"promote-base-container-images.yml", "promote-base-container-images", "Verify signatures and promote base tags"},
+		{"base-image-lifecycle.yml", "sign", "Bind Cosign signing key to trusted public key"},
+		{"base-image-lifecycle.yml", "promote", "Verify signatures and promote base tags"},
 		{"verify-base-container-images.yml", "verify-base-container-images", "Verify existing base images"},
 	}
 }
@@ -126,10 +126,11 @@ func seenTrustRoot(t *testing.T, run, keyInput, digestInput string) (string, str
 	}
 
 	got := box.run(run,
+		"STAGE_REQUIRED=true",
 		"HELPERS_DIR="+box.root, "SIGNER_WORKSPACE="+filepath.Join(box.root, "private"),
 		"CONSUMER_WORKSPACE="+filepath.Join(box.root, "consumer"), "SEEN_TRUST_ROOT="+seen,
 		"TRUSTED_KEY_INPUT="+keyInput, "TRUSTED_KEY_SHA256_INPUT="+digestInput,
-		"COSIGN_KEY=fixture-key", "COSIGN_PASSWORD=fixture-password",
+		"COSIGN_KEY=fixture-key", "COSIGN_PASSWORD=fixture-password", "LEDGER_JSON=[]",
 		"REGISTRY_TOKEN=fixture-token", "REGISTRY_USER=owner", "BASE_IMAGE_REPOSITORY=",
 		"EXPECTED_REPOSITORY=registry.example/owner/base", "FORGEJO_SERVER=https://forge.example", "FORGEJO_REPO=owner/app")
 	if got.status != 0 {

@@ -29,7 +29,7 @@ rules are in the [Forgejo](../../docs/forgejo.md#base-images) and
 as children of one parent. It is ordinary project code: replace it with your
 own planner when the graph grows, as long as each plan is one complete stage
 in the shape
-[`base-images.yml`](../../.forgejo/workflows/base-images.yml) describes. Both
+[`base-image-lifecycle.yml`](../../.forgejo/workflows/base-image-lifecycle.yml) describes. Both
 forges call it the same way.
 
 ## Forgejo
@@ -40,9 +40,9 @@ and `debug` on it as one stage, and publishes a release whose signed file,
 `image-inventory.json`, names all three images by digest. See [base images](../../docs/forgejo.md#base-images).
 
 A further flavor of `base` is one more name in the flavors' plan. A flavor of
-a flavor is a further stage: `base-images.yml`, `sign-container-images.yml`
-and `promote-base-container-images.yml`, after a
-`verify-base-container-images.yml` call that authenticates its parent.
+a flavor is a further stage calling `base-image-lifecycle.yml` with the
+authenticated parent from the previous stage's `parent-bases-json` output (or
+from `verify-base-container-images.yml` when reusing an existing base).
 
 ## GitLab
 

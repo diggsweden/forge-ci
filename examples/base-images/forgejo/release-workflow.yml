@@ -41,10 +41,10 @@
 #           -> flavors -> sign -> promote -> inventory -> sign-and-publish
 #
 # The root is one stage and its flavors, siblings on the one parent, are
-# another: base-images.yml pulls the parent before the build and stages
-# unsigned candidates, sign-container-images.yml signs them in the one job
-# that holds the key, and promote-base-container-images.yml verifies each
-# signature and lineage before the content-addressed final tags move.
+# another: each stage calls base-image-lifecycle.yml, which pulls the parent
+# before the build, stages unsigned candidates, signs them in the one job
+# that holds the key, verifies each signature and lineage before moving the
+# content-addressed final tags, and authenticates the promoted digests.
 #
 # The flavors are planned only from what verify-base-container-images.yml
 # prints for their parent. The parent's ref below is the promoted digest; the check
@@ -102,6 +102,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       plan: ${{ steps.plan.outputs.plan }}
+      expected-inputs-json: ${{ steps.plan.outputs.expected-inputs-json }}
     steps:
       - name: Set up forge-ci
         uses: https://FORGE_HOST/OWNER/forge-ci/.forgejo/actions/setup-forge-ci@PIN_FORGE_CI_SHA
@@ -118,93 +119,45 @@ jobs:
           BASE_IMAGE_REPOSITORY: ${{ vars.BASE_IMAGE_REPOSITORY }}
         run: |
           set -euo pipefail
-          printf 'plan=%s\n' "$(bash base-plan.sh base "${BASE_IMAGE_REPOSITORY:?}")" >>"${FORGEJO_OUTPUT:?}"
+          plan=$(bash base-plan.sh base "${BASE_IMAGE_REPOSITORY:?}")
+          printf 'plan=%s\n' "${plan}" >>"${FORGEJO_OUTPUT:?}"
+          printf 'expected-inputs-json=%s\n' "$(printf '%s' "${plan}" | jq -c '[.images[] | {flavor, input_id: .["base-input-id"]}]')" >>"${FORGEJO_OUTPUT:?}"
   base:
-    name: "Images: build bases"
+    name: "Images: base lifecycle"
     needs: [prepare, base-plan]
-    uses: OWNER/forge-ci/.forgejo/workflows/base-images.yml@PIN_FORGE_CI_SHA
+    uses: OWNER/forge-ci/.forgejo/workflows/base-image-lifecycle.yml@PIN_FORGE_CI_SHA
     with:
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
       build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL }}
-      forge-ci-repository: OWNER/forge-ci
-      forge-ci-sha: PIN_FORGE_CI_SHA
-      release-sha: ${{ needs.prepare.outputs.release-sha }}
-      image-repository: ${{ vars.BASE_IMAGE_REPOSITORY }}
-      image-plan-json: ${{ needs.base-plan.outputs.plan }}
-      artifact-name: base-stage
-    secrets:
-      RELEASE_REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-  base-sign:
-    name: "Sign: bases"
-    needs: [prepare, base]
-    uses: OWNER/forge-ci/.forgejo/workflows/sign-container-images.yml@PIN_FORGE_CI_SHA
-    with:
-      runs-on: ${{ vars.CI_RUNNER_LABEL }}
       signer-runs-on: ${{ vars.CI_RUNNER_LABEL }}
       forge-ci-repository: OWNER/forge-ci
       forge-ci-sha: PIN_FORGE_CI_SHA
       signer-image: FORGE_HOST/OWNER/forge-ci-signer@sha256:PIN_SIGNER_IMAGE_DIGEST
       cosign-public-key: ${{ vars.COSIGN_PUBLIC_KEY }}
       cosign-public-key-sha256: PIN_COSIGN_PUBLIC_KEY_SHA256
-      ledger-json: ${{ needs.base.outputs.ledger-json }}
-      sbom-artifact: base-stage-sboms
-      base-repository: ${{ vars.BASE_IMAGE_REPOSITORY }}
-      source-sha: ${{ needs.prepare.outputs.release-sha }}
+      flavors: base
+      release-sha: ${{ needs.prepare.outputs.release-sha }}
+      image-repository: ${{ vars.BASE_IMAGE_REPOSITORY }}
+      image-plan-json: ${{ needs.base-plan.outputs.plan }}
+      expected-inputs-json: ${{ needs.base-plan.outputs.expected-inputs-json }}
+      artifact-name: base-stage
       caller-workflow: release-workflow.yml
     secrets:
       RELEASE_COSIGN_PRIVATE_KEY: ${{ secrets.RELEASE_COSIGN_PRIVATE_KEY }}
       RELEASE_COSIGN_PASSPHRASE: ${{ secrets.RELEASE_COSIGN_PASSPHRASE }}
       RELEASE_REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-  base-promote:
-    name: "Promote: bases"
-    needs: [prepare, base, base-sign]
-    uses: OWNER/forge-ci/.forgejo/workflows/promote-base-container-images.yml@PIN_FORGE_CI_SHA
-    with:
-      runs-on: ${{ vars.CI_RUNNER_LABEL }}
-      forge-ci-repository: OWNER/forge-ci
-      forge-ci-sha: PIN_FORGE_CI_SHA
-      signer-image: FORGE_HOST/OWNER/forge-ci-signer@sha256:PIN_SIGNER_IMAGE_DIGEST
-      cosign-public-key: ${{ vars.COSIGN_PUBLIC_KEY }}
-      cosign-public-key-sha256: PIN_COSIGN_PUBLIC_KEY_SHA256
-      release-sha: ${{ needs.prepare.outputs.release-sha }}
-      ledger-json: ${{ needs.base.outputs.ledger-json }}
-      base-inputs-json: ${{ needs.base.outputs.base-inputs-json }}
-      base-repository: ${{ vars.BASE_IMAGE_REPOSITORY }}
-      caller-workflow: release-workflow.yml
-    secrets:
-      RELEASE_REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-  # ===========================================================================
-  # The parent, authenticated: the one source of what the flavors build on.
-  # ===========================================================================
-  base-parent:
-    name: "Images: authenticate as parent"
-    needs: [prepare, base, base-promote]
-    uses: OWNER/forge-ci/.forgejo/workflows/verify-base-container-images.yml@PIN_FORGE_CI_SHA
-    with:
-      runs-on: ${{ vars.CI_RUNNER_LABEL }}
-      forge-ci-repository: OWNER/forge-ci
-      forge-ci-sha: PIN_FORGE_CI_SHA
-      signer-image: FORGE_HOST/OWNER/forge-ci-signer@sha256:PIN_SIGNER_IMAGE_DIGEST
-      cosign-public-key: ${{ vars.COSIGN_PUBLIC_KEY }}
-      cosign-public-key-sha256: PIN_COSIGN_PUBLIC_KEY_SHA256
-      release-sha: ${{ needs.prepare.outputs.release-sha }}
-      base-repository: ${{ vars.BASE_IMAGE_REPOSITORY }}
-      base-inputs-json: ${{ needs.base.outputs.base-inputs-json }}
-      expected-ref: ${{ fromJSON(needs.base-promote.outputs.base-images-json)[0].ref }}
-      caller-workflow: release-workflow.yml
-    secrets:
-      RELEASE_REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
   # ===========================================================================
   # The flavors: siblings, planned on the authenticated parent and on nothing
-  # else, and built, signed and promoted as one stage.
+  # else, and built, signed and promoted as one lifecycle stage.
   # ===========================================================================
   flavors-plan:
     name: "Images: plan flavors"
-    needs: [prepare, base-parent]
+    needs: [prepare, base]
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
     timeout-minutes: 10
     outputs:
       plan: ${{ steps.plan.outputs.plan }}
+      expected-inputs-json: ${{ steps.plan.outputs.expected-inputs-json }}
     steps:
       - name: Set up forge-ci
         uses: https://FORGE_HOST/OWNER/forge-ci/.forgejo/actions/setup-forge-ci@PIN_FORGE_CI_SHA
@@ -219,79 +172,49 @@ jobs:
         id: plan
         env:
           BASE_IMAGE_REPOSITORY: ${{ vars.BASE_IMAGE_REPOSITORY }}
-          PARENT_REF: ${{ fromJSON(needs.base-parent.outputs.parent-base-json).ref }}
-          PARENT_INPUT_ID: ${{ fromJSON(needs.base-parent.outputs.parent-base-json).input_id }}
+          PARENT_REF: ${{ fromJSON(needs.base.outputs['parent-bases-json']).base.ref }}
+          PARENT_INPUT_ID: ${{ fromJSON(needs.base.outputs['parent-bases-json']).base.input_id }}
         run: |
           set -euo pipefail
-          printf 'plan=%s\n' "$(bash base-plan.sh tools,debug "${BASE_IMAGE_REPOSITORY:?}" "${PARENT_REF:?}" "${PARENT_INPUT_ID:?}")" >>"${FORGEJO_OUTPUT:?}"
+          plan=$(bash base-plan.sh tools,debug "${BASE_IMAGE_REPOSITORY:?}" "${PARENT_REF:?}" "${PARENT_INPUT_ID:?}")
+          printf 'plan=%s\n' "${plan}" >>"${FORGEJO_OUTPUT:?}"
+          printf 'expected-inputs-json=%s\n' "$(printf '%s' "${plan}" | jq -c --arg parent_ref "${PARENT_REF}" --arg parent_id "${PARENT_INPUT_ID}" '[.images[] | {flavor, input_id: .["base-input-id"], parent_base: {ref: $parent_ref, input_id: $parent_id}}]')" >>"${FORGEJO_OUTPUT:?}"
   flavors:
-    name: "Images: build flavors"
-    needs: [prepare, base-parent, flavors-plan]
-    uses: OWNER/forge-ci/.forgejo/workflows/base-images.yml@PIN_FORGE_CI_SHA
+    name: "Images: flavors lifecycle"
+    needs: [prepare, base, flavors-plan]
+    uses: OWNER/forge-ci/.forgejo/workflows/base-image-lifecycle.yml@PIN_FORGE_CI_SHA
     with:
       runs-on: ${{ vars.CI_RUNNER_LABEL }}
       build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER || vars.CI_RUNNER_LABEL }}
-      forge-ci-repository: OWNER/forge-ci
-      forge-ci-sha: PIN_FORGE_CI_SHA
-      release-sha: ${{ needs.prepare.outputs.release-sha }}
-      image-repository: ${{ vars.BASE_IMAGE_REPOSITORY }}
-      image-plan-json: ${{ needs.flavors-plan.outputs.plan }}
-      parent-base-json: ${{ needs.base-parent.outputs.parent-base-json }}
-      parent-registry-repository: ${{ vars.PARENT_REGISTRY_REPOSITORY }}
-      parent-registry-username: ${{ vars.PARENT_REGISTRY_USER }}
-      parent-registry-auth-origin: ${{ vars.PARENT_REGISTRY_AUTH_ORIGIN }}
-      artifact-name: flavors-stage
-    secrets:
-      RELEASE_REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-      PARENT_REGISTRY_READ_TOKEN: ${{ secrets.PARENT_REGISTRY_READ_TOKEN }}
-  flavors-sign:
-    name: "Sign: flavors"
-    needs: [prepare, flavors]
-    uses: OWNER/forge-ci/.forgejo/workflows/sign-container-images.yml@PIN_FORGE_CI_SHA
-    with:
-      runs-on: ${{ vars.CI_RUNNER_LABEL }}
       signer-runs-on: ${{ vars.CI_RUNNER_LABEL }}
       forge-ci-repository: OWNER/forge-ci
       forge-ci-sha: PIN_FORGE_CI_SHA
       signer-image: FORGE_HOST/OWNER/forge-ci-signer@sha256:PIN_SIGNER_IMAGE_DIGEST
       cosign-public-key: ${{ vars.COSIGN_PUBLIC_KEY }}
       cosign-public-key-sha256: PIN_COSIGN_PUBLIC_KEY_SHA256
-      ledger-json: ${{ needs.flavors.outputs.ledger-json }}
-      sbom-artifact: flavors-stage-sboms
-      base-repository: ${{ vars.BASE_IMAGE_REPOSITORY }}
-      source-sha: ${{ needs.prepare.outputs.release-sha }}
+      flavors: tools,debug
+      release-sha: ${{ needs.prepare.outputs.release-sha }}
+      image-repository: ${{ vars.BASE_IMAGE_REPOSITORY }}
+      image-plan-json: ${{ needs.flavors-plan.outputs.plan }}
+      expected-inputs-json: ${{ needs.flavors-plan.outputs.expected-inputs-json }}
+      parent-base-json: ${{ toJSON(fromJSON(needs.base.outputs['parent-bases-json']).base) }}
+      parent-registry-repository: ${{ vars.PARENT_REGISTRY_REPOSITORY }}
+      parent-registry-username: ${{ vars.PARENT_REGISTRY_USER }}
+      parent-registry-auth-origin: ${{ vars.PARENT_REGISTRY_AUTH_ORIGIN }}
+      artifact-name: flavors-stage
       caller-workflow: release-workflow.yml
     secrets:
       RELEASE_COSIGN_PRIVATE_KEY: ${{ secrets.RELEASE_COSIGN_PRIVATE_KEY }}
       RELEASE_COSIGN_PASSPHRASE: ${{ secrets.RELEASE_COSIGN_PASSPHRASE }}
       RELEASE_REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
-  flavors-promote:
-    name: "Promote: flavors"
-    needs: [prepare, flavors, flavors-sign]
-    uses: OWNER/forge-ci/.forgejo/workflows/promote-base-container-images.yml@PIN_FORGE_CI_SHA
-    with:
-      runs-on: ${{ vars.CI_RUNNER_LABEL }}
-      forge-ci-repository: OWNER/forge-ci
-      forge-ci-sha: PIN_FORGE_CI_SHA
-      signer-image: FORGE_HOST/OWNER/forge-ci-signer@sha256:PIN_SIGNER_IMAGE_DIGEST
-      cosign-public-key: ${{ vars.COSIGN_PUBLIC_KEY }}
-      cosign-public-key-sha256: PIN_COSIGN_PUBLIC_KEY_SHA256
-      release-sha: ${{ needs.prepare.outputs.release-sha }}
-      ledger-json: ${{ needs.flavors.outputs.ledger-json }}
-      # Each flavor's declared inputs carry its parent_base; promotion holds
-      # every image's own signed statement to it.
-      base-inputs-json: ${{ needs.flavors.outputs.base-inputs-json }}
-      base-repository: ${{ vars.BASE_IMAGE_REPOSITORY }}
-      caller-workflow: release-workflow.yml
-    secrets:
-      RELEASE_REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
+      PARENT_REGISTRY_READ_TOKEN: ${{ secrets.PARENT_REGISTRY_READ_TOKEN }}
   # ===========================================================================
   # JOB: inventory — the release's one public file names every promoted
   # image by digest. Zero signing-key references, ever.
   # ===========================================================================
   inventory:
     name: "Images: inventory"
-    needs: [prepare, base-promote, flavors-promote]
+    needs: [prepare, base, flavors]
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
     timeout-minutes: 10
     outputs:
@@ -303,8 +226,8 @@ jobs:
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}
           RELEASE_SHA: ${{ needs.prepare.outputs.release-sha }}
-          BASE_IMAGES_JSON: ${{ needs.base-promote.outputs.base-images-json }}
-          FLAVOR_IMAGES_JSON: ${{ needs.flavors-promote.outputs.base-images-json }}
+          BASE_IMAGES_JSON: ${{ needs.base.outputs['ledger-json'] }}
+          FLAVOR_IMAGES_JSON: ${{ needs.flavors.outputs['ledger-json'] }}
         run: |
           set -euo pipefail
           mkdir -p dist
