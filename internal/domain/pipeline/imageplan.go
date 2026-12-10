@@ -116,7 +116,7 @@ func (index *imagePlanIndex) addImage(image ReleaseImage, repository, releaseTag
 		return err
 	}
 
-	if _, duplicate := index.images[image.Name]; duplicate || image.ImageRepository != repository {
+	if _, duplicate := index.images[image.Name]; duplicate || !domaincontainer.WithinRepository(image.ImageRepository, repository) {
 		return fmt.Errorf("duplicate image name or foreign image repository: %w", errs.ErrInvalidConfig)
 	}
 
@@ -124,7 +124,7 @@ func (index *imagePlanIndex) addImage(image ReleaseImage, repository, releaseTag
 		return fmt.Errorf("image candidate tag must be staging-<final-tag>: %w", errs.ErrInvalidConfig)
 	}
 
-	if err := errors.Join(validateImageRevision(image), validateImageLedgerPolicy(image, repository, releaseTag)); err != nil {
+	if err := errors.Join(validateImageRevision(image), validateImageLedgerPolicy(image, image.ImageRepository, releaseTag)); err != nil {
 		return err
 	}
 
@@ -145,7 +145,7 @@ func (index *imagePlanIndex) addImage(image ReleaseImage, repository, releaseTag
 		return err
 	}
 
-	if err := index.reserveTags(image, repository, releaseTag, arches); err != nil {
+	if err := index.reserveTags(image, image.ImageRepository, releaseTag, arches); err != nil {
 		return err
 	}
 
@@ -223,22 +223,23 @@ func (index *imagePlanIndex) reserveTags(image ReleaseImage, repository, release
 
 	refs := make([]string, 0, len(tags))
 	for _, tag := range tags {
-		if index.tags[tag] {
-			return fmt.Errorf("image build plan has conflicting tag %q: %w", tag, errs.ErrInvalidConfig)
+		ref := repository + ":" + tag
+		if index.tags[ref] {
+			return fmt.Errorf("image build plan has conflicting tag %q: %w", ref, errs.ErrInvalidConfig)
 		}
 
-		index.tags[tag] = true
-		refs = append(refs, repository+":"+tag)
+		index.tags[ref] = true
+		refs = append(refs, ref)
 	}
 
 	return domaincontainer.ValidateManifestTags(repository, refs)
 }
 
-func (index *imagePlanIndex) claimBuild(build ReleaseImageBuild, repository string) error {
+func (index *imagePlanIndex) claimBuild(build ReleaseImageBuild, _ string) error {
 	image, exists := index.images[build.Name]
 	key := build.Name + "/" + build.Arch
 
-	if !exists || !index.pending[key] || !matchesPlannedImageBuild(build, image, repository) {
+	if !exists || !index.pending[key] || !matchesPlannedImageBuild(build, image, image.ImageRepository) {
 		return fmt.Errorf("build %q does not match an unclaimed planned image architecture: %w", key, errs.ErrInvalidConfig)
 	}
 

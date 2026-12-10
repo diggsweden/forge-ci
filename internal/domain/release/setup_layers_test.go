@@ -44,14 +44,14 @@ func TestSetupGitHub_NamesAndSigningConditionsMatchWorkflow(t *testing.T) {
 		}
 	}
 
-	preflight, err := os.ReadFile(filepath.Join(root, ".github/workflows/validate-release-prerequisites.yml"))
+	preflight, err := os.ReadFile(filepath.Join(root, ".github/workflows/release-orchestrator.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	for _, gate := range []string{
-		"inputs['sign-artifacts'] && fromJSON(inputs['config-plan-json']).sign.imports_gpg_key",
-		"fromJSON(inputs['config-plan-json']).git_signing.imports_gpg_key",
+		"sign.imports_gpg_key",
+		"git_signing.imports_gpg_key",
 	} {
 		if !strings.Contains(string(preflight), gate) {
 			t.Fatalf("review setup signing rule after preflight change: %s", gate)

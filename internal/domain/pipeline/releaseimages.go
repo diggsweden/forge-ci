@@ -202,7 +202,12 @@ func planReleaseImage(container PlannedContainer, in ReleaseImagesInput) (Releas
 		return ReleaseImage{}, nil, err
 	}
 
-	repository, err := releaseImageRepository(in.ImageRepository)
+	baseRepository, err := releaseImageRepository(in.ImageRepository)
+	if err != nil {
+		return ReleaseImage{}, nil, err
+	}
+
+	repository, err := resolveContainerImageRepository(baseRepository, container.ImageName, container.Name)
 	if err != nil {
 		return ReleaseImage{}, nil, err
 	}
@@ -283,10 +288,29 @@ func releaseImageRepository(repository string) (string, error) {
 	return domaincontainer.ResolveImageName(domaincontainer.ResolveImageNameInput{ImageName: repository})
 }
 
+// resolveContainerImageRepository resolves an optional container image-name
+// strictly under the run's baseRepository: empty keeps baseRepository, a single
+// lowercase OCI segment (e.g. "hsm-worker") becomes "<baseRepository>/<segment>",
+// and a full repository path is admitted only when it stays directly under
+// baseRepository.
+func resolveContainerImageRepository(baseRepository, imageName, containerName string) (string, error) {
+	if imageName == "" {
+		return baseRepository, nil
+	}
+
+	if domaincontainer.ValidSubRepositorySegment(imageName) {
+		return baseRepository + "/" + imageName, nil
+	}
+
+	if domaincontainer.WithinRepository(imageName, baseRepository) {
+		return imageName, nil
+	}
+
+	return "", fmt.Errorf("container %q image-name %q must be a single sub-repository name (e.g. %q) or directly under %s: %w", containerName, imageName, containerName, baseRepository, errs.ErrInvalidConfig)
+}
+
 func supportedByReleaseImages(container PlannedContainer) error {
 	switch {
-	case container.ImageName != "":
-		return fmt.Errorf("container %q declares image-name: a release signs one image repository, the run's image-repository; tell its images apart with tag-suffix: %w", container.Name, errs.ErrInvalidConfig)
 	case container.ExtractBinaryTarget != "":
 		return fmt.Errorf("container %q declares extract.binary.target, a second build: declare extract.binary.paths to copy from the runtime image: %w", container.Name, errs.ErrInvalidConfig)
 	// The build job places the checkout beside the layer's own files, so a

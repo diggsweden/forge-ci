@@ -304,8 +304,34 @@ func registryAuthority(value string) string {
 // one or more dashes. Tags have their own, case-sensitive grammar above.
 const OCIRepositoryComponent = `[a-z0-9]+(?:(?:[._]|__|[-]+)[a-z0-9]+)*`
 
-var repositoryPathRE = regexp.MustCompile(`^` + OCIRepositoryComponent + `(?:/` + OCIRepositoryComponent + `)*$`)
+var (
+	repositoryPathRE      = regexp.MustCompile(`^` + OCIRepositoryComponent + `(?:/` + OCIRepositoryComponent + `)*$`)
+	repositoryComponentRE = regexp.MustCompile(`^` + OCIRepositoryComponent + `$`)
+)
 
 func validRepositorySegments(path string) bool {
 	return repositoryPathRE.MatchString(path)
+}
+
+// ValidSubRepositorySegment reports whether segment is a single lowercase OCI
+// repository path component (e.g. "hsm-worker"), with no slashes or traversal.
+func ValidSubRepositorySegment(segment string) bool {
+	return repositoryComponentRE.MatchString(segment)
+}
+
+// WithinRepository reports whether candidate is either expectedRepository
+// itself or a single-segment sub-repository directly under it
+// (e.g. "ghcr.io/owner/repo/service" under "ghcr.io/owner/repo").
+func WithinRepository(candidate, expectedRepository string) bool {
+	if candidate == "" || expectedRepository == "" {
+		return false
+	}
+
+	if candidate == expectedRepository {
+		return true
+	}
+
+	suffix, ok := strings.CutPrefix(candidate, expectedRepository+"/")
+
+	return ok && ValidSubRepositorySegment(suffix)
 }

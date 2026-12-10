@@ -35,4 +35,21 @@ func TestRepositoryBindings_CheckLaterEntries(t *testing.T) {
 	err = imageledger.ValidatePromotionRecordRepositories([]imageledger.PromotionRecord{first, second}, repo, repo)
 	require.ErrorIs(t, err, errs.ErrValidation)
 	require.Contains(t, err.Error(), "entry 1")
+
+	subRepo := imageledger.Entry{
+		Ref:          repo + "/hsm-worker@sha256:" + strings.Repeat("b", 64),
+		FinalTag:     repo + "/hsm-worker:v1.2.3",
+		CandidateTag: repo + "/hsm-worker:staging-v1.2.3",
+		MovingTags:   []string{repo + "/hsm-worker:v1.2", repo + "/hsm-worker:v1"},
+	}
+	require.NoError(t, imageledger.ValidateEntryRepositories([]imageledger.Entry{good, subRepo}, repo))
+
+	for _, foreign := range []string{
+		repo + "-evil:v1.2.3",
+		repo + "/a/b:v1.2.3",
+		"registry.example/other/hsm-worker:v1.2.3",
+	} {
+		err := imageledger.ValidateRefUnderRepository("final_tag", foreign, repo)
+		require.ErrorIs(t, err, errs.ErrValidation, foreign)
+	}
 }

@@ -93,8 +93,9 @@ func ValidatePromotionRecordRepositories(records []PromotionRecord, sourceReposi
 }
 
 // ValidateRefUnderRepository reports a validation error when ref is set and does
-// not resolve to expectedRepository (after stripping any tag/digest). An empty
-// ref or empty expectedRepository disables the check, keeping the generic ledger
+// not resolve to expectedRepository or a single-segment sub-repository directly
+// under it (after stripping any tag/digest). An empty ref or empty
+// expectedRepository disables the check, keeping the generic ledger
 // registry-agnostic unless a forge boundary opts in. It is the single source of
 // truth for the per-field repository constraint shared by the ledger and the
 // container ledger-sign path.
@@ -103,7 +104,7 @@ func ValidateRefUnderRepository(field, ref, expectedRepository string) error {
 		return nil
 	}
 
-	if got := container.StripTagOrDigest(ref); got != expectedRepository {
+	if got := container.StripTagOrDigest(ref); !container.WithinRepository(got, expectedRepository) {
 		return fmt.Errorf("imageledger: %s must be under %s: %q: %w", field, expectedRepository, ref, errs.ErrValidation)
 	}
 

@@ -324,7 +324,9 @@ func TestPlanReleaseImages_RefusesWhatItDoesNotCarryOut(t *testing.T) {
 	}{
 		"same final tag":   {containers: "  - name: app\n  - name: other\n", want: "would both publish ghcr.io/acme/app:v1.2.3"},
 		"arch tag":         {containers: "  - name: app\n  - name: other\n    tag-suffix: -amd64\n", want: "would both publish ghcr.io/acme/app:staging-v1.2.3-amd64"},
-		"image-name":       {containers: "  - name: app\n    image-name: acme/other\n", want: "tag-suffix"},
+		"image-name":       {containers: "  - name: app\n    image-name: acme/other\n", want: "directly under ghcr.io/acme/app"},
+		"nested sub-repo":  {containers: "  - name: app\n    image-name: ghcr.io/acme/app/a/b\n", want: "directly under ghcr.io/acme/app"},
+		"prefix spoof":     {containers: "  - name: app\n    image-name: ghcr.io/acme/app-evil\n", want: "directly under ghcr.io/acme/app"},
 		"extraction":       {containers: "  - name: app\n    extract: {binary: {target: export-binary}}\n", want: "extract"},
 		"foreign platform": {containers: "  - name: app\n    platforms: linux/s390x\n", want: "linux/amd64 and linux/arm64"},
 		"undeclared":       {containers: "  - name: app\n", platforms: "linux/arm64", want: "not declared"},
@@ -350,6 +352,53 @@ func TestPlanReleaseImages_RefusesWhatItDoesNotCarryOut(t *testing.T) {
 
 	if _, err := pipeline.PlanReleaseImages(nil, releaseImagesInput()); !errors.Is(err, errs.ErrInvalidConfig) {
 		t.Errorf("no containers: err = %v, want ErrInvalidConfig", err)
+	}
+}
+
+func TestPlanReleaseImages_AllowsRepoScopedSubRepositories(t *testing.T) {
+	t.Parallel()
+
+	containers := plannedContainers(t, `  - name: hsm-worker
+    image-name: hsm-worker
+    platforms: linux/amd64,linux/arm64
+  - name: wallet-bff
+    image-name: ghcr.io/acme/app/wallet-bff
+    platforms: linux/amd64
+`)
+
+	plan, err := pipeline.PlanReleaseImages(containers, releaseImagesInput())
+	if err != nil {
+		t.Fatalf("PlanReleaseImages() error = %v", err)
+	}
+
+	if got := plan.Images[0].ImageRepository; got != "ghcr.io/acme/app/hsm-worker" {
+		t.Errorf("images[0].ImageRepository = %q, want ghcr.io/acme/app/hsm-worker", got)
+	}
+
+	if got := plan.Images[1].ImageRepository; got != "ghcr.io/acme/app/wallet-bff" {
+		t.Errorf("images[1].ImageRepository = %q, want ghcr.io/acme/app/wallet-bff", got)
+	}
+
+	if got := plan.Images[0].FinalTagName; got != "v1.2.3" {
+		t.Errorf("images[0].FinalTagName = %q, want v1.2.3", got)
+	}
+
+	if got := plan.Images[1].FinalTagName; got != "v1.2.3" {
+		t.Errorf("images[1].FinalTagName = %q, want v1.2.3", got)
+	}
+
+	raw, err := json.Marshal(plan)
+	if err != nil {
+		t.Fatalf("marshal plan: %v", err)
+	}
+
+	admitted, err := pipeline.ReadImageBuildPlan(string(raw), "ghcr.io/acme/app", "v1.2.3")
+	if err != nil {
+		t.Fatalf("ReadImageBuildPlan() refused valid sub-repo plan: %v", err)
+	}
+
+	if len(admitted.Images) != 2 || admitted.Images[0].ImageRepository != "ghcr.io/acme/app/hsm-worker" || admitted.Images[1].ImageRepository != "ghcr.io/acme/app/wallet-bff" {
+		t.Errorf("admitted images = %+v", admitted.Images)
 	}
 }
 
