@@ -1040,6 +1040,7 @@ var githubHostedLabels = []string{
 	"ubuntu-latest", "ubuntu-22.04", "ubuntu-24.04", "ubuntu-26.04",
 	"ubuntu-22.04-arm", "ubuntu-24.04-arm", "ubuntu-26.04-arm", "ubuntu-slim",
 	"macos-latest", "macos-14", "macos-15", "macos-26", "macos-15-intel", "macos-26-intel",
+	"xcode-27",
 	"windows-latest", "windows-2022", "windows-2025", "windows-11-arm",
 }
 

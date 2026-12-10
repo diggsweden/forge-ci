@@ -42,7 +42,7 @@ func TestMacOSLanes_BuildTheEngineFromItsApprovedCheckout(t *testing.T) {
 		require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/"+filepath.Base(path)), &workflow), path)
 
 		for jobName, job := range workflow.Jobs {
-			if !strings.Contains(job.RunsOn, "runs-on-darwin-arm64") && !strings.HasPrefix(job.RunsOn, "macos-") {
+			if !strings.Contains(job.RunsOn, "runs-on-darwin-arm64") && !strings.HasPrefix(job.RunsOn, "macos-") && !strings.HasPrefix(job.RunsOn, "xcode-") {
 				continue
 			}
 

@@ -223,7 +223,7 @@ func githubSigningRunnerAllowed(runsOn yaml.Node) bool {
 	}
 
 	switch runsOn.Value {
-	case "ubuntu-26.04", "macos-26":
+	case "ubuntu-26.04", "xcode-27":
 		return true
 	default:
 		return false
@@ -238,9 +238,9 @@ func TestWorkflowGuard_GitHubSigningRunnerPolicy(t *testing.T) {
 		allowed        bool
 	}{
 		{name: "approved Linux", selector: "ubuntu-26.04", allowed: true},
-		{name: "approved macOS", selector: "macos-26", allowed: true},
+		{name: "approved macOS", selector: "xcode-27", allowed: true},
 		{name: "quoted Linux", selector: `'ubuntu-26.04'`, allowed: true},
-		{name: "quoted macOS", selector: `"macos-26"`, allowed: true},
+		{name: "quoted macOS", selector: `"xcode-27"`, allowed: true},
 		{name: "self-hosted", selector: "self-hosted"},
 		{name: "arbitrary literal", selector: "persistent-signing-pool"},
 		{name: "unapproved hosted Linux", selector: "ubuntu-26.04-arm"},

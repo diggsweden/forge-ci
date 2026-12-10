@@ -1763,7 +1763,7 @@
       "runs-on-darwin-arm64": {
         "required": false,
         "type": "string",
-        "default": "[\"macos-26\"]"
+        "default": "[\"xcode-27\"]"
       },
       "runtime-image": {
         "required": true,
@@ -1951,7 +1951,7 @@
       "runs-on-darwin-arm64": {
         "required": false,
         "type": "string",
-        "default": "[\"macos-26\"]"
+        "default": "[\"xcode-27\"]"
       },
       "runtime-image": {
         "required": true,
@@ -2158,7 +2158,7 @@
       "runs-on-darwin-arm64": {
         "required": false,
         "type": "string",
-        "default": "[\"macos-26\"]"
+        "default": "[\"xcode-27\"]"
       },
       "runtime-image": {
         "required": true,

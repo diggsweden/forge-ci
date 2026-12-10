@@ -94,7 +94,7 @@ jobs:
     name: "Publish: App Store"
     if: ${{ inputs.enabled }}
     # Publication stays on the GitHub-hosted runner; docs/runners.md says why.
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     permissions:
       actions: read

@@ -84,7 +84,7 @@ on:
       runs-on-darwin-arm64:
         description: "JSON array of runner labels for the macOS arm64 jobs, read with fromJSON."
         required: false
-        default: '["macos-26"]'
+        default: '["xcode-27"]'
         type: string
       runtime-image:
         description: "Administrator-pinned forge-ci base runtime image@sha256 digest for the PR control-plane and summary jobs. Tags are refused by canonical admission."

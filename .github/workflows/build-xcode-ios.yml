@@ -120,7 +120,7 @@ on:
       runs-on-darwin-arm64:
         description: "JSON array of runner labels for the macOS arm64 jobs, read with fromJSON."
         required: false
-        default: '["macos-26"]'
+        default: '["xcode-27"]'
         type: string
     # All `required: false`: a caller passes by name only what it uses.
     secrets:

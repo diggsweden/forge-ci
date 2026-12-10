@@ -176,7 +176,7 @@ on Forgejo and GitHub, a JSON array of labels passed as text and decoded with
 | image-build | `build-runner-tags-linux-amd64` of `release` and `snapshot-images`, which the release's consumer checks take too; required, never empty | `build-runs-on-linux-amd64` of `release-images.yml`, `base-images.yml`, `base-image-lifecycle.yml`, `snapshot-images.yml` and `runtime-images.yml`; required when amd64 is planned; callers pass `CI_RUNNER_LABEL_CONTAINER` or the pool | `build-runs-on-linux-amd64`, default `["ubuntu-26.04"]` |
 | image-build-arm64 | `build-runner-tags-linux-arm64` of `release` and `snapshot-images`; required when arm64 is planned, never `[]` then | `build-runs-on-linux-arm64` of `release-images.yml`, `base-images.yml`, `base-image-lifecycle.yml`, `snapshot-images.yml` and `runtime-images.yml`; required when arm64 is planned | `build-runs-on-linux-arm64`, default `["ubuntu-26.04-arm"]` |
 | signer | `signer-runner-tags` of `release`; default `[]`; a literal of the separately pinned policy project | `signer-runs-on` of `sign-and-publish-release.yml`, `sign-container-images.yml`, `base-image-lifecycle.yml` and `runtime-images.yml`; required, set by the caller workflow | none: the hosted `ubuntu-26.04` literal of the layer, which no caller input or variable changes |
-| macos | `runner-tags-darwin-arm64` of `publish-apple-appstore`; default `[saas-macos-medium-m1]` | none: the Forgejo layer has no Apple workflows | `runs-on-darwin-arm64` for the Xcode build, signed or not, and Swift lint, default `["macos-26"]`; App Store publication stays on literal `macos-26` |
+| macos | `runner-tags-darwin-arm64` of `publish-apple-appstore`; default `[saas-macos-medium-m1]` | none: the Forgejo layer has no Apple workflows | `runs-on-darwin-arm64` for the Xcode build, signed or not, and Swift lint, default `["xcode-27"]`; App Store publication stays on literal `xcode-27` |
 
 Each job takes its own role's input, and none falls back to another's. On
 GitLab the kaniko image jobs take the build inputs as Buildah's do, and the
@@ -331,14 +331,14 @@ a GitHub-hosted label and never falls back to another input.
 | `runs-on` | `["ubuntu-26.04"]` | ordinary jobs: builds, lint, plans, SBOMs, changelogs, summaries |
 | `build-runs-on-linux-amd64` | `["ubuntu-26.04"]` | the linux/amd64 legs of `release-images-build.yml` and `snapshot-images.yml`; each leg reads the input of its own arch, so a missing or empty one fails the leg instead of falling back |
 | `build-runs-on-linux-arm64` | `["ubuntu-26.04-arm"]` | the linux/arm64 legs of the same image builds |
-| `runs-on-darwin-arm64` | `["macos-26"]` | the Xcode build, signed or not, and the Swift lint jobs |
+| `runs-on-darwin-arm64` | `["xcode-27"]` | the Xcode build, signed or not, and the Swift lint jobs |
 
 A reusable workflow declares only the inputs its own jobs or callees use, and
 the orchestrators pass theirs on. An image build runner must permit the user
 namespaces Buildah needs, as [above](#what-a-job-needs).
 
 Jobs that sign, promote, publish or hold release credentials or an OIDC
-token run on the GitHub-hosted `ubuntu-26.04` or `macos-26`, written as a
+token run on the GitHub-hosted `ubuntu-26.04` or `xcode-27`, written as a
 literal in the layer, and no input or variable moves them. The same holds for
 the bootstrap jobs every release starts with, which admit the engine commit
 and the runtime images and build the engine every later job runs. Hosted

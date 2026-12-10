@@ -637,7 +637,7 @@ Without either variable, JVM trust is left as it is.
 | Pattern | artifact-first (iOS/macOS-specific deliverable: IPA) |
 | project-type identifier | `xcode-ios` |
 | Canonical tool | Xcode + xcodebuild |
-| Runner requirement | macOS arm64 (`macos-26` by default; the GitHub `runs-on-darwin-arm64` input chooses the build and lint runner) |
+| Runner requirement | macOS arm64 (`xcode-27` by default; the GitHub `runs-on-darwin-arm64` input chooses the build and lint runner) |
 
 #### Capabilities
 

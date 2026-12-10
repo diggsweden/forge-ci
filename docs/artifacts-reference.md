@@ -675,7 +675,7 @@ and Google Play publisher agree.
 
 The macOS runner is not an artifact setting: the caller's workflow names it
 with the `runs-on-darwin-arm64` input of the orchestrator, default
-`["macos-26"]`. See [Runners](runners.md#github-runners).
+`["xcode-27"]`. See [Runners](runners.md#github-runners).
 
 #### Direct Xcode workflow destination
 
