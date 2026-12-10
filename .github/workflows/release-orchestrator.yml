@@ -408,6 +408,7 @@ jobs:
       job-name: "Check: release pins"
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
+        runtime-image-rust?=${{ inputs['runtime-image-rust'] }}
   # ===== Stage 0: Configuration And Policy =====
   # Only when the run builds its own CLI. By default every job takes the CLI
   # the pinned runtime image carries and checks it against the pinned commit.
@@ -587,40 +588,79 @@ jobs:
     name: "Check: release request"
     needs: [resolve-bootstrap, parse-config, canonical-cli]
     if: ${{ !failure() && !cancelled() && needs.parse-config.result == 'success' && (needs.canonical-cli.result == 'success' || needs.canonical-cli.result == 'skipped') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
     permissions:
       contents: read
-    secrets:
-      MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-      MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-      RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
-      RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
-      RELEASE_GPG_PUBLIC_KEY: ${{ secrets.RELEASE_GPG_PUBLIC_KEY }}
-      RELEASE_SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY }}
-      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-    uses: ./.github/workflows/validate-release-prerequisites.yml
-    with:
-      enforce-reproducible-builds: ${{ inputs['enforce-reproducible-builds'] }}
-      release-policy: ${{ inputs['release-policy'] }}
-      config-plan-json: ${{ needs.parse-config.outputs.config-plan-json }}
-      has-cargo-publish-target: ${{ fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.cargo_container_first.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.cargo.runs }}
-      publish-stage-plan-json: ${{ needs.parse-config.outputs.publish-stage-plan-json }}
-      has-maven-central-publish-target: ${{ fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.maven_central.runs }}
-      # Enable the JVM reproducibility validator when any Maven/Gradle/
-      # Gradle-Android artefact is planned in the build stage.
-      has-jvm-artefact: ${{ fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.maven.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.gradle.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.gradle_android.runs }}
-      container-registry: ghcr.io
-      sign-artifacts: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.sign_artifacts }}
-      require-allowlisted-signer: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.require_allowlisted_signer }}
-      branch: ${{ needs.parse-config.outputs['release-branch'] }}
-      bot-name: ${{ inputs['bot-name'] }}
-      bot-email: ${{ inputs['bot-email'] }}
-      authorized-source-sha: ${{ github.sha }}
-      # Cargo prerequisite validation checks Cargo.lock and `cargo --version`,
-      # so it runs in the Rust runtime whenever Cargo artifacts (either mode)
-      # are present. Without a Rust image the value is empty and the callee
-      # refuses it before its container starts.
-      runtime-image: ${{ (fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.cargo_container_first.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.cargo.runs) && inputs['runtime-image-rust'] || !(fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.cargo_container_first.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.cargo.runs) && inputs['runtime-image'] || '' }}
+    outputs:
+      existing-release-sha: ${{ steps.prerequisites.outputs.existing-release-sha }}
+    container:
+      image: ${{ (fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.cargo_container_first.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.cargo.runs) && inputs['runtime-image-rust'] || inputs['runtime-image'] }}
+      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
+    steps:
+      - name: Refuse PR-context trigger (publish/release secrets in scope)
+        run: forge-ci validate event-context
+      - name: Checkout repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECKOUT_REF: ${{ github.sha }}
+          CHECKOUT_FETCH_ALL_REFS: "true" # full history + all tags (tag-signature checks)
+        run: forge-ci platform checkout
+      - name: Debug - List checked out files
+        env:
+          ACTION_REPOSITORY: ${{ github.action_repository }}
+          ACTION_REF: ${{ github.action_ref }}
+        run: forge-ci platform debug-workspace
+      - name: Validate Release Prerequisites
+        id: prerequisites
+        env:
+          ADMIN_REPRODUCIBLE_BUILDS: ${{ inputs['enforce-reproducible-builds'] }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          REF: ${{ github.ref }}
+          BRANCH: ${{ needs.parse-config.outputs['release-branch'] }}
+          RELEASE_POLICY: ${{ inputs['release-policy'] }}
+          REQUIRE_ALLOWLISTED_SIGNER: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.require_allowlisted_signer }}
+          SIGN_ARTIFACTS: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.sign_artifacts }}
+          REQUIRES_GPG_SIGNING: ${{ (fromJson(needs.parse-config.outputs['release-plan-json']).policy.sign_artifacts && fromJSON(needs.parse-config.outputs['config-plan-json']).sign.imports_gpg_key) || fromJSON(needs.parse-config.outputs['config-plan-json']).git_signing.imports_gpg_key }}
+          REQUIRES_SSH_SIGNING: ${{ fromJSON(needs.parse-config.outputs['config-plan-json']).git_signing.method == 'ssh' }}
+          HAS_MAVEN_CENTRAL_TARGET: ${{ fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.maven_central.runs }}
+          HAS_RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY != '' }}
+          HAS_RELEASE_SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY != '' }}
+          COMMIT_AUTHOR_NAME: ${{ inputs['bot-name'] }}
+          COMMIT_AUTHOR_EMAIL: ${{ inputs['bot-email'] }}
+          HAS_CARGO_TARGET: ${{ fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.cargo_container_first.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.cargo.runs }}
+          HAS_JVM_TARGET: ${{ fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.maven.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.gradle.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.gradle_android.runs }}
+          PUBLISH_STAGE_PLAN_JSON: ${{ needs.parse-config.outputs['publish-stage-plan-json'] }}
+          CONFIG_PLAN_JSON: ${{ needs.parse-config.outputs['config-plan-json'] }}
+          RELEASE_GPG_PUBLIC_KEY: ${{ secrets.RELEASE_GPG_PUBLIC_KEY }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          PREREQUISITE_CHECKS_FILE: ${{ runner.temp }}/prerequisite-checks.json
+        run: forge-ci validate prerequisites --enforce reproducible-builds="$ADMIN_REPRODUCIBLE_BUILDS"
+      - name: Generate Validation Summary
+        if: always()
+        env:
+          PREREQUISITE_CHECKS_FILE: ${{ steps.prerequisites.outcome != 'skipped' && format('{0}/prerequisite-checks.json', runner.temp) || '' }}
+          RELEASE_POLICY: ${{ inputs['release-policy'] }}
+          COMMIT_SHA: ${{ github.sha }}
+          REF_TYPE: ${{ github.ref_type }}
+          CONFIG_PLAN_JSON: ${{ needs.parse-config.outputs['config-plan-json'] }}
+          CONTAINER_REGISTRY: ghcr.io
+          SIGN_ARTIFACTS: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.sign_artifacts }}
+          REQUIRE_ALLOWLISTED_SIGNER: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.require_allowlisted_signer }}
+          JOB_STATUS: ${{ job.status }}
+          HAS_RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY != '' }}
+          HAS_RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE != '' }}
+          HAS_RELEASE_SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY != '' }}
+          HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
+          HAS_RELEASE_GPG_PUBLIC_KEY: ${{ secrets.RELEASE_GPG_PUBLIC_KEY != '' }}
+          HAS_MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME != '' }}
+          HAS_MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD != '' }}
+          HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
+        run: forge-ci report status prerequisites
   # ===== Stage 2: Release Preparation =====
   # Release preparation now lives below this control-plane stage call.
   execute-prepare-stage:

@@ -226,7 +226,7 @@ func TestPRQuality_LintersResolveTheirOwnEngine(t *testing.T) {
 	t.Parallel()
 
 	root := reporoot.Path(t)
-	workflow := readBootstrapWorkflow(t, filepath.Join(root, ".github", "workflows", "pullrequest-quality-stage.yml"))
+	workflow := readBootstrapWorkflow(t, filepath.Join(root, ".github", "workflows", "pullrequest-orchestrator.yml"))
 
 	for _, job := range []string{"nanolinter", "megalinter", "swift"} {
 		for _, input := range []string{binaryRefInput, "forge-ci-repository"} {

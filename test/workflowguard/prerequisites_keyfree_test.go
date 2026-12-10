@@ -35,10 +35,10 @@ func keyfreePrerequisiteSteps(t *testing.T) []keyfreePrerequisiteStep {
 		} `yaml:"jobs"`
 	}
 
-	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/validate-release-prerequisites.yml"), &workflow))
+	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/release-orchestrator.yml"), &workflow))
 	require.Empty(t, workflow.Env, "no workflow-wide secret or signing environment")
 
-	job, found := workflow.Jobs["validate"]
+	job, found := workflow.Jobs["validate-prerequisites"]
 	require.True(t, found)
 	require.Empty(t, job.Env, "no job-wide secret or signing environment")
 
@@ -87,7 +87,7 @@ func TestPrerequisitesValidation_NeverMapsPrivateGPGMaterial(t *testing.T) {
 			validation = true
 
 			require.Equal(t, "${{ secrets.RELEASE_GPG_PUBLIC_KEY }}", step.Env["RELEASE_GPG_PUBLIC_KEY"])
-			require.Equal(t, "${{ inputs['require-allowlisted-signer'] }}", step.Env["REQUIRE_ALLOWLISTED_SIGNER"])
+			require.Equal(t, "${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.require_allowlisted_signer }}", step.Env["REQUIRE_ALLOWLISTED_SIGNER"])
 			require.Contains(t, step.Env["REQUIRES_GPG_SIGNING"], ".git_signing.imports_gpg_key")
 			require.Contains(t, step.Run, "forge-ci validate prerequisites")
 			require.Empty(t, step.If, "GPG selection must not skip public request validation")

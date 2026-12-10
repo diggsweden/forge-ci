@@ -104,13 +104,16 @@ type canonicalConsumerWorkflow struct {
 		} `yaml:"workflow_call"`
 	} `yaml:"on"`
 	Jobs map[string]struct {
-		If          string                  `yaml:"if"`
-		Needs       []string                `yaml:"needs"`
-		Permissions map[string]string       `yaml:"permissions"`
-		Secrets     map[string]string       `yaml:"secrets"`
-		Env         map[string]string       `yaml:"env"`
-		With        map[string]any          `yaml:"with"`
-		Steps       []canonicalConsumerStep `yaml:"steps"`
+		If          string            `yaml:"if"`
+		Needs       []string          `yaml:"needs"`
+		Permissions map[string]string `yaml:"permissions"`
+		Secrets     map[string]string `yaml:"secrets"`
+		Env         map[string]string `yaml:"env"`
+		With        map[string]any    `yaml:"with"`
+		Container   struct {
+			Image string `yaml:"image"`
+		} `yaml:"container"`
+		Steps []canonicalConsumerStep `yaml:"steps"`
 	} `yaml:"jobs"`
 }
 
@@ -133,8 +136,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 		"base-image-lifecycle.yml":          {"build"},
 		"snapshot-images.yml":               {"build"},
 		"release-snapshot-orchestrator.yml": {"setup-snapshot", "snapshot-release-summary"},
-		"pullrequest-orchestrator.yml":      {"compose-pr-plan"},
-		"pullrequest-quality-stage.yml":     {"summarize-quality-stage"},
+		"pullrequest-orchestrator.yml":      {"compose-pr-plan", "summarize-quality-stage"},
 		"lint-nanolinter.yml":               {"nanolinter-lint"},
 		"lint-megalinter.yml":               {"megalinter-lint"},
 	} {
@@ -259,12 +261,14 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 	require.Equal(t, false, snapshotBuilder["required"])
 	require.Empty(t, snapshotBuilder["default"], "no builder image is resolved for a caller that names none")
 
-	// The pull-request route admits the same pins; the quality stage relays
-	// the delivery to the lint jobs, which run on the runner and receive it.
+	// The pull-request route admits the same pins and relays the delivery
+	// directly to the lint jobs, which run on the runner and receive it.
 	pr := readCanonicalConsumerWorkflow(t, "pullrequest-orchestrator.yml")
-	require.Contains(t, pr.Jobs["execute-quality-stage"].Needs, "canonical-cli")
-	require.Contains(t, pr.Jobs["execute-quality-stage"].With["canonical-delivery-json"], `"result":${{ toJSON(needs.canonical-cli.result) }}`)
-	require.Contains(t, pr.Jobs["execute-quality-stage"].With["canonical-delivery-json"], "${{ toJSON(needs.canonical-cli.outputs.artifact-id) }}")
+	for _, lint := range []string{"nanolinter", "megalinter"} {
+		require.Contains(t, pr.Jobs[lint].Needs, "canonical-cli")
+		require.Contains(t, pr.Jobs[lint].With["canonical-delivery-json"], `"result":${{ toJSON(needs.canonical-cli.result) }}`)
+		require.Contains(t, pr.Jobs[lint].With["canonical-delivery-json"], "${{ toJSON(needs.canonical-cli.outputs.artifact-id) }}")
+	}
 
 	for _, input := range []string{"runtime-image"} {
 		spec, _ := pr.On.Call.Inputs[input].(map[string]any)
@@ -276,19 +280,20 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 	source, _ := pr.On.Call.Inputs["forge-ci-source"].(map[string]any)
 	require.Equal(t, "image", source["default"])
 	require.Equal(t, "${{ inputs['forge-ci-source'] == 'build' }}", pr.Jobs["canonical-cli"].If)
-	require.Equal(t, "${{ inputs['forge-ci-source'] }}", pr.Jobs["execute-quality-stage"].With["forge-ci-source"])
+	require.Equal(t, "${{ inputs['forge-ci-source'] }}", pr.Jobs["nanolinter"].With["forge-ci-source"])
+	require.Equal(t, "${{ inputs['forge-ci-source'] }}", pr.Jobs["megalinter"].With["forge-ci-source"])
 
 	// A skipped build still starts the plan job, whose gate refuses an
-	// unknown source; a failed or cancelled build stops both later jobs.
+	// unknown source; a failed or cancelled build stops later jobs.
 	require.Equal(t, "${{ !failure() && !cancelled() && (needs.canonical-cli.result == 'success' || needs.canonical-cli.result == 'skipped') }}", pr.Jobs["compose-pr-plan"].If)
-	require.Equal(t, "${{ !failure() && !cancelled() && needs.compose-pr-plan.result == 'success' }}", pr.Jobs["execute-quality-stage"].If)
+	require.Contains(t, pr.Jobs["nanolinter"].If, "needs.compose-pr-plan.result == 'success'")
+	require.Contains(t, pr.Jobs["megalinter"].If, "needs.compose-pr-plan.result == 'success'")
 
 	// Every job of the PR, release and snapshot routes that runs the CLI
 	// states the source to the action, whose gate keeps the build's producer
 	// checks for anything but the image.
 	for file, jobs := range map[string][]string{
-		"pullrequest-orchestrator.yml":      {"compose-pr-plan"},
-		"pullrequest-quality-stage.yml":     {"summarize-quality-stage"},
+		"pullrequest-orchestrator.yml":      {"compose-pr-plan", "summarize-quality-stage"},
 		"lint-nanolinter.yml":               {"nanolinter-lint"},
 		"lint-megalinter.yml":               {"megalinter-lint"},
 		"release-orchestrator.yml":          {"parse-config", "validate-release-tag", "release-summary"},
@@ -318,7 +323,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 
 	// The lint workflows run on the runner and are callable on their own, so
 	// each resolves the engine from its own pin; no caller names it.
-	stage := readCanonicalConsumerWorkflow(t, "pullrequest-quality-stage.yml")
+	stage := readCanonicalConsumerWorkflow(t, "pullrequest-orchestrator.yml")
 
 	for _, lint := range []string{"nanolinter", "megalinter"} {
 		require.NotContains(t, stage.Jobs[lint].With, "forge-ci-repository")
@@ -333,10 +338,9 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 	require.Equal(t, false, builder["required"])
 	require.Empty(t, builder["default"], "no builder image is resolved for a caller that names none")
 
-	quality := readCanonicalConsumerWorkflow(t, "pullrequest-quality-stage.yml")
 	for _, lint := range []string{"nanolinter", "megalinter"} {
-		require.Equal(t, "${{ inputs['canonical-delivery-json'] }}", quality.Jobs[lint].With["canonical-delivery-json"], lint)
-		require.Equal(t, "${{ inputs['runtime-image'] }}", quality.Jobs[lint].With["runtime-image"], lint)
+		require.NotEmpty(t, stage.Jobs[lint].With["canonical-delivery-json"], lint)
+		require.Equal(t, "${{ inputs['runtime-image'] }}", stage.Jobs[lint].With["runtime-image"], lint)
 	}
 }
 
@@ -345,13 +349,12 @@ func TestPullRequest_ReportsFromOneVerifiedJob(t *testing.T) {
 
 	root := reporoot.ReadFile(t, ".github/workflows/pullrequest-orchestrator.yml")
 	require.NotContains(t, string(root), "forge-ci artifact download --name ci-results-pr-quality")
-	require.NotContains(t, string(root), "forge-ci report pr")
 
-	stage := readCanonicalConsumerWorkflow(t, "pullrequest-quality-stage.yml")
+	stage := readCanonicalConsumerWorkflow(t, "pullrequest-orchestrator.yml")
 	require.NotContains(t, stage.Jobs, "quality-status")
 	require.NotContains(t, stage.Jobs, "restricted-profile")
 	report := stage.Jobs["summarize-quality-stage"]
-	require.ElementsMatch(t, []string{"resolve-bootstrap", "nanolinter", "megalinter", "swift"}, report.Needs)
+	require.ElementsMatch(t, []string{"resolve-bootstrap", "canonical-cli", "compose-pr-plan", "nanolinter", "megalinter", "swift"}, report.Needs)
 	require.Contains(t, report.If, "!cancelled()", "report after a failed check, not after cancellation")
 	require.Empty(t, report.Secrets)
 	require.Len(t, report.Steps, 9)

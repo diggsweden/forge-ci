@@ -54,7 +54,7 @@ Release authorisation is not a secret. It lives in the repo as
 ## Prerequisites Check Matrix
 
 The production workflow runs these checks before build/publish jobs. The
-[prerequisite workflow](../.github/workflows/validate-release-prerequisites.yml)
+[release orchestrator](../.github/workflows/release-orchestrator.yml)
 selects target-specific checks from the resolved plan.
 
 | Check | When Performed | What It Validates | Fails If | How to Fix |

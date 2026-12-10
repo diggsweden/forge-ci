@@ -95,21 +95,20 @@ func TestPublicWorkflows_DoNotDefaultBranchesToMain(t *testing.T) {
 // above says so instead of the list silently being the whole story.
 func declaredMutationWorkflows() map[string]string {
 	return map[string]string{
-		"base-image-lifecycle.yml":           "release-sha",
-		"publish-apple-appstore.yml":         "branch",
-		"publish-google-play.yml":            "branch",
-		"publish-maven-central.yml":          "branch",
-		"publish-maven-github.yml":           "branch",
-		"publish-snapshot-npm.yml":           "branch",
-		"release-binary.yml":                 "release-ref",
-		"release-create-github.yml":          "checkout-ref",
-		"release-orchestrator.yml":           "branch",
-		"release-prepare-stage.yml":          "branch",
-		"release-publish-stage.yml":          "branch",
-		"release-snapshot-orchestrator.yml":  "branch",
-		"snapshot-images.yml":                "branch", // resolved once into plan.outputs.source-sha; later checkouts use only that SHA.
-		"validate-release-prerequisites.yml": "branch",
-		"version-bump.yml":                   "branch",
+		"base-image-lifecycle.yml":          "release-sha",
+		"publish-apple-appstore.yml":        "branch",
+		"publish-google-play.yml":           "branch",
+		"publish-maven-central.yml":         "branch",
+		"publish-maven-github.yml":          "branch",
+		"publish-snapshot-npm.yml":          "branch",
+		"release-binary.yml":                "release-ref",
+		"release-create-github.yml":         "checkout-ref",
+		"release-orchestrator.yml":          "branch",
+		"release-prepare-stage.yml":         "branch",
+		"release-publish-stage.yml":         "branch",
+		"release-snapshot-orchestrator.yml": "branch",
+		"snapshot-images.yml":               "branch", // resolved once into plan.outputs.source-sha; later checkouts use only that SHA.
+		"version-bump.yml":                  "branch",
 	}
 }
 

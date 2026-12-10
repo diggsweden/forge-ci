@@ -224,7 +224,6 @@ func TestMegaLinterImage_FailsClosedUnlessDigestPinned(t *testing.T) {
 
 	for _, relative := range []string{
 		".github/workflows/pullrequest-orchestrator.yml",
-		".github/workflows/pullrequest-quality-stage.yml",
 		"templates/megalinter.yml",
 	} {
 		content, readErr := os.ReadFile(filepath.Join(root, relative))
@@ -287,11 +286,11 @@ func TestNanolinterImage_IsRequiredAndDigestPinned(t *testing.T) {
 		t.Error("templates/nanolinter.yml: nanolinter-image must have no default")
 	}
 
-	quality, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "pullrequest-quality-stage.yml"))
+	quality, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "pullrequest-orchestrator.yml"))
 	require.NoError(t, err)
 
-	if !strings.Contains(string(quality), "nanolinter-image: ${{ fromJson(inputs['pr-plan-json']).policy.nanolinter_image }}") {
-		t.Error("pullrequest-quality-stage.yml must run nanolinter in the image admitted by plan pr")
+	if !strings.Contains(string(quality), "nanolinter-image: ${{ fromJson(needs.compose-pr-plan.outputs['pr-plan-json']).policy.nanolinter_image }}") {
+		t.Error("pullrequest-orchestrator.yml must run nanolinter in the image admitted by plan pr")
 	}
 }
 
@@ -1214,7 +1213,7 @@ func TestDisableChecks_ReachesNanolinterFromThePullRequestOrchestrator(t *testin
 
 	const forwarded = "disable-checks: ${{ inputs['disable-checks'] }}"
 
-	for _, name := range []string{"pullrequest-orchestrator.yml", "pullrequest-quality-stage.yml", "lint-nanolinter.yml"} {
+	for _, name := range []string{"pullrequest-orchestrator.yml", "lint-nanolinter.yml"} {
 		body := reporoot.ReadFile(t, ".github/workflows/"+name)
 
 		var workflow struct {

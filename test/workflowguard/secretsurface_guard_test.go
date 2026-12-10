@@ -124,20 +124,6 @@ func declaredJobSecretReferences() map[string]map[string][]string {
 			"publish":         {"github.token", "secrets.IMAGE_REGISTRY_PASSWORD"},
 			"collect":         nil,
 		},
-		"validate-release-prerequisites.yml": {
-			"resolve-bootstrap": nil,
-			"validate": {
-				"github.token",
-				"secrets.MAVEN_CENTRAL_PASSWORD",
-				"secrets.MAVEN_CENTRAL_USERNAME",
-				"secrets.NPM_TOKEN",
-				"secrets.RELEASE_GPG_PASSPHRASE",
-				"secrets.RELEASE_GPG_PRIVATE_KEY",
-				"secrets.RELEASE_GPG_PUBLIC_KEY",
-				"secrets.RELEASE_SSH_SIGNING_KEY",
-				"secrets.RELEASE_TOKEN",
-			},
-		},
 	}
 }
 
