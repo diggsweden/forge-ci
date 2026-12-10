@@ -133,7 +133,7 @@ func TestProvenanceRoot_GenerateOnly(t *testing.T) {
 						require.Equal(t, want, string(got), name)
 					}
 
-					require.NoFileExists(t, env.Path("statement.json.bundle"))
+					require.NoFileExists(t, env.Path("statement.json.sigstore.json"))
 					require.NoDirExists(t, env.Path("results"))
 				})
 			}
@@ -550,7 +550,7 @@ func TestProvenanceRoot_AssemblyWritesTheSameStatementWhereTheAssemblyNamesIt(t 
 	fromAssembly, err := os.ReadFile(env.Path("release-files/slsa-provenance.intoto.json"))
 	require.NoError(t, err)
 	require.Equal(t, string(direct), string(fromAssembly))
-	require.NoFileExists(t, env.Path("release-files/slsa-provenance.intoto.json.bundle"))
+	require.NoFileExists(t, env.Path("release-files/slsa-provenance.intoto.json.sigstore.json"))
 }
 
 func TestProvenanceRoot_AssemblyRefusesBeforeWritingTheStatement(t *testing.T) {

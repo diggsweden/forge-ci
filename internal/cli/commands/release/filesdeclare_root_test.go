@@ -276,10 +276,10 @@ func TestReleaseFilesRoot_DeclareRefusals(t *testing.T) {
 			name: "a signature the build brought along",
 			arrange: func(t *testing.T, env *testenv.Env) {
 				t.Helper()
-				require.NoError(t, os.WriteFile(env.Path(declareBundle+".bundle"), []byte("planted\n"), 0o600))
+				require.NoError(t, os.WriteFile(env.Path(declareBundle+".sigstore.json"), []byte("planted\n"), 0o600))
 			},
 			args: []string{"--asset", "dist/*/*", "--sbom", "dist/app.cdx.json"},
-			want: errs.ErrValidation, message: "unsigned dist must not hold " + declareBundle + ".bundle",
+			want: errs.ErrValidation, message: "unsigned dist must not hold " + declareBundle + ".sigstore.json",
 		},
 		{
 			name: "the image ledger as an asset",

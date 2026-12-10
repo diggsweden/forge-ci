@@ -93,7 +93,7 @@ func TestRelease_GoReleaserChecksumSigning(t *testing.T) {
 			signer := `#!/bin/sh
 set -eu
 [ "$#" -eq 5 ] && [ "$1" = sign-blob ] && [ "$2" = --yes ] &&
-  [ "$3" = --bundle ] && [ "$4" = dist/checksums.sha256.bundle ] &&
+  [ "$3" = --bundle ] && [ "$4" = dist/checksums.sha256.sigstore.json ] &&
   [ "$5" = dist/checksums.sha256 ] || exit 64
 if [ ! -f sign-attempts ]; then
   printf 'attempt\n' >>sign-attempts
@@ -141,7 +141,7 @@ printf 'fixture bundle\n' >"$4"
 			}
 
 			for _, name := range []string{"checksums.sha256", "release-artifacts/other.tgz", "dist/app.tgz"} {
-				require.NoFileExists(t, env.Path(name+".bundle"))
+				require.NoFileExists(t, env.Path(name+".sigstore.json"))
 				original, readErr := os.ReadFile(env.Path(name))
 				require.NoError(t, readErr)
 				require.Equal(t, "unchanged\n", string(original))

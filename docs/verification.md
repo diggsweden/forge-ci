@@ -12,17 +12,17 @@ matching guarantees are generated on the producing side.
 ## Verify the forge-ci CLI before you install it
 
 Each forge-ci release signs its `checksums.sha256` keyless; the Sigstore bundle
-is `checksums.sha256.bundle`. Verify the bundle with
+is `checksums.sha256.sigstore.json`. Verify the bundle with
 [cosign](https://docs.sigstore.dev/cosign/system_config/installation/), then
 check the archive against the verified checksums:
 
 ```bash
 VERSION=v0.93.1   # the release you install
 gh release download "$VERSION" --repo diggsweden/forge-ci \
-  -p "forge-ci_${VERSION#v}_linux_amd64.tar.gz" -p checksums.sha256 -p checksums.sha256.bundle
+  -p "forge-ci_${VERSION#v}_linux_amd64.tar.gz" -p checksums.sha256 -p checksums.sha256.sigstore.json
 
 cosign verify-blob \
-  --bundle checksums.sha256.bundle \
+  --bundle checksums.sha256.sigstore.json \
   --certificate-identity "https://github.com/diggsweden/forge-ci/.github/workflows/release-binary.yml@refs/tags/release-request/${VERSION}" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-github-workflow-repository diggsweden/forge-ci \
@@ -44,7 +44,7 @@ The binary's provenance is checked the same way; see
 
 The shared GoReleaser configuration packages unsigned CLI archives and SBOMs.
 GitHub's `build-cli.yml` and `release-binary.yml` explicitly verify the payload
-and sign `checksums.sha256`, producing `checksums.sha256.bundle`, before uploading
+and sign `checksums.sha256`, producing `checksums.sha256.sigstore.json`, before uploading
 the artifact handoff or release assets. Signed stable builds first compare the
 archives against an independent final-tag rebuild. Unsigned pull-request builds
 do not request OIDC signing.
@@ -399,7 +399,7 @@ release when authorisation is required.
 
 ## Signing Methods for Release Artifacts
 
-`forge-ci release sign` supports three signing backends. Pick one per repo via `--method` (or `sign.method` in `.forge-ci/artifacts.yml`). All three produce verification material the consumer reads via `forge-ci validate artifact-signature`, which auto-detects the method from the sidecar layout (`.asc` vs `.bundle`).
+`forge-ci release sign` supports three signing backends. Pick one per repo via `--method` (or `sign.method` in `.forge-ci/artifacts.yml`). All three produce verification material the consumer reads via `forge-ci validate artifact-signature`, which auto-detects the method from the sidecar layout (`.asc` vs `.sigstore.json`).
 
 | | `--method=gpg` (default) | `--method=sigstore` | `--method=kms` |
 |---|---|---|---|
@@ -407,7 +407,7 @@ release when authorisation is required.
 | Identity claim | "someone holding key X" | "this workflow ran this commit" | "someone authorized to call KMS key Y" |
 | External-service dependency | none | Fulcio + Rekor (Sigstore public infrastructure) | KMS provider (or self-hosted OpenBao) |
 | Public Sigstore dependency | none | Fulcio + Rekor + TUF | configurable; `transparency: none` avoids public Sigstore but still requires the KMS endpoint |
-| Sidecar file | `<art>.asc` | `<art>.bundle` (v3 Sigstore bundle) | `<art>.bundle` (v3 Sigstore bundle) |
+| Sidecar file | `<art>.asc` | `<art>.sigstore.json` (v3 Sigstore bundle) | `<art>.sigstore.json` (v3 Sigstore bundle) |
 | Consumer command | `gpg --verify` (universal) | `forge-ci validate artifact-signature --cert-identity-regexp=...` | `forge-ci validate artifact-signature --key=...` |
 | Swap policy applies | yes (decrypted key in heap) | no | no |
 
@@ -440,12 +440,12 @@ A Forgejo or GitLab release carries the same files as a GitHub release:
 
 - `checksums.sha256`, which lists every release file with its SHA-256;
 - a signature beside the checksums file and beside each file it lists:
-  `<file>.bundle` from the Cosign key, or `<file>.asc` when `artifacts.yml`
+  `<file>.sigstore.json` from the Cosign key, or `<file>.asc` when `artifacts.yml`
   says `sign.method: gpg` or `sign.files-method: gpg`;
 - one SBOM bundle, `<project>-<version>-sboms.tar.gz`, when the release has
   SBOMs. It is listed in the checksums and signed like the other files;
 - the provenance statement `slsa-provenance.intoto.json`, signed like the
-  other files: `.bundle` from the Cosign key, or `.asc` with `gpg`
+  other files: `.sigstore.json` from the Cosign key, or `.asc` with `gpg`
   ([verify the provenance statement](#verify-the-provenance-statement-of-a-release)).
 
 A distro package signed with `sign-distro-packages` keeps its OpenPGP
@@ -459,14 +459,14 @@ order. With the Cosign key:
 ```bash
 # 1. The checksums file comes from the release's key
 cosign verify-blob --key cosign.pub --insecure-ignore-tlog \
-  --bundle checksums.sha256.bundle --new-bundle-format checksums.sha256
+  --bundle checksums.sha256.sigstore.json --new-bundle-format checksums.sha256
 
 # 2. Each downloaded file is the one the checksums list
 sha256sum --check --ignore-missing checksums.sha256
 
 # 3. One file's own signature
 cosign verify-blob --key cosign.pub --insecure-ignore-tlog \
-  --bundle app-1.2.3.tar.gz.bundle --new-bundle-format app-1.2.3.tar.gz
+  --bundle app-1.2.3.tar.gz.sigstore.json --new-bundle-format app-1.2.3.tar.gz
 
 # 4. The SBOMs
 tar -xzf app-1.2.3-sboms.tar.gz
@@ -523,7 +523,7 @@ The signing job writes the statement from the checksums it signs, before it
 loads a key, and the signer of the release files signs it with them. On
 every forge the statement has the signature the other release files have:
 `slsa-provenance.intoto.json.asc` for `sign.method: gpg` and for
-`sign.files-method: gpg`, `slsa-provenance.intoto.json.bundle` otherwise:
+`sign.files-method: gpg`, `slsa-provenance.intoto.json.sigstore.json` otherwise:
 for `sigstore` and `kms` on GitHub, and from the Cosign key on Forgejo and
 GitLab.
 
@@ -541,7 +541,7 @@ gpg --verify slsa-provenance.intoto.json.asc slsa-provenance.intoto.json
 
 #    or from the Cosign key
 cosign verify-blob --key cosign.pub --insecure-ignore-tlog \
-  --bundle slsa-provenance.intoto.json.bundle --new-bundle-format \
+  --bundle slsa-provenance.intoto.json.sigstore.json --new-bundle-format \
   slsa-provenance.intoto.json
 
 # 2. The downloaded files are its subjects
@@ -617,7 +617,7 @@ OIDC issuer auto-detection per platform:
 
 Override the detected default with `--oidc-issuer <URL>` when needed.
 
-Produces `<artifact>.bundle` (v3 Sigstore bundle JSON).
+Produces `<artifact>.sigstore.json` (v3 Sigstore bundle JSON).
 
 **Verifying inside CI (zero-config):** when `validate artifact-signature` runs on
 a keyless-capable forge (GitHub / GitLab), each constraint you leave out is
@@ -730,7 +730,7 @@ bao read -format=json transit/keys/release-signing \
 git add release-pubkey.pem && git commit -m "Add release signing pubkey"
 ```
 
-Produces `<artifact>.bundle`. The signature was computed inside OpenBao; the private key has never been in the Go heap (so the [swap policy](#swap-policy) doesn't apply). Consumer verifies with the committed pubkey:
+Produces `<artifact>.sigstore.json`. The signature was computed inside OpenBao; the private key has never been in the Go heap (so the [swap policy](#swap-policy) doesn't apply). Consumer verifies with the committed pubkey:
 
 ```bash
 forge-ci validate artifact-signature --artifact app.tgz --key release-pubkey.pem

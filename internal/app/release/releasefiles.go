@@ -49,7 +49,10 @@ const (
 	packageSignatureSuffix = ".sig"
 	// signatureBundleSuffix ends the cosign bundle a signing verb writes
 	// next to the file it signs.
-	signatureBundleSuffix = ".bundle"
+	signatureBundleSuffix = ".sigstore.json"
+	// legacySignatureBundleSuffix ends the legacy cosign bundle suffix that
+	// unsigned hand-off validation still refuses so a producer cannot plant it.
+	legacySignatureBundleSuffix = ".bundle"
 	// openPGPSignatureSuffix ends the armoured OpenPGP signature `release
 	// sign --method gpg` writes next to the file it signs.
 	openPGPSignatureSuffix = ".asc"
@@ -556,7 +559,7 @@ func requireFinalizedManifest(ctx releaseFilesCtx, manifest *FileManifest) error
 
 			return ok
 		}) {
-			return fmt.Errorf("release file manifest %s is not finalized: it declares %s without its signature, %s.bundle or %s.asc; sign the release files, then %s: %w", ctx.manifestFile, signed, signed, signed, hint, errs.ErrValidation)
+			return fmt.Errorf("release file manifest %s is not finalized: it declares %s without its signature, %s.sigstore.json or %s.asc; sign the release files, then %s: %w", ctx.manifestFile, signed, signed, signed, hint, errs.ErrValidation)
 		}
 	}
 
@@ -954,7 +957,7 @@ func addProvenanceAssetEntries(ctx releaseFilesCtx, collector *releaseFileCollec
 	}
 
 	if !signed {
-		return fmt.Errorf("provenance statement %s has no signature, %s.bundle or %s.asc; sign it with the release files before finalizing: %w", statement, statement, statement, errs.ErrValidation)
+		return fmt.Errorf("provenance statement %s has no signature, %s.sigstore.json or %s.asc; sign it with the release files before finalizing: %w", statement, statement, statement, errs.ErrValidation)
 	}
 
 	return nil
@@ -1098,7 +1101,7 @@ func addDeclaredSignatureEntries(ctx releaseFilesCtx, collector *releaseFileColl
 
 	for _, entry := range existing.Evidence {
 		if _, signed := collector.paths[entry.Path+signatureBundleSuffix]; !signed {
-			return fmt.Errorf("evidence file %s has no signature bundle %s.bundle; sign the evidence section before finalizing: %w", entry.Path, entry.Path, errs.ErrValidation)
+			return fmt.Errorf("evidence file %s has no signature bundle %s.sigstore.json; sign the evidence section before finalizing: %w", entry.Path, entry.Path, errs.ErrValidation)
 		}
 	}
 
@@ -1359,6 +1362,8 @@ func validateUnsignedReleaseFiles(ctx releaseFilesCtx, manifest *FileManifest) e
 		for _, signature := range releaseSignatures() {
 			signerWritten = append(signerWritten, path+signature.suffix)
 		}
+
+		signerWritten = append(signerWritten, path+legacySignatureBundleSuffix)
 	}
 
 	for _, path := range signerWritten {
@@ -1378,6 +1383,12 @@ func signatureOfDeclared(path string, declared map[string]struct{}) bool {
 	for _, signature := range releaseSignatures() {
 		signed, found := strings.CutSuffix(path, signature.suffix)
 		if _, ok := declared[signed]; found && ok {
+			return true
+		}
+	}
+
+	if signed, found := strings.CutSuffix(path, legacySignatureBundleSuffix); found {
+		if _, ok := declared[signed]; ok {
 			return true
 		}
 	}

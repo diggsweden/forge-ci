@@ -3389,7 +3389,7 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--keep` | how many of the newest published releases keep every file (required) | int | `0` | `$RELEASE_ASSET_RETENTION` |
-| `--keep-files` | regular expression of the file names older releases keep | string | `"(?i)(checksums\\.(txt\|sha256)\|sha256sums)\|-sboms\\.(tar\\.gz\|zip)$\|\\.(bundle\|sig\|asc\|pem\|intoto\\.jsonl?)$\|\\.(sbom\|cdx\|cyclonedx\|spdx)\\.json$\|^(sbom-[a-z0-9][a-z0-9._-]*\|release-plan)\\.json$"` | `$RELEASE_ASSET_RETENTION_KEEP_FILES` |
+| `--keep-files` | regular expression of the file names older releases keep | string | `"(?i)(checksums\\.(txt\|sha256)\|sha256sums)\|-sboms\\.(tar\\.gz\|zip)$\|\\.(sigstore\\.json\|bundle\|sig\|asc\|pem\|intoto\\.jsonl?)$\|\\.(sbom\|cdx\|cyclonedx\|spdx)\\.json$\|^(sbom-[a-z0-9][a-z0-9._-]*\|release-plan)\\.json$"` | `$RELEASE_ASSET_RETENTION_KEEP_FILES` |
 | `--max-delete` | refuse a pass that would delete more files than this (0 disables the bound) | int | `200` | `$RELEASE_ASSET_RETENTION_MAX_DELETE` |
 | `--dry-run` | report what would be deleted without deleting it (default: true; pass --dry-run=false to delete) | bool | `true` | `$RELEASE_ASSET_RETENTION_DRY_RUN` |
 
@@ -3490,7 +3490,7 @@ manifest: the assets, the bundle, the checksums file and the named evidence
 files. A pattern that names no file is refused.
 
 It refuses an existing manifest, checksums file or SBOM bundle, two files with one name,
-and a dist that already holds the provenance statement or a <file>.bundle or
+and a dist that already holds the provenance statement or a <file>.sigstore.json or
 <file>.sig of a declared file: the result is the unsigned hand-off, as "release
 files validate --unsigned" checks it.
 
@@ -3524,7 +3524,7 @@ bundle.
 GoReleaser's own checksums are refused: set checksum.disable: true in the
 GoReleaser configuration. It also refuses an existing manifest, checksums
 file or SBOM bundle, and a dist that already holds the provenance statement
-or a <file>.bundle or <file>.sig of an imported file: the import is the
+or a <file>.sigstore.json or <file>.sig of an imported file: the import is the
 unsigned hand-off, as "release files validate --unsigned" checks it.
 ```
 
@@ -3542,7 +3542,7 @@ write or finalize the versioned release file manifest
 
 ```
 With a manifest at --manifest, finalizes it after signing: the declared file
-set is kept and the provenance statement, its bundle and the <file>.bundle and
+set is kept and the provenance statement, its bundle and the <file>.sigstore.json and
 <file>.sig of declared files are added. An evidence file without its bundle is
 refused. Without a manifest at the default path, writes a fresh manifest from
 GoReleaser discovery; a manifest named with --manifest must exist, so a fresh
@@ -3596,7 +3596,7 @@ directory.
 
 --unsigned is the check for a producer's hand-off, run before any signing
 verb: it also refuses a manifest that declares provenance or a signature, and
-a dist that already holds the provenance statement or a <file>.bundle or
+a dist that already holds the provenance statement or a <file>.sigstore.json or
 <file>.sig of a declared file. Signing writes those files and "release files
 manifest" publishes the ones it finds, so one that exists before signing would
 be published as the signer's.
@@ -3736,7 +3736,7 @@ Reads GoReleaser-format checksums and emits an in-toto Statement
 Use --method sigstore for keyless signing, or --method kms with --key for
 key-backed signing. A key without a method also selects kms. Signing uses
 cosign sign-blob and requires --output to name a file, not stdout; the signature
-bundle defaults to <output>.bundle (override with --bundle).
+bundle defaults to <output>.sigstore.json (override with --bundle).
 
 Generic context (repository, ref, commit, builder and run) comes from the
 active runner's attested environment, independently of --provider. Unknown
@@ -3816,7 +3816,7 @@ EXAMPLES:
 | `--started-on` | RFC3339 build timestamp (default: $SOURCE_DATE_EPOCH) | string | `""` | n/a |
 | `--started-on-commit` | commit/ref whose commit timestamp becomes the RFC3339 build timestamp | string | `""` | n/a |
 | `--output` | output file ("-" for stdout) | string | `"-"` | n/a |
-| `--bundle` | signature bundle output path (default: <output>.bundle) | string | `""` | n/a |
+| `--bundle` | signature bundle output path (default: <output>.sigstore.json) | string | `""` | n/a |
 | `--method` | signing backend: sigstore (keyless cosign + OIDC) or kms (cosign + --key). With no method or key configured, generates only. | string | `""` | `$SIGN_METHOD` |
 | `--key` | cosign --key for --method=kms: KMS/PKCS#11 URI (awskms://, gcpkms://, hashivault://, azurekms://, pkcs11:), env://VAR, or file path. Forbidden for --method=sigstore. With no method configured, a key selects kms. | string | `""` | `$SIGN_KEY` |
 | `--oidc-issuer` | OIDC issuer URL for --method=sigstore (default: cosign auto-detect). Forbidden for --method=kms. | string | `""` | `$SIGN_OIDC_ISSUER` |
@@ -3905,7 +3905,7 @@ EXAMPLE:
 
 ### `forge-ci release sign`
 
-detach-sign checksums.sha256 and the release files named by --file, the manifest or the assembly, each signature beside its file. Method selectable via --method: gpg (default; .asc sidecar), sigstore (keyless cosign; .bundle sidecar), or kms (cosign + --key; .bundle sidecar).
+detach-sign checksums.sha256 and the release files named by --file, the manifest or the assembly, each signature beside its file. Method selectable via --method: gpg (default; .asc sidecar), sigstore (keyless cosign; .sigstore.json sidecar), or kms (cosign + --key; .sigstore.json sidecar).
 
 ```
 Every flag may also be fed from the $FORGE_CI_PLAN plan file
@@ -4442,7 +4442,7 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 | `--platform` | container mode: platform the digest is the image of, os/arch[/variant]; named in the SBOM filenames | string | `""` | `$IMAGE_PLATFORM` |
 | `--ref-name` | container mode: git ref name (leading "v" stripped) used in the SBOM filename | string | `""` | `$REF_NAME`, `$CI_REF_NAME`, `$FORGEJO_REF_NAME`, `$GITHUB_REF_NAME` |
 | `--sha` | commit SHA embedded in SBOM filenames (defaults to git rev-parse HEAD) | string | `""` | n/a |
-| `--sign` | cosign-sign each assembled SBOM (produces <file>.bundle); reuses the "release sign" signing path | bool | `false` | `$SIGN_SBOMS` |
+| `--sign` | cosign-sign each assembled SBOM (produces <file>.sigstore.json); reuses the "release sign" signing path | bool | `false` | `$SIGN_SBOMS` |
 | `--method` | signing backend: sigstore (keyless cosign + OIDC) or kms (cosign + --key). Applies with --sign; sigstore when omitted. | string | `""` | `$SIGN_METHOD` |
 | `--key` | cosign --key for --method=kms: KMS/PKCS#11 URI (awskms://, gcpkms://, hashivault://, azurekms://, pkcs11:), env://VAR, or file path. Forbidden for --method=sigstore. Applies with --sign. | string | `""` | `$SIGN_KEY` |
 | `--oidc-issuer` | OIDC issuer URL for --method=sigstore (default: cosign auto-detect). Forbidden for --method=kms. | string | `""` | `$SIGN_OIDC_ISSUER` |
@@ -4875,7 +4875,7 @@ EXAMPLE:
 
 ### `forge-ci validate artifact-signature`
 
-verify a release artifact's signature (gpg .asc, or cosign .bundle for sigstore/kms); method auto-detected from sidecars unless --method is set
+verify a release artifact's signature (gpg .asc, or cosign .sigstore.json / legacy .bundle for sigstore/kms); method auto-detected from sidecars unless --method is set
 
 ```
 EXAMPLES:

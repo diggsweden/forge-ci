@@ -72,8 +72,8 @@ func TestCreateRelease_AssemblyPairsCosignBundlesWithTheirAssets(t *testing.T) {
 	fsys.Chdir()
 
 	fsys.WriteFile(filepath.Join("release-files", "assets", "app.jar"), []byte("jar"))
-	fsys.WriteFile(filepath.Join("release-files", "assets", "app.jar.bundle"), []byte("{}"))
-	fsys.WriteFile(filepath.Join("release-files", "assets", "stray.bin.bundle"), []byte("{}"))
+	fsys.WriteFile(filepath.Join("release-files", "assets", "app.jar.sigstore.json"), []byte("{}"))
+	fsys.WriteFile(filepath.Join("release-files", "assets", "stray.bin.sigstore.json"), []byte("{}"))
 
 	writeAssembly(t, domainrelease.DefaultAssemblyFile, domainrelease.Assembly{
 		Version: domainrelease.AssemblyVersion,
@@ -87,7 +87,7 @@ func TestCreateRelease_AssemblyPairsCosignBundlesWithTheirAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{"release-files/assets/app.jar", "release-files/assets/app.jar.bundle"}
+	want := []string{"release-files/assets/app.jar", "release-files/assets/app.jar.sigstore.json"}
 	if got := prov.CreateReleaseCalls()[0].Spec.Assets; !slices.Equal(got, want) {
 		t.Errorf("assets = %v, want %v", got, want)
 	}

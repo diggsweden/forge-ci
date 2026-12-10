@@ -48,7 +48,7 @@ func provenanceCmd() *cli.Command {
 Use --method sigstore for keyless signing, or --method kms with --key for
 key-backed signing. A key without a method also selects kms. Signing uses
 cosign sign-blob and requires --output to name a file, not stdout; the signature
-bundle defaults to <output>.bundle (override with --bundle).
+bundle defaults to <output>.sigstore.json (override with --bundle).
 
 Generic context (repository, ref, commit, builder and run) comes from the
 active runner's attested environment, independently of --provider. Unknown
@@ -126,7 +126,7 @@ EXAMPLES:
 				&cli.StringFlag{Name: "started-on", Sources: planfile.Vars(planScopeProvenance, "started-on"), Usage: "RFC3339 build timestamp (default: $SOURCE_DATE_EPOCH)"},
 				&cli.StringFlag{Name: "started-on-commit", Sources: planfile.Vars(planScopeProvenance, "started-on-commit"), Usage: "commit/ref whose commit timestamp becomes the RFC3339 build timestamp"},
 				&cli.StringFlag{Name: flagOutput, Value: cliio.StdSentinel, Sources: planfile.Vars(planScopeProvenance, flagOutput), Usage: "output file (\"-\" for stdout)"},
-				&cli.StringFlag{Name: "bundle", Sources: planfile.Vars(planScopeProvenance, "bundle"), Usage: "signature bundle output path (default: <output>.bundle)"},
+				&cli.StringFlag{Name: "bundle", Sources: planfile.Vars(planScopeProvenance, "bundle"), Usage: "signature bundle output path (default: <output>.sigstore.json)"},
 			},
 			signflags.Cosign(signflags.CosignOpts{
 				MethodNote: "With no method or key configured, generates only.",
@@ -418,7 +418,7 @@ func signProvenance(ctx context.Context, in signProvenanceInput) error {
 
 	bundle := in.bundle
 	if bundle == "" {
-		bundle = in.output + ".bundle"
+		bundle = in.output + ".sigstore.json"
 	}
 
 	blob, err := provenanceSignBlobInput(in, bundle)

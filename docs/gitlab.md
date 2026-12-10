@@ -1357,7 +1357,7 @@ to Rekor. With `none`, verify with the key and waive the log:
 
 ```shell
 cosign verify-blob --key cosign.pub --insecure-ignore-tlog \
-  --bundle checksums.sha256.bundle --new-bundle-format checksums.sha256
+  --bundle checksums.sha256.sigstore.json --new-bundle-format checksums.sha256
 cosign verify --key cosign.pub --insecure-ignore-tlog \
   registry.example.com/team/app-releases/app@sha256:<digest>
 ```

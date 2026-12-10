@@ -47,19 +47,19 @@ func TestReleaseFiles_SelectsPublishesAndGuardsTheReleaseFileSet(t *testing.T) {
 			"app.deb", "app.deb.sig",
 			"app.rpm", "app.rpm.sig",
 			"app.apk", "app.apk.sig",
-			"app.tar.gz.sbom.json", "app.tar.gz.sbom.json.bundle",
-			"app_checksums.txt", "app_checksums.txt.bundle",
-			"slsa-provenance.intoto.json", "slsa-provenance.intoto.json.bundle",
+			"app.tar.gz.sbom.json", "app.tar.gz.sbom.json.sigstore.json",
+			"app_checksums.txt", "app_checksums.txt.sigstore.json",
+			"slsa-provenance.intoto.json", "slsa-provenance.intoto.json.sigstore.json",
 		)
 	})
 
 	t.Run("leaves build internals and stray files out", func(t *testing.T) {
 		assertReleaseAssetsExclude(t, assets,
 			"metadata.json", "internal-binary",
-			"image-sbom.cyclonedx.json", "image-sbom.cyclonedx.json.bundle",
-			"trivy-results-core-amd64.json", "trivy-results-core-amd64.json.bundle",
-			"doctor-core.json", "doctor-core.json.bundle",
-			"stray.sbom.json", "stray.sbom.json.bundle",
+			"image-sbom.cyclonedx.json", "image-sbom.cyclonedx.json.sigstore.json",
+			"trivy-results-core-amd64.json", "trivy-results-core-amd64.json.sigstore.json",
+			"doctor-core.json", "doctor-core.json.sigstore.json",
+			"stray.sbom.json", "stray.sbom.json.sigstore.json",
 		)
 	})
 
@@ -241,13 +241,13 @@ func TestWriteReleaseFileManifest_PreservesExplicitEvidence(t *testing.T) {
 	t.Chdir(t.TempDir())
 
 	for path, body := range map[string]string{
-		"dist/app.tar.gz":                         "release archive\n",
-		"dist/checksums.sha256":                   "",
-		"dist/checksums.sha256.bundle":            "checksum bundle\n",
-		"dist/doctor.json":                        "custom evidence\n",
-		"dist/doctor.json.bundle":                 "evidence bundle\n",
-		"dist/slsa-provenance.intoto.json":        "provenance\n",
-		"dist/slsa-provenance.intoto.json.bundle": "provenance bundle\n",
+		"dist/app.tar.gz":                                "release archive\n",
+		"dist/checksums.sha256":                          "",
+		"dist/checksums.sha256.sigstore.json":            "checksum bundle\n",
+		"dist/doctor.json":                               "custom evidence\n",
+		"dist/doctor.json.sigstore.json":                 "evidence bundle\n",
+		"dist/slsa-provenance.intoto.json":               "provenance\n",
+		"dist/slsa-provenance.intoto.json.sigstore.json": "provenance bundle\n",
 	} {
 		writeReleaseFilesTestFile(t, path, body)
 	}
@@ -290,9 +290,9 @@ func TestWriteReleaseFileManifest_PreservesExplicitEvidence(t *testing.T) {
 	}
 
 	assertReleaseAssetsInclude(t, manifest.Assets,
-		"app.tar.gz", "checksums.sha256", "checksums.sha256.bundle",
-		"doctor.json", "doctor.json.bundle",
-		"slsa-provenance.intoto.json", "slsa-provenance.intoto.json.bundle",
+		"app.tar.gz", "checksums.sha256", "checksums.sha256.sigstore.json",
+		"doctor.json", "doctor.json.sigstore.json",
+		"slsa-provenance.intoto.json", "slsa-provenance.intoto.json.sigstore.json",
 	)
 
 	if source := releaseFileEntrySource(manifest.Assets, "doctor.json"); source != "explicit" {
@@ -630,13 +630,13 @@ func writeReleaseFilesFixture(t *testing.T) {
 		"app.deb", "app.deb.sig",
 		"app.rpm", "app.rpm.sig",
 		"app.apk", "app.apk.sig",
-		"app.tar.gz.sbom.json", "app.tar.gz.sbom.json.bundle",
-		"app_checksums.txt", "app_checksums.txt.bundle",
-		"slsa-provenance.intoto.json", "slsa-provenance.intoto.json.bundle",
-		"image-sbom.cyclonedx.json", "image-sbom.cyclonedx.json.bundle",
-		"trivy-results-core-amd64.json", "trivy-results-core-amd64.json.bundle",
-		"doctor-core.json", "doctor-core.json.bundle",
-		"stray.sbom.json", "stray.sbom.json.bundle",
+		"app.tar.gz.sbom.json", "app.tar.gz.sbom.json.sigstore.json",
+		"app_checksums.txt", "app_checksums.txt.sigstore.json",
+		"slsa-provenance.intoto.json", "slsa-provenance.intoto.json.sigstore.json",
+		"image-sbom.cyclonedx.json", "image-sbom.cyclonedx.json.sigstore.json",
+		"trivy-results-core-amd64.json", "trivy-results-core-amd64.json.sigstore.json",
+		"doctor-core.json", "doctor-core.json.sigstore.json",
+		"stray.sbom.json", "stray.sbom.json.sigstore.json",
 		"metadata.json", "internal-binary",
 	} {
 		writeReleaseFilesTestFile(t, filepath.Join("dist", file), file+"\n")

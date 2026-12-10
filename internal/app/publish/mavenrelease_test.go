@@ -42,14 +42,14 @@ func releaseMavenFixture(t *testing.T) apprelease.FilesInput {
 
 	for name, body := range payloads {
 		write(name, body)
-		write(name+".bundle", "test-only signer bundle")
+		write(name+".sigstore.json", "test-only signer bundle")
 		fmt.Fprintf(&checksums, "%x  %s\n", sha256.Sum256([]byte(body)), filepath.Base(name))
 	}
 
 	manifest.Checksums = []apprelease.FileEntry{write("dist/checksums.sha256", checksums.String())}
-	write("dist/checksums.sha256.bundle", "test-only signer bundle")
+	write("dist/checksums.sha256.sigstore.json", "test-only signer bundle")
 	manifest.Provenance = []apprelease.FileEntry{write("dist/slsa-provenance.intoto.json", "test-only provenance")}
-	write("dist/slsa-provenance.intoto.json.bundle", "test-only signer bundle")
+	write("dist/slsa-provenance.intoto.json.sigstore.json", "test-only signer bundle")
 
 	body, err := json.Marshal(manifest)
 	require.NoError(t, err)
@@ -78,15 +78,15 @@ func TestStageReleaseMavenPublication_LeavesGPGSignaturesAsReleaseEvidence(t *te
 			return err
 		}
 
-		if !entry.IsDir() && strings.HasSuffix(name, ".bundle") {
-			return os.Rename(name, strings.TrimSuffix(name, ".bundle")+".asc")
+		if !entry.IsDir() && strings.HasSuffix(name, ".sigstore.json") {
+			return os.Rename(name, strings.TrimSuffix(name, ".sigstore.json")+".asc")
 		}
 
 		return nil
 	}))
 	body, err := os.ReadFile(files.ManifestFile)
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(files.ManifestFile, []byte(strings.ReplaceAll(string(body), ".bundle", ".asc")), 0o600))
+	require.NoError(t, os.WriteFile(files.ManifestFile, []byte(strings.ReplaceAll(string(body), ".sigstore.json", ".asc")), 0o600))
 	require.NoError(t, apppublish.StageReleaseMavenPublication(t.Context(), files, "dist/library-maven-publications", "staged", "1.2.3"))
 
 	set, err := apppublish.InspectMavenPublication("staged", "1.2.3", false)
@@ -114,7 +114,7 @@ func TestAdmitReleaseMavenPublication_AcceptsOnlyCompleteUnsignedBytes(t *testin
 	var unsigned []apprelease.FileEntry
 
 	for _, asset := range manifest.Assets {
-		if strings.HasSuffix(asset.Path, ".bundle") || strings.Contains(asset.Path, "slsa-provenance") {
+		if strings.HasSuffix(asset.Path, ".sigstore.json") || strings.Contains(asset.Path, "slsa-provenance") {
 			require.NoError(t, os.Remove(asset.Path))
 
 			continue
@@ -150,7 +150,7 @@ func TestStageReleaseMavenPublication_RefusesInvalidHandoffs(t *testing.T) {
 			case "changed payload":
 				require.NoError(t, os.WriteFile(payload, []byte("modified"), 0o600))
 			case "unsigned":
-				require.NoError(t, os.Remove(payload+".bundle"))
+				require.NoError(t, os.Remove(payload+".sigstore.json"))
 			case "symlink":
 				require.NoError(t, os.Rename(payload, "outside.aar"))
 				require.NoError(t, os.Symlink("../../../../../../outside.aar", payload))

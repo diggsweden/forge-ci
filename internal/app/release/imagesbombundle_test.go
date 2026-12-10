@@ -285,7 +285,7 @@ func TestHandoffLedgerImageSBOMRefusals_LeaveTheHandoffUnchanged(t *testing.T) {
 // changed after its line was written does not pass the checksum validation
 // the provenance and signing steps start with.
 func TestSBOMBundle_IsFinalBeforeAnythingCoversIt(t *testing.T) {
-	for _, covered := range []string{"", handoffBundle + ".asc", handoffBundle + ".sig", handoffBundle + ".bundle", "dist/checksums.sha256.asc", "dist/slsa-provenance.intoto.json"} {
+	for _, covered := range []string{"", handoffBundle + ".asc", handoffBundle + ".sig", handoffBundle + ".sigstore.json", "dist/checksums.sha256.asc", "dist/slsa-provenance.intoto.json"} {
 		t.Run("already written "+covered, func(t *testing.T) {
 			declareHandoff(t, true)
 			writeImageLedger(t, writeIndexSBOM(t, "app"))

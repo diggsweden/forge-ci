@@ -138,13 +138,20 @@ type resolvedLayout struct {
 // flags: --key present → kms; --cert-identity-regexp present →
 // sigstore. Both empty / neither → error at verify time.
 func resolveSignatureLayout(in ArtifactSignatureInput) (resolvedLayout, error) {
-	hasBundle := regularFileExists(in.Artifact + ".bundle")
+	hasSigstore := regularFileExists(in.Artifact + ".sigstore.json")
+	hasLegacyBundle := regularFileExists(in.Artifact + ".bundle")
+	hasBundle := hasSigstore || hasLegacyBundle
 	hasAsc := regularFileExists(in.Artifact + ".asc")
 
 	if in.Method == "" && hasBundle && hasAsc {
+		bundleExt := ".sigstore.json"
+		if !hasSigstore {
+			bundleExt = ".bundle"
+		}
+
 		return resolvedLayout{}, fmt.Errorf(
-			"validate artifact-signature: both %s.bundle and %s.asc present (dual-signed state); pass --method=gpg|sigstore|kms explicitly: %w",
-			in.Artifact, in.Artifact, errs.ErrInvalidConfig,
+			"validate artifact-signature: both %s%s and %s.asc present (dual-signed state); pass --method=gpg|sigstore|kms explicitly: %w",
+			in.Artifact, bundleExt, in.Artifact, errs.ErrInvalidConfig,
 		)
 	}
 
@@ -160,7 +167,11 @@ func resolveSignatureLayout(in ArtifactSignatureInput) (resolvedLayout, error) {
 
 	sigPath := in.SignaturePath
 	if sigPath == "" {
-		sigPath = defaultSigPath(in.Artifact, method)
+		if (method == domainrelease.SignMethodSigstore || method == domainrelease.SignMethodKMS) && !hasSigstore && hasLegacyBundle {
+			sigPath = in.Artifact + ".bundle"
+		} else {
+			sigPath = defaultSigPath(in.Artifact, method)
+		}
 	}
 
 	return resolvedLayout{
@@ -173,8 +184,8 @@ func resolveSignatureLayout(in ArtifactSignatureInput) (resolvedLayout, error) {
 // present next to the artifact, plus the identity flags the caller
 // supplied. Called only when --method is not explicit.
 //
-// .bundle alone is ambiguous between sigstore and kms — pick based on
-// which identity constraint the caller supplied. .asc → gpg. No
+// .sigstore.json / .bundle alone is ambiguous between sigstore and kms — pick
+// based on which identity constraint the caller supplied. .asc → gpg. No
 // sidecar → error.
 func autoDetectSignMethod(in ArtifactSignatureInput, hasBundle, hasAsc bool) (domainrelease.SignMethod, error) {
 	switch {
@@ -186,7 +197,7 @@ func autoDetectSignMethod(in ArtifactSignatureInput, hasBundle, hasAsc bool) (do
 			return domainrelease.SignMethodSigstore, nil
 		default:
 			return "", fmt.Errorf(
-				"validate artifact-signature: %s.bundle present but no identity constraint supplied — pass --key (kms) or --cert-identity-regexp (sigstore): %w",
+				"validate artifact-signature: %s.sigstore.json present but no identity constraint supplied — pass --key (kms) or --cert-identity-regexp (sigstore): %w",
 				in.Artifact, errs.ErrMissingInput,
 			)
 		}
@@ -194,7 +205,7 @@ func autoDetectSignMethod(in ArtifactSignatureInput, hasBundle, hasAsc bool) (do
 		return domainrelease.SignMethodGPG, nil
 	default:
 		return "", fmt.Errorf(
-			"validate artifact-signature: no signature sidecar next to %s (looked for .bundle, .asc): %w",
+			"validate artifact-signature: no signature sidecar next to %s (looked for .sigstore.json, .bundle, .asc): %w",
 			in.Artifact, errs.ErrMissingInput,
 		)
 	}

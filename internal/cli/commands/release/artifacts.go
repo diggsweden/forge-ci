@@ -398,7 +398,7 @@ func signCmd() *cli.Command {
 
 	return &cli.Command{
 		Name:  "sign",
-		Usage: "detach-sign checksums.sha256 and the release files named by --file, the manifest or the assembly, each signature beside its file. Method selectable via --method: gpg (default; .asc sidecar), sigstore (keyless cosign; .bundle sidecar), or kms (cosign + --key; .bundle sidecar).",
+		Usage: "detach-sign checksums.sha256 and the release files named by --file, the manifest or the assembly, each signature beside its file. Method selectable via --method: gpg (default; .asc sidecar), sigstore (keyless cosign; .sigstore.json sidecar), or kms (cosign + --key; .sigstore.json sidecar).",
 		Description: `Every flag may also be fed from the $FORGE_CI_PLAN plan file
 under the "release sign" scope (flag > plan > env > default).
 

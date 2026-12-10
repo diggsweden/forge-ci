@@ -121,7 +121,7 @@ func stageReleaseMavenAssets(ctx context.Context, root, staging *os.Root, assets
 
 	for _, asset := range assets {
 		name, relErr := filepath.Rel(directory, asset)
-		if relErr != nil || name == "." || !filepath.IsLocal(name) || strings.HasSuffix(name, ".bundle") {
+		if relErr != nil || name == "." || !filepath.IsLocal(name) || isCosignBundleSidecar(name) {
 			continue
 		}
 
@@ -162,6 +162,10 @@ func stageReleaseMavenAssets(ctx context.Context, root, staging *os.Root, assets
 	}
 
 	return nil
+}
+
+func isCosignBundleSidecar(name string) bool {
+	return strings.HasSuffix(name, ".sigstore.json") || strings.HasSuffix(name, ".bundle")
 }
 
 func stageReleaseMavenFile(source, destination *os.Root, sourceName, name, expected string) error {

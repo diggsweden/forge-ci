@@ -94,9 +94,9 @@ func TestUnsignedManifestEvidenceRefusals_PreserveOriginal(t *testing.T) {
 
 				in.EvidenceFiles = []string{"outside.json"}
 			case "signed-original":
-				writeReleaseFilesTestFile(t, "dist/app.tar.gz.bundle", "signature\n")
+				writeReleaseFilesTestFile(t, "dist/app.tar.gz.sigstore.json", "signature\n")
 			case "signed-evidence":
-				writeReleaseFilesTestFile(t, "dist/plan.json.bundle", "signature\n")
+				writeReleaseFilesTestFile(t, "dist/plan.json.sigstore.json", "signature\n")
 			case "provenance":
 				writeReleaseFilesTestFile(t, "dist/slsa-provenance.intoto.json", "provenance\n")
 			case "without-unsigned":

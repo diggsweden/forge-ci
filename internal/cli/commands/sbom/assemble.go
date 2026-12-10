@@ -89,8 +89,8 @@ each named <artifact>-<version>-<sha>-build-sbom.cyclonedx.json in
 			&cli.StringFlag{Name: "platform", Sources: cli.EnvVars("IMAGE_PLATFORM"), Usage: "container mode: platform the digest is the image of, os/arch[/variant]; named in the SBOM filenames"},
 			&cli.StringFlag{Name: "ref-name", Sources: cienv.RefName(), Usage: "container mode: git ref name (leading \"v\" stripped) used in the SBOM filename"},
 			&cli.StringFlag{Name: "sha", Usage: "commit SHA embedded in SBOM filenames (defaults to git rev-parse HEAD)"},
-			// Signing (any mode): cosign-sign each assembled SBOM into a .bundle.
-			&cli.BoolFlag{Name: "sign", Sources: cli.EnvVars("SIGN_SBOMS"), Usage: "cosign-sign each assembled SBOM (produces <file>.bundle); reuses the \"release sign\" signing path"},
+			// Signing (any mode): cosign-sign each assembled SBOM into a .sigstore.json bundle.
+			&cli.BoolFlag{Name: "sign", Sources: cli.EnvVars("SIGN_SBOMS"), Usage: "cosign-sign each assembled SBOM (produces <file>.sigstore.json); reuses the \"release sign\" signing path"},
 		}, assembleSignFlags()...),
 		// One verb: assemble (one of three modes), then optionally sign. The
 		// signer is built FIRST so a bad --method fails fast, before any

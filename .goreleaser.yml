@@ -101,7 +101,7 @@ sboms:
 # SBOM because checksums.sha256 is the integrity anchor (a per-artifact
 # signature would be redundant and noisier in the release UI). The
 # bundle carries the Fulcio cert + Rekor proof; consumers verify via
-# `cosign verify-blob --bundle checksums.sha256.bundle`.
+# `cosign verify-blob --bundle checksums.sha256.sigstore.json`.
 #
 # The source-built forge-ci CLI routes signing through its cosign adapter,
 # including the bounded retry for transient Sigstore failures.
@@ -115,7 +115,7 @@ sboms:
 signs:
   - id: checksums
     cmd: bash
-    signature: '${artifact}.bundle'
+    signature: '${artifact}.sigstore.json'
     artifacts: checksum
     args:
       - 'scripts/ci/sign-reproducible-release.sh'

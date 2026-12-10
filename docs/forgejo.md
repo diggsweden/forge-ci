@@ -2115,7 +2115,7 @@ With the default, verification names the key and waives the log:
 ```shell
 # A release file and its bundle
 cosign verify-blob --key cosign.pub --insecure-ignore-tlog \
-  --bundle checksums.sha256.bundle --new-bundle-format checksums.sha256
+  --bundle checksums.sha256.sigstore.json --new-bundle-format checksums.sha256
 
 # A release image, by digest
 cosign verify --key cosign.pub --insecure-ignore-tlog \

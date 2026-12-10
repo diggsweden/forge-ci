@@ -14,7 +14,7 @@ import (
 func TestSignatureSidecars_IncludesBothGPGAndCosignLayouts(t *testing.T) {
 	t.Parallel()
 	require.Equal(t,
-		[]string{"foo.zip.asc", "foo.zip.bundle"},
+		[]string{"foo.zip.asc", "foo.zip.sigstore.json"},
 		release.SignatureSidecars("foo.zip"),
 	)
 }

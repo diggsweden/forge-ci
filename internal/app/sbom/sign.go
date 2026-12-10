@@ -47,7 +47,7 @@ func SignAssembled(ctx context.Context, signer FileSigner, files []string, out i
 			return fmt.Errorf("sign %s: %w", file, signErr)
 		}
 
-		_, _ = fmt.Fprintf(out, "   %s %s.bundle\n", clicolor.Check(out), file)
+		_, _ = fmt.Fprintf(out, "   %s %s.sigstore.json\n", clicolor.Check(out), file)
 	}
 
 	return nil

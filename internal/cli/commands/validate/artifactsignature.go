@@ -16,9 +16,9 @@ import (
 
 // artifactSignatureCmd wires `forge-ci validate artifact-
 // signature`. The consumer side of the three signing methods —
-// auto-detects from the sidecar layout (.asc → gpg, .bundle →
+// auto-detects from the sidecar layout (.asc → gpg, .sigstore.json or legacy .bundle →
 // cosign) and dispatches to gpg / cosign-keyless / cosign-kms
-// verify. For .bundle, the keyless-vs-kms split is decided by
+// verify. For Sigstore bundles, the keyless-vs-kms split is decided by
 // whether --cert-identity-regexp or --key was supplied.
 //
 // Distinct from `validate tag signature`, which verifies the git
@@ -27,7 +27,7 @@ import (
 func artifactSignatureCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "artifact-signature",
-		Usage: "verify a release artifact's signature (gpg .asc, or cosign .bundle for sigstore/kms); method auto-detected from sidecars unless --method is set",
+		Usage: "verify a release artifact's signature (gpg .asc, or cosign .sigstore.json / legacy .bundle for sigstore/kms); method auto-detected from sidecars unless --method is set",
 		Description: `EXAMPLES:
    # GPG signature with an armored public key
    forge-ci validate artifact-signature --artifact app.tgz --method gpg --public-key-file release.asc

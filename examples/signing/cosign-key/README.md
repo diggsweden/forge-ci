@@ -48,7 +48,7 @@ delete it once the secret is set.
 
 ```bash
 cosign verify-blob --key cosign.pub --insecure-ignore-tlog \
-  --bundle my-cli-linux-amd64.bundle my-cli-linux-amd64
+  --bundle my-cli-linux-amd64.sigstore.json my-cli-linux-amd64
 cosign verify --key cosign.pub --insecure-ignore-tlog ghcr.io/OWNER/my-cli:v1.2.3
 ```
 

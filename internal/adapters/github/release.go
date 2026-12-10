@@ -333,7 +333,7 @@ func (p *Provider) reconcileReleaseAssets(ctx context.Context, client *gogithub.
 
 func releaseAssetPriority(name string) int {
 	switch name {
-	case domainrelease.ChecksumsFile + ".bundle":
+	case domainrelease.ChecksumsFile + ".sigstore.json", domainrelease.ChecksumsFile + ".bundle":
 		return 1
 	case domainrelease.ChecksumsFile:
 		return 2

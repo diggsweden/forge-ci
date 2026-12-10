@@ -360,7 +360,7 @@ func validateSelfRuntimeAssets(desired []string) error {
 		names[name] = struct{}{}
 	}
 
-	for _, required := range []string{domainrelease.ChecksumsFile + ".bundle", domainrelease.ChecksumsFile} {
+	for _, required := range []string{domainrelease.ChecksumsFile + ".sigstore.json", domainrelease.ChecksumsFile} {
 		if _, ok := names[required]; !ok {
 			return fmt.Errorf("self-runtime publication requires %s: %w", required, errs.ErrValidation)
 		}

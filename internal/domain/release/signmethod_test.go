@@ -53,8 +53,8 @@ func TestSignatureExtensions_MapsEachSignMethodToItsExtensions(t *testing.T) {
 		want   []string
 	}{
 		{release.SignMethodGPG, []string{".asc"}},
-		{release.SignMethodSigstore, []string{".bundle"}},
-		{release.SignMethodKMS, []string{".bundle"}},
+		{release.SignMethodSigstore, []string{".sigstore.json"}},
+		{release.SignMethodKMS, []string{".sigstore.json"}},
 	}
 
 	for _, c := range cases {

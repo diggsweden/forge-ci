@@ -237,7 +237,7 @@ func TestReleaseWorkflowPrepares_ReferenceBeforeSigning(t *testing.T) {
 			require.Equal(t, "${{ steps.release-context.outputs.release-tag }}", step.Env["RELEASE_TAG"])
 			require.Contains(t, step.Run, `source_sha="$(git rev-parse HEAD)"`)
 			require.Contains(t, step.Run, `--ref-name "$RELEASE_TAG" --source-sha "$source_sha"`)
-			require.Contains(t, step.Run, "dist/forge-ci_*.tar.gz,dist/forge-ci_*.tar.gz.cdx.sbom.json,dist/checksums.sha256,dist/checksums.sha256.bundle,")
+			require.Contains(t, step.Run, "dist/forge-ci_*.tar.gz,dist/forge-ci_*.tar.gz.cdx.sbom.json,dist/checksums.sha256,dist/checksums.sha256.sigstore.json,")
 
 			provenance = true
 		}

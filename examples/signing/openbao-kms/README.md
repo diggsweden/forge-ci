@@ -80,7 +80,7 @@ from the ecosystem examples.
 
 ## What gets produced
 
-Each release file gets a `<file>.bundle` signed by the OpenBao key, with no
+Each release file gets a `<file>.sigstore.json` signed by the OpenBao key, with no
 public transparency-log proof. See
 [what the signing run publishes](../../../docs/verification.md#signtransparency-what-the-signing-run-publishes-about-itself).
 

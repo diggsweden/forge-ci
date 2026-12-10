@@ -115,7 +115,7 @@ func TestCosignSigner_SigstoreSignFileShape(t *testing.T) {
 
 	want := cosign.SignBlobInput{
 		Artifact:   "app.tgz",
-		BundlePath: "app.tgz.bundle",
+		BundlePath: "app.tgz.sigstore.json",
 		Keyless:    true,
 		OIDCIssuer: "https://token.actions.githubusercontent.com",
 	}
@@ -141,7 +141,7 @@ func TestCosignSigner_KMSSignFileShape(t *testing.T) {
 
 	want := cosign.SignBlobInput{
 		Artifact:   "app.tgz",
-		BundlePath: "app.tgz.bundle",
+		BundlePath: "app.tgz.sigstore.json",
 		KeyRef:     "hashivault://transit/keys/release",
 	}
 	if rec.got != want {
@@ -155,7 +155,7 @@ func TestCosignSigner_KMSSignFileShape(t *testing.T) {
 // If those drift apart the signature is written under a name nothing looks
 // for, and the release is published missing it.
 //
-// Both cosign methods write .bundle, so the previous table asserted the same
+// Both cosign methods write .sigstore.json, so the previous table asserted the same
 // value twice and could not have caught the two sides disagreeing.
 func TestCosignSigner_AdvertisesTheExtensionItWrites(t *testing.T) {
 	const artifact = "app.tgz"
@@ -172,7 +172,7 @@ func TestCosignSigner_AdvertisesTheExtensionItWrites(t *testing.T) {
 				t.Fatalf("method %s: %v", name, err)
 			}
 
-			want := []string{".bundle"}
+			want := []string{".sigstore.json"}
 			if got := signer.Extensions(); !slices.Equal(got, want) {
 				t.Fatalf("extensions = %v, want %v", got, want)
 			}
@@ -218,7 +218,7 @@ func TestCosignSigner_SigstoreCarriesSelfHostedEndpoints(t *testing.T) {
 
 	want := cosign.SignBlobInput{
 		Artifact:        "app.tgz",
-		BundlePath:      "app.tgz.bundle",
+		BundlePath:      "app.tgz.sigstore.json",
 		Keyless:         true,
 		OIDCIssuer:      "https://gitlab.example.internal",
 		FulcioURL:       "https://fulcio.example.internal",

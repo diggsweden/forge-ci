@@ -45,7 +45,7 @@
 #
 # Generated Files:
 #   - checksums.sha256: SHA-256 checksums for all artifacts
-#   - *.asc or *.bundle: GPG or cosign signature sidecars
+#   - *.asc or *.sigstore.json: GPG or cosign signature sidecars
 #   - <project>-<version>-sboms.tar.gz: bundled CycloneDX/SPDX SBOMs
 name: Create GitHub Release
 on:

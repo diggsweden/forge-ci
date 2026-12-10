@@ -15,18 +15,18 @@ func TestWriteReleaseFileManifest_FinalizesWithoutBuildToolMetadata(t *testing.T
 	t.Chdir(t.TempDir())
 
 	for path, body := range map[string]string{
-		"dist/app.jar":                            "application\n",
-		"dist/app.jar.sig":                        "package signature\n",
-		"dist/app.cdx.json":                       "SBOM\n",
-		"dist/app.cdx.json.bundle":                "SBOM signature\n",
-		"dist/SHA256SUMS.bundle":                  "checksums signature\n",
-		"dist/plan.json":                          "evidence\n",
-		"dist/plan.json.bundle":                   "evidence signature\n",
-		"dist/slsa-provenance.intoto.json":        "provenance\n",
-		"dist/slsa-provenance.intoto.json.bundle": "provenance signature\n",
-		"dist/unlisted.deb.sig":                   "stray package signature\n",
-		"dist/unlisted.sbom.json":                 "stray SBOM\n",
-		"dist/unlisted.sbom.json.bundle":          "stray SBOM signature\n",
+		"dist/app.jar":                                   "application\n",
+		"dist/app.jar.sig":                               "package signature\n",
+		"dist/app.cdx.json":                              "SBOM\n",
+		"dist/app.cdx.json.sigstore.json":                "SBOM signature\n",
+		"dist/SHA256SUMS.sigstore.json":                  "checksums signature\n",
+		"dist/plan.json":                                 "evidence\n",
+		"dist/plan.json.sigstore.json":                   "evidence signature\n",
+		"dist/slsa-provenance.intoto.json":               "provenance\n",
+		"dist/slsa-provenance.intoto.json.sigstore.json": "provenance signature\n",
+		"dist/unlisted.deb.sig":                          "stray package signature\n",
+		"dist/unlisted.sbom.json":                        "stray SBOM\n",
+		"dist/unlisted.sbom.json.sigstore.json":          "stray SBOM signature\n",
 	} {
 		writeReleaseFilesTestFile(t, path, body)
 	}
@@ -65,9 +65,9 @@ func TestWriteReleaseFileManifest_FinalizesWithoutBuildToolMetadata(t *testing.T
 	}
 
 	assertReleaseAssetsInclude(t, manifest.Assets,
-		"app.jar", "app.jar.sig", "SHA256SUMS", "SHA256SUMS.bundle",
-		"app.cdx.json", "app.cdx.json.bundle", "plan.json", "plan.json.bundle",
-		"slsa-provenance.intoto.json", "slsa-provenance.intoto.json.bundle")
+		"app.jar", "app.jar.sig", "SHA256SUMS", "SHA256SUMS.sigstore.json",
+		"app.cdx.json", "app.cdx.json.sigstore.json", "plan.json", "plan.json.sigstore.json",
+		"slsa-provenance.intoto.json", "slsa-provenance.intoto.json.sigstore.json")
 
 	if len(manifest.Assets) != 10 || !slices.Equal(manifest.Checksums, input.Checksums) ||
 		!slices.Equal(manifest.SBOMs, input.SBOMs) || !slices.Equal(manifest.Evidence, input.Evidence) {

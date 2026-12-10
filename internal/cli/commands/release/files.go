@@ -115,7 +115,7 @@ bundle.
 GoReleaser's own checksums are refused: set checksum.disable: true in the
 GoReleaser configuration. It also refuses an existing manifest, checksums
 file or SBOM bundle, and a dist that already holds the provenance statement
-or a <file>.bundle or <file>.sig of an imported file: the import is the
+or a <file>.sigstore.json or <file>.sig of an imported file: the import is the
 unsigned hand-off, as "release files validate --unsigned" checks it.`,
 		Flags: flags,
 		Action: func(_ context.Context, cmd *cli.Command) error {
@@ -153,7 +153,7 @@ manifest: the assets, the bundle, the checksums file and the named evidence
 files. A pattern that names no file is refused.
 
 It refuses an existing manifest, checksums file or SBOM bundle, two files with one name,
-and a dist that already holds the provenance statement or a <file>.bundle or
+and a dist that already holds the provenance statement or a <file>.sigstore.json or
 <file>.sig of a declared file: the result is the unsigned hand-off, as "release
 files validate --unsigned" checks it.
 
@@ -197,7 +197,7 @@ func filesManifestCmd() *cli.Command {
 		Name:  "manifest",
 		Usage: "write or finalize the versioned release file manifest",
 		Description: `With a manifest at --manifest, finalizes it after signing: the declared file
-set is kept and the provenance statement, its bundle and the <file>.bundle and
+set is kept and the provenance statement, its bundle and the <file>.sigstore.json and
 <file>.sig of declared files are added. An evidence file without its bundle is
 refused. Without a manifest at the default path, writes a fresh manifest from
 GoReleaser discovery; a manifest named with --manifest must exist, so a fresh
@@ -259,7 +259,7 @@ directory.
 
 --unsigned is the check for a producer's hand-off, run before any signing
 verb: it also refuses a manifest that declares provenance or a signature, and
-a dist that already holds the provenance statement or a <file>.bundle or
+a dist that already holds the provenance statement or a <file>.sigstore.json or
 <file>.sig of a declared file. Signing writes those files and "release files
 manifest" publishes the ones it finds, so one that exists before signing would
 be published as the signer's.

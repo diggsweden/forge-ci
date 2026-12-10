@@ -44,8 +44,8 @@ func goRelease(tag string, day int) provider.ListedRelease {
 			{Name: "app_" + tag + "_linux_amd64.tar.gz", Size: 10e6},
 			{Name: "app_" + tag + "_amd64.deb", Size: 5e6},
 			{Name: "app_" + tag + "_checksums.txt", Size: 1e3},
-			{Name: "app_" + tag + "_checksums.txt.bundle", Size: 4e3},
-			{Name: "app_" + tag + "_linux_amd64.tar.gz.bundle", Size: 4e3},
+			{Name: "app_" + tag + "_checksums.txt.sigstore.json", Size: 4e3},
+			{Name: "app_" + tag + "_linux_amd64.tar.gz.sigstore.json", Size: 4e3},
 			{Name: "app_" + tag + "_amd64.deb.sig", Size: 1e3},
 			{Name: "app-" + tag + "-abc1234-build-sbom.cyclonedx.json", Size: 2e5},
 			{Name: "SHA256SUMS", Size: 1e3},
@@ -115,7 +115,7 @@ func TestApplyAssetRetention_KeepsPublishedSBOMAndProvenanceNames(t *testing.T) 
 		// The Build SBOM as `release files declare --sbom` names it, with
 		// its signature sidecars.
 		"my-cli.cdx.json",
-		"my-cli.cdx.json.bundle",
+		"my-cli.cdx.json.sigstore.json",
 		"my-cli.cdx.json.sig",
 		"slsa-provenance.intoto.json",
 		"forge-ci.intoto.jsonl",
@@ -179,15 +179,15 @@ func TestApplyAssetRetention_KeepsPublicReleaseEvidenceDependencies(t *testing.T
 	// older release published.
 	for _, name := range []string{
 		"image-sbom-distroless.cyclonedx.json",
-		"image-sbom-distroless.cyclonedx.json.bundle",
+		"image-sbom-distroless.cyclonedx.json.sigstore.json",
 		"sbom-distroless-amd64.json",
-		"sbom-distroless-amd64.json.bundle",
+		"sbom-distroless-amd64.json.sigstore.json",
 		"sbom-distroless-arm64.json",
-		"sbom-distroless-arm64.json.bundle",
+		"sbom-distroless-arm64.json.sigstore.json",
 		"sbom-alpine-amd64.json",
-		"sbom-alpine-amd64.json.bundle",
+		"sbom-alpine-amd64.json.sigstore.json",
 		"release-plan.json",
-		"release-plan.json.bundle",
+		"release-plan.json.sigstore.json",
 	} {
 		old.Assets = append(old.Assets, provider.ListedAsset{Name: name, Size: 1e3})
 	}

@@ -42,11 +42,11 @@ func TestValidatePublishedRelease_ComparesTheForgeWithThePlannedFiles(t *testing
 	t.Parallel()
 
 	dir := t.TempDir()
-	archive, bundle := filepath.Join(dir, "app.tar.gz"), filepath.Join(dir, "app.tar.gz.bundle")
+	archive, bundle := filepath.Join(dir, "app.tar.gz"), filepath.Join(dir, "app.tar.gz.sigstore.json")
 	mustWrite(t, archive, "archive")
 	mustWrite(t, bundle, "bundle")
 
-	whole := []provider.ListedAsset{{Name: "app.tar.gz", Size: 7}, {Name: "app.tar.gz.bundle", Size: 6}}
+	whole := []provider.ListedAsset{{Name: "app.tar.gz", Size: 7}, {Name: "app.tar.gz.sigstore.json", Size: 6}}
 
 	cases := []struct {
 		name     string
@@ -56,9 +56,9 @@ func TestValidatePublishedRelease_ComparesTheForgeWithThePlannedFiles(t *testing
 		wantWarn string
 	}{
 		{name: "every planned file is there", forge: holding(whole...)},
-		{name: "a forge that reports no size", forge: holding(provider.ListedAsset{Name: "app.tar.gz", SizeUnknown: true}, provider.ListedAsset{Name: "app.tar.gz.bundle", SizeUnknown: true})},
-		{name: "a lost file and a lost signature are both named", forge: holding(), wantErr: []string{"missing app.tar.gz;", "missing app.tar.gz.bundle"}},
-		{name: "a lost signature", forge: holding(whole[0]), wantErr: []string{"missing app.tar.gz.bundle"}},
+		{name: "a forge that reports no size", forge: holding(provider.ListedAsset{Name: "app.tar.gz", SizeUnknown: true}, provider.ListedAsset{Name: "app.tar.gz.sigstore.json", SizeUnknown: true})},
+		{name: "a lost file and a lost signature are both named", forge: holding(), wantErr: []string{"missing app.tar.gz;", "missing app.tar.gz.sigstore.json"}},
+		{name: "a lost signature", forge: holding(whole[0]), wantErr: []string{"missing app.tar.gz.sigstore.json"}},
 		{name: "a truncated file", forge: holding(provider.ListedAsset{Name: "app.tar.gz", Size: 3}, whole[1]), wantErr: []string{"app.tar.gz is 3 bytes, planned 7"}},
 		{name: "a file truncated to nothing", forge: holding(provider.ListedAsset{Name: "app.tar.gz"}, whole[1]), wantErr: []string{"app.tar.gz is 0 bytes, planned 7"}},
 		{name: "the digest the forge reports matches", forge: holding(provider.ListedAsset{Name: "app.tar.gz", Size: 7, Digest: sha256Of("archive")}, whole[1])},
@@ -119,7 +119,7 @@ func TestValidatePublishedRelease_PlansTheFilesPublishUploads(t *testing.T) {
 	var published []provider.ListedAsset
 
 	for _, path := range paths {
-		if name := filepath.Base(path); name != "app_checksums.txt.bundle" {
+		if name := filepath.Base(path); name != "app_checksums.txt.sigstore.json" {
 			published = append(published, provider.ListedAsset{Name: name, SizeUnknown: true})
 		}
 	}
@@ -128,7 +128,7 @@ func TestValidatePublishedRelease_PlansTheFilesPublishUploads(t *testing.T) {
 
 	err = apprelease.ValidatePublishedRelease(t.Context(), forge, &bytes.Buffer{}, output.Annotator{},
 		apprelease.ValidatePublishedInput{Tag: "v1.0.0", Repository: "owner/app"})
-	if !errors.Is(err, errs.ErrValidation) || !strings.HasSuffix(err.Error(), "planned: missing app_checksums.txt.bundle: "+errs.ErrValidation.Error()) {
+	if !errors.Is(err, errs.ErrValidation) || !strings.HasSuffix(err.Error(), "planned: missing app_checksums.txt.sigstore.json: "+errs.ErrValidation.Error()) {
 		t.Fatalf("err = %v, want only the checksum bundle missing", err)
 	}
 }

@@ -77,13 +77,13 @@ func TestImportGoReleaserFileManifest_BeforeSigningThenFinalize(t *testing.T) {
 	}
 
 	writeReleaseFilesTestFile(t, "dist/slsa-provenance.intoto.json", "provenance\n")
-	writeReleaseFilesTestFile(t, "dist/slsa-provenance.intoto.json.bundle", "provenance signature\n")
+	writeReleaseFilesTestFile(t, "dist/slsa-provenance.intoto.json.sigstore.json", "provenance signature\n")
 	writeReleaseFilesTestFile(t, "dist/app.deb.sig", "package signature\n")
-	writeReleaseFilesTestFile(t, "dist/checksums.sha256.bundle", "checksums signature\n")
+	writeReleaseFilesTestFile(t, "dist/checksums.sha256.sigstore.json", "checksums signature\n")
 
 	// Evidence is no checksum subject: unsigned, it is not published.
 	if _, finalizeErr := apprelease.WriteReleaseFileManifest(apprelease.WriteReleaseFileManifestInput{}); !errors.Is(finalizeErr, errs.ErrValidation) ||
-		!strings.Contains(finalizeErr.Error(), "dist/evidence.json.bundle") {
+		!strings.Contains(finalizeErr.Error(), "dist/evidence.json.sigstore.json") {
 		t.Fatalf("finalization with unsigned evidence = %v, want the missing bundle refused", finalizeErr)
 	}
 
@@ -91,14 +91,14 @@ func TestImportGoReleaserFileManifest_BeforeSigningThenFinalize(t *testing.T) {
 		t.Fatal("failed finalization changed the unsigned manifest")
 	}
 
-	writeReleaseFilesTestFile(t, "dist/evidence.json.bundle", "evidence signature\n")
+	writeReleaseFilesTestFile(t, "dist/evidence.json.sigstore.json", "evidence signature\n")
 
 	final, err := apprelease.WriteReleaseFileManifest(apprelease.WriteReleaseFileManifestInput{})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	assertReleaseAssetsInclude(t, final.Assets, "app.deb.sig", "checksums.sha256.bundle", "evidence.json", "evidence.json.bundle", "slsa-provenance.intoto.json", "slsa-provenance.intoto.json.bundle")
+	assertReleaseAssetsInclude(t, final.Assets, "app.deb.sig", "checksums.sha256.sigstore.json", "evidence.json", "evidence.json.sigstore.json", "slsa-provenance.intoto.json", "slsa-provenance.intoto.json.sigstore.json")
 
 	if !slices.Equal(final.Evidence, manifest.Evidence) || len(final.Provenance) != 1 {
 		t.Fatalf("final classifications = %+v", final)
@@ -170,12 +170,12 @@ func TestImportGoReleaserFileManifest_PreservesExistingManifest(t *testing.T) {
 func TestImportGoReleaserFileManifest_RefusesAnAlreadySignedDist(t *testing.T) {
 	for _, planted := range []string{
 		"dist/app.tar.gz.sig",
-		"dist/app.tar.gz.bundle",
+		"dist/app.tar.gz.sigstore.json",
 		"dist/app.deb.sig",
-		"dist/checksums.sha256.bundle",
-		"dist/evidence.json.bundle",
+		"dist/checksums.sha256.sigstore.json",
+		"dist/evidence.json.sigstore.json",
 		"dist/slsa-provenance.intoto.json",
-		"dist/slsa-provenance.intoto.json.bundle",
+		"dist/slsa-provenance.intoto.json.sigstore.json",
 	} {
 		t.Run(planted, func(t *testing.T) {
 			t.Chdir(t.TempDir())
@@ -237,10 +237,10 @@ func writeUnsignedReleaseFilesFixture(t *testing.T) {
 	writeReleaseFilesFixture(t)
 
 	for _, path := range []string{
-		"dist/slsa-provenance.intoto.json", "dist/slsa-provenance.intoto.json.bundle",
+		"dist/slsa-provenance.intoto.json", "dist/slsa-provenance.intoto.json.sigstore.json",
 		"dist/app.deb.sig", "dist/app.rpm.sig", "dist/app.apk.sig",
-		"dist/app.tar.gz.sbom.json.bundle",
-		"dist/app_checksums.txt", "dist/app_checksums.txt.bundle",
+		"dist/app.tar.gz.sbom.json.sigstore.json",
+		"dist/app_checksums.txt", "dist/app_checksums.txt.sigstore.json",
 	} {
 		if err := os.Remove(path); err != nil {
 			t.Fatal(err)

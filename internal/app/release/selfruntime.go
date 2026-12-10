@@ -104,7 +104,7 @@ func selfRuntimeCLIAssets(dir, version string) ([]string, error) {
 
 	names = append(names,
 		domainrelease.ChecksumsFile,
-		domainrelease.ChecksumsFile+".bundle",
+		domainrelease.ChecksumsFile+".sigstore.json",
 		"forge-ci.intoto.json",
 		"forge-ci.intoto.jsonl",
 	)

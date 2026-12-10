@@ -39,10 +39,10 @@ func TestSignAssembled_SignsOnlyCurrentOutputs(t *testing.T) {
 
 	dir := t.TempDir()
 	for _, value := range []string{
-		"app-1.0-build-sbom.spdx.json",        // sign
-		"app-1.0-build-sbom.cyclonedx.json",   // sign
-		"app-1.0-build-sbom.spdx.json.bundle", // skip (a signature sidecar)
-		"app-0.9-build-sbom.spdx.json",        // skip (an earlier release)
+		"app-1.0-build-sbom.spdx.json",               // sign
+		"app-1.0-build-sbom.cyclonedx.json",          // sign
+		"app-1.0-build-sbom.spdx.json.sigstore.json", // skip (a signature sidecar)
+		"app-0.9-build-sbom.spdx.json",               // skip (an earlier release)
 	} {
 		if err := os.WriteFile(filepath.Join(dir, value), []byte("{}"), 0o600); err != nil {
 			t.Fatal(err)
@@ -128,7 +128,7 @@ func TestSignAssembled_ReportsExactlyWhatWasSigned(t *testing.T) {
 			t.Errorf("signed = %v, want %v", signer.signed, want)
 		}
 
-		want := "🔏 Signing assembled SBOMs...\n   ✓ " + filepath.Join(dir, "a-sbom.spdx.json") + ".bundle\n"
+		want := "🔏 Signing assembled SBOMs...\n   ✓ " + filepath.Join(dir, "a-sbom.spdx.json") + ".sigstore.json\n"
 		if out.String() != want {
 			t.Errorf("stdout =\n%s\nwant\n%s", out.String(), want)
 		}

@@ -717,14 +717,14 @@ unless `sign.files-method` gives the files their own (below):
 | Method | Key | On GitHub |
 |---|---|---|
 | `gpg` (default) | Long-lived OpenPGP key in `RELEASE_GPG_PRIVATE_KEY` | `.asc` sidecars, verified with `gpg --verify`. |
-| `sigstore` | None: keyless, the workflow's OIDC identity through public Fulcio and Rekor | `.bundle` sidecars bound to the workflow identity. The recommended default; see the [example](../examples/signing/sigstore-keyless/). |
-| `kms` | A KMS key reference (AWS, GCP, Azure, Vault/OpenBao, PKCS#11) | `.bundle` sidecars; the token exchange with the KMS is the caller's. See the [OpenBao example](../examples/signing/openbao-kms/). |
-| `kms` with `key: env://COSIGN_KEY` | A Cosign key pair: the private key in `RELEASE_COSIGN_PRIVATE_KEY`, its passphrase in `RELEASE_COSIGN_PASSPHRASE` | `.bundle` sidecars, verified against the public key. The GitLab and Forgejo layers sign the same way. See the [example](../examples/signing/cosign-key/). |
+| `sigstore` | None: keyless, the workflow's OIDC identity through public Fulcio and Rekor | `.sigstore.json` sidecars bound to the workflow identity. The recommended default; see the [example](../examples/signing/sigstore-keyless/). |
+| `kms` | A KMS key reference (AWS, GCP, Azure, Vault/OpenBao, PKCS#11) | `.sigstore.json` sidecars; the token exchange with the KMS is the caller's. See the [OpenBao example](../examples/signing/openbao-kms/). |
+| `kms` with `key: env://COSIGN_KEY` | A Cosign key pair: the private key in `RELEASE_COSIGN_PRIVATE_KEY`, its passphrase in `RELEASE_COSIGN_PASSPHRASE` | `.sigstore.json` sidecars, verified against the public key. The GitLab and Forgejo layers sign the same way. See the [example](../examples/signing/cosign-key/). |
 
 **Provenance of the release files.** The signing job writes
 `slsa-provenance.intoto.json`, a SLSA v1.0 provenance statement of the files
 the checksums list, and signs it like the other release files: `.asc` in the
-`gpg` job, `.bundle` in the Cosign job. It is published with the release,
+`gpg` job, `.sigstore.json` in the Cosign job. It is published with the release,
 read back with it, and kept on old releases. A release without files and one
 with `sign-artifacts: false` have none. See
 [Verify the provenance statement of a release](verification.md#verify-the-provenance-statement-of-a-release).

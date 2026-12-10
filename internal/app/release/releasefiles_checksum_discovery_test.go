@@ -26,7 +26,7 @@ func TestReleaseFiles_ChecksumDiscoveryErrorsReachAssetConsumers(t *testing.T) {
 			t.Chdir(t.TempDir())
 			writeReleaseFilesFixture(t)
 			writeReleaseFilesTestFile(t, "dist/extra/other_checksums.txt", "other checksum fixture\n")
-			writeReleaseFilesTestFile(t, "dist/extra/other_checksums.txt.bundle", "other bundle fixture\n")
+			writeReleaseFilesTestFile(t, "dist/extra/other_checksums.txt.sigstore.json", "other bundle fixture\n")
 
 			want := errs.ErrValidation
 			message := "found 2"
@@ -67,7 +67,7 @@ func TestReleaseFiles_ChecksumBundlesRemainOptional(t *testing.T) {
 
 			switch kind {
 			case "no checksum bundle":
-				if err := os.Remove("dist/app_checksums.txt.bundle"); err != nil {
+				if err := os.Remove("dist/app_checksums.txt.sigstore.json"); err != nil {
 					t.Fatal(err)
 				}
 			case "no checksum yet":
@@ -79,9 +79,9 @@ func TestReleaseFiles_ChecksumBundlesRemainOptional(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			assertReleaseAssetsInclude(t, assets, "app.tar.gz", "app.tar.gz.sbom.json.bundle")
+			assertReleaseAssetsInclude(t, assets, "app.tar.gz", "app.tar.gz.sbom.json.sigstore.json")
 
-			if got, want := releaseFileEntryNamed(assets, "app_checksums.txt.bundle"), kind == "signed checksum"; got != want {
+			if got, want := releaseFileEntryNamed(assets, "app_checksums.txt.sigstore.json"), kind == "signed checksum"; got != want {
 				t.Errorf("checksum bundle present=%t, want %t", got, want)
 			}
 
@@ -110,7 +110,7 @@ func TestReleaseFiles_ChecksumBundlesRemainOptional(t *testing.T) {
 func removeFixtureChecksum(t *testing.T) {
 	t.Helper()
 
-	for _, path := range []string{"dist/app_checksums.txt", "dist/app_checksums.txt.bundle"} {
+	for _, path := range []string{"dist/app_checksums.txt", "dist/app_checksums.txt.sigstore.json"} {
 		if err := os.Remove(path); err != nil {
 			t.Fatal(err)
 		}

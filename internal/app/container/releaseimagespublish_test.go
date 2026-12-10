@@ -809,7 +809,7 @@ func TestNativeImageSBOMs_JoinTheSBOMBundleJourney(t *testing.T) {
 
 			// The signing stage then signs the release files, the bundle among
 			// them; no image SBOM is signed or published beside it.
-			for _, name := range []string{"slsa-provenance.intoto.json", "slsa-provenance.intoto.json.bundle", "checksums.sha256.bundle", "app.tar.gz.bundle", "app-1.2.3-sboms.tar.gz.bundle"} {
+			for _, name := range []string{"slsa-provenance.intoto.json", "slsa-provenance.intoto.json.sigstore.json", "checksums.sha256.sigstore.json", "app.tar.gz.sigstore.json", "app-1.2.3-sboms.tar.gz.sigstore.json"} {
 				require.NoError(t, os.WriteFile("dist/"+name, []byte("inert"), 0o600))
 			}
 
@@ -820,10 +820,10 @@ func TestNativeImageSBOMs_JoinTheSBOMBundleJourney(t *testing.T) {
 			public, err := apprelease.PublishableReleaseFiles(apprelease.FilesInput{})
 			require.NoError(t, err)
 			require.ElementsMatch(t, []string{
-				"dist/app.tar.gz", "dist/app.tar.gz.bundle",
-				"dist/app-1.2.3-sboms.tar.gz", "dist/app-1.2.3-sboms.tar.gz.bundle",
-				"dist/checksums.sha256", "dist/checksums.sha256.bundle",
-				"dist/slsa-provenance.intoto.json", "dist/slsa-provenance.intoto.json.bundle",
+				"dist/app.tar.gz", "dist/app.tar.gz.sigstore.json",
+				"dist/app-1.2.3-sboms.tar.gz", "dist/app-1.2.3-sboms.tar.gz.sigstore.json",
+				"dist/checksums.sha256", "dist/checksums.sha256.sigstore.json",
+				"dist/slsa-provenance.intoto.json", "dist/slsa-provenance.intoto.json.sigstore.json",
 			}, public)
 		})
 	}

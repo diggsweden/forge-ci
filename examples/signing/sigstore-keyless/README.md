@@ -32,7 +32,7 @@ example, which ships this setup.
 
 ## What gets produced
 
-Each release binary gets a Sigstore bundle, `<file>.bundle`, with the
+Each release binary gets a Sigstore bundle, `<file>.sigstore.json`, with the
 signature, the Fulcio certificate for the workflow identity and the Rekor
 proof. If you add a container, its signature is stored in the registry next
 to the image. See
@@ -45,7 +45,7 @@ release workflow pins it to, not your release workflow: the signing jobs run in
 forge-ci's reusable workflows. Those sign under the same name for every
 repository that calls them, so the repository claim says whose release it is.
 
-Artefacts (a downloaded `.bundle` and the matching file):
+Artefacts (a downloaded `.sigstore.json` and the matching file):
 
 ```bash
 forge-ci validate artifact-signature \
@@ -74,7 +74,7 @@ exists. To also require the run of one release, pin its tag with cosign, which
 matches the run's ref exactly:
 
 ```bash
-cosign verify-blob --bundle my-cli-linux-amd64.bundle \
+cosign verify-blob --bundle my-cli-linux-amd64.sigstore.json \
     --certificate-identity-regexp '^https://github\.com/diggsweden/forge-ci/\.github/workflows/' \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
     --certificate-github-workflow-repository examplescope/myorg \

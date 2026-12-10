@@ -94,12 +94,12 @@ func TestValidateAssembly_AndSignerAdmission(t *testing.T) {
 			fs.WriteFile(asset+".asc", []byte("untrusted signature"))
 		}, want: "reserved signer output"},
 		{name: "preexisting Sigstore output", mutate: func(_ *testing.T, fs *testfs.Real, _ *domainrelease.Assembly) {
-			fs.WriteFile(checksums+".bundle", []byte("untrusted bundle"))
+			fs.WriteFile(checksums+".sigstore.json", []byte("untrusted bundle"))
 		}, want: "reserved signer output"},
 		{name: "dangling sidecar symlink", mutate: func(t *testing.T, _ *testfs.Real, _ *domainrelease.Assembly) {
 			t.Helper()
 
-			if err := os.Symlink("missing", bundle+".bundle"); err != nil {
+			if err := os.Symlink("missing", bundle+".sigstore.json"); err != nil {
 				t.Fatal(err)
 			}
 		}, want: "reserved signer output"},
@@ -266,7 +266,7 @@ func TestAssemblyProvenance_Statement(t *testing.T) {
 	t.Run("a statement with a signature already beside it is not signed", func(t *testing.T) {
 		fs := assembly(t, row("archive", "app.tgz"), asset)
 		fs.WriteFile(statement, []byte(`{}`))
-		fs.WriteFile(statement+".bundle", []byte("untrusted bundle"))
+		fs.WriteFile(statement+".sigstore.json", []byte("untrusted bundle"))
 
 		signer := &fakeSigner{}
 

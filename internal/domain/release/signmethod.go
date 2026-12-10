@@ -101,7 +101,7 @@ func joinMethods(methods []SignMethod) string {
 // SignatureExtensions returns the sidecar file extensions a given
 // method produces alongside an artifact. GPG produces one armored
 // detached signature (`.asc`); cosign methods (both Sigstore-keyless
-// and KMS) emit a single Sigstore bundle (`.bundle`) — the v3 bundle
+// and KMS) emit a single Sigstore bundle (`.sigstore.json`) — the v3 bundle
 // format wraps the signature, optional Fulcio cert, and Rekor
 // inclusion proof into one self-contained JSON document, so the
 // downstream verifier only needs the bundle file plus the matching
@@ -114,7 +114,7 @@ func (m SignMethod) SignatureExtensions() []string {
 	case SignMethodGPG:
 		return []string{".asc"}
 	case SignMethodSigstore, SignMethodKMS:
-		return []string{".bundle"}
+		return []string{".sigstore.json"}
 	default:
 		return nil
 	}

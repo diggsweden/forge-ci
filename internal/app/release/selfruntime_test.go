@@ -95,7 +95,7 @@ func TestPublishSelfRuntimeCLI_SelectsExactAssetsAndForcesPrereleasePolicy(t *te
 	// and these are published, signed release assets.
 	want := []string{
 		"checksums.sha256",
-		"checksums.sha256.bundle",
+		"checksums.sha256.sigstore.json",
 		"forge-ci.intoto.json",
 		"forge-ci.intoto.jsonl",
 		"forge-ci_0.90.0-pre_darwin_arm64.tar.gz",
@@ -177,7 +177,7 @@ func TestPublishSelfRuntimeCLI_HonoursAConfiguredForkPolicy(t *testing.T) {
 
 func TestPublishSelfRuntimeCLI_RequiresEveryExpectedAssetBeforeMutation(t *testing.T) {
 	t.Chdir(t.TempDir())
-	writeSelfRuntimeAssets(t, "cli-dist", "checksums.sha256.bundle")
+	writeSelfRuntimeAssets(t, "cli-dist", "checksums.sha256.sigstore.json")
 
 	publisher := &fakeSelfRuntimePublisher{}
 
@@ -188,7 +188,7 @@ func TestPublishSelfRuntimeCLI_RequiresEveryExpectedAssetBeforeMutation(t *testi
 		TargetSHA:  strings.Repeat("a", 40),
 		AssetsDir:  "cli-dist",
 	})
-	if !errors.Is(err, errs.ErrMissingInput) || !strings.Contains(err.Error(), "checksums.sha256.bundle") {
+	if !errors.Is(err, errs.ErrMissingInput) || !strings.Contains(err.Error(), "checksums.sha256.sigstore.json") {
 		t.Fatalf("err = %v, want missing bundle", err)
 	}
 
@@ -209,7 +209,7 @@ func writeSelfRuntimeAssets(t *testing.T, dir, omit string) {
 		names = append(names, archive, archive+".cdx.sbom.json")
 	}
 
-	names = append(names, "checksums.sha256", "checksums.sha256.bundle", "forge-ci.intoto.json", "forge-ci.intoto.jsonl")
+	names = append(names, "checksums.sha256", "checksums.sha256.sigstore.json", "forge-ci.intoto.json", "forge-ci.intoto.jsonl")
 
 	for _, name := range names {
 		if name != omit {

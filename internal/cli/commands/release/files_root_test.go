@@ -138,9 +138,9 @@ func TestReleaseFilesRoot_ValidateChecksumsCoversEveryProducerAsset(t *testing.T
 			arrange: func(t *testing.T, dist *producerDist) {
 				t.Helper()
 				dist.file(t, "installer.sig", false)
-				dist.file(t, "payload.bundle", false)
+				dist.file(t, "payload.sigstore.json", false)
 			},
-			want: errs.ErrValidation, message: "checksum file is missing public release assets: [installer.sig payload.bundle]",
+			want: errs.ErrValidation, message: "checksum file is missing public release assets: [installer.sig payload.sigstore.json]",
 		},
 		{
 			name: "second file named like a checksums file",
@@ -157,7 +157,7 @@ func TestReleaseFilesRoot_ValidateChecksumsCoversEveryProducerAsset(t *testing.T
 			arrange: func(t *testing.T, dist *producerDist) {
 				t.Helper()
 				dist.file(t, "app.tgz.sig", false)
-				dist.file(t, "SHA256SUMS.bundle", false)
+				dist.file(t, "SHA256SUMS.sigstore.json", false)
 			},
 		},
 	} {
@@ -188,7 +188,7 @@ func TestReleaseFilesRoot_ManifestRefusesUnsignedEvidence(t *testing.T) {
 	dist.evidence = []string{"installer.tar.gz"}
 	dist.write(t)
 	dist.plant(t, "slsa-provenance.intoto.json")
-	dist.plant(t, "slsa-provenance.intoto.json.bundle")
+	dist.plant(t, "slsa-provenance.intoto.json.sigstore.json")
 
 	require.NoError(t, runReleaseFilesRoot(t, "validate-checksums"))
 
@@ -203,7 +203,7 @@ func TestReleaseFilesRoot_ManifestRefusesUnsignedEvidence(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, string(before), string(after))
 
-	dist.plant(t, "installer.tar.gz.bundle")
+	dist.plant(t, "installer.tar.gz.sigstore.json")
 	require.NoError(t, runReleaseFilesRoot(t, "manifest"))
 	require.NoError(t, runReleaseFilesRoot(t, "validate-checksums"))
 	require.NoError(t, runReleaseFilesRoot(t, "validate"))
@@ -243,7 +243,7 @@ func TestReleaseRoot_PublishRequiresAFinalizedManifest(t *testing.T) {
 
 	// Signing has run, finalization has not: the files exist and the manifest
 	// does not declare them.
-	for _, name := range []string{"slsa-provenance.intoto.json", "slsa-provenance.intoto.json.bundle", "installer.tar.gz.bundle"} {
+	for _, name := range []string{"slsa-provenance.intoto.json", "slsa-provenance.intoto.json.sigstore.json", "installer.tar.gz.sigstore.json"} {
 		dist.plant(t, name)
 	}
 
@@ -251,13 +251,13 @@ func TestReleaseRoot_PublishRequiresAFinalizedManifest(t *testing.T) {
 
 	// A manifest that declares the statement and its bundle still has to
 	// declare the bundle of its evidence.
-	dist.assets = append(dist.assets, "slsa-provenance.intoto.json", "slsa-provenance.intoto.json.bundle")
+	dist.assets = append(dist.assets, "slsa-provenance.intoto.json", "slsa-provenance.intoto.json.sigstore.json")
 	dist.provenance = []string{"slsa-provenance.intoto.json"}
 	dist.write(t)
 
 	err = publish(t)
 	require.ErrorIs(t, err, errs.ErrValidation)
-	require.ErrorContains(t, err, "declares dist/installer.tar.gz without its signature bundle dist/installer.tar.gz.bundle")
+	require.ErrorContains(t, err, "declares dist/installer.tar.gz without its signature bundle dist/installer.tar.gz.sigstore.json")
 
 	dist.assets = dist.assets[:len(dist.assets)-2]
 	dist.provenance = nil
@@ -269,9 +269,9 @@ func TestReleaseRoot_PublishRequiresAFinalizedManifest(t *testing.T) {
 
 	err = publish(t)
 	require.ErrorIs(t, err, errs.ErrValidation)
-	require.ErrorContains(t, err, "declares dist/SHA256SUMS without its signature, dist/SHA256SUMS.bundle or dist/SHA256SUMS.asc")
+	require.ErrorContains(t, err, "declares dist/SHA256SUMS without its signature, dist/SHA256SUMS.sigstore.json or dist/SHA256SUMS.asc")
 
-	dist.plant(t, "SHA256SUMS.bundle")
+	dist.plant(t, "SHA256SUMS.sigstore.json")
 	dist.write(t)
 
 	// The checksums are signed, and the file they list has no signature of
@@ -280,9 +280,9 @@ func TestReleaseRoot_PublishRequiresAFinalizedManifest(t *testing.T) {
 
 	err = publish(t)
 	require.ErrorIs(t, err, errs.ErrValidation)
-	require.ErrorContains(t, err, "declares dist/app.tgz without its signature, dist/app.tgz.bundle or dist/app.tgz.asc")
+	require.ErrorContains(t, err, "declares dist/app.tgz without its signature, dist/app.tgz.sigstore.json or dist/app.tgz.asc")
 
-	dist.plant(t, "app.tgz.bundle")
+	dist.plant(t, "app.tgz.sigstore.json")
 	dist.write(t)
 
 	require.NoError(t, runReleaseFilesRoot(t, "manifest"))
@@ -320,17 +320,17 @@ func TestReleaseFilesRoot_ValidateUnsignedRefusesProducerSuppliedSignatures(t *t
 			name: "undeclared bundle of the checksums file",
 			arrange: func(t *testing.T, dist *producerDist) {
 				t.Helper()
-				dist.plant(t, "SHA256SUMS.bundle")
+				dist.plant(t, "SHA256SUMS.sigstore.json")
 			},
-			message: "unsigned dist must not hold dist/SHA256SUMS.bundle",
+			message: "unsigned dist must not hold dist/SHA256SUMS.sigstore.json",
 		},
 		{
 			name: "declared signature of an asset",
 			arrange: func(t *testing.T, dist *producerDist) {
 				t.Helper()
-				dist.file(t, "app.tgz.bundle", false)
+				dist.file(t, "app.tgz.sigstore.json", false)
 			},
-			message: "must not declare a signature: dist/app.tgz.bundle",
+			message: "must not declare a signature: dist/app.tgz.sigstore.json",
 		},
 		{
 			name: "declared provenance statement",
@@ -353,9 +353,9 @@ func TestReleaseFilesRoot_ValidateUnsignedRefusesProducerSuppliedSignatures(t *t
 			name: "undeclared provenance bundle",
 			arrange: func(t *testing.T, dist *producerDist) {
 				t.Helper()
-				dist.plant(t, "slsa-provenance.intoto.json.bundle")
+				dist.plant(t, "slsa-provenance.intoto.json.sigstore.json")
 			},
-			message: "unsigned dist must not hold dist/slsa-provenance.intoto.json.bundle",
+			message: "unsigned dist must not hold dist/slsa-provenance.intoto.json.sigstore.json",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

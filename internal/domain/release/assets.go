@@ -13,7 +13,7 @@ package release
 // Order is stable; callers should not assume a specific layout.
 func SignatureSidecars(path string) []string {
 	return []string{
-		path + ".asc",    // gpg detached signature
-		path + ".bundle", // cosign v3 bundle (sigstore + kms)
+		path + ".asc",           // gpg detached signature
+		path + ".sigstore.json", // cosign v3 Sigstore bundle (sigstore + kms)
 	}
 }

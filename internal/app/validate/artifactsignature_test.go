@@ -368,7 +368,7 @@ func TestVerifyArtifactSignature_ExplicitMethodOverridesDetection(t *testing.T) 
 			}
 
 			if layout == "dual" {
-				touch(t, art+".bundle")
+				touch(t, art+".sigstore.json")
 			}
 
 			signature := ""
@@ -391,7 +391,7 @@ func TestVerifyArtifactSignature_ExplicitMethodOverridesDetection(t *testing.T) 
 			}
 
 			if signature == "" {
-				signature = art + ".bundle"
+				signature = art + ".sigstore.json"
 			}
 
 			want := domainrelease.BlobVerifyRequest{Artifact: art, BundlePath: signature, Keyless: true, CertIdentityRegexp: "^x", CertOIDCIssuer: "https://x"}
