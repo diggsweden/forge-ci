@@ -17,7 +17,7 @@ func TestGitHub_RuntimeNamespaceRendering(t *testing.T) {
 	require.Equal(t, "ghcr.io/example-org", engine.Registry())
 	engine.Namespace = "ghcr.io/example-org/scratch-engine"
 
-	for _, flavor := range []string{"base", "full", "java-25", "node-24", "rust-stable", "go-1.27", "android-35"} {
+	for _, flavor := range []string{"base", "full", "java-25", "node-26", "rust-stable", "go-1.27", "android-35"} {
 		image := "forge-ci-runtime-" + flavor
 		if flavor == "full" {
 			image = "forge-ci-runtime"

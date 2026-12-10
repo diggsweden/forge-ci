@@ -15,7 +15,7 @@
 #   include:
 #     - component: $CI_SERVER_FQDN/diggsweden/forge-ci/build-npm@PIN_FORGE_CI_SHA
 #       inputs:
-#         runtime-image: ghcr.io/diggsweden/forge-ci-runtime-node-24@sha256:PIN_DIGEST
+#         runtime-image: ghcr.io/diggsweden/forge-ci-runtime-node-26@sha256:PIN_DIGEST
 spec:
   inputs:
     stage:

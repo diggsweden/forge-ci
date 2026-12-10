@@ -8,7 +8,7 @@
 # with proper signing.
 #
 # Runs inside a runtime image chosen by the caller per project-type:
-# Maven/Gradle workflows pass runtime-java-25; NPM passes runtime-node-24;
+# Maven/Gradle workflows pass runtime-java-25; NPM passes runtime-node-26;
 # cargo passes runtime-rust-stable; others (xcode-ios, gradle-android) use
 # the base image since their bumps are sed-only.
 #
@@ -69,7 +69,7 @@ on:
         type: string
         default: ""
       runtime-image:
-        description: "forge-ci runtime image to run inside. Caller picks based on project-type — runtime-java-25 for maven/gradle/gradle-android, runtime-node-24 for npm, runtime-rust-stable for cargo, runtime-base for xcode-ios. Pinned by digest (image@sha256:<64 hex>); the resolver refuses anything else."
+        description: "forge-ci runtime image to run inside. Caller picks based on project-type — runtime-java-25 for maven/gradle/gradle-android, runtime-node-26 for npm, runtime-rust-stable for cargo, runtime-base for xcode-ios. Pinned by digest (image@sha256:<64 hex>); the resolver refuses anything else."
         required: true
         type: string
       runs-on:

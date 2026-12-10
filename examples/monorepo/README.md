@@ -36,7 +36,7 @@ The rest of this page describes the GitHub configuration.
 
 **[`artifacts.yml`](artifacts.yml)**: one container per artifact.
 `backend-api` (Maven application, Java 25) ships as a release jar and an image
-tagged `-backend`; `frontend-ui` (npm, Node 24) also publishes to the forge's
+tagged `-backend`; `frontend-ui` (npm, Node 26) also publishes to the forge's
 package registry and ships an image tagged `-frontend`.
 
 ```text

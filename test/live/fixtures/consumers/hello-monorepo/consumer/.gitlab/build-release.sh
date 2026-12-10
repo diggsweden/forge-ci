@@ -43,7 +43,7 @@ node)
   npm --prefix packages/frontend ci
   npm --prefix packages/frontend test
 
-  NODE_VERSION=24 CYCLONEDX_VERSION=6.0.1 \
+  NODE_VERSION=26 CYCLONEDX_VERSION=6.0.1 \
     forge-ci build npm run --working-dir packages/frontend --expect-version "${RELEASE_VERSION}"
 
   # npm pack names a scoped package <scope>-<name>-<version>.tgz.

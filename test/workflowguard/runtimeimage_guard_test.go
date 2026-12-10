@@ -153,7 +153,7 @@ func TestRuntimeImageTagGuard_FindsPins(t *testing.T) {
 	collectRuntimeTagSites(".github/workflows/self-runtime-container.yml",
 		`local-tag: forge-ci-runtime-base:verify`, allowed, sites)
 	collectRuntimeTagSites(".github/workflows/build-z.yml",
-		`image: forge-ci-runtime-node-24:verify`, allowed, sites)
+		`image: forge-ci-runtime-node-26:verify`, allowed, sites)
 
 	collectRuntimeTagSites(".github/workflows/self-pullrequest.yml",
 		`runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base:v0.90.0-pre`, allowed, sites)

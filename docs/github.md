@@ -705,7 +705,7 @@ jobs:
       # the digests of the release you call (docs/runtime-images.md).
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:PIN_BASE_IMAGE_DIGEST # v0.90.0 digest
       runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime@sha256:PIN_FULL_IMAGE_DIGEST # v0.90.0 digest
-      runtime-image-node: ghcr.io/diggsweden/forge-ci-runtime-node-24@sha256:PIN_NODE_IMAGE_DIGEST # v0.90.0 digest
+      runtime-image-node: ghcr.io/diggsweden/forge-ci-runtime-node-26@sha256:PIN_NODE_IMAGE_DIGEST # v0.90.0 digest
       artifacts-config: .forge-ci/artifacts.yml
 ```
 

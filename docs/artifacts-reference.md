@@ -385,7 +385,7 @@ requirements and incompatible fields.
 - **Description:** Node.js version forwarded to publishing/setup steps. The build runtime is selected by the workflow `runtime-image` input.
 - **Default:** `24`
 - **Valid values:** `18`, `20`, `22`, `24`
-- **Example:** `node-version: 24`
+- **Example:** `node-version: 26`
 
 ---
 
@@ -1342,7 +1342,7 @@ artifacts:
     project-type: npm
     working-directory: frontend
     config:
-      node-version: 24
+      node-version: 26
 ```
 
 ### Gradle Android App
@@ -1524,7 +1524,7 @@ artifacts:
     project-type: npm
     working-directory: frontend
     config:
-      node-version: 24
+      node-version: 26
 
 containers:
   - name: backend

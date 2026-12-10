@@ -118,7 +118,7 @@ jobs:
   build-npm:
     uses: diggsweden/forge-ci/.github/workflows/build-npm.yml@PIN_FORGE_CI_SHA # v0.90.0
     with:
-      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-node-24@sha256:PIN_NODE_IMAGE_DIGEST # v0.90.0 digest
+      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-node-26@sha256:PIN_NODE_IMAGE_DIGEST # v0.90.0 digest
       working-directory: .
 
   publish-github:
@@ -133,7 +133,7 @@ jobs:
       package-type: npm
       npm-tag: release-{version}
       artifact-source: npm-build-artifacts
-      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-node-24@sha256:<digest>
+      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-node-26@sha256:<digest>
 
 ```
 
@@ -168,7 +168,7 @@ Builds NPM projects.
 ```yaml
 uses: diggsweden/forge-ci/.github/workflows/build-npm.yml@PIN_FORGE_CI_SHA # v0.90.0
 with:
-  runtime-image: ghcr.io/diggsweden/forge-ci-runtime-node-24@sha256:PIN_NODE_IMAGE_DIGEST # v0.90.0 digest
+  runtime-image: ghcr.io/diggsweden/forge-ci-runtime-node-26@sha256:PIN_NODE_IMAGE_DIGEST # v0.90.0 digest
   working-directory: "."    # Path to package.json
 ```
 

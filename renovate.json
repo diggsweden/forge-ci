@@ -107,7 +107,7 @@
       "minimumReleaseAge": "7 days"
     },
     {
-      "description": "Hold each runtime image toolchain on the line its published image name or docs promise (containers/runtime/images.json: go-1.27, node-24, java-25, android-35; Maven 3.x, Gradle 8.x). Moving a line is a deliberate change, not a Renovate update.",
+      "description": "Hold each runtime image toolchain on the line its published image name or docs promise (containers/runtime/images.json: go-1.27, node-26, java-25, android-35; Maven 3.x, Gradle 8.x). Moving a line is a deliberate change, not a Renovate update.",
       "matchManagers": [
         "dockerfile"
       ],
@@ -129,7 +129,7 @@
       "matchDepNames": [
         "node"
       ],
-      "allowedVersions": "/^24\\./"
+      "allowedVersions": "/^26\\./"
     },
     {
       "matchManagers": [

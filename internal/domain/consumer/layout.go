@@ -133,7 +133,7 @@ func ForgeDir(forge provider.ForgeAPI) string {
 // Forgejo the ones the fork publishes beside its signer image.
 var runtimeImages = []struct{ family, name string }{
 	{"java", "forge-ci-runtime-java-25"},
-	{"node", "forge-ci-runtime-node-24"},
+	{"node", "forge-ci-runtime-node-26"},
 	{"go", "forge-ci-runtime-go-1.27"},
 	{"rust", "forge-ci-runtime-rust-stable"},
 	{"android", "forge-ci-runtime-android-35"},

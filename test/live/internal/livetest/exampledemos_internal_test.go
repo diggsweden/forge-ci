@@ -39,7 +39,7 @@ const exampleDemoPin = "2f4e845cee96973d1082bf00a5a18689c1482148"
 var forgejoDemoValues = strings.NewReplacer(
 	"FORGE_HOST/OWNER/forge-ci-runtime-java-25@sha256:PIN_JAVA_IMAGE_DIGEST", "${{ vars.CI_JOB_IMAGE_JAVA }}",
 	"FORGE_HOST/OWNER/forge-ci-runtime-go-1.27@sha256:PIN_GO_IMAGE_DIGEST", "${{ vars.CI_JOB_IMAGE_GO }}",
-	"FORGE_HOST/OWNER/forge-ci-runtime-node-24@sha256:PIN_NODE_IMAGE_DIGEST", "${{ vars.CI_JOB_IMAGE_NODE }}",
+	"FORGE_HOST/OWNER/forge-ci-runtime-node-26@sha256:PIN_NODE_IMAGE_DIGEST", "${{ vars.CI_JOB_IMAGE_NODE }}",
 )
 
 // exampleDemoValues fill an example's placeholders the way an adopter
@@ -69,7 +69,7 @@ var exampleDemoValues = strings.NewReplacer(
 	// The monorepo checks and builds each part in its runtime image: Java in
 	// the trial's job image, Node in a further one.
 	"ghcr.io/diggsweden/forge-ci-runtime-java-25@sha256:PIN_JAVA_IMAGE_DIGEST", gitlabJobPlaceholder,
-	"ghcr.io/diggsweden/forge-ci-runtime-node-24@sha256:PIN_NODE_IMAGE_DIGEST", gitlabJobPlaceholder+"_NODE",
+	"ghcr.io/diggsweden/forge-ci-runtime-node-26@sha256:PIN_NODE_IMAGE_DIGEST", gitlabJobPlaceholder+"_NODE",
 	// A Go build runs in the trial's job image too.
 	"ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:PIN_GO_IMAGE_DIGEST", gitlabJobPlaceholder,
 	"server-url: https://gitlab.example.com", "server-url: "+gitlabServerPlaceholder,

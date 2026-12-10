@@ -12,5 +12,5 @@ artifacts:
     working-directory: .
     publish-to: [forge-packages]
     config:
-      node-version: 24
+      node-version: 26
       npm-tag: release-{version}

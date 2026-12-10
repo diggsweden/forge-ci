@@ -21,7 +21,7 @@
 #             build-cargo and sbom-cargo.
 #   go      — base + Go 1.27 toolchain, cyclonedx-gomod, GCC, libc headers
 #             and gettext. Used by Go build, race-test and translation jobs.
-#   node    — base + Node 24 LTS + npm + corepack. Used by build-npm,
+#   node    — base + Node 26 LTS + npm + corepack. Used by build-npm,
 #             publish-snapshot-npm.
 #   java    — base + Eclipse Temurin JDK 25 LTS + Maven + Gradle. Used by
 #             build-maven, build-gradle-app, publish-maven-central.
@@ -340,7 +340,9 @@ USER 65532:0
 FROM tools AS node
 
 # renovate: datasource=node-version depName=node
-ARG NODE_VERSION=24.22.1
+ARG NODE_VERSION=26.13.1
+# renovate: datasource=npm depName=corepack
+ARG COREPACK_VERSION=0.37.0
 
 # Native Node addons (better-sqlite3, sharp, etc.) compile with node-gyp during
 # npm ci; include the minimal Python/C++ build toolchain alongside Node.
@@ -359,6 +361,8 @@ RUN apt-get update \
   && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 \
        --exclude='*.md' --exclude='LICENSE' --exclude='share/doc' --exclude='share/man' \
   && rm -f /tmp/node.tar.xz \
+  && npm install -g "corepack@${COREPACK_VERSION}" \
+  && npm cache clean --force \
   && corepack enable \
   && node --version \
   && npm --version \

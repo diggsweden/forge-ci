@@ -1552,7 +1552,7 @@ are distinct. A future authorized release is needed to validate this hosted fix.
 | Cargo (container-first) | image-embedded binary | Caller-selected Cargo flags, toolchain and lockfile inside the Containerfile | `validate cargo` checks the committed lockfile/toolchain pin; it does not establish binary reproducibility |
 | Maven | main jar, sources jar | `<project.build.outputTimestamp>` in `pom.xml` | Caller-owned; checked by `validate jvm-reproducibility` (missing settings report by default, block with `enforce-reproducible-builds: true`) |
 | Gradle (JVM + Android) | jar, war, distZip, distTar, APK | `preserveFileTimestamps = false` + `reproducibleFileOrder = true` on `AbstractArchiveTask` | Caller-owned; its text is checked by `validate jvm-reproducibility` (missing settings report by default, block with `enforce-reproducible-builds: true`) |
-| NPM | `.tgz` | npm ≥ 10 (fixed in npm/cli#3536) | Runtime image pins node 24 LTS (npm 10+) |
+| NPM | `.tgz` | npm ≥ 10 (fixed in npm/cli#3536) | Runtime image pins node 26 LTS (npm 10+) |
 | Container image (both flows) | OCI image-config + layer blobs | `SOURCE_DATE_EPOCH` env on the build step (buildah `--timestamp`) | Yes, automatic (computed once in `prep` from `git log -1 --format=%ct HEAD`) |
 
 Black-box reproducibility coverage lives in the external

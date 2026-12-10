@@ -40,7 +40,7 @@ func publishedDigests() map[string]string {
 		"forge-ci-runtime-go-1.27":     "sha256:" + strings.Repeat("c", 64),
 		"forge-ci-runtime":             "sha256:" + strings.Repeat("d", 64),
 		"forge-ci-runtime-java-25":     "sha256:" + strings.Repeat("e", 64),
-		"forge-ci-runtime-node-24":     "sha256:" + strings.Repeat("f", 64),
+		"forge-ci-runtime-node-26":     "sha256:" + strings.Repeat("f", 64),
 		"forge-ci-runtime-rust-stable": "sha256:" + strings.Repeat("1", 64),
 		"forge-ci-runtime-android-35":  "sha256:" + strings.Repeat("2", 64),
 	}

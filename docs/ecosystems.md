@@ -503,7 +503,7 @@ Without either variable, JVM trust is left as it is.
 | SBOM: analyzed-container | ✅ | `release-images-build.yml` (syft) | Standard for containers wrapping NPM artifacts. |
 | Container build (wrapping the tarball) | ✅ | `release-images-build.yml` (artifact-first → container) | The packed package is unpacked at the repository root; the Containerfile `COPY`s its files, such as `dist/`, into the runtime image. See [Use the built artifact in the image](#use-the-built-artifact-in-the-image). |
 | Multi-arch container (same tarball) | ✅ | split-runner matrix | Node tarballs are platform-agnostic; native add-ons require their own multi-arch wheels (not handled here). |
-| Build reproducibility | ✅ | npm ≥ 10 (npm/cli#3536 fix) | Runtime image pins Node 24 LTS; uses npm 10+. `package-lock.json` checked in is required. |
+| Build reproducibility | ✅ | npm ≥ 10 (npm/cli#3536 fix) | Runtime image pins Node 26 LTS; uses npm 10+. `package-lock.json` checked in is required. |
 | Library shape (no build script) | ✅ | `npm pack` produces the publishable tarball directly | Matches scoped npm-package conventions. |
 | App shape (build script writes dist/) | ✅ | Explicit application build before SBOM generation and `npm pack` | Configure the package's file selection to include the desired build output in the tarball. |
 | Version-bump (package.json + package-lock.json or npm-shrinkwrap.json) | ✅ | `forge-ci version bump --project-type npm --version 1.2.3` | Updates the manifest and its lockfile; preserves lockfile coherence. |

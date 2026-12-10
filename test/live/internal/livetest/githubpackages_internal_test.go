@@ -111,7 +111,7 @@ func TestGitHub_RuntimePackageCoordinates(t *testing.T) {
 	engine := GitHubEngine{Owner: "Example-Org", Repository: "Scratch-Engine", Namespace: "ghcr.io/example-org/scratch-engine"}
 	names, err := engine.RuntimePackageNames()
 	require.NoError(t, err)
-	require.Equal(t, []string{"scratch-engine/forge-ci-runtime-base", "scratch-engine/forge-ci-runtime", "scratch-engine/forge-ci-runtime-rust-stable", "scratch-engine/forge-ci-runtime-go-1.27", "scratch-engine/forge-ci-runtime-node-24", "scratch-engine/forge-ci-runtime-java-25", "scratch-engine/forge-ci-runtime-android-35", "scratch-engine-buildcache"}, names)
+	require.Equal(t, []string{"scratch-engine/forge-ci-runtime-base", "scratch-engine/forge-ci-runtime", "scratch-engine/forge-ci-runtime-rust-stable", "scratch-engine/forge-ci-runtime-go-1.27", "scratch-engine/forge-ci-runtime-node-26", "scratch-engine/forge-ci-runtime-java-25", "scratch-engine/forge-ci-runtime-android-35", "scratch-engine-buildcache"}, names)
 
 	engine.Namespace = ""
 	names, err = engine.RuntimePackageNames()

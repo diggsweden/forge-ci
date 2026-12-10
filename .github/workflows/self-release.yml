@@ -279,7 +279,7 @@ jobs:
           elapsed=0
           while [ "$elapsed" -lt "$timeout" ]; do
             missing=0
-            for name in base "" java-25 node-24 rust-stable go-1.27 android-35; do
+            for name in base "" java-25 node-26 rust-stable go-1.27 android-35; do
               image="${NAMESPACE}/forge-ci-runtime${name:+-$name}:${IMAGE_TAG}"
               if ! docker manifest inspect "$image" >/dev/null 2>&1; then
                 missing=1
@@ -288,7 +288,7 @@ jobs:
             done
             if [ "$missing" -eq 0 ]; then
               printf 'All runtime images are available for %s\n' "$IMAGE_TAG"
-              for pair in base=-base full= java=-java-25 node=-node-24 \
+              for pair in base=-base full= java=-java-25 node=-node-26 \
                 rust=-rust-stable go=-go-1.27 android=-android-35; do
                 role="${pair%%=*}"
                 image="${NAMESPACE}/forge-ci-runtime${pair#*=}:${IMAGE_TAG}"
@@ -330,7 +330,7 @@ jobs:
       canonical-builder-image: ${{ needs.resolve-branch.outputs.image-namespace }}/forge-ci-runtime-go-1.27@${{ needs.wait-for-images.outputs.go-digest }}
       runtime-image-full: ${{ needs.resolve-branch.outputs.image-namespace }}/forge-ci-runtime@${{ needs.wait-for-images.outputs.full-digest }}
       runtime-image-java: ${{ needs.resolve-branch.outputs.image-namespace }}/forge-ci-runtime-java-25@${{ needs.wait-for-images.outputs.java-digest }}
-      runtime-image-node: ${{ needs.resolve-branch.outputs.image-namespace }}/forge-ci-runtime-node-24@${{ needs.wait-for-images.outputs.node-digest }}
+      runtime-image-node: ${{ needs.resolve-branch.outputs.image-namespace }}/forge-ci-runtime-node-26@${{ needs.wait-for-images.outputs.node-digest }}
       runtime-image-rust: ${{ needs.resolve-branch.outputs.image-namespace }}/forge-ci-runtime-rust-stable@${{ needs.wait-for-images.outputs.rust-digest }}
       runtime-image-go: ${{ needs.resolve-branch.outputs.image-namespace }}/forge-ci-runtime-go-1.27@${{ needs.wait-for-images.outputs.go-digest }}
       runtime-image-android: ${{ needs.resolve-branch.outputs.image-namespace }}/forge-ci-runtime-android-35@${{ needs.wait-for-images.outputs.android-digest }}

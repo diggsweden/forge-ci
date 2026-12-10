@@ -43,7 +43,7 @@ const (
 
 var finalImages = []struct{ target, name string }{
 	{"base", finalBaseImageName}, {"full", "forge-ci-runtime"}, {"go", finalGoImageName},
-	{"rust", "forge-ci-runtime-rust-stable"}, {"node", "forge-ci-runtime-node-24"}, {"java", "forge-ci-runtime-java-25"}, {"android", "forge-ci-runtime-android-35"},
+	{"rust", "forge-ci-runtime-rust-stable"}, {"node", "forge-ci-runtime-node-26"}, {"java", "forge-ci-runtime-java-25"}, {"android", "forge-ci-runtime-android-35"},
 }
 
 func finalPackageNames(repository string) []string {

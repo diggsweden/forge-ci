@@ -20,7 +20,7 @@ test "$(git rev-parse HEAD)" = "${RELEASE_SHA}"
 
 case "${FORGE_CI_BUILD_FAMILY:-}" in
 node)
-  NODE_VERSION=24 CYCLONEDX_VERSION=6.0.1 forge-ci build npm run \
+  NODE_VERSION=26 CYCLONEDX_VERSION=6.0.1 forge-ci build npm run \
     --scope @example-org --expect-version "${RELEASE_VERSION}"
 
   # npm pack names a scoped package <scope>-<name>-<version>.tgz.

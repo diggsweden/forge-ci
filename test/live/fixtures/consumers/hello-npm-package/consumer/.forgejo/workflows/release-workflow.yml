@@ -80,7 +80,7 @@ jobs:
       - name: Build and test
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}
-          NODE_VERSION: '24'
+          NODE_VERSION: '26'
           # renovate: datasource=npm depName=@cyclonedx/cyclonedx-npm
           CYCLONEDX_VERSION: '6.0.1'
         run: forge-ci build npm run --scope @example-org --expect-version "${RELEASE_TAG#v}"

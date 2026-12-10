@@ -70,7 +70,7 @@ include:
       forge-ci-repository: team/ci/forge-ci
       server-url: https://gitlab.example.com
       job-name: Check frontend
-      job-image: ghcr.io/diggsweden/forge-ci-runtime-node-24@sha256:PIN_NODE_IMAGE_DIGEST
+      job-image: ghcr.io/diggsweden/forge-ci-runtime-node-26@sha256:PIN_NODE_IMAGE_DIGEST
       commands:
         - npm --prefix packages/frontend ci
         - npm --prefix packages/frontend test

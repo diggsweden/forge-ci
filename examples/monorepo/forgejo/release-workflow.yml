@@ -126,7 +126,7 @@ jobs:
       # plan's bump runs each family's tool in its own key-free job, in the
       # image that project is built in below.
       runtime-image-java: FORGE_HOST/OWNER/forge-ci-runtime-java-25@sha256:PIN_JAVA_IMAGE_DIGEST
-      runtime-image-node: FORGE_HOST/OWNER/forge-ci-runtime-node-24@sha256:PIN_NODE_IMAGE_DIGEST
+      runtime-image-node: FORGE_HOST/OWNER/forge-ci-runtime-node-26@sha256:PIN_NODE_IMAGE_DIGEST
       # No distro packages; two container images, so prepare requires the
       # registry token before it pushes anything.
       sign-distro-packages: "false"
@@ -213,7 +213,7 @@ jobs:
     needs: prepare
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
     container:
-      image: FORGE_HOST/OWNER/forge-ci-runtime-node-24@sha256:PIN_NODE_IMAGE_DIGEST
+      image: FORGE_HOST/OWNER/forge-ci-runtime-node-26@sha256:PIN_NODE_IMAGE_DIGEST
     timeout-minutes: 30
     env:
       # The frontend's name in artifacts.yml. It names the Build SBOM.
@@ -242,7 +242,7 @@ jobs:
       - name: Build
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.release-tag }}
-          NODE_VERSION: "24"
+          NODE_VERSION: "26"
           # renovate: datasource=npm depName=@cyclonedx/cyclonedx-npm
           CYCLONEDX_VERSION: "6.0.1"
         run: |
@@ -416,7 +416,7 @@ jobs:
     needs: sign-and-publish
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
     container:
-      image: FORGE_HOST/OWNER/forge-ci-runtime-node-24@sha256:PIN_NODE_IMAGE_DIGEST
+      image: FORGE_HOST/OWNER/forge-ci-runtime-node-26@sha256:PIN_NODE_IMAGE_DIGEST
     timeout-minutes: 15
     steps:
       - name: Set up forge-ci

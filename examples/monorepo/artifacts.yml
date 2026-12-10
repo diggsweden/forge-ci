@@ -22,7 +22,7 @@ artifacts:
     publish-to:
       - forge-packages
     config:
-      node-version: 24
+      node-version: 26
       npm-tag: release-{version}
 # Containers are separate - they reference artifacts by name. A release
 # publishes every container to one image repository, so each container

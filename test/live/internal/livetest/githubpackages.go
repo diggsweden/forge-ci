@@ -52,7 +52,7 @@ func (engine GitHubEngine) RuntimePackageNames() ([]string, error) {
 	base := strings.TrimPrefix(engine.Registry()+"/", prefix)
 
 	var names []string
-	for _, image := range []string{finalBaseImageName, "forge-ci-runtime", "forge-ci-runtime-rust-stable", finalGoImageName, "forge-ci-runtime-node-24", "forge-ci-runtime-java-25", "forge-ci-runtime-android-35"} {
+	for _, image := range []string{finalBaseImageName, "forge-ci-runtime", "forge-ci-runtime-rust-stable", finalGoImageName, "forge-ci-runtime-node-26", "forge-ci-runtime-java-25", "forge-ci-runtime-android-35"} {
 		names = append(names, base+image)
 	}
 

@@ -618,7 +618,7 @@ artifacts:
     publish-to:
       - forge-packages  # Publish to GitHub Packages
     config:
-      node-version: 24
+      node-version: 26
       npm-tag: release-{version}
 ```
 
