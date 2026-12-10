@@ -107,21 +107,68 @@ jobs:
     needs: [resolve-bootstrap]
     name: "Prepare: changelog"
     if: ${{ inputs['existing-release-sha'] == '' && fromJson(inputs['prepare-stage-plan-json']).targets.version_bump.runs }}
+    runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    timeout-minutes: 15
     permissions:
       contents: read
-    uses: ./.github/workflows/generate-changelog.yml
-    with:
-      runs-on: ${{ inputs['runs-on'] }}
-      release-policy: ${{ inputs['release-policy'] }}
-      branch: ${{ inputs['authorized-source-sha'] }}
-      runtime-image: ${{ inputs['runtime-image'] }}
-      upload-as-artifact: true
-      changelog-config: "/opt/forge-ci/templates/gitcliff/keepachangelog.toml"
-      git-cliff-args: ""
-      output-file: "CHANGELOG.md"
-      artifact-name: full-changelog
-      # The release commit message, from the same history in the same job.
-      commit-message-file: "minimal-changelog.txt"
+    container:
+      image: ${{ inputs['runtime-image'] }}
+      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
+    steps:
+      - name: Checkout Repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECKOUT_REF: ${{ inputs['authorized-source-sha'] }}
+          CHECKOUT_FETCH_ALL_REFS: "true" # full history + tags for git-cliff
+        run: forge-ci platform checkout
+      - name: Generate Changelog with git-cliff
+        shell: bash
+        env:
+          CONFIG: /opt/forge-ci/templates/gitcliff/keepachangelog.toml
+          MESSAGE_CONFIG: /opt/forge-ci/templates/gitcliff/minimal.toml
+          GITHUB_REPO: ${{ github.repository }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RELEASE_POLICY: ${{ inputs['release-policy'] }}
+        run: |
+          stable=$(forge-ci version history-pattern --release-policy "$RELEASE_POLICY")
+          history="$stable"
+          release_tag=()
+          if [[ "$REF_TYPE" == tag && "$REF_NAME" == release-request/* ]]; then
+            final="${REF_NAME#release-request/}"
+            forge-ci validate tag release-guard --tag "$REF_NAME" --release-policy "$RELEASE_POLICY"
+            history="$stable|^${final//./[.]}$"
+            release_tag=(--tag "$final")
+          fi
+          git-cliff --offline --config "$CONFIG" --tag-pattern "$history" "${release_tag[@]}" --output CHANGELOG.md
+          git-cliff --offline --config "$MESSAGE_CONFIG" --tag-pattern "$history" "${release_tag[@]}" --output minimal-changelog.txt --latest --strip header
+      - name: Verify Changelog Generation
+        env:
+          CHANGELOG_FILE: CHANGELOG.md
+        run: forge-ci validate changelog --required
+      - name: Verify Commit Message Generation
+        env:
+          CHANGELOG_FILE: minimal-changelog.txt
+        run: forge-ci validate changelog --required
+      - name: Stage Changelog Artifacts
+        run: |
+          mkdir -p .forge-ci/changelog-artifact .forge-ci/commit-message-artifact
+          cp -- CHANGELOG.md .forge-ci/changelog-artifact/CHANGELOG.md
+          cp -- minimal-changelog.txt .forge-ci/commit-message-artifact/minimal-changelog.txt
+      - name: Upload Changelog Artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: full-changelog
+          path: .forge-ci/changelog-artifact/**
+          retention-days: "7"
+          if-no-files-found: warn
+      - name: Upload Commit Message Artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: minimal-changelog
+          path: .forge-ci/commit-message-artifact/**
+          retention-days: "7"
+          if-no-files-found: warn
   prepare-version-files:
     name: "Prepare: version files without signing keys"
     needs: [resolve-bootstrap, generate-full-changelog]

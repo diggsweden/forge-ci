@@ -33,7 +33,7 @@ func declaredJobSecretReferences() map[string]map[string][]string {
 	return map[string]map[string][]string{
 		"release-create-github.yml": {
 			"resolve-bootstrap":  nil,
-			"generate-changelog": nil,
+			"generate-changelog": {"github.token"},
 			"assemble-release":   {"github.token"},
 			"sign-release-gpg": {
 				"github.token",
@@ -53,7 +53,7 @@ func declaredJobSecretReferences() map[string]map[string][]string {
 		},
 		"release-prepare-stage.yml": {
 			"resolve-bootstrap":       nil,
-			"generate-full-changelog": nil,
+			"generate-full-changelog": {"github.token"},
 			"prepare-version-files":   {"github.token"},
 			"version-bump": {
 				"github.token",

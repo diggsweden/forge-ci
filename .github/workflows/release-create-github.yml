@@ -209,20 +209,54 @@ jobs:
   generate-changelog:
     needs: [resolve-bootstrap]
     name: "Publish: release notes"
+    runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    timeout-minutes: 15
     permissions:
       contents: read
-    uses: ./.github/workflows/generate-changelog.yml
-    with:
-      runs-on: ${{ inputs['runs-on'] }}
-      release-policy: ${{ inputs['release-policy'] }}
-      branch: ${{ inputs['checkout-ref'] }}
-      runtime-image: ${{ inputs['runtime-image'] }}
-      git-cliff-args: "--latest"
-      output-file: "ReleasenotesTmp"
-      upload-as-artifact: true
-      artifact-name: "release-changelog"
-      changelog-config: ${{ inputs['changelog-config'] }}
-      pin-check-name: "Check: release notes pins"
+    container:
+      image: ${{ inputs['runtime-image'] }}
+      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
+    steps:
+      - name: Checkout Repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECKOUT_REF: ${{ inputs['checkout-ref'] }}
+          CHECKOUT_FETCH_ALL_REFS: "true" # full history + tags for git-cliff
+        run: forge-ci platform checkout
+      - name: Generate Changelog with git-cliff
+        shell: bash
+        env:
+          CONFIG: ${{ inputs['changelog-config'] || '/opt/forge-ci/templates/gitcliff/default.toml' }}
+          GITHUB_REPO: ${{ github.repository }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RELEASE_POLICY: ${{ inputs['release-policy'] }}
+        run: |
+          stable=$(forge-ci version history-pattern --release-policy "$RELEASE_POLICY")
+          history="$stable"
+          release_tag=()
+          if [[ "$REF_TYPE" == tag && "$REF_NAME" == release-request/* ]]; then
+            final="${REF_NAME#release-request/}"
+            forge-ci validate tag release-guard --tag "$REF_NAME" --release-policy "$RELEASE_POLICY"
+            history="$stable|^${final//./[.]}$"
+            release_tag=(--tag "$final")
+          fi
+          git-cliff --offline --config "$CONFIG" --tag-pattern "$history" "${release_tag[@]}" --output ReleasenotesTmp --latest
+      - name: Verify Changelog Generation
+        env:
+          CHANGELOG_FILE: ReleasenotesTmp
+        run: forge-ci validate changelog --required
+      - name: Stage Changelog Artifact
+        run: |
+          mkdir -p .forge-ci/changelog-artifact
+          cp -- ReleasenotesTmp .forge-ci/changelog-artifact/ReleasenotesTmp
+      - name: Upload Changelog Artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-changelog
+          path: .forge-ci/changelog-artifact/**
+          retention-days: "7"
+          if-no-files-found: warn
   assemble-release:
     # Everything up to the checksums runs in the caller's runtime image. It
     # holds no write authority and no signing key: the image is the caller's
