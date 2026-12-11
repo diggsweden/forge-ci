@@ -348,7 +348,7 @@ while [ "$#" -gt 0 ]; do
 done
 [ "$exact_file" -eq 1 ] || exit 106
 : > exact-product-environment
-: > dist/artifact.bundle
+: > dist/artifact.sigstore.json
 printf '%s\n' 'product invocation complete'
 `
 				t.Setenv(runnerBinarySHA256Env, stage("forge-ci", product))

@@ -69,26 +69,26 @@ func TestGitLabReleaseEvidence_RejectsSubstitutions(t *testing.T) {
 			wrong := bytes.Replace(s["dist/"+fixture.checksum], []byte(fmt.Sprintf("%x", sha256.Sum256(s["dist/app.tar.gz"]))), []byte(strings.Repeat("f", 64)), 1)
 			s["dist/"+fixture.checksum], p[fixture.checksum] = wrong, wrong
 			sig := fixture.sign(t, wrong)
-			s["dist/"+fixture.checksum+".bundle"], p[fixture.checksum+".bundle"] = sig, sig
+			s["dist/"+fixture.checksum+".sigstore.json"], p[fixture.checksum+".sigstore.json"] = sig, sig
 		}},
 		{"signed missing checksum coverage", func(b, s, p map[string][]byte) {
 			wrong := []byte("")
 			b["dist/"+fixture.checksum], s["dist/"+fixture.checksum], p[fixture.checksum] = wrong, wrong, wrong
 			sig := fixture.sign(t, wrong)
-			s["dist/"+fixture.checksum+".bundle"], p[fixture.checksum+".bundle"] = sig, sig
+			s["dist/"+fixture.checksum+".sigstore.json"], p[fixture.checksum+".sigstore.json"] = sig, sig
 		}},
 		{"published checksum differs from retained signer", func(_, _ map[string][]byte, p map[string][]byte) {
 			p["app.tar.gz"] = []byte("different but consistently checksummed")
 			p[fixture.checksum] = bytes.Replace(p[fixture.checksum], []byte(fmt.Sprintf("%x", sha256.Sum256(fixture.published["app.tar.gz"]))), []byte(fmt.Sprintf("%x", sha256.Sum256(p["app.tar.gz"]))), 1)
-			p[fixture.checksum+".bundle"] = fixture.sign(t, p[fixture.checksum])
+			p[fixture.checksum+".sigstore.json"] = fixture.sign(t, p[fixture.checksum])
 		}},
 		{"re-signed unrelated provenance", func(_, _ map[string][]byte, p map[string][]byte) {
 			p[apprelease.ProvenanceStatementName] = []byte(`{"unrelated":"another invocation"}`)
-			p[apprelease.ProvenanceStatementName+".bundle"] = fixture.sign(t, p[apprelease.ProvenanceStatementName])
+			p[apprelease.ProvenanceStatementName+".sigstore.json"] = fixture.sign(t, p[apprelease.ProvenanceStatementName])
 		}},
 		{"re-signed unrelated evidence", func(_, _ map[string][]byte, p map[string][]byte) {
 			p["release-notes.md"] = []byte("different release notes")
-			p["release-notes.md.bundle"] = fixture.sign(t, p["release-notes.md"])
+			p["release-notes.md.sigstore.json"] = fixture.sign(t, p["release-notes.md"])
 		}},
 		{"spoofed signer checksum declaration", func(_, s, _ map[string][]byte) {
 			mutateNativeManifest(t, s, func(m *apprelease.FileManifest) { m.Checksums[0] = m.Provenance[0] })
@@ -125,13 +125,13 @@ func TestGitLabReleaseEvidence_RejectsSubstitutions(t *testing.T) {
 		{"unknown manifest field", func(_, s, _ map[string][]byte) {
 			s["dist/release-files.json"] = bytes.Replace(s["dist/release-files.json"], []byte(`"version":`), []byte(`"unrecognized":true,"version":`), 1)
 		}},
-		{"missing checksum bundle", func(_, _ map[string][]byte, p map[string][]byte) { delete(p, fixture.checksum+".bundle") }},
+		{"missing checksum bundle", func(_, _ map[string][]byte, p map[string][]byte) { delete(p, fixture.checksum+".sigstore.json") }},
 		{"missing provenance bundle", func(_, _ map[string][]byte, p map[string][]byte) {
-			delete(p, apprelease.ProvenanceStatementName+".bundle")
+			delete(p, apprelease.ProvenanceStatementName+".sigstore.json")
 		}},
-		{"corrupt Cosign bundle", func(_, _ map[string][]byte, p map[string][]byte) { p[fixture.checksum+".bundle"] = []byte("corrupt") }},
+		{"corrupt Cosign bundle", func(_, _ map[string][]byte, p map[string][]byte) { p[fixture.checksum+".sigstore.json"] = []byte("corrupt") }},
 		{"mismatched Cosign bundle", func(_, _ map[string][]byte, p map[string][]byte) {
-			p[fixture.checksum+".bundle"] = p[apprelease.ProvenanceStatementName+".bundle"]
+			p[fixture.checksum+".sigstore.json"] = p[apprelease.ProvenanceStatementName+".sigstore.json"]
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -259,8 +259,8 @@ func newNativeReleaseJourney(t *testing.T, binary, cosignPath string, goMetadata
 	}
 
 	write(filepath.Join(signer, "dist/"+apprelease.ProvenanceStatementName), prov)
-	write(filepath.Join(signer, "dist/"+checksum+".bundle"), fixture.sign(t, sum))
-	write(filepath.Join(signer, "dist/"+apprelease.ProvenanceStatementName+".bundle"), fixture.sign(t, prov))
+	write(filepath.Join(signer, "dist/"+checksum+".sigstore.json"), fixture.sign(t, sum))
+	write(filepath.Join(signer, "dist/"+apprelease.ProvenanceStatementName+".sigstore.json"), fixture.sign(t, prov))
 
 	// Every file the checksums list has its own signature: the archive and
 	// the SBOM bundle. The SBOM file itself is no release file, and neither
@@ -271,7 +271,7 @@ func newNativeReleaseJourney(t *testing.T, binary, cosignPath string, goMetadata
 			t.Fatal(err)
 		}
 
-		write(filepath.Join(signer, "dist/"+name+".bundle"), fixture.sign(t, body))
+		write(filepath.Join(signer, "dist/"+name+".sigstore.json"), fixture.sign(t, body))
 	}
 
 	runNativeEvidenceCLI(t, binary, signer, "manifest", "--manifest", "dist/release-files.json")
@@ -352,7 +352,7 @@ func (f *nativeReleaseFixture) sign(t *testing.T, blob []byte) []byte {
 	t.Helper()
 	dir := t.TempDir()
 
-	file, bundle := filepath.Join(dir, "blob"), filepath.Join(dir, "blob.bundle")
+	file, bundle := filepath.Join(dir, "blob"), filepath.Join(dir, "blob.sigstore.json")
 	if err := os.WriteFile(file, blob, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -393,7 +393,7 @@ func (f *nativeReleaseFixture) checkWithPublisher(t *testing.T, producer, publis
 	}, func(blob, bundle []byte) error {
 		dir := t.TempDir()
 
-		file, sig := filepath.Join(dir, "blob"), filepath.Join(dir, "blob.bundle")
+		file, sig := filepath.Join(dir, "blob"), filepath.Join(dir, "blob.sigstore.json")
 		if err := os.WriteFile(file, blob, 0o600); err != nil {
 			return err
 		}

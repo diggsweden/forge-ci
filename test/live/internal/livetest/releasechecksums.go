@@ -20,7 +20,7 @@ import (
 // VerifyReleaseReadback composes signature authentication and published
 // checksum verification with the release evidence owner, and refuses an
 // offered file that neither binds (releaseFilesUnbound) and one without a
-// verified signature of its own (releaseFilesUnsigned). A .bundle is
+// verified signature of its own (releaseFilesUnsigned). A .sigstore.json is
 // verified with verify, the Cosign one, and an .asc with verifyOpenPGP. Bounded
 // provider reads and native signature verification are supplied by the
 // caller.
@@ -153,7 +153,7 @@ func releaseFilesUnsigned(names []string, verified map[string]bool) error {
 // releaseFilesUnbound refuses an offered file that nothing verified binds:
 // neither the subject of a verified bundle nor a subject of an authenticated
 // checksums document. The signature file of another offered file, its
-// .bundle, .asc or .sig, is not a payload. The product makes the same rule when it
+// .sigstore.json, .asc or .sig, is not a payload. The product makes the same rule when it
 // signs: the checksums name every published file but the checksums, the
 // provenance statement and the evidence, each of which has a bundle
 // (manifestChecksumSubjectPaths, requireFinalizedManifest in

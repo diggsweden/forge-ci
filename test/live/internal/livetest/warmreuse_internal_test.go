@@ -133,7 +133,7 @@ func TestWarmReceiptObservedJobNamesMatchOnlyExactScopes(t *testing.T) {
 		}
 	}
 
-	for _, scopes := range [][]string{baseMutationJobs()[:4], append(baseMutationJobs(), "Unclassified new mutation"), {"Build: runtime-core-base base", "Build: flavor siblings base", "Build: kotlin base"}, {"Build: base", "Build: base", "Sign base container images", "Promote base container images", "Verify and clean base container images"}} {
+	for _, scopes := range [][]string{baseMutationJobs()[:4], append(baseMutationJobs(), "Unclassified new mutation"), {"Build: runtime-core-base base", "Build: flavor siblings base", "Build: kotlin base"}, {"Build: base", "Build: base", "Sign: base images", "Promote: base images", "Check: base images"}} {
 		contract.MutationJobs = scopes
 		if err := validateBaseMutationJobs(scopes); err == nil {
 			t.Fatalf("admitted incomplete/unknown scopes %v", scopes)

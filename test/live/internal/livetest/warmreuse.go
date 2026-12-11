@@ -36,7 +36,7 @@ type WarmReuseContract struct {
 // Fixed to the direct jobs of base-image-lifecycle.yml, including authenticate's
 // staging cleanup. Workflow guards reject new/unclassified jobs or name drift.
 func baseMutationJobs() []string {
-	return []string{"Build: base", "Publish: unsigned base candidate", "Sign base container images", "Promote base container images", "Verify and clean base container images"}
+	return []string{"Build: base", "Publish: unsigned base candidate", "Sign: base images", "Promote: base images", "Check: base images"}
 }
 
 var (

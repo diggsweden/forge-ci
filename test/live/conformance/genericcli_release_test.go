@@ -38,7 +38,7 @@ func requireCLIRelease(t *testing.T, target livetest.Target, repo string, keys r
 	}
 
 	checksums := download("checksums.sha256")
-	if err := livetest.VerifyBlob(t, target, keys.cosignPublicPath, checksums, download("checksums.sha256.bundle")); err != nil {
+	if err := livetest.VerifyBlob(t, target, keys.cosignPublicPath, checksums, download("checksums.sha256.sigstore.json")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -47,7 +47,7 @@ func requireCLIRelease(t *testing.T, target livetest.Target, repo string, keys r
 		payloads[file] = download(file)
 
 		// Each release file has its own signature beside the checksums'.
-		if err := livetest.VerifyBlob(t, target, keys.cosignPublicPath, payloads[file], download(file+".bundle")); err != nil {
+		if err := livetest.VerifyBlob(t, target, keys.cosignPublicPath, payloads[file], download(file+".sigstore.json")); err != nil {
 			t.Fatalf("the bundle of %s: %v", file, err)
 		}
 	}

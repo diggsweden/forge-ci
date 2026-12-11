@@ -99,7 +99,7 @@ func layerArtifactTree() map[string][]byte {
 		"hello-cli-pie_x86_64-unknown-linux-gnu/hello-cli":        make([]byte, 3_000_000),
 		"hello-cli_9.9.9_amd64.deb":                               make([]byte, 40_000),
 		"hello-cli_9.9.9_checksums.txt":                           []byte("sha256  artifact\n"),
-		"hello-cli_9.9.9_checksums.txt.bundle":                    []byte("cosign-bundle\n"),
+		"hello-cli_9.9.9_checksums.txt.sigstore.json":                    []byte("cosign-bundle\n"),
 	}
 }
 

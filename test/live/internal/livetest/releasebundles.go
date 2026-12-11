@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// VerifyReleaseBundles pairs offered .bundle assets with their offered subjects.
+// VerifyReleaseBundles pairs offered .sigstore.json assets with their offered subjects.
 // The callback owns bounded reads, retention and native trust verification, and
 // must fail if either read or verification fails. Only successful subjects enter
 // the result; failures are joined so other pairs can still be read and verified.
@@ -22,7 +22,7 @@ func VerifyReleaseBundles(names []string, verify func(subject, bundle string) er
 // bundle, and the armored OpenPGP signature of a release whose declaration
 // signs its files with GPG.
 const (
-	cosignBundle     = ".bundle"
+	cosignBundle     = ".sigstore.json"
 	openPGPSignature = ".asc"
 )
 

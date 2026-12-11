@@ -377,7 +377,7 @@ func VerifyBlob(tb TB, target Target, publicKey string, blob, bundle []byte) err
 
 	defer func() { _ = os.RemoveAll(dir) }()
 
-	blobPath, bundlePath := filepath.Join(dir, "blob"), filepath.Join(dir, "blob.bundle")
+	blobPath, bundlePath := filepath.Join(dir, "blob"), filepath.Join(dir, "blob.sigstore.json")
 	if err := os.WriteFile(blobPath, blob, 0o600); err != nil {
 		tb.Fatalf("livetest: stage the blob: %v", err)
 	}

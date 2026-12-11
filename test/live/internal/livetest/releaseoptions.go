@@ -102,7 +102,7 @@ func BaseStageReuseFindings(stages []string, traces map[string]string, first, la
 // It is written from what the release-asset-retention input and
 // `release asset-retention` promise, not copied from the product's pattern,
 // which it is here to judge.
-var retainedReleaseFile = regexp.MustCompile(`(?i)checksums|sha256sums|\.(bundle|sig|asc|pem)$|\.intoto\.jsonl?$|\.(cdx|cyclonedx|spdx|sbom)\.json$|^sbom-.+\.json$|-sboms\.(tar\.gz|zip)$|^release-plan\.json$`)
+var retainedReleaseFile = regexp.MustCompile(`(?i)checksums|sha256sums|\.(sigstore\.json|bundle|sig|asc|pem)$|\.intoto\.jsonl?$|\.(cdx|cyclonedx|spdx|sbom)\.json$|^sbom-.+\.json$|-sboms\.(tar\.gz|zip)$|^release-plan\.json$`)
 
 // ReleaseRetentionFindings holds an older release to retention of one
 // release: before and after are its files before and after the newer release

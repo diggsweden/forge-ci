@@ -70,7 +70,7 @@ All notable changes to this acceptance fixture will be documented in this file.
 	releaseProvenance   = "slsa-provenance.intoto.json"
 	releaseManifest     = "release-files.json"
 	releaseNotes        = "release-notes.md"
-	bundleSuffix        = ".bundle"
+	bundleSuffix        = ".sigstore.json"
 
 	// releaseCanaryTest is where an adverse case puts the pull-request
 	// owner's test source: beside the command, in the package the build tests.

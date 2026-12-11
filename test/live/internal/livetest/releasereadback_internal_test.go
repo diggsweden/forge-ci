@@ -23,9 +23,9 @@ func TestReleaseReadback_AuthenticatesCapturedChecksums(t *testing.T) {
 					t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", t.TempDir())
 				}
 
-				names := []string{"app.tar.gz", "checksums.sha256", "checksums.sha256.bundle"}
+				names := []string{"app.tar.gz", "checksums.sha256", "checksums.sha256.sigstore.json"}
 				if !substitute {
-					names = append(names, "app.tar.gz.bundle")
+					names = append(names, "app.tar.gz.sigstore.json")
 				}
 
 				evidence, err := NewReleaseEvidence(Target{}, "repo", "v1", "request", names)
@@ -59,11 +59,11 @@ func TestReleaseReadback_AuthenticatesCapturedChecksums(t *testing.T) {
 				}
 
 				verified, err := VerifyReleaseReadback(evidence, names, download, func(body, signature []byte) error {
-					if !substitute && string(body) == "original" && string(signature) == "app.tar.gz.bundle" {
+					if !substitute && string(body) == "original" && string(signature) == "app.tar.gz.sigstore.json" {
 						return nil
 					}
 
-					if !bytes.Equal(body, manifestA) || string(signature) != "checksums.sha256.bundle" {
+					if !bytes.Equal(body, manifestA) || string(signature) != "checksums.sha256.sigstore.json" {
 						return errors.New("inert signature mismatch")
 					}
 
@@ -97,7 +97,7 @@ func TestReleaseReadback_AuthenticatesCapturedChecksums(t *testing.T) {
 func TestReleaseReadback_RetainsFailedVerification(t *testing.T) {
 	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", t.TempDir())
 
-	names := []string{"checksums.sha256", "checksums.sha256.bundle", "payload.tar.gz"}
+	names := []string{"checksums.sha256", "checksums.sha256.sigstore.json", "payload.tar.gz"}
 
 	evidence, err := NewReleaseEvidence(Target{}, "repo", "v1", "request", names)
 	if err != nil {
@@ -119,7 +119,7 @@ func TestReleaseReadback_RefusesAnUnboundFile(t *testing.T) {
 	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
 
 	checksums := fmt.Appendf(nil, "%x  app.jar\n%x  app.deb\n", sha256.Sum256([]byte("app.jar")), sha256.Sum256([]byte("app.deb")))
-	bound := []string{"app.jar", "app.jar.bundle", "app.deb", "app.deb.sig", "checksums.sha256", "checksums.sha256.bundle", "provenance.json", "provenance.json.bundle"}
+	bound := []string{"app.jar", "app.jar.sigstore.json", "app.deb", "app.deb.sig", "checksums.sha256", "checksums.sha256.sigstore.json", "provenance.json", "provenance.json.sigstore.json"}
 
 	for name, test := range map[string]struct {
 		extra []string
@@ -131,7 +131,7 @@ func TestReleaseReadback_RefusesAnUnboundFile(t *testing.T) {
 		"OpenPGP signature":     {[]string{"app.jar.asc"}, ""},
 		"OpenPGP of no file":    {[]string{"gone.asc"}, `release OpenPGP signature "gone.asc" has no offered subject "gone"`},
 		"two, named in order":   {[]string{"b.txt", "a.txt"}, `["a.txt" "b.txt"]`},
-		"bundle without a file": {[]string{"gone.bundle"}, `has no offered subject "gone"`},
+		"bundle without a file": {[]string{"gone.sigstore.json"}, `has no offered subject "gone"`},
 	} {
 		names := append(slices.Clone(bound), test.extra...)
 
@@ -161,16 +161,16 @@ func TestReleaseReadback_RefusesAFileWithoutItsOwnSignature(t *testing.T) {
 
 	checksums := fmt.Appendf(nil, "%x  app.jar\n%x  app.deb\n%x  app-1.0.0-sboms.tar.gz\n",
 		sha256.Sum256([]byte("app.jar")), sha256.Sum256([]byte("app.deb")), sha256.Sum256([]byte("app-1.0.0-sboms.tar.gz")))
-	signed := []string{"app.jar", "app.jar.bundle", "app.deb", "app.deb.sig", "app-1.0.0-sboms.tar.gz", "app-1.0.0-sboms.tar.gz.bundle",
-		"checksums.sha256", "checksums.sha256.bundle", "provenance.json", "provenance.json.bundle"}
+	signed := []string{"app.jar", "app.jar.sigstore.json", "app.deb", "app.deb.sig", "app-1.0.0-sboms.tar.gz", "app-1.0.0-sboms.tar.gz.sigstore.json",
+		"checksums.sha256", "checksums.sha256.sigstore.json", "provenance.json", "provenance.json.sigstore.json"}
 
 	for name, test := range map[string]struct {
 		missing string
 		want    string
 	}{
 		"every file signed":       {},
-		"an unsigned file":        {"app.jar.bundle", `["app.jar"] have no verified signature of their own`},
-		"an unsigned SBOM bundle": {"app-1.0.0-sboms.tar.gz.bundle", `["app-1.0.0-sboms.tar.gz"] have no verified signature of their own`},
+		"an unsigned file":        {"app.jar.sigstore.json", `["app.jar"] have no verified signature of their own`},
+		"an unsigned SBOM bundle": {"app-1.0.0-sboms.tar.gz.sigstore.json", `["app-1.0.0-sboms.tar.gz"] have no verified signature of their own`},
 	} {
 		names := slices.DeleteFunc(slices.Clone(signed), func(n string) bool { return n == test.missing })
 
@@ -205,7 +205,7 @@ func TestReleaseReadbackAuthenticates_OpenPGPChecksums(t *testing.T) {
 	t.Setenv("FORGE_CI_LIVE_SNAPSHOT_EVIDENCE_DIR", "")
 
 	checksums := fmt.Appendf(nil, "%x  app.jar\n%x  app-1.0.0-sboms.tar.gz\n", sha256.Sum256([]byte("app.jar")), sha256.Sum256([]byte("app-1.0.0-sboms.tar.gz")))
-	names := []string{"app.jar", "app.jar.asc", "app-1.0.0-sboms.tar.gz", "app-1.0.0-sboms.tar.gz.asc", "checksums.sha256", "checksums.sha256.asc", "provenance.json", "provenance.json.bundle"}
+	names := []string{"app.jar", "app.jar.asc", "app-1.0.0-sboms.tar.gz", "app-1.0.0-sboms.tar.gz.asc", "checksums.sha256", "checksums.sha256.asc", "provenance.json", "provenance.json.sigstore.json"}
 
 	for _, valid := range []bool{true, false} {
 		evidence, err := NewReleaseEvidence(Target{}, "repo", "v1", "request", names)
@@ -220,7 +220,7 @@ func TestReleaseReadbackAuthenticates_OpenPGPChecksums(t *testing.T) {
 
 			return []byte(name), nil
 		}, func(_, signature []byte) error {
-			if string(signature) != "provenance.json.bundle" {
+			if string(signature) != "provenance.json.sigstore.json" {
 				return fmt.Errorf("the Cosign verifier got %s", signature)
 			}
 
@@ -253,10 +253,10 @@ func TestLiveTest_GPGReleaseFileFindings(t *testing.T) {
 		want  string
 	}{
 		"signed with GPG":     {names: []string{"app.jar", "checksums.sha256", "checksums.sha256.asc", "app-1.0.0-sboms.tar.gz", "app-1.0.0-sboms.tar.gz.asc", "slsa-provenance.intoto.json", "slsa-provenance.intoto.json.asc"}},
-		"statement by Cosign": {names: []string{"checksums.sha256", "checksums.sha256.asc", "slsa-provenance.intoto.json", "slsa-provenance.intoto.json.bundle"}, want: "no OpenPGP signature of slsa-provenance.intoto.json"},
+		"statement by Cosign": {names: []string{"checksums.sha256", "checksums.sha256.asc", "slsa-provenance.intoto.json", "slsa-provenance.intoto.json.sigstore.json"}, want: "no OpenPGP signature of slsa-provenance.intoto.json"},
 		"GoReleaser's name":   {names: []string{"app_checksums.txt", "app_checksums.txt.asc"}, want: "no OpenPGP signature of its checksums"},
-		"signed with Cosign":  {names: []string{"checksums.sha256", "checksums.sha256.bundle"}, want: "no OpenPGP signature of its checksums"},
-		"both on one file":    {names: []string{"checksums.sha256", "checksums.sha256.asc", "app-1.0.0-sboms.tar.gz", "app-1.0.0-sboms.tar.gz.asc", "app-1.0.0-sboms.tar.gz.bundle"}, want: "app-1.0.0-sboms.tar.gz carries both"},
+		"signed with Cosign":  {names: []string{"checksums.sha256", "checksums.sha256.sigstore.json"}, want: "no OpenPGP signature of its checksums"},
+		"both on one file":    {names: []string{"checksums.sha256", "checksums.sha256.asc", "app-1.0.0-sboms.tar.gz", "app-1.0.0-sboms.tar.gz.asc", "app-1.0.0-sboms.tar.gz.sigstore.json"}, want: "app-1.0.0-sboms.tar.gz carries both"},
 	} {
 		findings := GPGReleaseFileFindings(test.names)
 		if (len(findings) == 0) != (test.want == "") || (test.want != "" && !strings.Contains(strings.Join(findings, "\n"), test.want)) {
@@ -276,7 +276,7 @@ func TestReleaseChecksums_Missing(t *testing.T) {
 	}{
 		"checksums.sha256":    {names: []string{"app.jar", "checksums.sha256", "checksums.sha256.asc"}},
 		"no checksums":        {names: []string{"app.jar", "app.jar.asc"}, want: "offers no checksums.sha256"},
-		"GoReleaser's":        {names: []string{"app.tar.gz", "checksums.txt", "checksums.txt.bundle"}, want: `"checksums.txt" "checksums.txt.bundle"`},
+		"GoReleaser's":        {names: []string{"app.tar.gz", "checksums.txt", "checksums.txt.sigstore.json"}, want: `"checksums.txt" "checksums.txt.sigstore.json"`},
 		"GoReleaser's beside": {names: []string{"checksums.sha256", "app_1.0.0_checksums.txt.asc"}, want: "GoReleaser's checksums name"},
 	} {
 		err := releaseChecksumsMissing(test.names)

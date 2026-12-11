@@ -70,7 +70,7 @@ func TestReleasedImageCoordinatesUseProducerPlan(t *testing.T) {
 
 			names, err := releasedImagePackages("hanklankorg", "fci-consumer", cfg)
 			if override != "" {
-				require.ErrorContains(t, err, "declares image-name")
+				require.ErrorContains(t, err, "image-name")
 
 				return
 			}

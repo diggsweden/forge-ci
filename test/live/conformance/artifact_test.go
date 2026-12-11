@@ -270,7 +270,7 @@ func TestInRunner_GitLabReleaseHandoffRejectsTamperedBytes(t *testing.T) {
 			"stage": "produce", "script": []string{prelude, `set -eu
 mkdir dist stale
 printf 'release artifact:%s:%s\000\377\n' "$CI_PIPELINE_ID" "$CI_COMMIT_SHA" > dist/payload.bin
-printf 'inert bundle bytes\n' > dist/payload.bin.bundle
+printf 'inert bundle bytes\n' > dist/payload.bin.sigstore.json
 ./forge-ci release dist-digest --dist-dir dist > current.digest
 printf 'previous build bytes\n' > stale/payload.bin
 ./forge-ci release dist-digest --dist-dir stale --manifest-root dist > stale.digest`},
@@ -294,7 +294,7 @@ printf x >> dist/payload.bin
 reject_digest "$expected"
 cp original.bin dist/payload.bin
 ./forge-ci validate dist --dist-dir dist --expected-digest "$expected"
-printf x >> dist/payload.bin.bundle
+printf x >> dist/payload.bin.sigstore.json
 reject_digest "$expected"`},
 		},
 	})

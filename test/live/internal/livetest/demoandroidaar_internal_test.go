@@ -163,7 +163,7 @@ esac
 	require.Contains(t, string(calls), "--enable-signing=false")
 	require.Contains(t, string(calls), "release files declare --asset dist/*.aar --sbom dist/hello-android-library-0.2.0.cdx.json")
 
-	for name := range strings.FieldsSeq("*.asc *.bundle *.sig") {
+	for name := range strings.FieldsSeq("*.asc *.sigstore.json *.sig") {
 		matches, err := filepath.Glob(filepath.Join(root, "dist", name))
 		require.NoError(t, err)
 		require.Empty(t, matches, "the producer must not manufacture signer files")

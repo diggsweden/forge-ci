@@ -2247,7 +2247,7 @@ func (trial *GitHubTrial) checkReleaseGitSignatures(repo string, tree GitHubCons
 	}
 }
 
-// verifyBundles verifies each <subject>.bundle asset against its subject with
+// verifyBundles verifies each <subject>.sigstore.json asset against its subject with
 // trust. An orphan bundle now fails acceptance instead of being silently skipped.
 func (trial *GitHubTrial) verifyBundles(repo string, assets map[string]int64, trust CosignTrust, evidence ...*ReleaseEvidence) map[string]bool {
 	trial.tb.Helper()
@@ -2306,7 +2306,7 @@ func (trial *GitHubTrial) verifyGPGSignatures(repo string, assets map[string]int
 
 // releaseSignatureSuffixes name the signature files of a release, which
 // sign a subject and are not subjects themselves.
-var releaseSignatureSuffixes = []string{".bundle", ".asc", ".sig", ".pem"}
+var releaseSignatureSuffixes = []string{cosignBundle, ".asc", ".sig", ".pem"}
 
 // githubReleaseSignMethod is the method the release workflow's artifacts
 // configuration declares for its release files: its sign: block, or gpg, the
@@ -2411,7 +2411,7 @@ func offeredBundles(assets map[string]int64) []string {
 	var offered []string
 
 	for name := range assets {
-		if strings.HasSuffix(name, ".bundle") {
+		if strings.HasSuffix(name, cosignBundle) {
 			offered = append(offered, name)
 		}
 	}

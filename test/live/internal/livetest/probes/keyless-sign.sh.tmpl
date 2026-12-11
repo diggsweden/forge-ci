@@ -98,7 +98,7 @@ if [ "$sign_status" -ne 0 ]; then
   exit "$sign_status"
 fi
 
-bundle="$(find . -maxdepth 2 -name '*.bundle' -type f | head -n 1)"
+bundle="$(find . -maxdepth 2 -name '*.sigstore.json' -type f | head -n 1)"
 if [ -z "$bundle" ]; then
   echo "FAIL: signing reported success but produced no bundle"
   exit 1

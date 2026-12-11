@@ -201,7 +201,7 @@ func TestGitHubReleaseProfile_Inputs(t *testing.T) {
 }
 
 func TestReleaseSBOMBundle_Gap(t *testing.T) {
-	with := map[string]int64{"my-cli-linux-amd64": 1, "app-0.1.0-sboms.tar.gz": 2, "app-0.1.0-sboms.tar.gz.bundle": 3}
+	with := map[string]int64{"my-cli-linux-amd64": 1, "app-0.1.0-sboms.tar.gz": 2, "app-0.1.0-sboms.tar.gz.sigstore.json": 3}
 	without := map[string]int64{"my-cli-linux-amd64": 1, "checksums.sha256": 2}
 
 	for name, tc := range map[string]struct {
@@ -218,9 +218,9 @@ func TestReleaseSBOMBundle_Gap(t *testing.T) {
 		"unjudged, absent":           {sbomBundleUnjudged, without, false},
 		"index SBOM beside it":       {sbomBundleOffered, map[string]int64{"app-0.1.0-sboms.tar.gz": 1, "image-sbom-app.cyclonedx.json": 2}, true},
 		"inventory beside it":        {sbomBundleUnjudged, map[string]int64{"app-0.1.0-sboms.tar.gz": 1, "sbom-app-amd64.json": 2}, true},
-		"container SBOM too":         {sbomBundleUnjudged, map[string]int64{"app-0.1.0-sboms.tar.gz": 1, "app-linux-amd64-analyzed-container-sbom.cyclonedx.json.bundle": 2}, true},
+		"container SBOM too":         {sbomBundleUnjudged, map[string]int64{"app-0.1.0-sboms.tar.gz": 1, "app-linux-amd64-analyzed-container-sbom.cyclonedx.json.sigstore.json": 2}, true},
 		"index SBOM, named alike":    {sbomBundleOffered, map[string]int64{"app-0.1.0-sboms.tar.gz": 1, "app-0.1.0-abcdef0-analyzed-container-index-sbom.cyclonedx.json": 2}, true},
-		"platform SBOM, named alike": {sbomBundleUnjudged, map[string]int64{"app-0.1.0-sboms.tar.gz": 1, "app-0.1.0-abcdef0-analyzed-container-linux-arm64-sbom.spdx.json.bundle": 2}, true},
+		"platform SBOM, named alike": {sbomBundleUnjudged, map[string]int64{"app-0.1.0-sboms.tar.gz": 1, "app-0.1.0-abcdef0-analyzed-container-linux-arm64-sbom.spdx.json.sigstore.json": 2}, true},
 	} {
 		if err := releaseSBOMBundleGap(tc.expect, tc.assets); (err != nil) != tc.gap || (err != nil && !errors.Is(err, errReleaseEvidence)) {
 			t.Errorf("%s: gap = %v, want one: %t", name, err, tc.gap)
