@@ -249,6 +249,7 @@ another. By hand, the steps are these.
    `nanolinter.toml` if you want custom lint policy: the pull-request workflow's lint
    job runs `nanolinter verify` with normal configuration discovery and requires at least the
    `required-lints` floor, default `secrets`.
+
 2. **Replace the placeholders**: `FORGE_HOST`, `OWNER`, `PIN_FORGE_CI_SHA`,
    `PIN_SIGNER_IMAGE_DIGEST` and `PIN_COSIGN_PUBLIC_KEY_SHA256`. The header of
    `release-workflow.yml` says what each one is. The tokens are the same in both files,
@@ -267,6 +268,7 @@ another. By hand, the steps are these.
 3. **Fill in every `FIXME`**: the bot identity and the name of your binary in
    `release-workflow.yml`, and in the Go service example the image title. For an
    ecosystem without an example, keep the hand-off the build job ends with.
+
 4. **Decide on request signatures.** The workflow verifies the request tag
    against `.forge-ci/allowed_signers`, the `release-request-allowed-signers`
    default; the example turns that off with
@@ -277,13 +279,16 @@ another. By hand, the steps are these.
    release. `forge-ci setup signer` writes the allowlist, and
    `forge-ci doctor` warns while the check is still off, or on without the
    file.
+
 5. **Set the [variables](#variables) and [secrets](#secrets-and-tokens)**, among them
    `CI_JOB_IMAGE`, the image the pull-request jobs run in.
+
 6. **Add the two files** as `.forgejo/workflows/pullrequest-workflow.yml` and
    `.forgejo/workflows/release-workflow.yml` through your protected pull-request path,
    with the changelog configuration the release reads: `keepachangelog.toml`
    and `minimal.toml` of [`templates/gitcliff/`](../templates/gitcliff/) as
    `.forge-ci/gitcliff/`. Do not activate an incomplete template.
+
 7. **Release** by pushing an immutable `release-request/vX.Y.Z` tag. The flow
    derives the final `vX.Y.Z` tag and creates it once. Never create, move or
    force-push the final tag yourself.
@@ -563,6 +568,7 @@ architecture by that architecture's line.
 - **Which.** `lib-forge-ci.sh` reads `uname -m` and takes `x86_64` or
   `amd64` as amd64 and `aarch64` or `arm64` as arm64. It refuses any other
   host rather than run a binary under emulation.
+
 - **From where.** The generic package registry of the instance that serves
   the layer, under the owner of the repository that serves it, with the
   digest as the version:
@@ -576,19 +582,23 @@ architecture by that architecture's line.
   (`GITHUB_SERVER_URL`, `GITHUB_ACTION_REPOSITORY`). A workflow, which checks
   the layer out itself, passes the repository it cloned
   (`FORGE_CI_REPOSITORY_URL`).
+
 - **How.** Unless the runner's cache holds it, one HTTPS request without credentials, following a redirect only
   to HTTPS, refusing more than 128 MiB, into a temporary file beside the
   destination.
+
 - **Verified before it exists.** The file is moved into place only when its
   SHA-256 is the recorded one for the host's architecture. `lib-forge-ci.sh`
   checks it against the same line before the first use in a shell, a version
   probe included, and caches successful verification for that binary path
   within the shell.
+
 - **To where.** In a job that checked the layer out, beside the checksum in
   that checkout. In an action fetched by URL, whose directory the runner
   discards after the step, a directory named by the digest in the job's
   temporary directory (`RUNNER_TEMP`); `setup-forge-ci` puts it on `PATH`.
   A job downloads once, and later steps find the file.
+
 - **From the runner's cache, where it has one.** A Forgejo runner gives a
   job the address of its cache service (`ACTIONS_CACHE_URL`). A job that
   downloads offers the verified binary to that cache, and a later job of the
@@ -1022,6 +1032,7 @@ admitted builder job image on the ordinary runner pool instead.
   `linux/arm64`, two containers publishing the same tag, and a build
   of a platform whose `build-runs-on-linux-<arch>` input is empty. It hands
   its plan file to the later jobs as the run artifact `<artifact-name>-plan`.
+
 - **build** runs once per container and architecture, on a runner of that
   architecture. It checks the release commit out, unpacks `context-artifact`
   over it when one is named (binaries built in an earlier job, for example;
@@ -1051,6 +1062,7 @@ admitted builder job image on the ordinary runner pool instead.
   currently transfers layouts only. Binary adoption still requires a separate
   asset upload and release-file signing/provenance handoff; this engine feature
   does not supply that workflow wiring.
+
 - **publish** runs once for the release, after every build, as GitLab's
   `Images: publish` does: `container release-images publish` takes each
   architecture's layouts, verifies every one against its record and scans
@@ -2352,13 +2364,17 @@ A fork that only adds files rebases onto upstream without conflicts:
   Those are the engine's build inputs, so the fork then builds the same
   binary as upstream and keeps upstream's `.engine/bin/*.sha256` unchanged.
   Put your own notes outside `docs/`.
+
 - Keep your values in files upstream does not have: the two callers above,
   `.forge-ci/consumer-defaults.yml` for what `forge-ci init` hands your
   consumers, and a `mise.lock` for your runners.
+
 - `.forge-ci/allowed_signers` is the one upstream file a fork edits: it
   names who may request your releases.
+
 - `.goreleaser.yml` needs no edit; the release repository comes from the
   `origin` remote.
+
 - Tag your own releases `vX.Y.Z-WORD.N` on the upstream version they carry,
   for example `v0.94.4-example.1`, and pass `release-policy: fork:example` to
   both release workflows. `WORD` is lowercase and names your organization; `N`

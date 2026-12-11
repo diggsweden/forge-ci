@@ -105,16 +105,19 @@ works.
   environment to a directory its jobs can write, such as one under the
   runner's work directory, so setup actions keep their tools between jobs.
   Without it each job installs its tools again under `RUNNER_TEMP`.
+
 - **A home.** Give each job image an `ENV HOME` that group 0 can write, as
   forge-ci's runtime images do, or set `HOME` for the job: on Forgejo and
   GitHub in its first step,
   `mkdir -p "$RUNNER_TEMP/home" && echo "HOME=$RUNNER_TEMP/home" >>"$GITHUB_ENV"`;
   on GitLab with the job variable `HOME: $CI_BUILDS_DIR/home`, which
   forge-ci creates when the job can.
+
 - **The job's tools.** Bake every system package a job needs into its
   image; a non-root job cannot install one. On Forgejo, pass
   `prepare-image` to `prepare-release.yml`, a runtime image with `gpg`,
   `ssh-keygen` and `jq`, since the pool's default environment has none.
+
 - **A build pool for image builds.** Name a pool whose profile permits a
   nested container engine, such as an OpenShift pool with an SCC for nested
   containers. forge-ci's Buildah job image builds there rootless, as UID
@@ -156,9 +159,11 @@ works.
   Known issue: OpenShift 4.22 and 5.0 have a crun 1.27 regression that can
   leak storage volumes in user-namespace pods
   ([Red Hat Developer: OpenShift Pipelines and Test Containers](https://developers.redhat.com/blog/2026/11/19/openshift-pipelines-and-test-containers)).
+
 - **The job's user, left alone.** Leave GitLab's `job-user` empty and set
   no `--user` in a Forgejo job's `container.options`: the SCC picks the UID
   and refuses a fixed one outside the project's range.
+
 - **Nothing for SSH.** Signing and pushing over SSH works on any UID, with
   or without a passwd entry, in an image with nss_wrapper.
 
@@ -477,6 +482,7 @@ bind its inventory token to the correct server independently of the dispatch CLI
 1. Create a dedicated private repository in the lending organization. Limit
    access to trusted operators, protect the default branch and require signed
    commits. Do not allow untrusted workflows to schedule the disposable worker.
+
 2. Copy the example to `.github/workflows/lend-runner.yml`. Create the
    `forgejo-lending` GitHub environment and restrict deployments to the
    approved branch. Set environment variables `FORGEJO_INSTANCE_URL` (HTTPS
@@ -485,6 +491,7 @@ bind its inventory token to the correct server independently of the dispatch CLI
    must be able to fetch that SHA anonymously from the separate Forgejo
    bootstrap repository. That does not require making the GitHub lender
    repository public or exposing the Forgejo server to the internet.
+
 3. Store `FORGEJO_RUNNER_REGISTRATION_TOKEN` only in that environment, scoped
    to the disposable Forgejo repository for the pilot. Create a separate
    environment, `forgejo-lending-inventory`, with the same branch restriction.
@@ -508,11 +515,13 @@ bind its inventory token to the correct server independently of the dispatch CLI
    the availability result. Availability is a point-in-time check, not a
    reservation; dedicate these workers to the lender and never reuse their
    unique labels. This pilot refuses inventories that don't fit on one page.
+
 4. On the orchestrating side, `CI_RUNNER_LABEL_CONTAINER=["gh-vm","arch=amd64"]`,
    `CI_RUNNER_LABEL_CONTAINER_ARM64=["gh-vm","arch=arm64"]`,
    `CI_RUNNER_LENDER=github`, `CI_RUNNER_LENDER_REPOSITORY=<org>/<repo>`, and
    the secret `CI_RUNNER_LENDER_TOKEN`. A job that needs a Mac waits on the
    labels of the table's `darwin/arm64` entry.
+
 5. Dispatch `lend-runner.yml` once by hand and check the exact Forgejo job
    result and runner retirement from the forge. A successful lender run is
    not proof of either.

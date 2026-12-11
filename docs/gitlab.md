@@ -111,8 +111,10 @@ another. By hand, the steps are these.
 
 1. **Host the components.** Put this repository on your instance (see
    [Forks](#forks)), and choose and authenticate the engine commit you will pin.
+
 2. **Publish the engine binary** for that commit; see
    [Publish the recorded build](#publish-the-recorded-build).
+
 3. **Add the merge-request gate** to the consumer's `.gitlab-ci.yml`: a lint
    component and the `check` component.
 
@@ -151,14 +153,17 @@ another. By hand, the steps are these.
    Optionally copy the example's `nanolinter.toml` to the consumer's
    repository root. The lint component runs `nanolinter verify`, with the
    `required-lints` floor (default `secrets`) applying either way.
+
 4. **Configure the project** to require successful pipelines and refuse
    merging on skipped pipelines, and protect the target branch.
+
 5. **For releases**, create an independently controlled policy project that
    includes `release` and your merge-request gate (see
    [The merge-request gate under a policy](#the-merge-request-gate-under-a-policy)),
    point the consumer's CI configuration path at it, and set
    the [protected variables](#secrets-and-tokens); see
    [Releases and promotion](#releases-and-promotion).
+
 6. **Release** by pushing a protected, SSH-signed `release-request/vX.Y.Z` tag
    at the head of the release branch. The flow creates the final `vX.Y.Z` tag once.
 

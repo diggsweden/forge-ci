@@ -316,12 +316,14 @@ Release SBOMs have two delivery paths:
 - The build and analyzed SBOMs selected by effective `release-sboms` policy are packaged in a signed
   `*-sboms.tar.gz` GitHub Release asset, a gzip-compressed tar. The release
   checksum manifest covers the bundle and the other release assets.
+
 - A Forgejo or GitLab release publishes the same bundle,
   `<project>-<version>-sboms.tar.gz`: `release files declare` writes it from
   the `--sbom` files of the build, and `release files import-goreleaser` from
   the SBOMs GoReleaser wrote. No SBOM is a release file of its own.
   [Verify a Forgejo or GitLab release](verification.md#verify-a-forgejo-or-gitlab-release)
   has the commands.
+
 - The SBOMs of the release's images are in the same bundle on every forge,
   beside the SBOMs of the build, under one naming scheme:
 
@@ -342,6 +344,7 @@ Release SBOMs have two delivery paths:
   one platform has the platform's CycloneDX SBOM under the same name, with
   no index SBOM. No other name is admitted, `image-sbom-<id>.cyclonedx.json`
   included, and no image SBOM is a release file of its own.
+
 - Each per-architecture container digest also receives its CycloneDX
   document as a signed cosign attestation, and on Forgejo and GitLab the
   image index receives the index SBOM. This path is registry- and

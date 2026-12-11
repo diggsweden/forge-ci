@@ -185,6 +185,7 @@ By hand:
 1. **Pick an example** from [`examples/`](../examples/README.md) for your
    ecosystem, and a signing backend from
    [`examples/signing/`](../examples/signing/).
+
 2. **Copy** its `github/pullrequest-workflow.yml` and
    `github/release-workflow.yml` (and `github/release-snapshot-workflow.yml`
    if you want branch snapshots) into `.github/workflows/`, and its
@@ -193,6 +194,7 @@ By hand:
    runs `nanolinter verify`, which discovers root `nanolinter.toml`, then
    `development/nanolinter.toml`, then uses defaults. It requires at least the `required-lints`
    floor, default `secrets`.
+
 3. **Pin the references.** Replace the examples' `PIN_FORGE_CI_SHA` and
    `v0.90.0` with the commit and tag of the release you install (the commit
    is `git rev-parse vX.Y.Z^{commit}`, not the tag object):
@@ -201,12 +203,15 @@ By hand:
    `canonical-builder-image` digests and any other `runtime-image*` override
    move together; see
    [Advanced Pinning Recipe](runtime-images.md#advanced-pinning-recipe).
+
 4. **Set the [secrets](#secrets-and-tokens)** your release plan selects
    (`forge-ci setup secrets` lists them), and
    [protect the release tags](#protect-the-release-tags).
+
 5. **Commit the release allowlist** your signing policy needs
    (`forge-ci setup signer` writes its lines); see
    [Release Authorisation](verification.md#release-authorisation).
+
 6. **Release** by pushing a signed request tag. First check your signing
    setup; the command prints the two git commands below once it passes:
 

@@ -94,8 +94,10 @@ jobs read **Images: base build (tools, arm64)**.
    a job there cannot read another job's result. The release request check
    writes one report: the checks that refused it and why, then the tag,
    commit, configuration and secrets.
+
 2. Open the first failed job. Jobs after it are skipped or cancelled because
    of it, so their state says nothing new.
+
 3. Read the `ERROR:` line. A check says what it expected, what it got and
    what to do next, for example:
 

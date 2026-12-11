@@ -151,6 +151,7 @@ run ID, reconcile the request in GitHub before retrying.
 2. **Read-only, against your lender:** add `--check-only` to the dispatch
    command with your actual repo, ID, and token file. This resolves the ref
    and checks the installed workflow without spending runner minutes.
+
 3. **Live, when you're ready:** use the Forgejo example with one target.
    Verify its `run_id`, artifact ID, and ZIP and binary digests before adding
    more targets. The [maintainer live test][live-pilot] is optional and uses

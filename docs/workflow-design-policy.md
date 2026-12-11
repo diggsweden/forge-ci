@@ -28,6 +28,7 @@ below must not be read as a reason to hide. Its rules are in the
   administrator's required checks. Nanolinter owns the per-check matrix and
   its pass, fail, skip and not-applicable states. Forge CI owns enforcement
   and the links from the overview to the details.
+
 - **Build and test** runs the consumer's build, test and packaging checks with
   its pinned toolchain. A PR with complete quality coverage does not install
   or rerun a second lint stack. Release and snapshot verification must still
@@ -47,6 +48,7 @@ below must not be read as a reason to hide. Its rules are in the
   mechanism onto all three forges. A GitHub project that keeps its tests
   in a `test.yml` other workflows also call sees the check as **Build and
   test / Test**, because a called workflow shows both names.
+
 - **PR check results** gives reviewers a short verdict and the change and
   tested revision, linking to the job or pipeline. Use the native summary on
   GitHub and Forgejo, and the MR's exposed job artifact plus native pipeline
@@ -61,6 +63,7 @@ below must not be read as a reason to hide. Its rules are in the
   wrote, matrix included, and receives its token through an environment
   scope of its own. Forgejo's **PR check results** job posts with the job's
   own token and, as the examples write it, checks out nothing.
+
 - Findings go where the forge shows them beside the change: Code Scanning on
   GitHub, the SAST report and the Code Quality widget on GitLab, both from the
   one lint run. Forgejo has no such surface, so its findings stay in the

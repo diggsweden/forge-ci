@@ -124,11 +124,13 @@ overrides the path.
    hosts, and minting one replaces and revokes the one at its path: to keep one
    per road, give each its own `LAB_TARGETS_FILE`, both when minting and when
    running.
+
 2. Here, provide the pinned Go toolchain and the launcher's host tools:
    `base64`, `cosign`, `jq`, `syft`, `buildah`, `git` and `sha256sum`.
    A Mise shim counts only when `mise which` resolves it to an installed tool;
    otherwise run `mise install && mise reshim`. Buildah must work for the
    current user.
+
 3. Run the suite:
 
    ```text
@@ -2699,11 +2701,13 @@ report on this one.
 - `CI_RUNNER_LABEL`, the layer's own variable, and for a release
   `RELEASE_REGISTRY_USER`, the user of the registry token:
   the scratch repository's owner, or the external registry's user below.
+
 - For a release, the image repository on the lab's own registry, under the
   scratch repository's owner, wherever the consumer names its
   `image-repository`, a literal such as `ghcr.io/owner/app` included, so a
   trial never writes to the consumer's real registry. An external registry
   below keeps the consumer's names.
+
 - For a release, a throwaway Cosign key pair, SSH bot key, registered as the
   repository's deploy key, and GPG key. Each reaches the consumer under the
   name the consumer reads it by: where a workflow passes
@@ -2712,6 +2716,7 @@ report on this one.
   are the lab account's. Except for the narrow repository defaults described
   below, a fact passed in another form, a key written into the workflow or a
   fallback expression, is refused with the line.
+
 - Local reusable-workflow secret forwarding is traced back to the entry
   workflow, including renamed secrets and `secrets: inherit`. For example,
   a base stage's `RELEASE_REGISTRY_TOKEN` forwarded from the caller's
@@ -2719,6 +2724,7 @@ report on this one.
   Missing forwarding, unsupported expressions and local call cycles fail
   during planning. This only binds known release credentials; a separate
   parent pull-only credential still requires an explicit `secret-file=` setting.
+
 - The caller's settings, each `key=value`:
 
   | Setting | Meaning |
@@ -4263,13 +4269,17 @@ prove either.
    `TestRelease_UploadAssetToExistingRelease_ServesTheSameBytes` in
    `test/live/conformance/release_test.go`, into a `//go:build live` file of
    that package.
+
 2. Start it with `livetest.RegisterLiveScenario(t)`.
+
 3. Make the admission checks (`livetest.Accept`, the capabilities and inputs
    it needs), then call `livetest.Admitted(t)` before the first write.
    Without it a preflight reports the scenario `unadmitted`.
+
 4. Create resources with `livetest.NewScratchRepo(t, target, "<name>")`: the
    name is the fixed `fci-<name>`, deleted before it is created, so a rerun
    starts clean.
+
 5. Preflight it, then run it:
 
    ```bash

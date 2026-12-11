@@ -689,4 +689,3 @@ planned version bumps) onto it.
   `release/1.x` with no leakage from `main`. The signed release commit updates
   `CHANGELOG.md` on `release/1.x` (each release line owns its own changelog
   history; `main` is not modified).
-

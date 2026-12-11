@@ -79,6 +79,7 @@ The GitHub workflows build the engine from the full 40-character commit their
    ```
 
    Then restart your terminal.
+
 3. Install the pinned project tools, including the uv-backed REUSE checker and
    workflow/live-tier utilities:
 
@@ -117,6 +118,7 @@ The GitHub workflows build the engine from the full 40-character commit their
    ```
 
    Then restart your terminal.
+
 3. Check that MacPorts Bash and the prefixed GNU utilities are available.
    Keep `/opt/local/libexec/gnubin` out of the general `PATH`: the test fixtures
    expose GNU semantics privately, while native tests continue to exercise the
@@ -148,6 +150,7 @@ The GitHub workflows build the engine from the full 40-character commit their
    development build of another revision is not the pinned plan. Mise
    excludes its Linux-only release here instead of accepting a source archive
    with no executable.
+
 6. Run native checks with the pinned tools:
 
    ```bash

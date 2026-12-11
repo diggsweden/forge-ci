@@ -104,6 +104,7 @@ All artifacts share the version of the signed release-request tag:
 ## Getting started
 
 1. Pick a variant and copy its files as shown above.
+
 2. Copy the workflows:
 
    ```bash

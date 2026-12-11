@@ -257,6 +257,7 @@ requirements and incompatible fields.
 - **Reserved value:** `npmjs` is schema-recognized for future use, but current
   config validation rejects it because production npmjs.org publishing is not
   implemented yet. Use `forge-packages` for current NPM package publishing.
+
 - **Example:**
 
   ```yaml
@@ -273,6 +274,7 @@ requirements and incompatible fields.
   ```
 
 - **Behavior:** Workflows only run if target is listed
+
 - **Note:** iOS apps use `publish-to: []` as signed Xcode artifacts publish via App Store Connect automatically; unsigned archive-only builds skip App Store upload
 
 #### `sboms`
@@ -289,9 +291,11 @@ requirements and incompatible fields.
   - `analyzed-artifact`: Syft scan of the built artifact
   - `analyzed-container`: Syft scan of the published container only
   - Any comma-list of the three layer names, e.g. `build,analyzed-artifact`
+
 - **Default:** Automatic based on project type:
   - `all` for: `maven`, `npm`, `gradle`, `gradle-android`, `cargo`, `go`
   - `none` for: `xcode-ios`, `meta`
+
 - **Examples:**
 
   Default for a supported project type:
@@ -311,9 +315,13 @@ requirements and incompatible fields.
   ```yaml
   sboms: none
   ```
+
 - **Formats produced:** See [SBOM formats and schema versions](sbom.md#consuming-sboms); versions depend on the generator and its configuration.
+
 - **Release policy:** The production `release-sboms` input (default `all`) is intersected with the pipeline-wide union. It selects release-bundle layers and gates container-first Go/Cargo Build SBOM jobs. It does not rewrite per-artifact `effective-sboms`, disable artifact-first Build SBOM jobs, or disable container SBOM attestations. The snapshot `sboms` input (default `none`) has separate workflow-wide generation gates.
+
 - **What it controls:** Build-time artifact-first Build SBOM execution, container SBOM generation, and per-artifact release inclusion. Direct build workflow calls still default their Build SBOM input to `true` unless explicitly disabled. See [docs/sbom.md](sbom.md) for the full semantics.
+
 - **Note:** `analyzed-*` scans use [Syft](https://github.com/anchore/syft); ecosystem coverage varies. There is no analyzed-artifact SBOM for a Gradle Android artifact: its default leaves the layer out, and a declaration that asks for it is refused when it is read. The `build` layer uses ecosystem-native CycloneDX tooling; see [Cargo SBOM scope](sbom.md#cargo-sbom-scope) for target/feature limits.
 
 ---
@@ -1031,7 +1039,9 @@ containers:
 #### `build-args`
 
 - **Type:** key/value object
+
 - **Description:** Build arguments for the Containerfile (e.g., `RUST_VERSION`, `DEBIAN_VARIANT`). The parser converts the object to `KEY=VALUE` lines for `forge-ci container build` (buildah `--build-arg`), so callers can use the more readable object form in `artifacts.yml`.
+
 - **Example (in artifacts.yml):**
 
   ```yaml
@@ -1048,6 +1058,7 @@ containers:
 #### `build-secrets`
 
 - **Type:** array of strings (each matches `^[A-Z_][A-Z0-9_]*$`)
+
 - **Description:** Names of opt-in build secrets mounted into the Containerfile
   build as `RUN --mount=type=secret` mounts, on every forge. Use this for secrets
   needed at build time (private registry tokens, build-time API keys). `build-args`
@@ -1057,6 +1068,7 @@ containers:
   consumer's build code can read every value: consuming `RUN` commands must
   avoid printing values or copying them into image files. See the
   [trusted build-code boundary](threat-model.md#what-forge-ci-does-not-defend-against).
+
 - **How it works:** Each name listed here must appear as a key in the
   `FORGE_CI_BUILD_SECRETS_JSON` envelope, the JSON object
   `{"NAME":"value",...}` the forge holds as a secret. Plans carry the names
@@ -1077,6 +1089,7 @@ containers:
   publish flows (`RELEASE_GPG_PRIVATE_KEY`, `MAVEN_CENTRAL_PASSWORD`,
   etc.), are rejected at config-parse time to prevent accidental
   shadowing.
+
 - **Release images, per forge:** opt-in; without the envelope nothing changes.
   - **Forgejo** (`release-images.yml`): the caller passes the secret beside
     its registry token, `FORGE_CI_BUILD_SECRETS_JSON: ${{ secrets.FORGE_CI_BUILD_SECRETS_JSON }}`.
@@ -1095,6 +1108,7 @@ containers:
     `container release-images build --build-secrets-file -` only for a build
     whose admitted plan declares secrets. The engine mounts private files for
     that build and removes them when it ends. Kaniko refuses build secrets.
+
 - **artifacts.yml:**
 
   ```yaml

@@ -61,9 +61,9 @@ EXAMPLE:
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {
 				return appbuild.GoReleaseBuild(ctx, d.SummarySink, gotool.Go{}, gotool.CycloneDXGoMod{}, os.Stderr, os.Stderr, appbuild.GoReleaseBuildInput{
-					SourceDateEpoch:   cienv.SourceDateEpoch(),
-					Dir:               cmd.String(flagWorkingDir),
-					ArtifactName:      cmd.String(flagArtifactName),
+					SourceDateEpoch: cienv.SourceDateEpoch(),
+					Dir:             cmd.String(flagWorkingDir),
+					ArtifactName:    cmd.String(flagArtifactName),
 					SkipTests:       cmd.Bool(flagSkipTests),
 					EnableBuildSBOM: cmd.Bool(flagBuildSBOM),
 					BinaryName:      cmd.String(flagBinaryName),

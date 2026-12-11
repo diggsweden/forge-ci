@@ -19,9 +19,11 @@ AAB builds, release signing and optional Google Play upload.
     service account JSON key with Google Play publishing permissions.
 
   See the [GitHub guide](../../docs/github.md#getting-started).
+
 - **GitLab**: [`gitlab/.gitlab-ci.yml`](gitlab/.gitlab-ci.yml), the lint gate,
   `check` and `build-gradle-android`. GitLab has no Google Play component and
   no snapshot flow. See the [GitLab guide](../../docs/gitlab.md#getting-started).
+
 - **Forgejo**: not available; the Forgejo layer has build actions for Go, Cargo and Maven only. See
   [Delivery layers side by side](../../docs/providers.md#delivery-layers-side-by-side).
 
