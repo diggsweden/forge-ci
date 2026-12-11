@@ -160,3 +160,35 @@ func TestSnapshotJSON_RejectsSymlinkPathsAndPreservesOutputs(t *testing.T) {
 	require.NoError(t, syscall.Mkfifo("output-fifo", 0o600))
 	require.Error(t, appsnapshot.WriteJSON("output-fifo", plan))
 }
+
+func TestDependencyInventory_SortsSiblingFileAndDirectoryByPath(t *testing.T) {
+	t.Chdir(t.TempDir())
+
+	in := input(t, "artifacts:\n  - name: web\n    project-type: npm\n    build-type: application\ncontainers:\n  - name: web\n    from: [web]\n    platforms: linux/amd64\n")
+	plan, err := appsnapshot.Plan(t.Context(), &git{head: in.SourceSHA}, in)
+	require.NoError(t, err)
+
+	dest := plan.Builds[0].RequiredArtifacts[0].Destination
+	require.NoError(t, os.MkdirAll(dest+"/server/api/verifier-status", 0o700))
+	require.NoError(t, os.WriteFile(dest+"/package.json", []byte(`{"name":"web"}`), 0o600))
+	require.NoError(t, os.WriteFile(dest+"/server/api/verifier-status.ts", []byte("export default 1"), 0o600))
+	require.NoError(t, os.WriteFile(dest+"/server/api/verifier-status/index.ts", []byte("export default 2"), 0o600))
+
+	require.NoError(t, appsnapshot.WriteDependencyInventory(plan, snapshotimage.DefaultDependenciesFile))
+
+	var inventory snapshotimage.DependencyInventory
+	require.NoError(t, appsnapshot.ReadJSON(snapshotimage.DefaultDependenciesFile, &inventory))
+	require.Len(t, inventory.Dependencies, 1)
+
+	paths := make([]string, 0, len(inventory.Dependencies[0].Files))
+	for _, f := range inventory.Dependencies[0].Files {
+		paths = append(paths, f.Path)
+	}
+
+	// '.' (0x2E) sorts before '/' (0x2F), so verifier-status.ts must precede verifier-status/index.ts.
+	require.Equal(t, []string{
+		dest + "/package.json",
+		dest + "/server/api/verifier-status.ts",
+		dest + "/server/api/verifier-status/index.ts",
+	}, paths)
+}

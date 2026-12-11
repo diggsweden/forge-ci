@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"syscall"
 
@@ -176,6 +177,10 @@ func dependencyFilesAt(base, directory string) ([]snapshotimage.DependencyFile, 
 	if err == nil && len(files) == 0 {
 		err = fmt.Errorf("%w: %s", errDependencyDirectoryEmpty, directory)
 	}
+
+	slices.SortFunc(files, func(a, b snapshotimage.DependencyFile) int {
+		return strings.Compare(a.Path, b.Path)
+	})
 
 	return files, err
 }
