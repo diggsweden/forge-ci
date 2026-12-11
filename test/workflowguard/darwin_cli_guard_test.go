@@ -32,6 +32,7 @@ func TestMacOSLanes_BuildTheEngineFromItsApprovedCheckout(t *testing.T) {
 				RunsOn string    `yaml:"runs-on"`
 				Needs  yaml.Node `yaml:"needs"`
 				Steps  []struct {
+					ID   string            `yaml:"id"`
 					Name string            `yaml:"name"`
 					Uses string            `yaml:"uses"`
 					Run  string            `yaml:"run"`
@@ -48,7 +49,25 @@ func TestMacOSLanes_BuildTheEngineFromItsApprovedCheckout(t *testing.T) {
 
 			lanes++
 
-			require.Contains(t, needsList(&job.Needs), "resolve-bootstrap", "%s/%s: a macOS lane takes the engine commit the resolver read", path, jobName)
+			inlineResolve := false
+
+			for _, step := range job.Steps {
+				if step.ID == "resolve-bootstrap" {
+					inlineResolve = true
+
+					break
+				}
+			}
+
+			wantRepo := resolvedForgeCIRepository
+			wantCommit := approvedEngineCommit
+
+			if inlineResolve {
+				wantRepo = "${{ steps.resolve-bootstrap.outputs.forge-ci-repository }}"
+				wantCommit = "${{ steps.resolve-bootstrap.outputs.forge-ci-sha }}"
+			} else {
+				require.Contains(t, needsList(&job.Needs), "resolve-bootstrap", "%s/%s: a macOS lane takes the engine commit the resolver read", path, jobName)
+			}
 
 			built := false
 
@@ -64,14 +83,14 @@ func TestMacOSLanes_BuildTheEngineFromItsApprovedCheckout(t *testing.T) {
 					continue
 				}
 
-				require.Equal(t, approvedEngineCommit, step.With["engine-commit"], "%s/%s", path, jobName)
+				require.Equal(t, wantCommit, step.With["engine-commit"], "%s/%s", path, jobName)
 				require.Positive(t, index, "%s/%s", path, jobName)
 
 				checkout := job.Steps[index-1]
 				require.True(t, strings.HasPrefix(checkout.Uses, "actions/checkout@"), "%s/%s", path, jobName)
 				require.Equal(t, "_forge_ci_engine", checkout.With["path"])
-				require.Equal(t, resolvedForgeCIRepository, checkout.With["repository"])
-				require.Equal(t, approvedEngineCommit, checkout.With["ref"])
+				require.Equal(t, wantRepo, checkout.With["repository"])
+				require.Equal(t, wantCommit, checkout.With["ref"])
 				require.Equal(t, "false", checkout.With["persist-credentials"])
 
 				built = true

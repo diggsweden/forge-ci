@@ -51,19 +51,6 @@ func declaredJobSecretReferences() map[string]map[string][]string {
 			},
 			"create-release": {"github.token", "secrets.RELEASE_GPG_PUBLIC_KEY", "secrets.RELEASE_TOKEN"},
 		},
-		"release-prepare-stage.yml": {
-			"resolve-bootstrap":       nil,
-			"generate-full-changelog": {"github.token"},
-			"prepare-version-files":   {"github.token"},
-			"version-bump": {
-				"github.token",
-				"secrets.RELEASE_GPG_PASSPHRASE",
-				"secrets.RELEASE_GPG_PRIVATE_KEY",
-				"secrets.RELEASE_SSH_SIGNING_KEY",
-				"secrets.RELEASE_TOKEN",
-			},
-			"summarize-prepare-stage": nil,
-		},
 		"version-bump.yml": {
 			"resolve-bootstrap":       nil,
 			"generate-full-changelog": nil,
@@ -175,6 +162,65 @@ func TestJobSecretReferences_AreDeclared(t *testing.T) {
 			}
 		})
 		require.Equalf(t, declaredNames, names, "%s: the declared job set and the workflow's jobs differ", file)
+	}
+}
+
+// Inlined preparation leaf jobs in release-orchestrator.yml must keep the same
+// strict secret surface as standalone version-bump.yml: prepare-version-files
+// holds no signing secrets, and version-bump holds only git-signing credentials
+// (never Cosign or registry secrets).
+func TestOrchestratorPreparationLeafJobs_SecretReferencesAreDeclared(t *testing.T) {
+	t.Parallel()
+
+	root, err := effectiveWorkflow(reporoot.ReadFile(t, ".github/workflows/release-orchestrator.yml"))
+	require.NoError(t, err)
+
+	jobs := mappingChild(root, "jobs")
+	require.NotNil(t, jobs)
+
+	expected := map[string][]string{
+		"validate-prerequisites": {
+			"github.token",
+			"secrets.MAVEN_CENTRAL_PASSWORD",
+			"secrets.MAVEN_CENTRAL_USERNAME",
+			"secrets.NPM_TOKEN",
+			"secrets.RELEASE_GPG_PASSPHRASE",
+			"secrets.RELEASE_GPG_PRIVATE_KEY",
+			"secrets.RELEASE_GPG_PUBLIC_KEY",
+			"secrets.RELEASE_SSH_SIGNING_KEY",
+			"secrets.RELEASE_TOKEN",
+		},
+		"generate-full-changelog": {"github.token"},
+		"prepare-version-files":   {"github.token"},
+		"version-bump": {
+			"github.token",
+			"secrets.RELEASE_GPG_PASSPHRASE",
+			"secrets.RELEASE_GPG_PRIVATE_KEY",
+			"secrets.RELEASE_SSH_SIGNING_KEY",
+			"secrets.RELEASE_TOKEN",
+		},
+		"validate-release-tag":  {"github.token", "secrets.RELEASE_GPG_PUBLIC_KEY"},
+		"admit-signer-runner":   nil,
+		"cargo-container-first": {"github.token"},
+		"go-container-first":    {"github.token"},
+	}
+
+	for name, want := range expected {
+		job := mappingChild(jobs, name)
+		require.NotNilf(t, job, "release-orchestrator.yml must declare inlined job %s", name)
+
+		found := map[string]bool{}
+		collectSecretReferences(job, found)
+
+		got := slices.Sorted(func(yield func(string) bool) {
+			for reference := range found {
+				if !yield(reference) {
+					return
+				}
+			}
+		})
+
+		require.Equalf(t, want, nilIfEmpty(got), "release-orchestrator.yml job %s references other material than declared", name)
 	}
 }
 

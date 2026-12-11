@@ -35,12 +35,7 @@ var benignSecrets = map[string]string{
 //
 // Direct privileged use is forbidden by the parsed guard even on this list.
 // A workflow that gains its own guarded secret-consuming job must leave the list.
-var forwarderWorkflows = map[string]bool{
-	"release-build-stage.yml":            true,
-	"release-snapshot-build-stage.yml":   true,
-	"release-publish-stage.yml":          true,
-	"release-snapshot-publish-stage.yml": true,
-}
+var forwarderWorkflows = map[string]bool{}
 
 // TestPrivilegedWorkflows_HaveEventContextGuard is the static guard
 // against a future maintainer dropping the event-context check from a

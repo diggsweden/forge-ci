@@ -488,7 +488,7 @@ only its own job, which must not be the required check. See
 
 ## Builds
 
-`release-build-stage.yml` runs one build job per artifact in the plan: build
+`release-orchestrator.yml` runs one build job per artifact in the plan: build
 leaves for Maven, npm, Gradle, Gradle Android, Go, Cargo and Xcode. Each uploads
 a typed run artifact for the publish stage. Go and Cargo default to
 artifact-first (standalone binaries); `build-mode: container-first` lets the

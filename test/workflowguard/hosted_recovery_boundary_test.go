@@ -26,6 +26,7 @@ func TestGitHubRecoveryCanonicalAttemptBoundary(t *testing.T) {
 	script := filepath.Join(reporoot.Path(t), "scripts/ci/canonical-consumer.sh")
 
 	sha := strings.Repeat("a", 40)
+
 	for _, tc := range []struct {
 		name, key, value string
 		accepted         bool

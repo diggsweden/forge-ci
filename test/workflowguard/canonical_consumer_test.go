@@ -114,8 +114,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 	t.Parallel()
 
 	for file, jobs := range map[string][]string{
-		"release-orchestrator.yml":          {"parse-config", "validate-release-tag", "release-summary"},
-		"release-prepare-stage.yml":         {"prepare-version-files", "version-bump", "summarize-prepare-stage"},
+		"release-orchestrator.yml":          {"parse-config", "prepare-version-files", "version-bump", "validate-release-tag", "release-summary"},
 		"release-create-github.yml":         {"sign-release-gpg", "create-release"},
 		"base-image-lifecycle.yml":          {"build"},
 		"snapshot-images.yml":               {"build"},
@@ -138,13 +137,18 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 			}
 
 			// The lint image is refused as a tag before anything is fetched,
-			// the canonical receive included; the step runs no engine.
+			// followed by the inline bootstrap pin resolution; neither runs the engine.
+			inlineBootstrap := false
+
 			if file == "lint-nanolinter.yml" || file == "lint-megalinter.yml" {
-				offset = 1
+				offset = 2
+				inlineBootstrap = true
 
 				require.Contains(t, job.Steps[0].Name, "image digest")
 				require.Contains(t, job.Steps[0].Run, "@sha256:[0-9a-f]{64}$")
 				require.Empty(t, job.Steps[0].Uses)
+				require.Equal(t, "resolve-bootstrap", job.Steps[1].ID)
+				require.Empty(t, job.Steps[1].Uses)
 			}
 
 			if file == "release-create-github.yml" {
@@ -158,13 +162,21 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 			// The engine checkout, then the action whose first step is the
 			// one admission of the delivery context.
 			checkout, receive := job.Steps[offset], job.Steps[offset+1]
-			require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}", checkout.With["ref"])
-			require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", checkout.With["repository"])
+			wantSHA := "${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}"
+			wantRepo := "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}"
+
+			if inlineBootstrap {
+				wantSHA = "${{ steps.resolve-bootstrap.outputs.forge-ci-sha }}"
+				wantRepo = "${{ steps.resolve-bootstrap.outputs.forge-ci-repository }}"
+			}
+
+			require.Equal(t, wantSHA, checkout.With["ref"])
+			require.Equal(t, wantRepo, checkout.With["repository"])
 			require.Equal(t, false, checkout.With["persist-credentials"])
 			require.Equal(t, "./_forge_ci_bootstrap/.github/actions/consume-canonical-cli", receive.Uses)
 			require.Equal(t, "canonical-bootstrap", receive.ID)
-			require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}", receive.With["forge-ci-sha"])
-			require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", receive.With["forge-ci-repository"])
+			require.Equal(t, wantSHA, receive.With["forge-ci-sha"])
+			require.Equal(t, wantRepo, receive.With["forge-ci-repository"])
 			require.NotEmpty(t, receive.With["runtime-image"])
 			require.NotContains(t, receive.With, "canonical-delivery-json")
 			require.NotContains(t, receive.With, "source")
@@ -206,7 +218,7 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 
 	require.Contains(t, root.Jobs["create-release"].If, "!failure() && !cancelled()")
 
-	for _, dep := range []string{"resolve-bootstrap", "parse-config", "execute-prepare-stage", "validate-release-tag", "execute-publish-stage"} {
+	for _, dep := range []string{"resolve-bootstrap", "parse-config", "version-bump", "validate-release-tag"} {
 		require.Contains(t, root.Jobs["create-release"].If, "needs."+dep+".result == 'success'", "create-release must require direct dependency %s", dep)
 	}
 
@@ -240,8 +252,8 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 		require.Equal(t, "${{ inputs['runtime-image'] }}", pr.Jobs[lint].With["runtime-image"], lint)
 
 		callee := readCanonicalConsumerWorkflow(t, "lint-"+lint+".yml")
-		require.Contains(t, callee.Jobs, "resolve-bootstrap")
-		require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", callee.Jobs[lint+"-lint"].Steps[consumeIndex(t, callee.Jobs[lint+"-lint"].Steps)].With["forge-ci-repository"])
+		require.NotContains(t, callee.Jobs, "resolve-bootstrap")
+		require.Equal(t, "${{ steps.resolve-bootstrap.outputs.forge-ci-repository }}", callee.Jobs[lint+"-lint"].Steps[consumeIndex(t, callee.Jobs[lint+"-lint"].Steps)].With["forge-ci-repository"])
 		require.NotContains(t, callee.On.Call.Inputs, "forge-ci-repository")
 	}
 }
@@ -422,10 +434,10 @@ func canonicalConsumerContextEnv(dir string) map[string]string {
 
 	return map[string]string{
 		"GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2", "GITHUB_SERVER_URL": "https://approved.invalid",
-		"GITHUB_ENV": filepath.Join(dir, "environment"),
+		"GITHUB_ENV":        filepath.Join(dir, "environment"),
 		"ENGINE_REPOSITORY": "approved/engine",
-		"ENGINE_COMMIT": commit,
-		"RUNTIME_IMAGE": "registry.invalid/tools@sha256:" + strings.Repeat("c", 64),
+		"ENGINE_COMMIT":     commit,
+		"RUNTIME_IMAGE":     "registry.invalid/tools@sha256:" + strings.Repeat("c", 64),
 	}
 }
 

@@ -19,7 +19,7 @@ import (
 // whose gate is the shipped script run here, admitting the pinned engine
 // identity and runtime image digest on every attempt.
 func TestSharedReleaseWholeChainCanonicalAdmission(t *testing.T) {
-	for _, file := range []string{"release-orchestrator.yml", "release-prepare-stage.yml", "release-create-github.yml", "release-images-build.yml", "release-images-sign.yml", "release-images-promote.yml"} {
+	for _, file := range []string{"release-orchestrator.yml", "release-create-github.yml", "release-images-build.yml", "release-images-sign.yml", "release-images-promote.yml"} {
 		var workflow struct {
 			Jobs map[string]struct {
 				Steps []struct {

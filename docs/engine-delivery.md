@@ -11,10 +11,9 @@ builds, use the binary baked into that image directly; see
 
 Every Linux job of a route that runs on the plain runner, as well as the
 orchestrators' planning and summary jobs that run inside the runtime image
-(`compose-pr-plan`, `parse-config`, `summarize-prepare-stage`,
-`setup-snapshot`, `release-summary`, `snapshot-release-summary`), verifies
-`forge-ci` through the `consume-canonical-cli` composite action before it
-checks out consumer code:
+(`compose-pr-plan`, `parse-config`, `setup-snapshot`, `release-summary`,
+`snapshot-release-summary`), verifies `forge-ci` through the
+`consume-canonical-cli` composite action before it checks out consumer code:
 
 - Its first step, `canonical-consumer.sh gate`, admits the context in shell
   before any CLI is trusted: the engine is `owner/name` at a 40-hex commit

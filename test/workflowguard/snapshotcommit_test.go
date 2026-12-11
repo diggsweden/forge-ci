@@ -13,17 +13,17 @@ import (
 
 func TestSnapshotNativeArtifacts_ForwardFrozenCommitToConsumedEnvironment(t *testing.T) {
 	t.Parallel()
-	stage, err := effectiveWorkflow(reporoot.ReadFile(t, ".github/workflows/release-snapshot-build-stage.yml"))
+	stage, err := effectiveWorkflow(reporoot.ReadFile(t, ".github/workflows/release-snapshot-orchestrator.yml"))
 	require.NoError(t, err)
 
 	for _, kind := range []string{"go", "cargo"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 
-			job := mappingChild(mappingChild(stage, "jobs"), kind)
+			job := mappingChild(mappingChild(stage, "jobs"), "build-"+kind)
 			require.Equal(t, "./.github/workflows/build-"+kind+".yml", scalarChild(job, "uses"))
 			with := mappingChild(job, "with")
-			frozenSHA := "${{ fromJson(inputs['snapshot-release-plan-json']).context.release_sha }}"
+			frozenSHA := "${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}"
 			require.Equal(t, frozenSHA, scalarChild(with, "branch"))
 			require.Equal(t, frozenSHA, scalarChild(with, "commit"))
 			leaf, err := effectiveWorkflow(reporoot.ReadFile(t, ".github/workflows/build-"+kind+".yml"))

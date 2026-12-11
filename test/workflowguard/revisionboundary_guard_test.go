@@ -104,8 +104,6 @@ func declaredMutationWorkflows() map[string]string {
 		"release-binary.yml":                "release-ref",
 		"release-create-github.yml":         "checkout-ref",
 		"release-orchestrator.yml":          "branch",
-		"release-prepare-stage.yml":         "branch",
-		"release-publish-stage.yml":         "branch",
 		"release-snapshot-orchestrator.yml": "branch",
 		"snapshot-images.yml":               "branch", // resolved once into plan.outputs.source-sha; later checkouts use only that SHA.
 		"version-bump.yml":                  "branch",

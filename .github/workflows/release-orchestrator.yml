@@ -404,6 +404,7 @@ jobs:
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
         runtime-image-rust?=${{ inputs['runtime-image-rust'] }}
+        runtime-image-go?=${{ inputs['runtime-image-go'] }}
   # ===== Stage 0: Configuration And Policy =====
   parse-config:
     needs: [resolve-bootstrap]
@@ -635,39 +636,276 @@ jobs:
           HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
         run: forge-ci report status prerequisites
   # ===== Stage 2: Release Preparation =====
-  # Release preparation now lives below this control-plane stage call.
-  execute-prepare-stage:
-    name: Prepare
+  generate-full-changelog:
     needs: [resolve-bootstrap, parse-config, validate-prerequisites]
-    if: ${{ !failure() && !cancelled() }}
+    name: "Prepare: changelog"
+    if: ${{ !failure() && !cancelled() && needs.validate-prerequisites.outputs['existing-release-sha'] == '' && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
+    runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    container:
+      image: ${{ inputs['runtime-image'] }}
+      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
+    steps:
+      - name: Checkout Repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECKOUT_REF: ${{ github.sha }}
+          CHECKOUT_FETCH_ALL_REFS: "true" # full history + tags for git-cliff
+        run: forge-ci platform checkout
+      - name: Generate Changelog with git-cliff
+        shell: bash
+        env:
+          CONFIG: /opt/forge-ci/templates/gitcliff/keepachangelog.toml
+          MESSAGE_CONFIG: /opt/forge-ci/templates/gitcliff/minimal.toml
+          GITHUB_REPO: ${{ github.repository }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RELEASE_POLICY: ${{ inputs['release-policy'] }}
+        run: |
+          stable=$(forge-ci version history-pattern --release-policy "$RELEASE_POLICY")
+          history="$stable"
+          release_tag=()
+          if [[ "$REF_TYPE" == tag && "$REF_NAME" == release-request/* ]]; then
+            final="${REF_NAME#release-request/}"
+            forge-ci validate tag release-guard --tag "$REF_NAME" --release-policy "$RELEASE_POLICY"
+            history="$stable|^${final//./[.]}$"
+            release_tag=(--tag "$final")
+          fi
+          git-cliff --offline --config "$CONFIG" --tag-pattern "$history" "${release_tag[@]}" --output CHANGELOG.md
+          git-cliff --offline --config "$MESSAGE_CONFIG" --tag-pattern "$history" "${release_tag[@]}" --output minimal-changelog.txt --latest --strip header
+      - name: Verify Changelog Generation
+        env:
+          CHANGELOG_FILE: CHANGELOG.md
+        run: forge-ci validate changelog --required
+      - name: Verify Commit Message Generation
+        env:
+          CHANGELOG_FILE: minimal-changelog.txt
+        run: forge-ci validate changelog --required
+      - name: Stage Changelog Artifacts
+        run: |
+          mkdir -p .forge-ci/changelog-artifact .forge-ci/commit-message-artifact
+          cp -- CHANGELOG.md .forge-ci/changelog-artifact/CHANGELOG.md
+          cp -- minimal-changelog.txt .forge-ci/commit-message-artifact/minimal-changelog.txt
+      - name: Upload Changelog Artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: full-changelog
+          path: .forge-ci/changelog-artifact/**
+          retention-days: "7"
+          if-no-files-found: warn
+      - name: Upload Commit Message Artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: minimal-changelog
+          path: .forge-ci/commit-message-artifact/**
+          retention-days: "7"
+          if-no-files-found: warn
+  prepare-version-files:
+    name: "Prepare: version files without signing keys"
+    needs: [resolve-bootstrap, parse-config, validate-prerequisites, generate-full-changelog]
+    if: ${{ !failure() && !cancelled() && needs.validate-prerequisites.outputs['existing-release-sha'] == '' && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs && (contains(fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.items.*.project_type, 'maven') || contains(fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.items.*.project_type, 'npm') || contains(fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.items.*.project_type, 'cargo')) }}
+    runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      patch-digest: ${{ steps.patch.outputs.patch-digest }}
+    steps:
+      - *canonical-checkout
+      - name: Consume canonical CLI from the independently pinned engine checkout
+        id: canonical-bootstrap
+        uses: ./_forge_ci_bootstrap/.github/actions/consume-canonical-cli
+        with:
+          forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
+          forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
+          runtime-image: ${{ inputs['runtime-image'] }}
+          # The one key-free job whose CLI runs the product's own version tools
+          # (mvn, npm, cargo) from the hosted runner's toolchain directories.
+          # Those tools are unqualified by design; the privileged version-bump
+          # job re-verifies this job's output by digest before any private
+          # effect. See docs/engine-delivery.md.
+          tool-profile: host-toolchain
+      - name: Checkout immutable authorized source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Refuse PR-context trigger
+        run: forge-ci validate event-context
+      - name: Derive release context
+        id: relctx
+        env:
+          RELEASE_CONTEXT_REQUIRE_REQUEST: "true"
+          RELEASE_POLICY: ${{ inputs['release-policy'] }}
+        run: forge-ci version derive-release --release-policy "$RELEASE_POLICY"
+      - name: Download Full Changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: forge-ci artifact download --name full-changelog --dir .
+      # The engine writes the patch of the planned native version files alone
+      # and reports its patch-digest.
+      - name: Prepare version files
+        id: patch
+        env:
+          PREPARE_STAGE_PLAN_JSON: ${{ needs.parse-config.outputs['prepare-stage-plan-json'] }}
+          VERSION: ${{ steps.relctx.outputs.version }}
+          CARGO_LOCK_OFFLINE: ${{ inputs['cargo-lock-offline'] }}
+          MAVEN_CLI_OPTS: "--batch-mode --no-transfer-progress --errors --fail-at-end -Dstyle.color=always"
+        run: forge-ci version bump-plan --cargo-lock-offline="${CARGO_LOCK_OFFLINE:?}" --patch-output "$RUNNER_TEMP/native.patch"
+      - name: Upload version patch artifact
+        # GitHub exposes the runtime upload token to actions, not run steps.
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: prepared-version-bumps
+          path: ${{ runner.temp }}/native.patch
+          retention-days: "1"
+          if-no-files-found: error
+  version-bump:
+    name: "Prepare: version, release commit and tag"
+    env:
+      RELEASE_POLICY: ${{ inputs['release-policy'] }}
+    needs: [resolve-bootstrap, parse-config, validate-prerequisites, generate-full-changelog, prepare-version-files]
+    if: ${{ !cancelled() && needs.resolve-bootstrap.result == 'success' && needs.parse-config.result == 'success' && needs.validate-prerequisites.result == 'success' && needs.generate-full-changelog.result != 'failure' && needs.generate-full-changelog.result != 'cancelled' && needs.prepare-version-files.result != 'failure' && needs.prepare-version-files.result != 'cancelled' }}
+    runs-on: ubuntu-26.04
     permissions:
       actions: read
       contents: write
-      packages: read
-    secrets:
-      RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
-      RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
-      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-      RELEASE_SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY }}
-    uses: ./.github/workflows/release-prepare-stage.yml
-    with:
-      runs-on: ${{ inputs['runs-on'] }}
-      release-policy: ${{ inputs['release-policy'] }}
-      cargo-lock-offline: ${{ inputs['cargo-lock-offline'] }}
-      branch: ${{ needs.parse-config.outputs['release-branch'] }}
-      authorized-source-sha: ${{ github.sha }}
-      existing-release-sha: ${{ needs.validate-prerequisites.outputs.existing-release-sha }}
-      prepare-stage-plan-json: ${{ needs.parse-config.outputs.prepare-stage-plan-json }}
-      # git_signing.method comes from artifacts.yml via the parsed config plan;
-      # defaults to gpg, so repos that never set git-signing are unchanged.
-      git-signing-method: ${{ fromJson(needs.parse-config.outputs.config-plan-json).git_signing.method }}
-      bot-name: ${{ inputs['bot-name'] }}
-      bot-email: ${{ inputs['bot-email'] }}
-      runtime-image: ${{ inputs['runtime-image'] }}
+    outputs:
+      release-sha: ${{ steps.release-state.outputs.release-sha }}
+      source-date-epoch: ${{ steps.release-state.outputs.source-date-epoch }}
+    steps:
+      - *canonical-checkout
+      - name: Consume canonical CLI from the independently pinned engine checkout
+        id: canonical-bootstrap
+        uses: ./_forge_ci_bootstrap/.github/actions/consume-canonical-cli
+        with:
+          forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
+          forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
+          runtime-image: ${{ inputs['runtime-image'] }}
+          tool-profile: host # Signing keys in scope: root-owned system tools only.
+      - name: Checkout immutable authorized source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: ${{ needs.validate-prerequisites.outputs['existing-release-sha'] || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Refuse PR-context trigger (release secrets in scope)
+        run: forge-ci validate event-context
+      - name: Derive release context from request tag
+        id: relctx
+        env:
+          RELEASE_CONTEXT_REQUIRE_REQUEST: "true"
+        run: forge-ci version derive-release --release-policy "$RELEASE_POLICY"
+      - name: Revalidate exact-tag recovery lease
+        if: ${{ needs.validate-prerequisites.outputs['existing-release-sha'] != '' }}
+        env:
+          RELEASE_TAG: ${{ steps.relctx.outputs.release-tag }}
+          BRANCH: ${{ needs.parse-config.outputs['release-branch'] }}
+        run: forge-ci validate tag commit --require-head --branch "$BRANCH"
+      - name: Download Full Changelog
+        if: ${{ needs.validate-prerequisites.outputs['existing-release-sha'] == '' && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: forge-ci artifact download --name full-changelog --dir "$RUNNER_TEMP/version-full-changelog"
+      - name: Verify Full Changelog
+        if: ${{ needs.validate-prerequisites.outputs['existing-release-sha'] == '' && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
+        run: |
+          set -euo pipefail
+          source_file="${RUNNER_TEMP:?}/version-full-changelog/CHANGELOG.md"
+          test -f "${source_file}" && test ! -L "${source_file}"
+          cp --remove-destination -- "${source_file}" CHANGELOG.md
+          forge-ci validate changelog --changelog-file CHANGELOG.md --required
+      - name: Download prepared version changes
+        if: ${{ needs.validate-prerequisites.outputs['existing-release-sha'] == '' && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs && needs.prepare-version-files.result == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: forge-ci artifact download --name prepared-version-bumps --dir "$RUNNER_TEMP/prepared-version-bumps"
+      - name: Stage empty native version patch when no native family is planned
+        if: ${{ needs.validate-prerequisites.outputs['existing-release-sha'] == '' && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs && needs.prepare-version-files.result == 'skipped' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/prepared-version-bumps"
+          : > "$RUNNER_TEMP/prepared-version-bumps/native.patch"
+      - name: Apply complete version-bump plan
+        id: bump-plan
+        if: ${{ needs.validate-prerequisites.outputs['existing-release-sha'] == '' && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
+        env:
+          PREPARE_STAGE_PLAN_JSON: ${{ needs.parse-config.outputs['prepare-stage-plan-json'] }}
+          VERSION: ${{ steps.relctx.outputs.version }}
+          MAVEN_CLI_OPTS: "--batch-mode --no-transfer-progress --errors --fail-at-end -Dstyle.color=always"
+          PATCH_DIGEST: ${{ needs.prepare-version-files.result == 'skipped' && 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' || needs.prepare-version-files.outputs.patch-digest }}
+        # Native tools ran only in prepare-version-files. The engine validates
+        # their patch; other ecosystems use its existing pure text writers.
+        run: forge-ci version bump-plan --patch "$RUNNER_TEMP/prepared-version-bumps/native.patch" --patch-sha256 "$PATCH_DIGEST"
+      - name: Download Minimal Changelog
+        if: ${{ needs.validate-prerequisites.outputs['existing-release-sha'] == '' && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: forge-ci artifact download --name minimal-changelog --dir "$RUNNER_TEMP/version-minimal-changelog"
+      - name: Read Minimal Changelog
+        id: minimal-changelog
+        if: ${{ needs.validate-prerequisites.outputs['existing-release-sha'] == '' && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
+        run: forge-ci validate changelog --changelog-file "$RUNNER_TEMP/version-minimal-changelog/minimal-changelog.txt"
+      # Admit the preparation inputs before either private signing setup path.
+      - name: Import GPG key
+        id: import-gpg
+        if: ${{ fromJson(needs.parse-config.outputs['config-plan-json']).git_signing.method != 'ssh' }}
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+          GIT_USER_SIGNINGKEY: "true"
+          GIT_COMMIT_GPGSIGN: "true"
+          FORGE_CI_GIT_CONFIG_GLOBAL: "true"
+        run: forge-ci release gpg import
+      - name: Set up SSH signing
+        if: ${{ fromJson(needs.parse-config.outputs['config-plan-json']).git_signing.method == 'ssh' }}
+        env:
+          SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY }}
+          COMMIT_AUTHOR_NAME: ${{ inputs['bot-name'] }}
+          COMMIT_AUTHOR_EMAIL: ${{ inputs['bot-email'] }}
+          GIT_COMMIT_GPGSIGN: "true"
+          FORGE_CI_GIT_CONFIG_GLOBAL: "true"
+        run: forge-ci release ssh setup
+      - name: Commit complete release preparation
+        if: ${{ needs.validate-prerequisites.outputs['existing-release-sha'] == '' && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
+        env:
+          BRANCH: ${{ needs.parse-config.outputs['release-branch'] }}
+          AUTHORIZED_SOURCE_SHA: ${{ github.sha }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          COMMIT_AUTHOR_NAME: ${{ steps.import-gpg.outputs.name || inputs['bot-name'] }}
+          COMMIT_AUTHOR_EMAIL: ${{ steps.import-gpg.outputs.email || inputs['bot-email'] }}
+          COMMIT_MESSAGE: |
+            chore(release): ${{ steps.relctx.outputs.release-tag }}
+
+            ${{ steps.minimal-changelog.outputs.content }}
+
+            ${{ steps.relctx.outputs.commit-trailers }}
+            [skip ci]
+          FILE_PATTERN: ${{ steps.bump-plan.outputs.file-pattern }}
+        run: forge-ci version commit-push --branch "$BRANCH"
+      - name: Create release tag (create-once, no force) at final HEAD
+        env:
+          RELEASE_TAG: ${{ steps.relctx.outputs.release-tag }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: forge-ci version tag-release
+      - name: Capture immutable release state
+        id: release-state
+        run: |
+          printf 'release-sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          printf 'source-date-epoch=%s\n' "$(git log -1 --format=%ct HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Cleanup GPG key
+        if: ${{ always() && steps.canonical-bootstrap.outputs.verified == 'true' && fromJson(needs.parse-config.outputs['config-plan-json']).git_signing.method != 'ssh' }}
+        env:
+          GPG_FINGERPRINT: ${{ steps.import-gpg.outputs.fingerprint }}
+        run: forge-ci release gpg cleanup
+      - name: Cleanup SSH signing key
+        if: ${{ always() && steps.canonical-bootstrap.outputs.verified == 'true' && fromJson(needs.parse-config.outputs['config-plan-json']).git_signing.method == 'ssh' }}
+        run: forge-ci release ssh cleanup
   validate-release-tag:
     name: "Prepare: check the release tag"
-    needs: [resolve-bootstrap, parse-config, execute-prepare-stage]
-    if: ${{ !failure() && !cancelled() }}
+    needs: [resolve-bootstrap, parse-config, version-bump]
+    if: ${{ !failure() && !cancelled() && needs.version-bump.result == 'success' }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     container:
       image: ${{ inputs['runtime-image'] }}
@@ -681,7 +919,7 @@ jobs:
       - name: Checkout immutable release commit
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          CHECKOUT_REF: ${{ needs.execute-prepare-stage.outputs.release-sha }}
+          CHECKOUT_REF: ${{ needs.version-bump.outputs.release-sha }}
           CHECKOUT_FETCH_ALL_REFS: "true"
         run: forge-ci platform checkout
       - name: Validate remote final tag object and commit
@@ -691,7 +929,7 @@ jobs:
         # ls-remote asks for a username and fails. No write token is needed.
         env:
           RELEASE_POLICY: ${{ inputs['release-policy'] }}
-          RELEASE_SHA: ${{ needs.execute-prepare-stage.outputs.release-sha }}
+          RELEASE_SHA: ${{ needs.version-bump.outputs.release-sha }}
           RELEASE_REQUEST_SHA: ${{ github.sha }}
           RELEASE_REQUEST_IS_RELEASE: ${{ !fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
           RELEASE_TAG: ${{ needs.parse-config.outputs.release-tag }}
@@ -704,76 +942,351 @@ jobs:
           REQUIRE_VALID_SIGNATURE: "true"
         run: forge-ci validate tag signature
   # ===== Stage 3: Build =====
-  # Build fanout now lives below this control-plane stage call.
-  execute-build-stage:
-    name: Build
-    needs: [resolve-bootstrap, parse-config, execute-prepare-stage, validate-release-tag]
-    if: ${{ !failure() && !cancelled() && (fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.maven.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.npm.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.gradle.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.gradle_android.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.xcode_ios.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.go.runs || fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.cargo.runs) }}
+  admit-signer-runner:
+    name: "Check: signer runner"
+    needs: [resolve-bootstrap, parse-config, validate-release-tag]
+    if: ${{ !failure() && !cancelled() && needs.validate-release-tag.result == 'success' && fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.xcode_ios.runs }}
+    # A hosted literal, not runs-on: this job admits a runner the caller
+    # named, so the caller does not name its own. docs/runners.md, GitHub
+    # runners.
+    runs-on: ubuntu-26.04
+    container:
+      image: ${{ inputs['runtime-image'] }}
+      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
+    permissions:
+      contents: read
+    steps:
+      - name: Admit the caller's runner for the signed Xcode build
+        env:
+          BUILD_STAGE_PLAN_JSON: ${{ needs.parse-config.outputs['build-stage-plan-json'] }}
+          RUNNER_DARWIN_ARM64: ${{ inputs['runs-on-darwin-arm64'] }}
+          SIGNER_RUNS_ON_ALLOWED: ${{ inputs['enforce-signer-runs-on-darwin-arm64'] }}
+        run: |
+          forge-ci plan admit-signer-runner \
+            --build-stage-plan-json="$BUILD_STAGE_PLAN_JSON" \
+            --runs-on-darwin-arm64="$RUNNER_DARWIN_ARM64" \
+            --enforce-signer-runs-on-darwin-arm64="$SIGNER_RUNS_ON_ALLOWED"
+  build-maven:
+    needs: [resolve-bootstrap, parse-config, version-bump, validate-release-tag]
+    name: "Build: Maven"
+    if: ${{ !failure() && !cancelled() && needs.validate-release-tag.result == 'success' && fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.maven.runs }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.maven.items }}
+      fail-fast: false
     permissions:
       contents: read
       packages: read
+    # build-maven uses only auto-provided GITHUB_TOKEN.
+    uses: ./.github/workflows/build-maven.yml
+    with:
+      runs-on: ${{ inputs['runs-on'] }}
+      enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+      private-dependencies: ${{ matrix.artifact.maven.private_dependencies || false }}
+      settings-path: ${{ matrix.artifact.maven.settings_path || '' }}
+      branch: ${{ needs.version-bump.outputs.release-sha }}
+      build-type: ${{ matrix.artifact.build_type == 'library' && 'lib' || 'app' }}
+      profile: ${{ matrix.artifact.build_type == 'library' && (matrix.artifact.maven.maven_profile || 'central-release') || '' }}
+      artifact-name: ${{ matrix.artifact.name }}
+      enable-build-sbom: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
+      runtime-image: ${{ inputs['runtime-image-java'] }}
+  build-npm:
+    needs: [resolve-bootstrap, parse-config, version-bump, validate-release-tag]
+    name: "Build: npm"
+    if: ${{ !failure() && !cancelled() && needs.validate-release-tag.result == 'success' && fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.npm.runs }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.npm.items }}
+      fail-fast: false
+    permissions:
+      contents: read
+      packages: read
+    # build-npm uses only auto-provided GITHUB_TOKEN.
+    uses: ./.github/workflows/build-npm.yml
+    with:
+      runs-on: ${{ inputs['runs-on'] }}
+      enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+      private-dependencies: ${{ matrix.artifact.npm.private_dependencies || false }}
+      dependency-registry: ${{ matrix.artifact.npm.dependency_registry || '' }}
+      branch: ${{ needs.version-bump.outputs.release-sha }}
+      artifact-name: ${{ matrix.artifact.name }}
+      enable-build-sbom: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
+      runtime-image: ${{ inputs['runtime-image-node'] }}
+      node-version: ${{ matrix.artifact.npm.node_version || '' }}
+      expect-version: ${{ needs.parse-config.outputs.release-tag }}
+  build-gradle:
+    needs: [resolve-bootstrap, parse-config, version-bump, validate-release-tag]
+    name: "Build: Gradle"
+    if: ${{ !failure() && !cancelled() && needs.validate-release-tag.result == 'success' && fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.gradle.runs }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.gradle.items }}
+      fail-fast: false
+    permissions:
+      contents: read
+      packages: read
+    # build-gradle-app uses only auto-provided GITHUB_TOKEN.
+    uses: ./.github/workflows/build-gradle-app.yml
+    with:
+      runs-on: ${{ inputs['runs-on'] }}
+      enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+      private-dependencies: ${{ matrix.artifact.gradle.private_dependencies || false }}
+      branch: ${{ needs.version-bump.outputs.release-sha }}
+      artifact-name: ${{ matrix.artifact.name }}
+      publication-artifact-name: ${{ matrix.artifact.publication_artifact_name || '' }}
+      version: ${{ needs.parse-config.outputs.release-tag }}
+      central-publication: ${{ contains(matrix.artifact.publish_to, 'maven-central') }}
+      gradle-tasks: ${{ matrix.artifact.gradle.gradle_tasks }}
+      enable-build-sbom: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
+      runtime-image: ${{ inputs['runtime-image-java'] }}
+  build-go:
+    needs: [resolve-bootstrap, parse-config, version-bump, validate-release-tag]
+    name: "Build: Go"
+    if: ${{ !failure() && !cancelled() && needs.validate-release-tag.result == 'success' && fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.go.runs }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.go.items }}
+      fail-fast: false
+    permissions:
+      contents: read
+    # build-go uses only auto-provided GITHUB_TOKEN.
+    uses: ./.github/workflows/build-go.yml
+    with:
+      runs-on: ${{ inputs['runs-on'] }}
+      enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+      branch: ${{ needs.version-bump.outputs.release-sha }}
+      artifact-name: ${{ matrix.artifact.name }}
+      version: ${{ needs.parse-config.outputs.release-tag }}
+      commit: ${{ needs.version-bump.outputs.release-sha }}
+      source-date-epoch: ${{ needs.version-bump.outputs.source-date-epoch }}
+      main-package: ${{ matrix.artifact.go.main_package || '.' }}
+      binary-name: ${{ matrix.artifact.go.binary_name || '' }}
+      platforms: ${{ matrix.artifact.go.platforms }}
+      build-tags: ${{ matrix.artifact.go.build_tags || '' }}
+      ldflags: ${{ matrix.artifact.go.ldflags || '' }}
+      skip-tests: ${{ matrix.artifact.go.skip_tests || false }}
+      enable-build-sbom: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
+      runtime-image: ${{ inputs['runtime-image-go'] }}
+  build-cargo:
+    needs: [resolve-bootstrap, parse-config, version-bump, validate-release-tag]
+    name: "Build: Cargo"
+    if: ${{ !failure() && !cancelled() && needs.validate-release-tag.result == 'success' && fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.cargo.runs }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.cargo.items }}
+      fail-fast: false
+    permissions:
+      contents: read
+    # build-cargo uses only auto-provided GITHUB_TOKEN.
+    uses: ./.github/workflows/build-cargo.yml
+    with:
+      runs-on: ${{ inputs['runs-on'] }}
+      enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+      branch: ${{ needs.version-bump.outputs.release-sha }}
+      artifact-name: ${{ matrix.artifact.name }}
+      version: ${{ needs.parse-config.outputs.release-tag }}
+      commit: ${{ needs.version-bump.outputs.release-sha }}
+      source-date-epoch: ${{ needs.version-bump.outputs.source-date-epoch }}
+      binary-name: ${{ matrix.artifact.cargo.binary_name || '' }}
+      platforms: ${{ matrix.artifact.cargo.platforms }}
+      skip-tests: ${{ matrix.artifact.cargo.skip_tests || false }}
+      enable-build-sbom: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
+      runtime-image: ${{ inputs['runtime-image-rust'] }}
+  build-gradle-android:
+    needs: [resolve-bootstrap, parse-config, version-bump, validate-release-tag]
+    name: "Build: Android"
+    if: ${{ !failure() && !cancelled() && needs.validate-release-tag.result == 'success' && fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.gradle_android.runs }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.gradle_android.items }}
+      fail-fast: false
+    permissions:
+      contents: read
     secrets:
       ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       SECRETS_PROPERTIES_BASE64: ${{ secrets.SECRETS_PROPERTIES_BASE64 }}
+    uses: ./.github/workflows/build-gradle-android.yml
+    with:
+      runs-on: ${{ inputs['runs-on'] }}
+      enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
+      library: ${{ matrix.artifact.build_type == 'library' }}
+      publication-artifact-name: ${{ matrix.artifact.publication_artifact_name || '' }}
+      version: ${{ needs.parse-config.outputs.release-tag }}
+      central-publication: ${{ contains(matrix.artifact.publish_to, 'maven-central') }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+      build-module: ${{ matrix.artifact.gradle_android.build_module }}
+      branch: ${{ needs.version-bump.outputs.release-sha }}
+      product-flavor: ${{ matrix.artifact.gradle_android.product_flavor || '' }}
+      build-types: ${{ matrix.artifact.gradle_android.build_types || 'debug,release' }}
+      include-aab: ${{ format('{0}', matrix.artifact.gradle_android.include_aab) != 'false' }}
+      # Forward artifacts.yml `name:` as the upload identifier so the AAB
+      # lands under the exact string publish-google-play.yml expects as
+      # `aab-artifact-name`. Direct callers leave it empty and get derived naming.
+      artifact-name: ${{ matrix.artifact.name }}
+      enable-signing: ${{ matrix.artifact.gradle_android.enable_android_signing || false }}
+      enable-build-sbom: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
+      runtime-image: ${{ inputs['runtime-image-android'] }}
+  build-xcode-ios:
+    needs: [resolve-bootstrap, parse-config, version-bump, validate-release-tag, admit-signer-runner]
+    name: "Build: Xcode"
+    if: ${{ !failure() && !cancelled() && needs.validate-release-tag.result == 'success' && needs.admit-signer-runner.result == 'success' && fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.xcode_ios.runs }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.xcode_ios.items }}
+      fail-fast: false
+    permissions:
+      contents: read
+    secrets:
       IOS_SIGNING_CERTIFICATE_BASE64: ${{ secrets.IOS_SIGNING_CERTIFICATE_BASE64 }}
       IOS_SIGNING_CERTIFICATE_PASSPHRASE: ${{ secrets.IOS_SIGNING_CERTIFICATE_PASSPHRASE }}
       PROVISIONING_PROFILE_BASE64: ${{ secrets.PROVISIONING_PROFILE_BASE64 }}
       XCCONFIG_BASE64: ${{ secrets.XCCONFIG_BASE64 }}
-    uses: ./.github/workflows/release-build-stage.yml
+    uses: ./.github/workflows/build-xcode-ios.yml
     with:
-      runs-on: ${{ inputs['runs-on'] }}
       runs-on-darwin-arm64: ${{ inputs['runs-on-darwin-arm64'] }}
-      enforce-signer-runs-on-darwin-arm64: ${{ inputs['enforce-signer-runs-on-darwin-arm64'] }}
-      xcode-version: ${{ inputs['xcode-version'] }}
-      xcode-build-number: ${{ inputs['xcode-build-number'] }}
-      enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
-      branch: ${{ needs.execute-prepare-stage.outputs.release-sha }}
-      release-tag: ${{ needs.parse-config.outputs.release-tag }}
-      release-sha: ${{ needs.execute-prepare-stage.outputs.release-sha }}
-      source-date-epoch: ${{ needs.execute-prepare-stage.outputs.source-date-epoch }}
-      build-stage-plan-json: ${{ needs.parse-config.outputs.build-stage-plan-json }}
-      runtime-image: ${{ inputs['runtime-image'] }}
-      runtime-image-java: ${{ inputs['runtime-image-java'] }}
-      runtime-image-node: ${{ inputs['runtime-image-node'] }}
-      runtime-image-go: ${{ inputs['runtime-image-go'] }}
-      runtime-image-android: ${{ inputs['runtime-image-android'] }}
-      runtime-image-rust: ${{ inputs['runtime-image-rust'] }}
+      xcode-version: ${{ inputs['xcode-version'] || matrix.artifact.xcode_ios.xcode_version }}
+      scheme: ${{ matrix.artifact.xcode_ios.scheme }}
+      workspace: ${{ matrix.artifact.xcode_ios.workspace }}
+      project: ${{ matrix.artifact.xcode_ios.project }}
+      branch: ${{ needs.version-bump.outputs.release-sha }}
+      configuration: ${{ matrix.artifact.xcode_ios.configuration || 'Release' }}
+      enable-code-signing: ${{ format('{0}', matrix.artifact.xcode_ios.enable_code_signing) != 'false' }}
+      export-options-var: ${{ matrix.artifact.xcode_ios.export_options_var || 'EXPORT_OPTIONS_BASE64' }}
+      use-xcodegen: ${{ matrix.artifact.xcode_ios.use_xcodegen || false }}
+      xcodegen-spec: ${{ matrix.artifact.xcode_ios.xcodegen_spec || 'project.yml' }}
+      artifact-name: ${{ matrix.artifact.name }}
+      include-tag: false
+      build-number: ${{ inputs['xcode-build-number'] || matrix.artifact.xcode_ios.build_number }}
+      working-directory: ${{ matrix.artifact.working_directory }}
   # ===== Stage 4: Publish =====
-  # Publish fanout now lives below this control-plane stage call.
-  # Container-first cargo publishes here: lockfile-derived SBOM and the
-  # actual container build (which is where cargo compiles) belong with
-  # publish-stage's sibling jobs. Artefact-first cargo has already run
-  # in execute-build-stage above and lands in publish via the same
-  # release-artifact transfer plumbing the Go path uses.
-  execute-publish-stage:
-    name: Publish
-    needs: [resolve-bootstrap, parse-config, execute-prepare-stage, validate-release-tag, execute-build-stage]
-    if: ${{ !failure() && !cancelled() }}
+  publish-forge-packages:
+    needs: [resolve-bootstrap, parse-config, version-bump, validate-release-tag, build-maven, build-npm, build-gradle, build-gradle-android]
+    name: "Publish: GitHub Packages"
+    if: ${{ !cancelled() && needs.validate-release-tag.result == 'success' && fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.forge_packages.runs && needs.build-maven.result != 'failure' && needs.build-maven.result != 'cancelled' && needs.build-npm.result != 'failure' && needs.build-npm.result != 'cancelled' && needs.build-gradle.result != 'failure' && needs.build-gradle.result != 'cancelled' && needs.build-gradle-android.result != 'failure' && needs.build-gradle-android.result != 'cancelled' && (needs.build-maven.result == 'success' || needs.build-npm.result == 'success' || needs.build-gradle.result == 'success' || needs.build-gradle-android.result == 'success') }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.forge_packages.items }}
+      fail-fast: false
     permissions:
-      contents: write
-      packages: write
-      id-token: write
+      # Least-privilege: forwards to publish-maven-github (GitHub Packages via
+      # GITHUB_TOKEN) and permits its artifact download; no git write.
       actions: read
+      contents: read
+      packages: write
+    # publish-maven-github uses only the auto-provided GITHUB_TOKEN.
+    uses: ./.github/workflows/publish-maven-github.yml
+    with:
+      runtime-image: ${{ matrix.artifact.project_type == 'npm' && inputs['runtime-image-node'] || matrix.artifact.project_type != 'npm' && inputs['runtime-image-java'] || '' }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+      branch: ${{ needs.version-bump.outputs.release-sha }}
+      artifact-source: ${{ matrix.artifact.publication_artifact_name || matrix.artifact.build_artifact_name }}
+      package-type: ${{ matrix.artifact.project_type }}
+      version: ${{ needs.parse-config.outputs.release-tag }}
+      profile: ${{ matrix.artifact.project_type == 'maven' && matrix.artifact.build_type == 'library' && (matrix.artifact.maven.maven_profile || 'central-release') || '' }}
+      from-build: ${{ matrix.artifact.project_type == 'maven' && matrix.artifact.build_type == 'library' }}
+      npm-tag: ${{ matrix.artifact.npm.tag }}
+      attach-pattern: ${{ matrix.artifact.maven.attach_pattern || matrix.artifact.npm.attach_pattern }}
+  publish-maven-central:
+    needs: [resolve-bootstrap, parse-config, version-bump, validate-release-tag, build-maven, build-gradle, build-gradle-android]
+    name: "Publish: Maven Central"
+    if: ${{ !cancelled() && needs.validate-release-tag.result == 'success' && fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.maven_central.runs && needs.build-maven.result != 'failure' && needs.build-maven.result != 'cancelled' && needs.build-gradle.result != 'failure' && needs.build-gradle.result != 'cancelled' && needs.build-gradle-android.result != 'failure' && needs.build-gradle-android.result != 'cancelled' && (needs.build-maven.result == 'success' || needs.build-gradle.result == 'success' || needs.build-gradle-android.result == 'success') }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.maven_central.items }}
+      fail-fast: false
+    permissions:
+      actions: read
+      contents: read
+      packages: read
     secrets:
       MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
       MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
       RELEASE_GPG_PUBLIC_KEY: ${{ secrets.RELEASE_GPG_PUBLIC_KEY }}
       RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
       RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
-      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    uses: ./.github/workflows/publish-maven-central.yml
+    with:
+      release-policy: ${{ inputs['release-policy'] }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+      branch: ${{ needs.version-bump.outputs.release-sha }}
+      artifact-source: ${{ matrix.artifact.publication_artifact_name || matrix.artifact.build_artifact_name }}
+      project-type: ${{ matrix.artifact.project_type }}
+      version: ${{ needs.parse-config.outputs.release-tag }}
+      private-dependencies: ${{ matrix.artifact.maven.private_dependencies || false }}
+      settings-path: ${{ matrix.artifact.maven.settings_path }}
+      profile: ${{ matrix.artifact.maven.maven_profile || 'central-release' }}
+      runtime-image: ${{ inputs['runtime-image-java'] }}
+  publish-xcode-ios:
+    needs: [resolve-bootstrap, parse-config, version-bump, validate-release-tag, build-xcode-ios]
+    name: "Publish: App Store"
+    if: ${{ !cancelled() && needs.validate-release-tag.result == 'success' && fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.xcode_ios.runs && needs.build-xcode-ios.result == 'success' }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.xcode_ios.items }}
+      fail-fast: false
+    permissions:
+      actions: read
+      contents: read
+    secrets:
       APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64 }}
-      CODE_SCANNING_TOKEN: ${{ secrets.CODE_SCANNING_TOKEN }}
-      FORGE_CI_BUILD_SECRETS_JSON: ${{ secrets.FORGE_CI_BUILD_SECRETS_JSON }}
-    uses: ./.github/workflows/release-publish-stage.yml
+    uses: ./.github/workflows/publish-apple-appstore.yml
     with:
-      image-repository: ${{ needs.parse-config.outputs.image-repository }}
-      artifacts-config: ${{ inputs['artifacts-config'] }}
-      runs-on: ${{ inputs['runs-on'] }}
+      ipa-artifact-name: ${{ matrix.artifact.name }}
+      enabled: ${{ format('{0}', matrix.artifact.xcode_ios.enable_code_signing) != 'false' }}
+      branch: ${{ needs.version-bump.outputs.release-sha }}
+      submit-for-review: ${{ matrix.artifact.xcode_ios.submit_for_review || false }}
+      skip-validation: ${{ matrix.artifact.xcode_ios.skip_validation || false }}
+  publish-google-play:
+    needs: [resolve-bootstrap, parse-config, version-bump, validate-release-tag, build-gradle-android]
+    name: "Publish: Google Play"
+    if: ${{ !cancelled() && needs.validate-release-tag.result == 'success' && fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.google_play.runs && needs.build-gradle-android.result == 'success' }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.google_play.items }}
+      fail-fast: false
+    permissions:
+      actions: read
+      contents: read
+    secrets:
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    uses: ./.github/workflows/publish-google-play.yml
+    with:
+      aab-artifact-name: ${{ matrix.artifact.name }}
+      branch: ${{ needs.version-bump.outputs.release-sha }}
+      package-name: ${{ matrix.artifact.gradle_android.package_name }}
+      track: ${{ matrix.artifact.gradle_android.google_play_track || 'internal' }}
+      status: ${{ matrix.artifact.gradle_android.google_play_status || 'completed' }}
+      release-name: ${{ matrix.artifact.gradle_android.google_play_release_name || '' }}
+      user-fraction: ${{ matrix.artifact.gradle_android.google_play_user_fraction || '' }}
+      in-app-update-priority: ${{ matrix.artifact.gradle_android.google_play_update_priority || '0' }}
+      changes-not-sent-for-review: ${{ matrix.artifact.gradle_android.google_play_changes_not_sent_for_review || false }}
+      whats-new-directory: ${{ matrix.artifact.gradle_android.whats_new_directory || '' }}
+      mapping-file: ${{ matrix.artifact.gradle_android.mapping_file || '' }}
+      debug-symbols: ${{ matrix.artifact.gradle_android.debug_symbols || '' }}
+      runtime-image: ${{ inputs['runtime-image'] }}
+  publish-containers:
+    needs: [resolve-bootstrap, parse-config, version-bump, validate-release-tag, admit-signer-runner, build-maven, build-npm, build-gradle, build-go, build-cargo, build-gradle-android, build-xcode-ios]
+    name: "Images: build and publish"
+    if: ${{ !cancelled() && needs.validate-release-tag.result == 'success' && needs.admit-signer-runner.result != 'failure' && needs.admit-signer-runner.result != 'cancelled' && fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.containers.runs && needs.build-maven.result != 'failure' && needs.build-maven.result != 'cancelled' && needs.build-npm.result != 'failure' && needs.build-npm.result != 'cancelled' && needs.build-gradle.result != 'failure' && needs.build-gradle.result != 'cancelled' && needs.build-go.result != 'failure' && needs.build-go.result != 'cancelled' && needs.build-cargo.result != 'failure' && needs.build-cargo.result != 'cancelled' && needs.build-gradle-android.result != 'failure' && needs.build-gradle-android.result != 'cancelled' && needs.build-xcode-ios.result != 'failure' && needs.build-xcode-ios.result != 'cancelled' }}
+    permissions:
+      contents: read
+      packages: write
+      actions: read
+    secrets:
+      FORGE_CI_BUILD_SECRETS_JSON: ${{ secrets.FORGE_CI_BUILD_SECRETS_JSON }}
+      CODE_SCANNING_TOKEN: ${{ secrets.CODE_SCANNING_TOKEN }}
+    uses: ./.github/workflows/release-images-build.yml
+    with:
       build-runs-on-linux-amd64: ${{ inputs['build-runs-on-linux-amd64'] }}
       build-runs-on-linux-arm64: ${{ inputs['build-runs-on-linux-arm64'] }}
       enforce-vulnerabilities: ${{ inputs['enforce-vulnerabilities'] }}
@@ -781,29 +1294,167 @@ jobs:
       trivy-java-db-repository: ${{ inputs['trivy-java-db-repository'] }}
       trivy-cache-dir: ${{ inputs['trivy-cache-dir'] }}
       trivy-db-max-age: ${{ inputs['trivy-db-max-age'] }}
-      release-policy: ${{ inputs['release-policy'] }}
-      branch: ${{ needs.execute-prepare-stage.outputs.release-sha }}
       release-tag: ${{ needs.parse-config.outputs.release-tag }}
-      release-sha: ${{ needs.execute-prepare-stage.outputs.release-sha }}
-      source-date-epoch: ${{ needs.execute-prepare-stage.outputs.source-date-epoch }}
-      publish-stage-plan-json: ${{ needs.parse-config.outputs.publish-stage-plan-json }}
+      release-sha: ${{ needs.version-bump.outputs.release-sha }}
+      artifacts-config: ${{ inputs['artifacts-config'] }}
+      image-repository: ${{ needs.parse-config.outputs.image-repository }}
+      source-date-epoch: ${{ needs.version-bump.outputs.source-date-epoch }}
+      push-image: true
       runtime-image: ${{ inputs['runtime-image'] }}
       runtime-image-full: ${{ inputs['runtime-image-full'] }}
-      runtime-image-java: ${{ inputs['runtime-image-java'] }}
-      runtime-image-node: ${{ inputs['runtime-image-node'] }}
-      runtime-image-rust: ${{ inputs['runtime-image-rust'] }}
-      runtime-image-go: ${{ inputs['runtime-image-go'] }}
-      build-result-json: ${{ needs.execute-build-stage.outputs.result-json || '{"result":"skipped"}' }}
-      # Carry the config-plan + sign-artifacts policy through so the
-      # publish stage can dispatch container image signing per
-      # sign.method (sigstore | kms; gpg is skipped).
-      config-plan-json: ${{ needs.parse-config.outputs.config-plan-json }}
-      sign-artifacts: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.sign_artifacts }}
-      cosign-public-key: ${{ inputs['cosign-public-key'] }}
-      cosign-public-key-sha256: ${{ inputs['cosign-public-key-sha256'] }}
+  # Container-first cargo's lockfile-derived "build" SBOM. Artefact-first
+  # cargo emits its Build SBOM inline in build-cargo.yml.
+  cargo-container-first:
+    needs: [resolve-bootstrap, parse-config, version-bump, validate-release-tag]
+    name: "Build: Cargo SBOM"
+    if: ${{ !failure() && !cancelled() && needs.validate-release-tag.result == 'success' && fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.cargo_container_first.runs }}
+    runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.cargo_container_first.items }}
+      fail-fast: false
+    container:
+      image: ${{ inputs['runtime-image-rust'] || inputs['runtime-image'] }}
+      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
+    permissions:
+      contents: read
+    steps:
+      - name: Guard working-directory stays inside the workspace
+        env:
+          WORKING_DIRECTORY: ${{ matrix.artifact.working_directory }}
+        run: |
+          case "$WORKING_DIRECTORY" in
+            "") echo "ERROR: working-directory must not be empty: expected a path inside the repository; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+            /*) echo "ERROR: working-directory must be workspace-relative: expected a path inside the repository, got $WORKING_DIRECTORY; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+          esac
+          case "/$WORKING_DIRECTORY/" in
+            */../*) echo "ERROR: working-directory must not contain parent-directory steps: expected a path inside the repository, got $WORKING_DIRECTORY; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+          esac
+      - name: Checkout repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECKOUT_REF: ${{ needs.version-bump.outputs.release-sha }}
+        run: forge-ci platform checkout
+      - name: Locate the cargo home
+        id: cargo-home
+        run: printf 'path=%s\n' "${CARGO_HOME:-$HOME/.cargo}" >>"$GITHUB_OUTPUT"
+      - name: Cache cargo registry
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: |
+            ${{ steps.cargo-home.outputs.path }}/registry/index
+            ${{ steps.cargo-home.outputs.path }}/registry/cache
+            ${{ steps.cargo-home.outputs.path }}/git/db
+          key: cargo-sbom-${{ runner.os }}-${{ hashFiles(format('{0}/Cargo.lock', matrix.artifact.working_directory)) }}
+          restore-keys: |
+            cargo-sbom-${{ runner.os }}-
+      - name: Generate Build SBOM
+        id: sbom
+        if: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
+        working-directory: ${{ matrix.artifact.working_directory }}
+        run: forge-ci sbom build --project-type cargo
+      - name: Upload Cargo SBOM
+        if: steps.sbom.outcome == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ matrix.artifact.name != '' && format('{0}-cargo-build-sbom', matrix.artifact.name) || 'cargo-build-sbom' }}
+          path: |
+            ${{ matrix.artifact.working_directory }}/bom.json
+            ${{ matrix.artifact.working_directory }}/**/bom.json
+          retention-days: "7"
+          if-no-files-found: error
+      - name: Write SBOM status to step summary
+        if: always()
+        env:
+          SBOM_KIND: cargo
+          SBOM_OUTCOME: ${{ steps.sbom.outcome }}
+          WORKING_DIRECTORY: ${{ matrix.artifact.working_directory }}
+        run: forge-ci report status sbom-count
+  go-container-first:
+    needs: [resolve-bootstrap, parse-config, version-bump, validate-release-tag]
+    name: "Build: Go SBOM"
+    if: ${{ !failure() && !cancelled() && needs.validate-release-tag.result == 'success' && fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.go_container_first.runs }}
+    runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.go_container_first.items }}
+      fail-fast: false
+    container:
+      image: ${{ inputs['runtime-image-go'] || inputs['runtime-image'] }}
+      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
+    permissions:
+      contents: read
+    steps:
+      - name: Guard working-directory stays inside the workspace
+        env:
+          WORKING_DIRECTORY: ${{ matrix.artifact.working_directory }}
+        run: |
+          case "$WORKING_DIRECTORY" in
+            "") echo "ERROR: working-directory must not be empty: expected a path inside the repository; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+            /*) echo "ERROR: working-directory must be workspace-relative: expected a path inside the repository, got $WORKING_DIRECTORY; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+          esac
+          case "/$WORKING_DIRECTORY/" in
+            */../*) echo "ERROR: working-directory must not contain parent-directory steps: expected a path inside the repository, got $WORKING_DIRECTORY; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+          esac
+      - name: Checkout repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECKOUT_REF: ${{ needs.version-bump.outputs.release-sha }}
+          CHECKOUT_FETCH_ALL_REFS: "true"
+        run: forge-ci platform checkout
+      - name: Locate Go caches
+        id: go-cache
+        run: |
+          printf 'modules=%s\n' "$(go env GOMODCACHE)" >>"$GITHUB_OUTPUT"
+          printf 'build=%s\n' "$(go env GOCACHE)" >>"$GITHUB_OUTPUT"
+      - name: Cache Go modules
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: |
+            ${{ steps.go-cache.outputs.modules }}
+            ${{ steps.go-cache.outputs.build }}
+          key: go-sbom-${{ runner.os }}-${{ hashFiles(format('{0}/go.sum', matrix.artifact.working_directory), format('{0}/go.mod', matrix.artifact.working_directory)) }}
+          restore-keys: |
+            go-sbom-${{ runner.os }}-
+      - name: Download dependencies
+        if: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
+        env:
+          WORKING_DIRECTORY: ${{ matrix.artifact.working_directory }}
+        run: forge-ci build go download
+      - name: Resolve Go SBOM metadata
+        id: metadata
+        if: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
+        env:
+          WORKING_DIRECTORY: ${{ matrix.artifact.working_directory }}
+          ARTIFACT_NAME: ${{ matrix.artifact.name }}
+        run: forge-ci build go metadata
+      - name: Generate Build SBOM
+        id: sbom
+        if: ${{ contains(matrix.artifact.effective_sboms, 'build') }}
+        env:
+          WORKING_DIRECTORY: ${{ matrix.artifact.working_directory }}
+          ARTIFACT_NAME: ${{ matrix.artifact.name || steps.metadata.outputs.binary-name }}
+        run: forge-ci sbom build --project-type go
+      - name: Upload Go SBOM
+        if: steps.sbom.outcome == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ matrix.artifact.name != '' && format('{0}-go-build-sbom', matrix.artifact.name) || 'go-build-sbom' }}
+          path: ${{ matrix.artifact.working_directory }}/.forge-ci/go-build-sbom/**/bom.json
+          retention-days: "7"
+          if-no-files-found: error
+      - name: Write SBOM status to step summary
+        if: always()
+        env:
+          SBOM_KIND: go
+          SBOM_OUTCOME: ${{ steps.sbom.outcome }}
+          WORKING_DIRECTORY: ${{ matrix.artifact.working_directory }}
+        run: forge-ci report status sbom-count
   sign-images:
     name: "Sign: images"
-    needs: [parse-config, execute-prepare-stage, execute-publish-stage, create-release]
+    needs: [parse-config, version-bump, publish-containers, create-release]
     if: ${{ !failure() && !cancelled() && needs.create-release.result == 'success' && fromJSON(needs.parse-config.outputs['publish-stage-plan-json']).targets.containers.runs }}
     permissions:
       actions: read
@@ -816,18 +1467,18 @@ jobs:
       RELEASE_COSIGN_PASSPHRASE: ${{ secrets.RELEASE_COSIGN_PASSPHRASE }}
     with:
       runtime-image: ${{ inputs['runtime-image'] }}
-      release-sha: ${{ needs.execute-prepare-stage.outputs.release-sha }}
+      release-sha: ${{ needs.version-bump.outputs.release-sha }}
       release-tag: ${{ needs.parse-config.outputs.release-tag }}
       image-repository: ${{ needs.parse-config.outputs.image-repository }}
-      image-matrix: ${{ needs.execute-publish-stage.outputs.image-matrix }}
-      publication-artifact: ${{ needs.execute-publish-stage.outputs.publication-artifact }}
-      publication-digest: ${{ needs.execute-publish-stage.outputs.publication-digest }}
+      image-matrix: ${{ needs.publish-containers.outputs.image-matrix }}
+      publication-artifact: ${{ needs.publish-containers.outputs.publication-artifact }}
+      publication-digest: ${{ needs.publish-containers.outputs.publication-digest }}
       file-checkpoint-artifact: ${{ needs.create-release.outputs.checkpoint-artifact }}
       file-checkpoint-digest: ${{ needs.create-release.outputs.checkpoint-digest }}
-      sign-artifacts: ${{ needs.execute-publish-stage.outputs.image-signing-enabled == 'true' }}
+      sign-artifacts: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.sign_artifacts && needs.parse-config.outputs['config-plan-json'] != '' && fromJSON(needs.parse-config.outputs['config-plan-json']).sign.signs_containers }}
       config-plan-json: ${{ needs.parse-config.outputs.config-plan-json }}
-      cosign-public-key: ${{ needs.execute-publish-stage.outputs.cosign-public-key }}
-      cosign-public-key-sha256: ${{ needs.execute-publish-stage.outputs.cosign-public-key-sha256 }}
+      cosign-public-key: ${{ inputs['cosign-public-key'] }}
+      cosign-public-key-sha256: ${{ inputs['cosign-public-key-sha256'] }}
   # ===== Stage 4b: Image promotion ladder (build-once / promote-many) =====
   # One call: the final immutable release promotion, then, for a stable
   # release, dev, staging and production in turn. Each rung is its own job
@@ -870,10 +1521,29 @@ jobs:
   # Release creation stays top-level because it is the public end of the pipeline.
   create-release:
     name: "Publish: release"
-    needs: [resolve-bootstrap, parse-config, execute-prepare-stage, validate-release-tag, execute-publish-stage]
+    needs:
+      - resolve-bootstrap
+      - parse-config
+      - version-bump
+      - validate-release-tag
+      - admit-signer-runner
+      - build-maven
+      - build-npm
+      - build-gradle
+      - build-go
+      - build-cargo
+      - build-gradle-android
+      - build-xcode-ios
+      - publish-forge-packages
+      - publish-maven-central
+      - publish-xcode-ios
+      - publish-google-play
+      - publish-containers
+      - cargo-container-first
+      - go-container-first
     # Explicit status check avoids GitHub Actions' implicit success(), which
-    # turns false when a skipped ancestor (execute-build-stage) is in the graph.
-    if: ${{ !failure() && !cancelled() && needs.resolve-bootstrap.result == 'success' && needs.parse-config.result == 'success' && needs.execute-prepare-stage.result == 'success' && needs.validate-release-tag.result == 'success' && needs.execute-publish-stage.result == 'success' && (fromJson(needs.parse-config.outputs['release-plan-json']).policy.create_release || fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.containers.runs) }}
+    # turns false when a skipped ancestor is in the graph.
+    if: ${{ !failure() && !cancelled() && needs.resolve-bootstrap.result == 'success' && needs.parse-config.result == 'success' && needs.version-bump.result == 'success' && needs.validate-release-tag.result == 'success' && (fromJson(needs.parse-config.outputs['release-plan-json']).policy.create_release || fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.containers.runs) }}
     permissions:
       actions: read
       contents: read
@@ -888,8 +1558,8 @@ jobs:
       RELEASE_GPG_PUBLIC_KEY: ${{ secrets.RELEASE_GPG_PUBLIC_KEY }}
     uses: ./.github/workflows/release-create-github.yml
     with:
-      image-publication-artifact: ${{ needs.execute-publish-stage.outputs.publication-artifact }}
-      image-publication-digest: ${{ needs.execute-publish-stage.outputs.publication-digest }}
+      image-publication-artifact: ${{ needs.publish-containers.outputs.publication-artifact }}
+      image-publication-digest: ${{ needs.publish-containers.outputs.publication-digest }}
       image-repository: ${{ needs.parse-config.outputs.image-repository }}
       publish-release: ${{ fromJSON(needs.parse-config.outputs['release-plan-json']).policy.create_release }}
       runs-on: ${{ inputs['runs-on'] }}
@@ -898,7 +1568,7 @@ jobs:
       require-allowlisted-signer: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.require_allowlisted_signer }}
       release-policy: ${{ inputs['release-policy'] }}
       release-name: "${{ needs.parse-config.outputs.release-tag }}"
-      checkout-ref: ${{ needs.execute-prepare-stage.outputs.release-sha }}
+      checkout-ref: ${{ needs.version-bump.outputs.release-sha }}
       attach-artifacts: ${{ inputs['release-attach-artifacts'] }}
       sboms: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.sboms }}
       sign-artifacts: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.sign_artifacts }}
@@ -919,10 +1589,25 @@ jobs:
       - resolve-bootstrap
       - parse-config
       - validate-prerequisites
-      - execute-prepare-stage
+      - generate-full-changelog
+      - prepare-version-files
+      - version-bump
       - validate-release-tag
-      - execute-build-stage
-      - execute-publish-stage
+      - admit-signer-runner
+      - build-maven
+      - build-npm
+      - build-gradle
+      - build-go
+      - build-cargo
+      - build-gradle-android
+      - build-xcode-ios
+      - publish-forge-packages
+      - publish-maven-central
+      - publish-xcode-ios
+      - publish-google-play
+      - publish-containers
+      - cargo-container-first
+      - go-container-first
       - sign-images
       - promote-images
       - create-release
@@ -942,22 +1627,37 @@ jobs:
           # Release context.
           RELEASE_TAG: ${{ needs.parse-config.outputs.release-tag }}
           RELEASE_BRANCH: ${{ needs.parse-config.outputs['release-branch'] }}
-          RELEASE_SHA: ${{ needs.execute-prepare-stage.outputs.release-sha || github.sha }}
+          RELEASE_SHA: ${{ needs.version-bump.outputs.release-sha || github.sha }}
           RELEASE_ACTOR: ${{ github.actor }}
 
           # Only what the summary reads of the jobs above, each value
           # JSON-quoted: every job's result, the stage plans (a planned
-          # target a failure skipped stays listed), the stage calls'
-          # result-json and each promotion rung. Not toJson(needs): that
-          # carries every output, the config plan too, into one variable.
+          # target a failure skipped stays listed), and each promotion rung.
+          # Not toJson(needs): that carries every output, the config plan too,
+          # into one variable.
           JOB_RESULTS: |
             {
             "parse-config":{"result":${{ toJSON(needs.parse-config.result) }},"outputs":{"build-stage-plan-json":${{ toJSON(needs.parse-config.outputs.build-stage-plan-json) }},"publish-stage-plan-json":${{ toJSON(needs.parse-config.outputs.publish-stage-plan-json) }}}},
             "validate-prerequisites":{"result":${{ toJSON(needs.validate-prerequisites.result) }},"outputs":{}},
-            "execute-prepare-stage":{"result":${{ toJSON(needs.execute-prepare-stage.result) }},"outputs":{"result-json":${{ toJSON(needs.execute-prepare-stage.outputs.result-json) }}}},
+            "generate-full-changelog":{"result":${{ toJSON(needs.generate-full-changelog.result) }},"outputs":{}},
+            "prepare-version-files":{"result":${{ toJSON(needs.prepare-version-files.result) }},"outputs":{}},
+            "version-bump":{"result":${{ toJSON(needs.version-bump.result) }},"outputs":{}},
             "validate-release-tag":{"result":${{ toJSON(needs.validate-release-tag.result) }},"outputs":{}},
-            "execute-build-stage":{"result":${{ toJSON(needs.execute-build-stage.result) }},"outputs":{"result-json":${{ toJSON(needs.execute-build-stage.outputs.result-json) }}}},
-            "execute-publish-stage":{"result":${{ toJSON(needs.execute-publish-stage.result) }},"outputs":{"result-json":${{ toJSON(needs.execute-publish-stage.outputs.result-json) }}}},
+            "admit-signer-runner":{"result":${{ toJSON(needs.admit-signer-runner.result) }},"outputs":{}},
+            "build-maven":{"result":${{ toJSON(needs.build-maven.result) }},"outputs":{}},
+            "build-npm":{"result":${{ toJSON(needs.build-npm.result) }},"outputs":{}},
+            "build-gradle":{"result":${{ toJSON(needs.build-gradle.result) }},"outputs":{}},
+            "build-go":{"result":${{ toJSON(needs.build-go.result) }},"outputs":{}},
+            "build-cargo":{"result":${{ toJSON(needs.build-cargo.result) }},"outputs":{}},
+            "build-gradle-android":{"result":${{ toJSON(needs.build-gradle-android.result) }},"outputs":{}},
+            "build-xcode-ios":{"result":${{ toJSON(needs.build-xcode-ios.result) }},"outputs":{}},
+            "publish-forge-packages":{"result":${{ toJSON(needs.publish-forge-packages.result) }},"outputs":{}},
+            "publish-maven-central":{"result":${{ toJSON(needs.publish-maven-central.result) }},"outputs":{}},
+            "publish-xcode-ios":{"result":${{ toJSON(needs.publish-xcode-ios.result) }},"outputs":{}},
+            "publish-google-play":{"result":${{ toJSON(needs.publish-google-play.result) }},"outputs":{}},
+            "publish-containers":{"result":${{ toJSON(needs.publish-containers.result) }},"outputs":{}},
+            "cargo-container-first":{"result":${{ toJSON(needs.cargo-container-first.result) }},"outputs":{}},
+            "go-container-first":{"result":${{ toJSON(needs.go-container-first.result) }},"outputs":{}},
             "sign-images":{"result":${{ toJSON(needs.sign-images.result) }},"outputs":{}},
             "promote-images":{"result":${{ toJSON(needs.promote-images.result) }},"outputs":{"first-result":${{ toJSON(needs.promote-images.outputs.first-result) }},"dev-result":${{ toJSON(needs.promote-images.outputs.dev-result) }},"staging-result":${{ toJSON(needs.promote-images.outputs.staging-result) }},"production-result":${{ toJSON(needs.promote-images.outputs.production-result) }},"ladder":${{ toJSON(needs.promote-images.outputs.ladder) }}}},
             "create-release":{"result":${{ toJSON(needs.create-release.result) }},"outputs":{}}

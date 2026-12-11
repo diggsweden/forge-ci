@@ -14,7 +14,7 @@ import (
 func TestWorkflowGuard_NativeVersionPreparationReferencesNoSigningSecret(t *testing.T) {
 	t.Parallel()
 
-	for _, file := range []string{"version-bump.yml", "release-prepare-stage.yml"} {
+	for _, file := range []string{"version-bump.yml", "release-orchestrator.yml"} {
 		document, err := effectiveWorkflow(reporoot.ReadFile(t, ".github/workflows/"+file))
 		if err != nil {
 			t.Fatal(err)

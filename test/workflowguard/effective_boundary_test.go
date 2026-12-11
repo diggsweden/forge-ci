@@ -56,7 +56,7 @@ func TestConsumerDefaultsBoundary_RecordsDefaultsAndOutputs(t *testing.T) {
 
 func TestPreparationBoundary_CommentsCannotAuthorizeMutation(t *testing.T) {
 	t.Parallel()
-	body := reporoot.ReadFile(t, ".github/workflows/release-prepare-stage.yml")
+	body := reporoot.ReadFile(t, ".github/workflows/release-orchestrator.yml")
 	require.Empty(t, preparationViolations(body))
 
 	for _, command := range []string{"forge-ci version bump-plan", `forge-ci version commit-push --branch "$BRANCH"`, "forge-ci version tag-release"} {
@@ -71,7 +71,7 @@ func TestPreparationBoundary_CommentsCannotAuthorizeMutation(t *testing.T) {
 // wrong pathspec is a perfectly valid pathspec.
 func TestPreparationBoundary_TheCommitStagesTheComputedPathspecs(t *testing.T) {
 	t.Parallel()
-	body := string(reporoot.ReadFile(t, ".github/workflows/release-prepare-stage.yml"))
+	body := string(reporoot.ReadFile(t, ".github/workflows/release-orchestrator.yml"))
 	require.Empty(t, preparationViolations([]byte(body)))
 
 	const binding = "FILE_PATTERN: ${{ steps.bump-plan.outputs.file-pattern }}"

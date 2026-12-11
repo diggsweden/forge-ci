@@ -56,16 +56,9 @@ func TestGitHub_MinimalPreparation(t *testing.T) {
 	commit = strings.TrimSpace(trial.git(source, "rev-parse", "HEAD"))
 	t.Logf("temporary engine source: %s/%s at %s", trial.org, sourceRepo, commit)
 
-	for _, multi := range []bool{false, true} {
-		name := "standalone"
-		if multi {
-			name = "multi-artifact"
-		}
-
-		t.Run(name, func(t *testing.T) {
-			minimalPreparation(t, OpenGitHubTrial(t, id), trial.org+"/"+sourceRepo, commit, multi)
-		})
-	}
+	t.Run("standalone", func(t *testing.T) {
+		minimalPreparation(t, OpenGitHubTrial(t, id), trial.org+"/"+sourceRepo, commit)
+	})
 }
 
 func minimalCurrentBinary(t *testing.T, trial *GitHubTrial, repo, source, sourceCommit string) {
@@ -115,7 +108,7 @@ func minimalCurrentBinary(t *testing.T, trial *GitHubTrial, repo, source, source
           printf '%s\n' "${directory}" >>"${GITHUB_PATH:?}"
 `)
 
-	for _, name := range []string{"version-bump.yml", "release-prepare-stage.yml", "generate-changelog.yml"} {
+	for _, name := range []string{"version-bump.yml", "generate-changelog.yml"} {
 		path := filepath.Join(source, ".github/workflows", name)
 
 		body, err := os.ReadFile(path)
@@ -232,13 +225,10 @@ func minimalRepository(t *testing.T, trial *GitHubTrial, name string) string {
 	return repo
 }
 
-func minimalPreparation(t *testing.T, trial *GitHubTrial, engine, commit string, multi bool) {
+func minimalPreparation(t *testing.T, trial *GitHubTrial, engine, commit string) {
 	t.Helper()
 
-	name := "minimal-single"
-	if multi {
-		name = "minimal-multi"
-	}
+	const name = "minimal-single"
 
 	repo := minimalRepository(t, trial, name)
 	dir := trial.tempDir(name)
@@ -250,9 +240,6 @@ func minimalPreparation(t *testing.T, trial *GitHubTrial, engine, commit string,
 
 	manifest := map[string]any{"name": "minimal-preparation", "version": "0.0.1", "private": true,
 		"scripts": map[string]string{"preversion": `node -e 'for (const n of ["SSH_SIGNING_KEY","GPG_PRIVATE_KEY","RELEASE_TOKEN","RELEASE_SSH_SIGNING_KEY"]) if (process.env[n]) process.exit(91); console.log("NATIVE_KEYFREE_PROBE_OK")'`}}
-	if multi {
-		manifest["engines"] = map[string]string{"node": ">=18"}
-	}
 
 	body, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
@@ -262,14 +249,7 @@ func minimalPreparation(t *testing.T, trial *GitHubTrial, engine, commit string,
 	minimalWrite(t, dir, "package.json", string(body)+"\n")
 	minimalWrite(t, dir, "CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- Minimal preparation fixture.\n")
 	minimalWrite(t, dir, "allowed_signers", minimalBotEmail+" "+public+"\n")
-
-	if multi {
-		// npm reformats this valid inline object while updating the lockfile.
-		minimalWrite(t, dir, "package-lock.json", "{\n  \"name\": \"minimal-preparation\",\n  \"version\": \"0.0.1\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"minimal-preparation\",\n      \"version\": \"0.0.1\",\n      \"engines\": { \"node\": \">=18\" }\n    }\n  }\n}\n")
-		minimalWrite(t, dir, "second/gradle.properties", "version=0.0.1\n")
-	}
-
-	minimalWrite(t, dir, ".github/workflows/release-workflow.yml", minimalPreparationWorkflow(t, engine, commit, multi))
+	minimalWrite(t, dir, ".github/workflows/release-workflow.yml", minimalPreparationWorkflow(t, engine, commit))
 	trial.git(dir, "init", "--quiet", "--object-format=sha1", "--initial-branch=main")
 	trial.git(dir, "add", "--all")
 	trial.commit(dir, "feat: add minimal version preparation fixture", "")
@@ -302,29 +282,7 @@ func minimalPreparation(t *testing.T, trial *GitHubTrial, engine, commit string,
 		t.Fatal("native version was not released")
 	}
 
-	if multi {
-		var lock struct {
-			Version  string `json:"version"`
-			Packages map[string]struct {
-				Version string `json:"version"`
-			} `json:"packages"`
-		}
-		if err := json.Unmarshal([]byte(trial.git(dir, "show", head+":package-lock.json")), &lock); err != nil || lock.Version != "0.0.2" || lock.Packages[""].Version != "0.0.2" {
-			t.Fatal("native lockfile versions were not released with the manifest")
-		}
-
-		if !strings.Contains(trial.git(dir, "show", head+":second/gradle.properties"), "version=0.0.2") {
-			t.Fatal("engine-owned text version was not released")
-		}
-
-		if final := strings.TrimSpace(trial.git(dir, "rev-parse", "v0.0.2^{}")); final != head {
-			t.Fatal("final tag is not the prepared commit")
-		}
-
-		trial.git(dir, "-c", "gpg.ssh.allowedSignersFile="+filepath.Join(dir, "allowed_signers"), "verify-tag", "v0.0.2")
-	}
-
-	t.Logf("verified one signed release commit %s; native and text versions checked", head)
+	t.Logf("verified one signed release commit %s; native version checked", head)
 }
 
 func minimalRetentionPreview(t *testing.T, trial *GitHubTrial) {

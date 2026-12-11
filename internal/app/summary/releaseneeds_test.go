@@ -9,6 +9,7 @@ import (
 
 	appsummary "github.com/diggsweden/forge-ci/internal/app/summary"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
+	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
 )
 
 func TestReleaseSummaryInput_ApplyJobResults_ReadsTheOrchestratorNeeds(t *testing.T) {
@@ -20,10 +21,25 @@ func TestReleaseSummaryInput_ApplyJobResults_ReadsTheOrchestratorNeeds(t *testin
 		"resolve-bootstrap": {"result": "success", "outputs": {"engine": "x"}},
 		"parse-config": {"result": "success", "outputs": {"build-stage-plan-json": "{\"b\":1}", "publish-stage-plan-json": "{\"p\":1}"}},
 		"validate-prerequisites": {"result": "success", "outputs": {}},
-		"execute-prepare-stage": {"result": "success", "outputs": {"result-json": "{\"prepare\":1}", "release-sha": "abc"}},
+		"generate-full-changelog": {"result": "success", "outputs": {}},
+		"prepare-version-files": {"result": "skipped", "outputs": {}},
+		"version-bump": {"result": "success", "outputs": {}},
 		"validate-release-tag": {"result": "success", "outputs": {}},
-		"execute-build-stage": {"result": "failure", "outputs": {"result-json": "{\"build\":1}"}},
-		"execute-publish-stage": {"result": "skipped", "outputs": {}},
+		"admit-signer-runner": {"result": "skipped", "outputs": {}},
+		"build-maven": {"result": "failure", "outputs": {}},
+		"build-npm": {"result": "skipped", "outputs": {}},
+		"build-gradle": {"result": "skipped", "outputs": {}},
+		"build-go": {"result": "skipped", "outputs": {}},
+		"build-cargo": {"result": "skipped", "outputs": {}},
+		"build-gradle-android": {"result": "skipped", "outputs": {}},
+		"build-xcode-ios": {"result": "skipped", "outputs": {}},
+		"publish-forge-packages": {"result": "skipped", "outputs": {}},
+		"publish-maven-central": {"result": "skipped", "outputs": {}},
+		"publish-xcode-ios": {"result": "skipped", "outputs": {}},
+		"publish-google-play": {"result": "skipped", "outputs": {}},
+		"publish-containers": {"result": "skipped", "outputs": {}},
+		"cargo-container-first": {"result": "skipped", "outputs": {}},
+		"go-container-first": {"result": "skipped", "outputs": {}},
 		"sign-images": {"result": "skipped", "outputs": {}},
 		"promote-images": {"result": "cancelled", "outputs": {"first-result": "success", "dev-result": "failure", "staging-result": "", "production-result": "", "ladder": "true"}},
 		"create-release": {"result": "skipped", "outputs": {}}
@@ -32,26 +48,15 @@ func TestReleaseSummaryInput_ApplyJobResults_ReadsTheOrchestratorNeeds(t *testin
 		t.Fatal(err)
 	}
 
-	want := appsummary.ReleaseSummaryInput{
-		ReleaseVersion: "v1.2.3",
-		PlanResult:     "success", RequestResult: "success", ReleaseTagResult: "success",
-		BuildPlanJSON: `{"b":1}`, PublishPlanJSON: `{"p":1}`,
-		PrepareStageResult: "success", PrepareStageJSON: `{"prepare":1}`,
-		BuildStageResult: "failure", BuildStageJSON: `{"build":1}`,
-		PublishStageResult: "skipped", SignImagesResult: "skipped",
-		PromoteResult: "cancelled", PromoteFinalResult: "success", PromoteDevResult: "failure", PromoteLadder: true,
-		CreateReleaseResult: "skipped",
-	}
-
-	if in.SetupResult != want.SetupResult || in.PlanResult != want.PlanResult || in.RequestResult != want.RequestResult ||
-		in.ReleaseTagResult != want.ReleaseTagResult || in.BuildPlanJSON != want.BuildPlanJSON || in.PublishPlanJSON != want.PublishPlanJSON ||
-		in.PrepareStageResult != want.PrepareStageResult || in.PrepareStageJSON != want.PrepareStageJSON ||
-		in.BuildStageResult != want.BuildStageResult || in.BuildStageJSON != want.BuildStageJSON ||
-		in.PublishStageResult != want.PublishStageResult || in.PublishStageJSON != "" || in.SignImagesResult != want.SignImagesResult ||
-		in.PromoteResult != want.PromoteResult || in.PromoteFinalResult != want.PromoteFinalResult ||
-		in.PromoteDevResult != want.PromoteDevResult || in.PromoteStagingResult != "" || in.PromoteReleaseResult != "" ||
-		in.PromoteLadder != want.PromoteLadder || in.CreateReleaseResult != want.CreateReleaseResult || in.ReleaseVersion != want.ReleaseVersion {
-		t.Errorf("applied input = %+v, want %+v", in, want)
+	if in.PlanResult != "success" || in.RequestResult != "success" || in.PrepareChangelogResult != "success" ||
+		in.PrepareVersionFilesResult != "skipped" || in.VersionBumpResult != "success" ||
+		in.ReleaseTagResult != "success" || in.AdmitSignerRunnerResult != "skipped" ||
+		in.BuildPlanJSON != `{"b":1}` || in.PublishPlanJSON != `{"p":1}` ||
+		in.BuildResults[pipeline.TargetMaven] != "failure" || in.PublishResults[pipeline.TargetContainers] != "skipped" ||
+		in.SignImagesResult != "skipped" || in.PromoteResult != "cancelled" ||
+		in.PromoteFinalResult != "success" || in.PromoteDevResult != "failure" || !in.PromoteLadder ||
+		in.CreateReleaseResult != "skipped" || in.ReleaseVersion != "v1.2.3" {
+		t.Errorf("applied input = %+v", in)
 	}
 }
 

@@ -88,18 +88,8 @@ on:
 permissions:
   contents: read
 jobs:
-  resolve-bootstrap:
-    name: "Setup: check lint pins"
-    permissions:
-      contents: read
-    uses: ./.github/workflows/resolve-forge-ci-bootstrap.yml
-    with:
-      job-name: "Setup: check lint pins"
-      images: |
-        runtime-image=${{ inputs['runtime-image'] }}
   nanolinter-lint:
     name: Nanolinter
-    needs: [resolve-bootstrap]
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     timeout-minutes: 30
     outputs:
@@ -118,11 +108,43 @@ jobs:
             printf '::error::nanolinter-image must be a reviewed image reference pinned by sha256 digest, got %s\n' "$NANOLINTER_IMAGE"
             exit 64
           fi
+      - name: Resolve the forge-ci repository, commit, and runtime image pin
+        id: resolve-bootstrap
+        shell: bash
+        env:
+          # GitHub Enterprise Server has no job.workflow_* context: the GitHub
+          # layer runs on github.com only.
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+          PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
+          RUNTIME_IMAGE: ${{ inputs['runtime-image'] }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$REPOSITORY" || -z "$COMMIT" ]]; then
+            printf 'ERROR: GitHub does not name the repository and commit serving this workflow (job.workflow_repository, job.workflow_sha); the GitHub layer needs github.com, not GitHub Enterprise Server\n' >&2
+            exit 78
+          fi
+          if [[ "${GITHUB_EVENT_NAME:-}" == pull_request && "$REPOSITORY" == "${GITHUB_REPOSITORY:-}" && "$COMMIT" == "${GITHUB_SHA:-}" ]]; then
+            COMMIT=$PULL_REQUEST_HEAD
+          fi
+          if [[ ! "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ || "/${REPOSITORY}/" == *'/./'* || "/${REPOSITORY}/" == *'/../'* ]]; then
+            printf 'ERROR: the repository serving this workflow must be owner/name, got %q\n' "$REPOSITORY" >&2
+            exit 1
+          fi
+          if [[ ! "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            printf 'ERROR: the engine commit serving this workflow must be a full engine commit (40 hex), got %q\n' "$COMMIT" >&2
+            exit 1
+          fi
+          if [[ ! "$RUNTIME_IMAGE" =~ ^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$ ]]; then
+            printf 'ERROR: runtime-image must be a runtime image pinned by digest (image@sha256:<64 hex>), got %q; pin it by digest in the calling workflow\n' "$RUNTIME_IMAGE" >&2
+            exit 1
+          fi
+          printf 'forge-ci-repository=%s\nforge-ci-sha=%s\n' "$REPOSITORY" "$COMMIT" >>"$GITHUB_OUTPUT"
       - name: Checkout only the approved engine before consumer or private steps
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          ref: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
+          repository: ${{ steps.resolve-bootstrap.outputs.forge-ci-repository }}
+          ref: ${{ steps.resolve-bootstrap.outputs.forge-ci-sha }}
           path: _forge_ci_bootstrap
           persist-credentials: false
           submodules: false
@@ -131,8 +153,8 @@ jobs:
         id: canonical-bootstrap
         uses: ./_forge_ci_bootstrap/.github/actions/consume-canonical-cli
         with:
-          forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
+          forge-ci-repository: ${{ steps.resolve-bootstrap.outputs.forge-ci-repository }}
+          forge-ci-sha: ${{ steps.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
           tool-profile: host # Docker and the consumer checkout in scope: root-owned system tools only.
       - name: Checkout repository

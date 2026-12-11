@@ -4,7 +4,6 @@
 package livetest
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,33 +12,14 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
-	"github.com/diggsweden/forge-ci/internal/domain/projecttype"
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
 )
 
 const minimalNodeImage = "ghcr.io/itiquette/forge-ci-runtime-node-24@sha256:e90d3dcfdbe048329e0eb23cad813b95722fcb077b2261038da34bbca91e6d91"
 const minimalBotEmail = "forge-lab-minimal@hosted.invalid"
 
-func minimalPreparationWorkflow(t *testing.T, engine, commit string, multi bool) string {
+func minimalPreparationWorkflow(t *testing.T, engine, commit string) string {
 	t.Helper()
-
-	leaf, with := "version-bump.yml", "      project-type: npm\n"
-	if multi {
-		leaf = "release-prepare-stage.yml"
-		plan := pipeline.ReleasePrepareStagePlan{Version: pipeline.ReleasePlanVersion, Stage: "prepare", Targets: pipeline.ReleasePrepareTargets{
-			VersionBump: pipeline.TargetPlan[pipeline.PlannedArtifact]{Runs: true, Items: []pipeline.PlannedArtifact{
-				{Name: "native", ProjectType: projecttype.NPM, WorkingDirectory: "."},
-				{Name: "text", ProjectType: projecttype.Gradle, WorkingDirectory: "second"},
-			}}}}
-
-		planJSON, err := json.Marshal(plan)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		with = "      authorized-source-sha: ${{ github.sha }}\n      prepare-stage-plan-json: '" + string(planJSON) + "'\n"
-	}
 
 	workflow := `name: Minimal version preparation
 on:
@@ -49,7 +29,7 @@ permissions:
   contents: read
 jobs:
   prepare:
-    uses: ENGINE/.github/workflows/LEAF@COMMIT
+    uses: ENGINE/.github/workflows/version-bump.yml@COMMIT
     permissions:
       contents: write
       actions: read
@@ -59,12 +39,13 @@ jobs:
       git-signing-method: ssh
       bot-name: Forge Lab Minimal
       bot-email: EMAIL
-WITH    secrets:
+      project-type: npm
+    secrets:
       RELEASE_SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY }}
       RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
 `
 
-	return strings.NewReplacer("ENGINE", engine, "LEAF", leaf, "COMMIT", commit, "IMAGE", minimalNodeImage, "EMAIL", minimalBotEmail, "WITH", with).Replace(workflow)
+	return strings.NewReplacer("ENGINE", engine, "COMMIT", commit, "IMAGE", minimalNodeImage, "EMAIL", minimalBotEmail).Replace(workflow)
 }
 
 func TestMinimalPreparationWorkflow_PinsBootstrapToEngineSnapshot(t *testing.T) {
@@ -74,45 +55,32 @@ func TestMinimalPreparationWorkflow_PinsBootstrapToEngineSnapshot(t *testing.T) 
 
 	commit := strings.Repeat("a", 40)
 
-	for _, tc := range []struct {
-		name, leaf string
-		multi      bool
-	}{
-		{"standalone", "version-bump.yml", false},
-		{"multi-artifact", "release-prepare-stage.yml", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
+	var workflow struct {
+		Jobs map[string]struct {
+			Uses string            `yaml:"uses"`
+			With map[string]string `yaml:"with"`
+		} `yaml:"jobs"`
+	}
+	if err := yaml.Unmarshal([]byte(minimalPreparationWorkflow(t, engine, commit)), &workflow); err != nil {
+		t.Fatal(err)
+	}
 
-			var workflow struct {
-				Jobs map[string]struct {
-					Uses string            `yaml:"uses"`
-					With map[string]string `yaml:"with"`
-				} `yaml:"jobs"`
-			}
-			if err := yaml.Unmarshal([]byte(minimalPreparationWorkflow(t, engine, commit, tc.multi)), &workflow); err != nil {
-				t.Fatal(err)
-			}
+	call := workflow.Jobs["prepare"]
+	if call.Uses != engine+"/.github/workflows/version-bump.yml@"+commit {
+		t.Fatalf("consumer must call the immutable fixture engine snapshot: %s", call.Uses)
+	}
 
-			call := workflow.Jobs["prepare"]
-			if call.Uses != engine+"/.github/workflows/"+tc.leaf+"@"+commit {
-				t.Fatalf("consumer must call the immutable fixture engine snapshot: %s", call.Uses)
-			}
+	if _, stale := call.With["forge-ci-sha"]; stale {
+		t.Error("the call passes forge-ci-sha, which the GitHub layer no longer declares")
+	}
 
-			if _, stale := call.With["forge-ci-sha"]; stale {
-				t.Error("the call passes forge-ci-sha, which the GitHub layer no longer declares")
-			}
-
-			if call.With["runtime-image"] != minimalNodeImage {
-				t.Error("fixture toolchain image must remain digest-pinned")
-			}
-		})
+	if call.With["runtime-image"] != minimalNodeImage {
+		t.Error("fixture toolchain image must remain digest-pinned")
 	}
 }
 
 var minimalPreparationWorkflows = []string{
 	"version-bump.yml",
-	"release-prepare-stage.yml",
 	"generate-changelog.yml",
 	"resolve-forge-ci-bootstrap.yml",
 }

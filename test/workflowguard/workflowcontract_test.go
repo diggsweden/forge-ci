@@ -709,11 +709,11 @@ func TestProductionReleaseCeremony_UsesRequestThenFinalTag(t *testing.T) {
 		t.Fatal("orchestrator must require a request ref at its first derive-release boundary")
 	}
 
-	if got := strings.Count(text, `branch: ${{ needs.execute-prepare-stage.outputs.release-sha }}`); got != 2 {
-		t.Fatalf("post-tag build/publish immutable-SHA checkouts = %d, want 2", got)
+	if got := strings.Count(text, `branch: ${{ needs.version-bump.outputs.release-sha }}`); got != 11 {
+		t.Fatalf("post-tag build/publish immutable-SHA checkouts = %d, want 11", got)
 	}
 
-	if !strings.Contains(text, `checkout-ref: ${{ needs.execute-prepare-stage.outputs.release-sha }}`) {
+	if !strings.Contains(text, `checkout-ref: ${{ needs.version-bump.outputs.release-sha }}`) {
 		t.Fatal("release creation must check out the validated immutable release SHA")
 	}
 
@@ -784,7 +784,7 @@ func TestReleasePreparationSerializes_BumpsAndTagsOnce(t *testing.T) {
 
 	root := reporoot.Path(t)
 
-	body, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "release-prepare-stage.yml"))
+	body, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "release-orchestrator.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -812,7 +812,7 @@ func TestReleasePreparationSerializes_BumpsAndTagsOnce(t *testing.T) {
 		t.Fatalf("release preparation order bump=%d commit=%d tag=%d", bumpAt, commitAt, tagAt)
 	}
 
-	if !strings.Contains(text, "AUTHORIZED_SOURCE_SHA: ${{ inputs['authorized-source-sha'] }}") {
+	if !strings.Contains(text, "AUTHORIZED_SOURCE_SHA: ${{ github.sha }}") {
 		t.Fatal("release preparation must lease-check the authorized source SHA before mutation")
 	}
 }
@@ -836,22 +836,13 @@ func TestWorkflowGuard_ReleaseRecoveryAndIdentityContracts(t *testing.T) {
 	for _, want := range []string{
 		`group: reusable-release-${{ github.repository }}-${{ github.ref }}`,
 		`authorized-source-sha: ${{ github.sha }}`,
-		`existing-release-sha: ${{ needs.validate-prerequisites.outputs.existing-release-sha }}`,
+		`ref: ${{ needs.validate-prerequisites.outputs['existing-release-sha'] || github.sha }}`,
+		`if: ${{ needs.validate-prerequisites.outputs['existing-release-sha'] != '' }}`,
+		`run: forge-ci validate tag commit --require-head`,
+		`if: ${{ needs.validate-prerequisites.outputs['existing-release-sha'] == '' && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}`,
 	} {
 		if !strings.Contains(orchestrator, want) {
 			t.Errorf("release orchestrator is missing %q", want)
-		}
-	}
-
-	prepare := readWorkflow("release-prepare-stage.yml")
-	for _, want := range []string{
-		`ref: ${{ inputs['existing-release-sha'] || inputs['authorized-source-sha'] }}`,
-		`if: ${{ inputs['existing-release-sha'] != '' }}`,
-		`run: forge-ci validate tag commit --require-head`,
-		`if: ${{ inputs['existing-release-sha'] == '' && fromJson(inputs['prepare-stage-plan-json']).targets.version_bump.runs }}`,
-	} {
-		if !strings.Contains(prepare, want) {
-			t.Errorf("release preparation recovery contract is missing %q", want)
 		}
 	}
 

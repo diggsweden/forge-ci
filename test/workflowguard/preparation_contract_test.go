@@ -27,11 +27,16 @@ func preparationViolations(body []byte) []string {
 	}
 
 	needs := mappingChild(job, "needs")
-	if needs == nil || needs.Kind != yaml.SequenceNode || len(needs.Content) != 3 || needs.Content[0].Value != "resolve-bootstrap" || needs.Content[1].Value != "generate-full-changelog" || needs.Content[2].Value != "prepare-version-files" {
-		return []string{"preparation needs both changelog jobs and the key-free version job"}
+	if needs == nil || needs.Kind != yaml.SequenceNode || len(needs.Content) != 5 ||
+		needs.Content[0].Value != "resolve-bootstrap" ||
+		needs.Content[1].Value != "parse-config" ||
+		needs.Content[2].Value != "validate-prerequisites" ||
+		needs.Content[3].Value != "generate-full-changelog" ||
+		needs.Content[4].Value != "prepare-version-files" {
+		return []string{"preparation needs setup, prerequisites, changelog, and the key-free version job"}
 	}
 
-	if scalarChild(job, "if") != "${{ !cancelled() && needs.resolve-bootstrap.result == 'success' && needs.generate-full-changelog.result != 'failure' && needs.prepare-version-files.result != 'failure' && needs.prepare-version-files.result != 'cancelled' }}" {
+	if scalarChild(job, "if") != "${{ !cancelled() && needs.resolve-bootstrap.result == 'success' && needs.parse-config.result == 'success' && needs.validate-prerequisites.result == 'success' && needs.generate-full-changelog.result != 'failure' && needs.generate-full-changelog.result != 'cancelled' && needs.prepare-version-files.result != 'failure' && needs.prepare-version-files.result != 'cancelled' }}" {
 		return []string{"preparation job failure condition changed"}
 	}
 
@@ -60,7 +65,7 @@ func preparationViolations(body []byte) []string {
 		return []string{"preparation steps missing"}
 	}
 
-	const condition = "${{ inputs['existing-release-sha'] == '' && fromJson(inputs['prepare-stage-plan-json']).targets.version_bump.runs }}"
+	const condition = "${{ needs.validate-prerequisites.outputs['existing-release-sha'] == '' && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}"
 
 	// The push target is passed explicitly: the flag has no environment source.
 	wanted := []string{preparedBumpPlanRun, `forge-ci version commit-push --branch "$BRANCH"`, "forge-ci version tag-release"}
@@ -121,7 +126,7 @@ func commitStepViolations(step *yaml.Node, bumpPlanID string) []string {
 
 	env := mappingChild(step, "env")
 
-	if scalarChild(env, "AUTHORIZED_SOURCE_SHA") != "${{ inputs['authorized-source-sha'] }}" {
+	if scalarChild(env, "AUTHORIZED_SOURCE_SHA") != "${{ github.sha }}" {
 		failures = append(failures, "commit must lease-check authorized source")
 	}
 

@@ -259,11 +259,11 @@ them differ too. The [GitHub](github.md), [GitLab](gitlab.md) and
 | Build, Gradle, npm, Xcode | workflows | components, without Xcode | no action; a Gradle consumer's build job runs `forge-ci build gradle run` itself |
 | Job image | runtime images | runtime images; digest-pinned images you supply for `check` and `release` | the consumer's image or `setup-toolchain` |
 | Engine binary | runtime image, or the run's canonical CLI | runtime image, or the checksum-bound build for `check` and `release` | the checksum-bound build |
-| Plan-driven fan-out from `artifacts.yml` | `release-build-stage.yml` | generated child pipeline | none: the consumer's workflow is the plan |
+| Plan-driven fan-out from `artifacts.yml` | `release-orchestrator.yml` | generated child pipeline | none: the consumer's workflow is the plan |
 | Run-artifact transport | one ZIP blob per artifact | the runner's native `artifacts:` and `needs:` | each file through the artifact API |
 | Linux image builder | Buildah on the host (default) or Kaniko in a Docker action | Buildah (default) or Kaniko | Buildah (default) or Kaniko |
 | Image build, scan, ledger | `release-images-build.yml` | native `release` image jobs; consumer `build` commands produce the release files | `release-images.yml` |
-| Release preparation, signed tag | `release-prepare-stage.yml` | `release` component | `prepare-release.yml` |
+| Release preparation, signed tag | `release-orchestrator.yml` | `release` component | `prepare-release.yml` |
 | Release branch | `branch` input, required | `release-branch` input, the project's default branch by default | `release-branch` input, the repository's default branch by default |
 | Version bump in project files | `version-bump.yml` | `release` component, planned from `artifacts.yml`: key-free version job a family, text verification, signed commit with the changelog | `prepare-release.yml`, planned from `artifacts.yml`: key-free version job a family, text verification, signed commit with the changelog |
 | Signing and publication | keyless, GPG, KMS or Cosign key (`env://COSIGN_KEY`); images take a Cosign `sign.method`, GPG for files with `sign.files-method: gpg` | `release` component, separately privileged jobs, Cosign key, optional GPG signatures for distro packages | `sign-and-publish-release.yml`, separately privileged jobs, Cosign key; GPG for the checksums and release files with `sign.method: gpg` or `sign.files-method: gpg`; optional GPG signatures for distro packages |

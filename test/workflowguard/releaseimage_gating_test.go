@@ -187,7 +187,8 @@ func TestReleaseOrchestrator_CreateReleaseRunsWhenBuildStageSkipped(t *testing.T
 	require.Contains(t, createRelease.If, "!failure()")
 	require.Contains(t, createRelease.If, "!cancelled()")
 
-	for _, need := range createRelease.Needs {
+	for _, need := range []string{"resolve-bootstrap", "parse-config", "version-bump", "validate-release-tag"} {
+		require.Contains(t, createRelease.Needs, need)
 		require.Contains(t, createRelease.If, "needs."+need+".result == 'success'")
 	}
 }

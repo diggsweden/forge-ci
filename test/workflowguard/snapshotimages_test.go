@@ -237,35 +237,31 @@ func TestSnapshotRoot_PreservesLogicalBranchAndSameSourceAcrossOutputs(t *testin
 	require.Equal(t, "${{ fromJson("+plan+").context.branch }}", scalarChild(with, "branch"))
 	require.Equal(t, "${{ fromJson("+plan+").context.release_sha }}", scalarChild(with, "source-sha"))
 	require.Equal(t, "${{ inputs['publish-containers'] }}", scalarChild(with, "publish-containers"))
-	require.Equal(t, "true", scalarChild(with, "use-build-artifacts"), "root reuses its already completed artifact build stage")
-	require.Contains(t, needsOf(images), "execute-snapshot-build-stage")
+	require.Equal(t, "true", scalarChild(with, "use-build-artifacts"), "root reuses its already completed artifact build jobs")
 
-	for _, id := range []string{"execute-snapshot-build-stage", "execute-snapshot-publish-stage"} {
-		require.Equal(t, "${{ "+plan+" }}", scalarChild(mappingChild(mappingChild(jobs, id), "with"), "snapshot-release-plan-json"))
+	for _, buildJob := range []string{"build-maven", "build-npm", "build-gradle", "build-go", "build-cargo", "build-gradle-android", "build-xcode-ios"} {
+		require.Contains(t, needsOf(images), buildJob)
 	}
 
-	for _, file := range []string{"release-snapshot-build-stage.yml", "release-snapshot-publish-stage.yml"} {
-		stage, err := effectiveWorkflow(reporoot.ReadFile(t, ".github/workflows/"+file))
-		require.NoError(t, err)
+	checked := 0
 
-		stageJobs := mappingChild(stage, "jobs")
-		checked := 0
-
-		for i := 1; i < len(stageJobs.Content); i += 2 {
-			if branch := scalarChild(mappingChild(stageJobs.Content[i], "with"), "branch"); branch != "" {
-				require.Equal(t, "${{ fromJson(inputs['snapshot-release-plan-json']).context.release_sha }}", branch, file)
-
-				checked++
-			}
+	for i := 0; i+1 < len(jobs.Content); i += 2 {
+		name, job := jobs.Content[i].Value, jobs.Content[i+1]
+		if name == "execute-snapshot-images" {
+			continue
 		}
 
-		require.Positive(t, checked)
+		if branch := scalarChild(mappingChild(job, "with"), "branch"); branch != "" {
+			require.Equal(t, "${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}", branch, name)
 
-		if file == "release-snapshot-publish-stage.yml" {
-			npm := mappingChild(stageJobs, "npm")
-			require.Equal(t, "${{ fromJson(inputs['snapshot-release-plan-json']).context.branch }}", scalarChild(mappingChild(npm, "with"), "source-branch"), "package version metadata retains the logical branch while checkout uses the SHA")
+			checked++
 		}
 	}
+
+	require.Positive(t, checked)
+
+	npm := mappingChild(jobs, "publish-npm")
+	require.Equal(t, "${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.branch }}", scalarChild(mappingChild(npm, "with"), "source-branch"), "package version metadata retains the logical branch while checkout uses the SHA")
 
 	summary := mappingChild(jobs, "snapshot-release-summary")
 

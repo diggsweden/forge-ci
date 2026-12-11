@@ -297,27 +297,26 @@ The release runs in stages:
 3. `validate-prerequisites`
 4. `execute-prepare-stage` creates the final `vX.Y.Z` tag
 5. `validate-release-tag` checks the final tag the prepare stage pushed
-6. `execute-build-stage` checks out that final tag
-7. `execute-publish-stage` checks out that final tag
+6. Build jobs (`build-*`) check out that final tag
+7. Publish jobs (`publish-*`) check out that final tag and depend directly on their corresponding build jobs
 8. `sign-images`, then `promote-images`, one call that promotes to
    `release` and, for a stable release, climbs dev → staging → production;
    `create-release` runs from the published build evidence
 9. `release-summary` joins release creation and all promotion outcomes
 
-The orchestrator controls the order. Preparation, build and publish fan out
-one layer lower, in `release-prepare-stage.yml`, `release-build-stage.yml`
-and `release-publish-stage.yml`.
+The orchestrator controls the order and fans out preparation, build and publish
+jobs directly without intermediate stage wrappers.
 
 ```mermaid
 graph TD
     A[Signed Tag Push: release-request/vX.Y.Z] --> B[release-orchestrator.yml]
     B --> C[parse-config]
-    C --> D[validate-release-prerequisites.yml]
-    D --> E[release-prepare-stage.yml: create vX.Y.Z]
-    E --> F[release-build-stage.yml]
-    F --> G[release-publish-stage.yml]
+    C --> D[validate-prerequisites]
+    D --> E[version-bump: create vX.Y.Z]
+    E --> F[build-* jobs]
+    F --> G[publish-* jobs]
     G --> H[release-create-github.yml]
-    G --> J[sign-images]
+    H --> J[sign-images]
     J --> L[promote-images: release, dev, staging, production]
     H --> I[release-summary]
     L --> I
@@ -338,10 +337,7 @@ graph TD
 
 ### Release Stage Responsibilities
 
-- `release-orchestrator.yml` owns release order, policy handoff, and top-level stage readability
-- `release-prepare-stage.yml` owns version-bump fanout and prepare-stage result normalization
-- `release-build-stage.yml` owns build fanout and build-stage result normalization
-- `release-publish-stage.yml` owns publish fanout and publish-stage result normalization
+- `release-orchestrator.yml` owns release order, policy handoff, preparation (`generate-full-changelog`, `prepare-version-files`, `version-bump`), build/publish fanout, and top-level release summary
 - `release-create-github.yml` owns release-file assembly, SBOM bundle creation, checksums, signing, and platform release upload
 - leaf `build-*` and `publish-*` workflows stay focused on one ecosystem or destination each
 
@@ -430,8 +426,8 @@ and is selected with `sboms`; image SBOMs follow container policy independently.
 graph TD
     A[Caller run by hand] --> B[release-snapshot-orchestrator.yml]
     B --> C[setup-snapshot]
-    C --> D[release-snapshot-build-stage.yml]
-    D --> E[release-snapshot-publish-stage.yml]
+    C --> D[build-* jobs]
+    D --> E[publish-* and sbom jobs]
     D --> G[snapshot-images.yml]
     G --> F[snapshot-release-summary]
     E --> F[snapshot-release-summary]

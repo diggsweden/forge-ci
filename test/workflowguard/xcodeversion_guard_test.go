@@ -29,36 +29,28 @@ func TestCallerXcodeVersion_ReachesTheXcodeBuild(t *testing.T) {
 		} `yaml:"jobs"`
 	}
 
-	const (
-		input    = "${{ inputs['xcode-version'] }}"
-		effected = "${{ inputs['xcode-version'] || matrix.artifact.xcode_ios.xcode_version }}"
-	)
+	const effected = "${{ inputs['xcode-version'] || matrix.artifact.xcode_ios.xcode_version }}"
 
-	for orchestrator, stage := range map[string]string{
-		"release-orchestrator.yml":          "release-build-stage.yml",
-		"release-snapshot-orchestrator.yml": "release-snapshot-build-stage.yml",
+	for _, file := range []string{
+		"release-orchestrator.yml",
+		"release-snapshot-orchestrator.yml",
 	} {
-		for file, want := range map[string]struct{ callee, value string }{
-			orchestrator: {"/" + stage, input},
-			stage:        {"/build-xcode-ios.yml", effected},
-		} {
-			var workflow calls
+		var workflow calls
 
-			body, err := os.ReadFile(filepath.Join(reporoot.Path(t), ".github", "workflows", file))
-			require.NoError(t, err)
-			require.NoError(t, yaml.Unmarshal(body, &workflow))
+		body, err := os.ReadFile(filepath.Join(reporoot.Path(t), ".github", "workflows", file))
+		require.NoError(t, err)
+		require.NoError(t, yaml.Unmarshal(body, &workflow))
 
-			found := 0
+		found := 0
 
-			for name, job := range workflow.Jobs {
-				if strings.HasSuffix(job.Uses, want.callee) {
-					found++
+		for name, job := range workflow.Jobs {
+			if strings.HasSuffix(job.Uses, "/build-xcode-ios.yml") {
+				found++
 
-					require.Equal(t, want.value, job.With["xcode-version"], "%s job %s", file, name)
-				}
+				require.Equal(t, effected, job.With["xcode-version"], "%s job %s", file, name)
 			}
-
-			require.Positive(t, found, "%s calls %s", file, want.callee)
 		}
+
+		require.Positive(t, found, "%s calls /build-xcode-ios.yml", file)
 	}
 }

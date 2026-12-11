@@ -2207,8 +2207,8 @@
     "required_secrets": [],
     "outputs": {
       "container-images-json": "${{ jobs.execute-snapshot-images.outputs.container-images-json }}",
-      "npm-package-name": "${{ fromJson(jobs.execute-snapshot-publish-stage.outputs['artifacts-json'] || '{}').npm_package_name }}",
-      "npm-package-version": "${{ fromJson(jobs.execute-snapshot-publish-stage.outputs['artifacts-json'] || '{}').npm_package_version }}"
+      "npm-package-name": "${{ jobs.publish-npm.outputs.package-name }}",
+      "npm-package-version": "${{ jobs.publish-npm.outputs.package-version }}"
     }
   },
   "templates/build-cargo.yml": {

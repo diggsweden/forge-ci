@@ -63,7 +63,7 @@ func TestNPMBuild_SelectsConfiguredNodeAndRecordsTheExecutedVersion(t *testing.T
 		t.Fatalf("failed Node execution produced a successful/empty version handoff: status=%d outputs=%q", failed.status, box.output())
 	}
 
-	for _, path := range []string{".github/workflows/release-build-stage.yml", ".github/workflows/release-snapshot-build-stage.yml"} {
+	for _, path := range []string{".github/workflows/release-orchestrator.yml", ".github/workflows/release-snapshot-orchestrator.yml"} {
 		var stage struct {
 			Jobs map[string]struct {
 				With map[string]any `yaml:"with"`
@@ -71,7 +71,7 @@ func TestNPMBuild_SelectsConfiguredNodeAndRecordsTheExecutedVersion(t *testing.T
 		}
 		loadYAML(t, path, &stage)
 
-		if stage.Jobs["npm"].With["node-version"] != "${{ matrix.artifact.npm.node_version || '' }}" {
+		if stage.Jobs["build-npm"].With["node-version"] != "${{ matrix.artifact.npm.node_version || '' }}" {
 			t.Fatalf("%s drops the selected npm Node version", path)
 		}
 	}

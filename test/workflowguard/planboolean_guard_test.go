@@ -23,7 +23,7 @@ func TestBuild_StagesSettleOptionalPlanBooleans(t *testing.T) {
 	bare := regexp.MustCompile(`^\$\{\{\s*matrix\.artifact\.[a-z_]+\.[a-z_]+\s*\}\}$`)
 	checked := 0
 
-	for _, stage := range []string{"release-build-stage.yml", "release-snapshot-build-stage.yml"} {
+	for _, stage := range []string{"release-orchestrator.yml", "release-snapshot-orchestrator.yml"} {
 		var caller struct {
 			Jobs map[string]struct {
 				Uses string            `yaml:"uses"`

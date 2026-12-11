@@ -139,15 +139,7 @@ on:
 permissions:
   contents: read
 jobs:
-  resolve-bootstrap:
-    name: Check
-    permissions:
-      contents: read
-    uses: ./.github/workflows/resolve-forge-ci-bootstrap.yml
-    with:
-      job-name: "Check: Xcode build pins"
   build-variants:
-    needs: [resolve-bootstrap]
     if: ${{ !inputs['enable-code-signing'] }}
     name: "Build: Xcode"
     runs-on: ${{ fromJSON(inputs['runs-on-darwin-arm64']) }}
@@ -176,6 +168,34 @@ jobs:
         with:
           ref: ${{ inputs.branch }}
           fetch-depth: 1
+      - &xcode-resolve-bootstrap
+        name: Resolve the forge-ci repository and commit
+        id: resolve-bootstrap
+        shell: bash
+        env:
+          # GitHub Enterprise Server has no job.workflow_* context: the GitHub
+          # layer runs on github.com only.
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+          PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$REPOSITORY" || -z "$COMMIT" ]]; then
+            printf 'ERROR: GitHub does not name the repository and commit serving this workflow (job.workflow_repository, job.workflow_sha); the GitHub layer needs github.com, not GitHub Enterprise Server\n' >&2
+            exit 78
+          fi
+          if [[ "${GITHUB_EVENT_NAME:-}" == pull_request && "$REPOSITORY" == "${GITHUB_REPOSITORY:-}" && "$COMMIT" == "${GITHUB_SHA:-}" ]]; then
+            COMMIT=$PULL_REQUEST_HEAD
+          fi
+          if [[ ! "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ || "/${REPOSITORY}/" == *'/./'* || "/${REPOSITORY}/" == *'/../'* ]]; then
+            printf 'ERROR: the repository serving this workflow must be owner/name, got %q\n' "$REPOSITORY" >&2
+            exit 1
+          fi
+          if [[ ! "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            printf 'ERROR: the engine commit serving this workflow must be a full engine commit (40 hex), got %q\n' "$COMMIT" >&2
+            exit 1
+          fi
+          printf 'forge-ci-repository=%s\nforge-ci-sha=%s\n' "$REPOSITORY" "$COMMIT" >>"$GITHUB_OUTPUT"
       - &xcode-checkout-the-approved-engine
         # macOS: canonical delivery builds Linux files only, so this lane builds
         # forge-ci from the approved engine commit with the engine's own darwin
@@ -183,15 +203,15 @@ jobs:
         name: Checkout the approved engine
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
-          ref: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
+          repository: ${{ steps.resolve-bootstrap.outputs.forge-ci-repository }}
+          ref: ${{ steps.resolve-bootstrap.outputs.forge-ci-sha }}
           path: _forge_ci_engine
           persist-credentials: false
       - &xcode-build-forge-ci-for-macos-from-the-approved-engine
         name: Build forge-ci for macOS from the approved engine
         uses: ./_forge_ci_engine/.github/actions/build-darwin-cli
         with:
-          engine-commit: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
+          engine-commit: ${{ steps.resolve-bootstrap.outputs.forge-ci-sha }}
 
       - &xcode-refuse-pr-context-trigger-publish-release-secrets-in-scope
         # Defense-in-depth: refuse PR-context triggers. IOS_SIGNING_*
@@ -202,6 +222,7 @@ jobs:
 
       - &xcode-select-xcode-version
         name: Select Xcode version
+        id: select-xcode
         env:
           XCODE_VERSION: ${{ inputs.xcode-version }}
         run: |
@@ -209,6 +230,8 @@ jobs:
             sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
           fi
           xcodebuild -version
+          resolved_version="${XCODE_VERSION:-$(xcodebuild -version | awk 'NR==1 {print $2}')}"
+          printf 'version=%s\n' "$resolved_version" >>"$GITHUB_OUTPUT"
 
       - &xcode-install-build-dependencies
         name: Install build dependencies
@@ -280,7 +303,7 @@ jobs:
       - &xcode-generate-build-summary
         name: Generate build summary
         env:
-          XCODE_VERSION: ${{ inputs.xcode-version }}
+          XCODE_VERSION: ${{ steps.select-xcode.outputs.version }}
           SCHEME: ${{ inputs.scheme }}
           CONFIGURATION: ${{ inputs.configuration }}
           DESTINATION: ${{ inputs.destination }}
@@ -290,7 +313,6 @@ jobs:
           IPA_NAME: ${{ steps.build.outputs.ipa-name }}
         run: forge-ci report build xcode
   build-variants-signed:
-    needs: [resolve-bootstrap]
     if: ${{ inputs['enable-code-signing'] }}
     name: "Build: signed Xcode"
     # Holds the signing credentials, on the macOS runner the caller names: the
@@ -303,6 +325,7 @@ jobs:
     steps:
       - *xcode-guard-working-directory-stays-inside-the-workspace
       - *xcode-checkout-repository
+      - *xcode-resolve-bootstrap
       - *xcode-checkout-the-approved-engine
       - *xcode-build-forge-ci-for-macos-from-the-approved-engine
       - *xcode-refuse-pr-context-trigger-publish-release-secrets-in-scope

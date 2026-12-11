@@ -46,40 +46,29 @@
   "release-orchestrator.yml jobs.create-release": [
     "id-token: write"
   ],
-  "release-orchestrator.yml jobs.execute-prepare-stage": [
-    "contents: write"
-  ],
-  "release-orchestrator.yml jobs.execute-publish-stage": [
-    "contents: write",
-    "id-token: write",
+  "release-orchestrator.yml jobs.promote-images": [
     "packages: write"
   ],
-  "release-orchestrator.yml jobs.promote-images": [
+  "release-orchestrator.yml jobs.publish-containers": [
+    "packages: write"
+  ],
+  "release-orchestrator.yml jobs.publish-forge-packages": [
     "packages: write"
   ],
   "release-orchestrator.yml jobs.sign-images": [
     "id-token: write",
     "packages: write"
   ],
-  "release-prepare-stage.yml jobs.version-bump": [
+  "release-orchestrator.yml jobs.version-bump": [
     "contents: write"
-  ],
-  "release-publish-stage.yml jobs.containers": [
-    "packages: write"
-  ],
-  "release-publish-stage.yml jobs.forge-packages": [
-    "packages: write"
   ],
   "release-snapshot-orchestrator.yml jobs.execute-snapshot-images": [
     "packages: write"
   ],
-  "release-snapshot-orchestrator.yml jobs.execute-snapshot-publish-stage": [
+  "release-snapshot-orchestrator.yml jobs.publish-forge-packages": [
     "packages: write"
   ],
-  "release-snapshot-publish-stage.yml jobs.forge-packages": [
-    "packages: write"
-  ],
-  "release-snapshot-publish-stage.yml jobs.npm": [
+  "release-snapshot-orchestrator.yml jobs.publish-npm": [
     "packages: write"
   ],
   "security-openssf-scorecard.yml jobs.analysis": [

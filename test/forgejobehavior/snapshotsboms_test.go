@@ -76,7 +76,7 @@ printf '%s\n' "$@" > "$FAKE_TOOL_LOG"
 func TestMavenPackageStages_KeepTheLibraryBuildProfile(t *testing.T) {
 	t.Parallel()
 
-	for _, path := range []string{".github/workflows/release-publish-stage.yml", ".github/workflows/release-snapshot-publish-stage.yml"} {
+	for _, path := range []string{".github/workflows/release-orchestrator.yml", ".github/workflows/release-snapshot-orchestrator.yml"} {
 		var workflow struct {
 			Jobs map[string]struct {
 				With map[string]any `yaml:"with"`
@@ -85,11 +85,11 @@ func TestMavenPackageStages_KeepTheLibraryBuildProfile(t *testing.T) {
 		loadYAML(t, path, &workflow)
 
 		want := "${{ matrix.artifact.project_type == 'maven' && matrix.artifact.build_type == 'library' && (matrix.artifact.maven.maven_profile || 'central-release') || '' }}"
-		if got := workflow.Jobs["forge-packages"].With["profile"]; got != want {
+		if got := workflow.Jobs["publish-forge-packages"].With["profile"]; got != want {
 			t.Fatalf("%s loses the library build profile: %v", path, got)
 		}
 
-		if got := workflow.Jobs["forge-packages"].With["from-build"]; got != "${{ matrix.artifact.project_type == 'maven' && matrix.artifact.build_type == 'library' }}" {
+		if got := workflow.Jobs["publish-forge-packages"].With["from-build"]; got != "${{ matrix.artifact.project_type == 'maven' && matrix.artifact.build_type == 'library' }}" {
 			t.Fatalf("%s must publish library build bytes rather than rebuild: %v", path, got)
 		}
 	}
@@ -98,7 +98,7 @@ func TestMavenPackageStages_KeepTheLibraryBuildProfile(t *testing.T) {
 func TestForgejoBehavior_SnapshotSBOMLayerStepThroughTheEngine(t *testing.T) {
 	t.Parallel()
 
-	resolve := jobStep(t, ".github/workflows/release-snapshot-publish-stage.yml", "sbom", "Resolve artifact SBOM layers")
+	resolve := jobStep(t, ".github/workflows/release-snapshot-orchestrator.yml", "sbom", "Resolve artifact SBOM layers")
 	for _, tc := range []struct {
 		value, layers, present string
 	}{
@@ -141,9 +141,9 @@ func TestPackagePublisher_RunsInTheToolchainImageOfItsPackageType(t *testing.T) 
 			Needs []string       `yaml:"needs"`
 		} `yaml:"jobs"`
 	}
-	loadYAML(t, ".github/workflows/release-publish-stage.yml", &workflow)
+	loadYAML(t, ".github/workflows/release-orchestrator.yml", &workflow)
 
-	publisher := workflow.Jobs["forge-packages"]
+	publisher := workflow.Jobs["publish-forge-packages"]
 	if publisher.Uses != "./.github/workflows/publish-maven-github.yml" {
 		t.Fatalf("unexpected package publisher %q", publisher.Uses)
 	}

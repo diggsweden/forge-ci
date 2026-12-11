@@ -249,10 +249,10 @@ on:
         value: ${{ jobs.execute-snapshot-images.outputs.container-images-json }}
       npm-package-name:
         description: "Published NPM package name (if published)"
-        value: ${{ fromJson(jobs.execute-snapshot-publish-stage.outputs['artifacts-json'] || '{}').npm_package_name }}
+        value: ${{ jobs.publish-npm.outputs.package-name }}
       npm-package-version:
         description: "Published NPM package version (if published)"
-        value: ${{ fromJson(jobs.execute-snapshot-publish-stage.outputs['artifacts-json'] || '{}').npm_package_version }}
+        value: ${{ jobs.publish-npm.outputs.package-version }}
 permissions:
   contents: read # Default permission; individual jobs declare additions.
 jobs:
@@ -265,6 +265,9 @@ jobs:
       job-name: "Check: snapshot pins"
       images: |
         runtime-image=${{ inputs['runtime-image'] }}
+        runtime-image-full=${{ inputs['runtime-image-full'] }}
+        runtime-image-rust?=${{ inputs['runtime-image-rust'] }}
+        runtime-image-go?=${{ inputs['runtime-image-go'] }}
 
   # ===== Stage 0: Configuration And Policy =====
   # Single Setup job mirroring release-orchestrator.yml's parse-config shape.
@@ -354,76 +357,478 @@ jobs:
             --runner-input "runs-on-darwin-arm64=$RUNNER_DARWIN_ARM64"
 
   # ===== Stage 1: Build =====
-  execute-snapshot-build-stage:
-    name: Build
+  admit-signer-runner:
+    name: "Check: signer runner"
     needs: [resolve-bootstrap, setup-snapshot]
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !failure() && !cancelled() && needs.setup-snapshot.result == 'success' && fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.xcode_ios.runs }}
+    # A hosted literal, not runs-on: this job admits a runner the caller
+    # named, so the caller does not name its own. docs/runners.md, GitHub
+    # runners.
+    runs-on: ubuntu-26.04
+    container:
+      image: ${{ inputs['runtime-image'] }}
+      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
+    permissions:
+      contents: read
+    steps:
+      - name: Admit the caller's runner for the signed Xcode build
+        env:
+          BUILD_STAGE_PLAN_JSON: ${{ needs.setup-snapshot.outputs['snapshot-build-stage-plan-json'] }}
+          RUNNER_DARWIN_ARM64: ${{ inputs['runs-on-darwin-arm64'] }}
+          SIGNER_RUNS_ON_ALLOWED: ${{ inputs['enforce-signer-runs-on-darwin-arm64'] }}
+        run: |
+          forge-ci plan admit-signer-runner \
+            --build-stage-plan-json="$BUILD_STAGE_PLAN_JSON" \
+            --runs-on-darwin-arm64="$RUNNER_DARWIN_ARM64" \
+            --enforce-signer-runs-on-darwin-arm64="$SIGNER_RUNS_ON_ALLOWED"
+  build-maven:
+    needs: [resolve-bootstrap, setup-snapshot]
+    name: "Build: Maven"
+    if: ${{ !failure() && !cancelled() && needs.setup-snapshot.result == 'success' && fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.maven.runs }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.maven.items }}
+      fail-fast: false
     permissions:
       contents: read
       packages: read
+    # build-maven uses only auto-provided GITHUB_TOKEN.
+    uses: ./.github/workflows/build-maven.yml
+    with:
+      runs-on: ${{ inputs['runs-on'] }}
+      enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+      private-dependencies: ${{ matrix.artifact.maven.private_dependencies || false }}
+      settings-path: ${{ matrix.artifact.maven.settings_path || '' }}
+      branch: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+      build-type: ${{ matrix.artifact.build_type == 'library' && 'lib' || 'app' }}
+      profile: ${{ matrix.artifact.build_type == 'library' && (matrix.artifact.maven.maven_profile || 'central-release') || '' }}
+      artifact-name: ${{ matrix.artifact.name }}
+      enable-build-sbom: ${{ inputs.sboms != 'none' && contains(matrix.artifact.effective_sboms, 'build') }}
+      runtime-image: ${{ inputs['runtime-image-java'] }}
+  build-npm:
+    needs: [resolve-bootstrap, setup-snapshot]
+    name: "Build: npm"
+    if: ${{ !failure() && !cancelled() && needs.setup-snapshot.result == 'success' && fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.npm.runs }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.npm.items }}
+      fail-fast: false
+    permissions:
+      contents: read
+      packages: read
+    # build-npm uses only auto-provided GITHUB_TOKEN.
+    uses: ./.github/workflows/build-npm.yml
+    with:
+      runs-on: ${{ inputs['runs-on'] }}
+      enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+      private-dependencies: ${{ matrix.artifact.npm.private_dependencies || false }}
+      dependency-registry: ${{ matrix.artifact.npm.dependency_registry || '' }}
+      branch: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+      artifact-name: ${{ matrix.artifact.name }}
+      enable-build-sbom: ${{ inputs.sboms != 'none' && contains(matrix.artifact.effective_sboms, 'build') }}
+      runtime-image: ${{ inputs['runtime-image-node'] }}
+      node-version: ${{ matrix.artifact.npm.node_version || '' }}
+  build-gradle:
+    needs: [resolve-bootstrap, setup-snapshot]
+    name: "Build: Gradle"
+    if: ${{ !failure() && !cancelled() && needs.setup-snapshot.result == 'success' && fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.gradle.runs }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.gradle.items }}
+      fail-fast: false
+    permissions:
+      contents: read
+      packages: read
+    # build-gradle-app uses only auto-provided GITHUB_TOKEN.
+    uses: ./.github/workflows/build-gradle-app.yml
+    with:
+      runs-on: ${{ inputs['runs-on'] }}
+      enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
+      publication-artifact-name: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).export_publications && matrix.artifact.publication_artifact_name || '' }}
+      snapshot-publication: true
+      working-directory: ${{ matrix.artifact.working_directory }}
+      private-dependencies: ${{ matrix.artifact.gradle.private_dependencies || false }}
+      branch: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+      artifact-name: ${{ matrix.artifact.name }}
+      gradle-tasks: ${{ matrix.artifact.gradle.gradle_tasks }}
+      enable-build-sbom: ${{ inputs.sboms != 'none' && contains(matrix.artifact.effective_sboms, 'build') }}
+      runtime-image: ${{ inputs['runtime-image-java'] }}
+  build-go:
+    needs: [resolve-bootstrap, setup-snapshot]
+    name: "Build: Go"
+    if: ${{ !failure() && !cancelled() && needs.setup-snapshot.result == 'success' && fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.go.runs }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.go.items }}
+      fail-fast: false
+    permissions:
+      contents: read
+    # build-go uses only auto-provided GITHUB_TOKEN.
+    uses: ./.github/workflows/build-go.yml
+    with:
+      runs-on: ${{ inputs['runs-on'] }}
+      enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
+      commit: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+      branch: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+      artifact-name: ${{ matrix.artifact.name }}
+      main-package: ${{ matrix.artifact.go.main_package || '.' }}
+      binary-name: ${{ matrix.artifact.go.binary_name || '' }}
+      platforms: ${{ matrix.artifact.go.platforms }}
+      build-tags: ${{ matrix.artifact.go.build_tags || '' }}
+      ldflags: ${{ matrix.artifact.go.ldflags || '' }}
+      skip-tests: ${{ matrix.artifact.go.skip_tests || false }}
+      enable-build-sbom: ${{ inputs.sboms != 'none' && contains(matrix.artifact.effective_sboms, 'build') }}
+      runtime-image: ${{ inputs['runtime-image-go'] }}
+  build-gradle-android:
+    needs: [resolve-bootstrap, setup-snapshot]
+    name: "Build: Android"
+    if: ${{ !failure() && !cancelled() && needs.setup-snapshot.result == 'success' && fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.gradle_android.runs }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.gradle_android.items }}
+      fail-fast: false
+    permissions:
+      contents: read
     secrets:
       ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       SECRETS_PROPERTIES_BASE64: ${{ secrets.SECRETS_PROPERTIES_BASE64 }}
+    uses: ./.github/workflows/build-gradle-android.yml
+    with:
+      runs-on: ${{ inputs['runs-on'] }}
+      enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
+      library: ${{ matrix.artifact.build_type == 'library' }}
+      publication-artifact-name: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).export_publications && matrix.artifact.publication_artifact_name || '' }}
+      snapshot-publication: true
+      working-directory: ${{ matrix.artifact.working_directory }}
+      build-module: ${{ matrix.artifact.gradle_android.build_module }}
+      branch: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+      product-flavor: ${{ matrix.artifact.gradle_android.product_flavor || '' }}
+      build-types: ${{ matrix.artifact.gradle_android.build_types || 'debug,release' }}
+      include-aab: ${{ format('{0}', matrix.artifact.gradle_android.include_aab) != 'false' }}
+      artifact-name: ${{ matrix.artifact.name }}
+      enable-signing: ${{ matrix.artifact.gradle_android.enable_android_signing || false }}
+      enable-build-sbom: ${{ inputs.sboms != 'none' && contains(matrix.artifact.effective_sboms, 'build') }}
+      runtime-image: ${{ inputs['runtime-image-android'] }}
+  build-xcode-ios:
+    needs: [resolve-bootstrap, setup-snapshot, admit-signer-runner]
+    name: "Build: Xcode"
+    if: ${{ !failure() && !cancelled() && needs.setup-snapshot.result == 'success' && needs.admit-signer-runner.result == 'success' && fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.xcode_ios.runs }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.xcode_ios.items }}
+      fail-fast: false
+    permissions:
+      contents: read
+    secrets:
       IOS_SIGNING_CERTIFICATE_BASE64: ${{ secrets.IOS_SIGNING_CERTIFICATE_BASE64 }}
       IOS_SIGNING_CERTIFICATE_PASSPHRASE: ${{ secrets.IOS_SIGNING_CERTIFICATE_PASSPHRASE }}
       PROVISIONING_PROFILE_BASE64: ${{ secrets.PROVISIONING_PROFILE_BASE64 }}
       XCCONFIG_BASE64: ${{ secrets.XCCONFIG_BASE64 }}
-    uses: ./.github/workflows/release-snapshot-build-stage.yml
+    uses: ./.github/workflows/build-xcode-ios.yml
+    with:
+      runs-on-darwin-arm64: ${{ inputs['runs-on-darwin-arm64'] }}
+      xcode-version: ${{ inputs['xcode-version'] || matrix.artifact.xcode_ios.xcode_version }}
+      scheme: ${{ matrix.artifact.xcode_ios.scheme }}
+      workspace: ${{ matrix.artifact.xcode_ios.workspace }}
+      project: ${{ matrix.artifact.xcode_ios.project }}
+      branch: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+      configuration: ${{ matrix.artifact.xcode_ios.configuration || 'Release' }}
+      enable-code-signing: ${{ format('{0}', matrix.artifact.xcode_ios.enable_code_signing) != 'false' }}
+      export-options-var: ${{ matrix.artifact.xcode_ios.export_options_var || 'EXPORT_OPTIONS_BASE64' }}
+      use-xcodegen: ${{ matrix.artifact.xcode_ios.use_xcodegen || false }}
+      xcodegen-spec: ${{ matrix.artifact.xcode_ios.xcodegen_spec || 'project.yml' }}
+      artifact-name: ${{ matrix.artifact.name }}
+      include-tag: false
+      build-number: ${{ matrix.artifact.xcode_ios.build_number }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+  build-cargo:
+    needs: [resolve-bootstrap, setup-snapshot]
+    name: "Build: Cargo"
+    if: ${{ !failure() && !cancelled() && needs.setup-snapshot.result == 'success' && fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.cargo.runs }}
+    strategy:
+      matrix:
+        artifact: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-build-stage-plan-json']).targets.cargo.items }}
+      fail-fast: false
+    permissions:
+      contents: read
+    # build-cargo uses only auto-provided GITHUB_TOKEN.
+    uses: ./.github/workflows/build-cargo.yml
     with:
       runs-on: ${{ inputs['runs-on'] }}
-      runs-on-darwin-arm64: ${{ inputs['runs-on-darwin-arm64'] }}
-      enforce-signer-runs-on-darwin-arm64: ${{ inputs['enforce-signer-runs-on-darwin-arm64'] }}
-      xcode-version: ${{ inputs['xcode-version'] }}
       enforce-application-tests: ${{ inputs['enforce-application-tests'] }}
-      snapshot-release-plan-json: ${{ needs.setup-snapshot.outputs.snapshot-release-plan-json }}
-      snapshot-build-stage-plan-json: ${{ needs.setup-snapshot.outputs.snapshot-build-stage-plan-json }}
-      runtime-image: ${{ inputs['runtime-image'] }}
-      runtime-image-java: ${{ inputs['runtime-image-java'] }}
-      runtime-image-node: ${{ inputs['runtime-image-node'] }}
-      runtime-image-go: ${{ inputs['runtime-image-go'] }}
-      runtime-image-android: ${{ inputs['runtime-image-android'] }}
-      runtime-image-rust: ${{ inputs['runtime-image-rust'] }}
-      sboms: ${{ inputs.sboms }}
+      commit: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+      branch: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+      artifact-name: ${{ matrix.artifact.name }}
+      binary-name: ${{ matrix.artifact.cargo.binary_name || '' }}
+      platforms: ${{ matrix.artifact.cargo.platforms }}
+      skip-tests: ${{ matrix.artifact.cargo.skip_tests || false }}
+      enable-build-sbom: ${{ inputs.sboms != 'none' && contains(matrix.artifact.effective_sboms, 'build') }}
+      runtime-image: ${{ inputs['runtime-image-rust'] }}
 
   # ===== Stage 2: Publish =====
-  execute-snapshot-publish-stage:
-    name: Publish
-    needs: [resolve-bootstrap, setup-snapshot, execute-snapshot-build-stage]
-    if: ${{ !failure() && !cancelled() }}
+  publish-forge-packages:
+    needs: [resolve-bootstrap, setup-snapshot, build-maven, build-npm, build-gradle, build-gradle-android]
+    name: "Publish: GitHub Packages"
+    if: ${{ !cancelled() && needs.setup-snapshot.result == 'success' && fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).targets.forge_packages.runs && needs.build-maven.result != 'failure' && needs.build-maven.result != 'cancelled' && needs.build-npm.result != 'failure' && needs.build-npm.result != 'cancelled' && needs.build-gradle.result != 'failure' && needs.build-gradle.result != 'cancelled' && needs.build-gradle-android.result != 'failure' && needs.build-gradle-android.result != 'cancelled' && (needs.build-maven.result == 'success' || needs.build-npm.result == 'success' || needs.build-gradle.result == 'success' || needs.build-gradle-android.result == 'success') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        artifact: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).targets.forge_packages.items }}
     permissions:
       actions: read
       contents: read
       packages: write
-    # release-snapshot-publish-stage forwards only to leaves using auto-
-    # provided GITHUB_TOKEN; the optional external NPM_TOKEN
-    # is the only declared secret on the snapshot-publish stage. Bracket
-    # notation is required because GHA expressions parse `-` as
-    # subtraction in dotted references.
+    uses: ./.github/workflows/publish-maven-github.yml
+    with:
+      branch: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+      artifact-source: ${{ matrix.artifact.publication_artifact_name || matrix.artifact.build_artifact_name }}
+      package-type: ${{ matrix.artifact.project_type }}
+      profile: ${{ matrix.artifact.project_type == 'maven' && matrix.artifact.build_type == 'library' && (matrix.artifact.maven.maven_profile || 'central-release') || '' }}
+      from-build: ${{ matrix.artifact.project_type == 'maven' && matrix.artifact.build_type == 'library' }}
+      snapshot: true
+      runtime-image: ${{ matrix.artifact.project_type == 'npm' && inputs['runtime-image-node'] || matrix.artifact.project_type != 'npm' && inputs['runtime-image-java'] || '' }}
+  publish-maven-central:
+    needs: [resolve-bootstrap, setup-snapshot, build-maven, build-gradle, build-gradle-android]
+    name: "Publish: Maven Central snapshots"
+    if: ${{ !cancelled() && needs.setup-snapshot.result == 'success' && fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).targets.maven_central.runs && needs.build-maven.result != 'failure' && needs.build-maven.result != 'cancelled' && needs.build-gradle.result != 'failure' && needs.build-gradle.result != 'cancelled' && needs.build-gradle-android.result != 'failure' && needs.build-gradle-android.result != 'cancelled' && (needs.build-maven.result == 'success' || needs.build-gradle.result == 'success' || needs.build-gradle-android.result == 'success') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        artifact: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).targets.maven_central.items }}
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+    uses: ./.github/workflows/publish-maven-central.yml
     secrets:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       MAVEN_CENTRAL_USERNAME: ${{ inputs['publish-maven-snapshots'] && secrets.MAVEN_CENTRAL_USERNAME || '' }}
       MAVEN_CENTRAL_PASSWORD: ${{ inputs['publish-maven-snapshots'] && secrets.MAVEN_CENTRAL_PASSWORD || '' }}
-    uses: ./.github/workflows/release-snapshot-publish-stage.yml
     with:
-      runs-on: ${{ inputs['runs-on'] }}
-      snapshot-release-plan-json: ${{ needs.setup-snapshot.outputs.snapshot-release-plan-json }}
-      runtime-image: ${{ inputs['runtime-image-full'] }}
-      runtime-image-java: ${{ inputs['runtime-image-java'] }}
-      runtime-image-node: ${{ inputs['runtime-image-node'] }}
-      runtime-image-rust: ${{ inputs['runtime-image-rust'] }}
-      runtime-image-go: ${{ inputs['runtime-image-go'] }}
-      snapshot-publish-stage-plan-json: ${{ needs.setup-snapshot.outputs.snapshot-publish-stage-plan-json }}
-      artifact-transfer-plan-json: ${{ needs.setup-snapshot.outputs.artifact-transfer-plan-json }}
-      build-result-json: ${{ needs.execute-snapshot-build-stage.outputs.result-json }}
-      sboms: ${{ inputs.sboms }}
+      branch: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+      working-directory: ${{ matrix.artifact.working_directory }}
+      artifact-source: ${{ matrix.artifact.publication_artifact_name || matrix.artifact.build_artifact_name }}
+      project-type: ${{ matrix.artifact.project_type }}
+      profile: ${{ matrix.artifact.maven.maven_profile || 'central-release' }}
+      settings-path: ${{ matrix.artifact.maven.settings_path || '' }}
+      private-dependencies: ${{ matrix.artifact.maven.private_dependencies || false }}
+      snapshot: true
+      runtime-image: ${{ inputs['runtime-image-java'] }}
+  publish-npm:
+    needs: [resolve-bootstrap, setup-snapshot, build-npm]
+    name: "Publish: npm package"
+    if: ${{ !cancelled() && needs.setup-snapshot.result == 'success' && fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).targets.npm.runs && needs.build-npm.result == 'success' }}
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish-snapshot-npm.yml
+    with:
+      working-directory: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.npm_working_directory }}
+      artifact-source: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.npm_build_artifact_name || 'npm-build-artifacts' }}
+      branch: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+      source-branch: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.branch }}
+      registry: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.npm_registry }}
+      package-scope: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.package_scope }}
+      npm-tag: release-{version}
+      use-ci-token: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).policy.use_ci_token }}
+      runtime-image: ${{ inputs['runtime-image-node'] }}
+    secrets:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+  cargo-container-first:
+    needs: [resolve-bootstrap, setup-snapshot]
+    name: "Build: Cargo SBOM"
+    if: ${{ !failure() && !cancelled() && needs.setup-snapshot.result == 'success' && fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).targets.cargo_container_first.runs }}
+    runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    timeout-minutes: 15
+    container:
+      image: ${{ inputs['runtime-image-rust'] || inputs['runtime-image-full'] }}
+      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
+    permissions:
+      contents: read
+    steps:
+      - name: Guard working-directory stays inside the workspace
+        env:
+          WORKING_DIRECTORY: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.cargo_working_directory }}
+        run: |
+          case "$WORKING_DIRECTORY" in
+            "") echo "ERROR: working-directory must not be empty: expected a path inside the repository; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+            /*) echo "ERROR: working-directory must be workspace-relative: expected a path inside the repository, got $WORKING_DIRECTORY; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+          esac
+          case "/$WORKING_DIRECTORY/" in
+            */../*) echo "ERROR: working-directory must not contain parent-directory steps: expected a path inside the repository, got $WORKING_DIRECTORY; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+          esac
+      - name: Checkout repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECKOUT_REF: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+        run: forge-ci platform checkout
+      - name: Locate the cargo home
+        id: cargo-home
+        run: printf 'path=%s\n' "${CARGO_HOME:-$HOME/.cargo}" >>"$GITHUB_OUTPUT"
+      - name: Cache cargo registry
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: |
+            ${{ steps.cargo-home.outputs.path }}/registry/index
+            ${{ steps.cargo-home.outputs.path }}/registry/cache
+            ${{ steps.cargo-home.outputs.path }}/git/db
+          key: cargo-sbom-${{ runner.os }}-${{ hashFiles(format('{0}/Cargo.lock', fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.cargo_working_directory)) }}
+          restore-keys: |
+            cargo-sbom-${{ runner.os }}-
+      - name: Generate Build SBOM
+        id: sbom
+        working-directory: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.cargo_working_directory }}
+        run: forge-ci sbom build --project-type cargo
+      - name: Upload Cargo SBOM
+        if: steps.sbom.outcome == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: cargo-build-sbom
+          path: |
+            ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.cargo_working_directory }}/bom.json
+            ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.cargo_working_directory }}/**/bom.json
+          retention-days: "7"
+          if-no-files-found: error
+      - name: Write SBOM status to step summary
+        if: always()
+        env:
+          SBOM_KIND: cargo
+          SBOM_OUTCOME: ${{ steps.sbom.outcome }}
+          WORKING_DIRECTORY: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.cargo_working_directory }}
+        run: forge-ci report status sbom-count
+  go-container-first:
+    needs: [resolve-bootstrap, setup-snapshot]
+    name: "Build: Go SBOM"
+    if: ${{ !failure() && !cancelled() && needs.setup-snapshot.result == 'success' && fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).targets.go_container_first.runs }}
+    runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    timeout-minutes: 15
+    container:
+      image: ${{ inputs['runtime-image-go'] || inputs['runtime-image-full'] }}
+      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
+    permissions:
+      contents: read
+    steps:
+      - name: Guard working-directory stays inside the workspace
+        env:
+          WORKING_DIRECTORY: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.go_sbom_working_directory }}
+        run: |
+          case "$WORKING_DIRECTORY" in
+            "") echo "ERROR: working-directory must not be empty: expected a path inside the repository; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+            /*) echo "ERROR: working-directory must be workspace-relative: expected a path inside the repository, got $WORKING_DIRECTORY; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+          esac
+          case "/$WORKING_DIRECTORY/" in
+            */../*) echo "ERROR: working-directory must not contain parent-directory steps: expected a path inside the repository, got $WORKING_DIRECTORY; set the artifact's working-directory in artifacts.yml" >&2; exit 1 ;;
+          esac
+      - name: Checkout repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECKOUT_REF: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+          CHECKOUT_FETCH_ALL_REFS: "true"
+        run: forge-ci platform checkout
+      - name: Locate Go caches
+        id: go-cache
+        run: |
+          printf 'modules=%s\n' "$(go env GOMODCACHE)" >>"$GITHUB_OUTPUT"
+          printf 'build=%s\n' "$(go env GOCACHE)" >>"$GITHUB_OUTPUT"
+      - name: Cache Go modules
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: |
+            ${{ steps.go-cache.outputs.modules }}
+            ${{ steps.go-cache.outputs.build }}
+          key: go-sbom-${{ runner.os }}-${{ hashFiles(format('{0}/go.sum', fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.go_sbom_working_directory), format('{0}/go.mod', fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.go_sbom_working_directory)) }}
+          restore-keys: |
+            go-sbom-${{ runner.os }}-
+      - name: Download dependencies
+        env:
+          WORKING_DIRECTORY: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.go_sbom_working_directory }}
+        run: forge-ci build go download
+      - name: Resolve Go SBOM metadata
+        id: metadata
+        env:
+          WORKING_DIRECTORY: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.go_sbom_working_directory }}
+          ARTIFACT_NAME: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.go_sbom_artifact_name }}
+        run: forge-ci build go metadata
+      - name: Generate Build SBOM
+        id: sbom
+        env:
+          WORKING_DIRECTORY: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.go_sbom_working_directory }}
+          ARTIFACT_NAME: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.go_sbom_artifact_name || steps.metadata.outputs.binary-name }}
+        run: forge-ci sbom build --project-type go
+      - name: Upload Go SBOM
+        if: steps.sbom.outcome == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.go_sbom_artifact_name != '' && format('{0}-go-build-sbom', fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.go_sbom_artifact_name) || 'go-build-sbom' }}
+          path: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.go_sbom_working_directory }}/.forge-ci/go-build-sbom/**/bom.json
+          retention-days: "7"
+          if-no-files-found: error
+      - name: Write SBOM status to step summary
+        if: always()
+        env:
+          SBOM_KIND: go
+          SBOM_OUTCOME: ${{ steps.sbom.outcome }}
+          WORKING_DIRECTORY: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json']).inputs.go_sbom_working_directory }}
+        run: forge-ci report status sbom-count
+  sbom:
+    name: "Build: SBOMs"
+    needs: [resolve-bootstrap, setup-snapshot, admit-signer-runner, build-maven, build-npm, build-gradle, build-go, build-cargo, build-gradle-android, build-xcode-ios, cargo-container-first, go-container-first]
+    if: ${{ !cancelled() && needs.resolve-bootstrap.result == 'success' && needs.setup-snapshot.result == 'success' && needs.admit-signer-runner.result != 'failure' && needs.admit-signer-runner.result != 'cancelled' && inputs.sboms != 'none' && needs.build-maven.result != 'failure' && needs.build-maven.result != 'cancelled' && needs.build-npm.result != 'failure' && needs.build-npm.result != 'cancelled' && needs.build-gradle.result != 'failure' && needs.build-gradle.result != 'cancelled' && needs.build-go.result != 'failure' && needs.build-go.result != 'cancelled' && needs.build-cargo.result != 'failure' && needs.build-cargo.result != 'cancelled' && needs.build-gradle-android.result != 'failure' && needs.build-gradle-android.result != 'cancelled' && needs.build-xcode-ios.result != 'failure' && needs.build-xcode-ios.result != 'cancelled' && needs.cargo-container-first.result != 'failure' && needs.cargo-container-first.result != 'cancelled' && needs.go-container-first.result != 'failure' && needs.go-container-first.result != 'cancelled' }}
+    runs-on: ${{ fromJSON(inputs['runs-on']) }}
+    container:
+      image: ${{ inputs['runtime-image-full'] }}
+      options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.release_sha }}
+          fetch-depth: 0
+      - name: Download planned snapshot artifacts
+        env:
+          ARTIFACT_TRANSFER_PLAN_JSON: ${{ needs.setup-snapshot.outputs['artifact-transfer-plan-json'] }}
+          GH_TOKEN: ${{ github.token }}
+        run: forge-ci release download-artifacts
+      - name: Resolve artifact SBOM layers
+        id: artifact-sbom-layers
+        env:
+          SBOMS: ${{ inputs.sboms }}
+        run: forge-ci config expand-sboms --as comma --exclude analyzed-container --sboms "$SBOMS"
+      - name: Generate CISA-layer SBOMs (snapshot)
+        if: ${{ steps.artifact-sbom-layers.outputs.has-layers == 'true' }}
+        env:
+          PROJECT_TYPE: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json']).context.project_type }}
+          PROJECT_NAME: ${{ github.event.repository.name }}
+          SNAPSHOT_VERSION: snapshot-${{ github.sha }}
+          LAYERS: ${{ steps.artifact-sbom-layers.outputs.layers }}
+        run: >-
+          forge-ci sbom assemble --project-type "$PROJECT_TYPE" --layers "$LAYERS" --version "$SNAPSHOT_VERSION" --artifact-name "$PROJECT_NAME"
+      - name: Upload Snapshot SBOMs
+        if: ${{ steps.artifact-sbom-layers.outputs.has-layers == 'true' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: snapshot-sboms-${{ github.run_id }}
+          path: |
+            *-sbom.cyclonedx.json
+            *-sbom.spdx.json
+          retention-days: "7"
+          if-no-files-found: error
 
   execute-snapshot-images:
     name: "Publish: snapshot images"
-    needs: [resolve-bootstrap, setup-snapshot, execute-snapshot-build-stage]
-    if: ${{ !failure() && !cancelled() }}
+    needs: [resolve-bootstrap, setup-snapshot, admit-signer-runner, build-maven, build-npm, build-gradle, build-go, build-cargo, build-gradle-android, build-xcode-ios]
+    if: ${{ !failure() && !cancelled() && needs.setup-snapshot.result == 'success' }}
     permissions:
       actions: read
       contents: read
@@ -460,8 +865,20 @@ jobs:
       - execute-snapshot-images
       - resolve-bootstrap
       - setup-snapshot
-      - execute-snapshot-build-stage
-      - execute-snapshot-publish-stage
+      - admit-signer-runner
+      - build-maven
+      - build-npm
+      - build-gradle
+      - build-go
+      - build-cargo
+      - build-gradle-android
+      - build-xcode-ios
+      - publish-forge-packages
+      - publish-maven-central
+      - publish-npm
+      - cargo-container-first
+      - go-container-first
+      - sbom
     if: always() && needs.resolve-bootstrap.result == 'success'
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     container:
@@ -472,6 +889,44 @@ jobs:
     steps:
       - *canonical-checkout
       - *canonical-consume
+      - name: Normalize snapshot build stage result
+        id: build-summary
+        if: ${{ needs.setup-snapshot.result == 'success' && (needs.admit-signer-runner.result == 'success' || needs.admit-signer-runner.result == 'skipped') }}
+        env:
+          STAGE_PLAN_JSON: ${{ needs.setup-snapshot.outputs['snapshot-build-stage-plan-json'] }}
+          PROJECT_TYPE: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json'] || '{}').context.project_type }}
+          JOB_RESULTS: |
+            {
+            "maven":{"result":${{ toJSON(needs.build-maven.result) }}},
+            "npm":{"result":${{ toJSON(needs.build-npm.result) }}},
+            "gradle":{"result":${{ toJSON(needs.build-gradle.result) }}},
+            "go":{"result":${{ toJSON(needs.build-go.result) }}},
+            "cargo":{"result":${{ toJSON(needs.build-cargo.result) }}},
+            "gradle-android":{"result":${{ toJSON(needs.build-gradle-android.result) }}},
+            "xcode-ios":{"result":${{ toJSON(needs.build-xcode-ios.result) }}}
+            }
+        run: >-
+          forge-ci report stage-result --extra "project_type=${PROJECT_TYPE}"
+      - name: Normalize snapshot publish stage result
+        id: publish-summary
+        if: ${{ needs.setup-snapshot.result == 'success' && steps.build-summary.outcome == 'success' && steps.build-summary.outputs['stage-result'] != 'failure' && steps.build-summary.outputs['stage-result'] != 'cancelled' }}
+        env:
+          STAGE_PLAN_JSON: ${{ needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json'] }}
+          PROJECT_TYPE: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-release-plan-json'] || '{}').context.project_type }}
+          NPM_PACKAGE_NAME: ${{ needs.publish-npm.outputs.package-name }}
+          NPM_PACKAGE_VERSION: ${{ needs.publish-npm.outputs.package-version }}
+          NPM_PUBLISH_STATUS: ${{ fromJson(needs.setup-snapshot.outputs['snapshot-publish-stage-plan-json'] || '{}').targets.npm.runs && (needs.publish-npm.outputs.publish-status || 'published') || 'skipped' }}
+          JOB_RESULTS: |
+            {
+            "npm":{"result":${{ toJSON(needs.publish-npm.result) }}},
+            "forge-packages":{"result":${{ toJSON(needs.publish-forge-packages.result) }}},
+            "maven-central":{"result":${{ toJSON(needs.publish-maven-central.result) }}},
+            "cargo-container-first":{"result":${{ toJSON(needs.cargo-container-first.result) }}},
+            "go-container-first":{"result":${{ toJSON(needs.go-container-first.result) }}},
+            "sbom":{"result":${{ toJSON(needs.sbom.result) }}}
+            }
+        run: >-
+          forge-ci report stage-result --extra "project_type=${PROJECT_TYPE}" --artifact-field "npm_package_name=${NPM_PACKAGE_NAME}" --artifact-field "npm_package_version=${NPM_PACKAGE_VERSION}" --artifact-field "npm_publish_status=${NPM_PUBLISH_STATUS}"
       - name: Generate Snapshot Release Summary
         env:
           # Snapshot release context.
@@ -484,9 +939,9 @@ jobs:
           RELEASE_ACTOR: ${{ github.actor }}
 
           # Stage results and published artifacts.
-          BUILD_STAGE_RESULT_JSON: ${{ needs.execute-snapshot-build-stage.outputs.result-json }}
-          PUBLISH_STAGE_RESULT_JSON: ${{ needs.execute-snapshot-publish-stage.outputs.result-json }}
-          SNAPSHOT_ARTIFACTS_JSON: ${{ needs.execute-snapshot-publish-stage.outputs.artifacts-json }}
+          BUILD_STAGE_RESULT_JSON: ${{ steps.build-summary.outputs.result-json }}
+          PUBLISH_STAGE_RESULT_JSON: ${{ steps.publish-summary.outputs.result-json }}
+          SNAPSHOT_ARTIFACTS_JSON: ${{ steps.publish-summary.outputs.artifacts-json }}
           SNAPSHOT_IMAGE_RESULT: ${{ needs.execute-snapshot-images.result }}
           CONTAINER_IMAGES_JSON: ${{ needs.execute-snapshot-images.outputs.container-images-json }}
         run: forge-ci report snapshot-release

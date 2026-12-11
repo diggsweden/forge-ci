@@ -41,7 +41,7 @@ Every file in `.github/workflows/` that can be called with `workflow_call`:
 | Role | Workflows | Contract |
 |---|---|---|
 | Supported orchestrators | `pullrequest-orchestrator.yml` (pull requests), `release-orchestrator.yml` (releases), `release-snapshot-orchestrator.yml` (development branches) | Recommended consumer entrypoints |
-| Internal composition stages | `pullrequest-quality-stage.yml`, `release-prepare-stage.yml`, `release-build-stage.yml`, `release-publish-stage.yml`, `release-snapshot-build-stage.yml`, `release-snapshot-publish-stage.yml`, `snapshot-images.yml` | Orchestrator internals; callable but less stable |
+| Internal composition stages | `snapshot-images.yml` | Orchestrator internals; callable but less stable |
 | Bootstrap | `resolve-forge-ci-bootstrap.yml` | The first job of workflows that run forge-ci: admits the engine commit and the runtime image digests |
 | Build leaves | `build-maven.yml`, `build-npm.yml`, `build-go.yml`, `build-cargo.yml`, `build-gradle-app.yml`, `build-gradle-android.yml`, `build-xcode-ios.yml` | Direct-call building blocks |
 | SBOM leaves | `sbom-go.yml`, `sbom-cargo.yml` | Direct-call container-first SBOM building blocks |
@@ -280,7 +280,8 @@ Before packaging, the builder invokes the selected module's test aggregate under
 
 **Artifact naming.** Two modes:
 
-- **Override (orchestrator path).** `release-build-stage.yml` forwards each artifact's `name:` from artifacts.yml as `artifact-name`. The AAB uploads under that exact identifier; APK debug/release and the build SBOM get `<name>-debug`, `<name>-release`, `<name>-sbom`. `release-publish-stage.yml` then hands the same `name:` to `publish-google-play.yml` as `aab-artifact-name`, so the download matches what build uploaded. `artifact-name-prefix` and `include-date-stamp` are ignored in this mode.
+- **Override (orchestrator path).** `release-orchestrator.yml` forwards each artifact's `name:` from artifacts.yml as `artifact-name`. The AAB uploads under that exact identifier; APK debug/release and the build SBOM get `<name>-debug`, `<name>-release`, `<name>-sbom`.
+  `publish-google-play` in `release-orchestrator.yml` then hands the same `name:` to `publish-google-play.yml` as `aab-artifact-name`, so the download matches what build uploaded. `artifact-name-prefix` and `include-date-stamp` are ignored in this mode.
 - **Derived (direct callers).** When `artifact-name` is empty, upload names are composed as `[<date> - ][<prefix> - ]<repo>[ - <flavor>] - {APK debug|APK release|AAB release|build SBOM}` from `include-date-stamp`, `artifact-name-prefix`, `${{ github.event.repository.name }}`, and `product-flavor`. Direct callers should wire the publish step's `aab-artifact-name` to `${{ needs.build.outputs.aab-name }}` instead of duplicating the format string.
 
 ### Artifact publishers
@@ -356,8 +357,7 @@ it. Secrets: `RELEASE_TOKEN`, and the signing credentials of the
 
 A direct caller supplies:
 
-- the `canonical-*` inputs of a `canonical-cli-bootstrap.yml` job in the same
-  run, with `runtime-image` as the admitted base image digest;
+- `runtime-image` as the admitted base image digest;
 - `authorized-source-sha`, the commit of the signed request, apart from the
   prepared `checkout-ref`;
 - `request-is-release: true` only for a planned release with no version

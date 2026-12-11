@@ -29,11 +29,19 @@ type ReleaseSummaryInput struct {
 	RunURL              string
 	CreateReleaseResult string
 	// The checks before preparation: the engine build, the plan, the
-	// release request and the final tag (success/failure/skipped).
-	SetupResult      string
-	PlanResult       string
-	RequestResult    string
-	ReleaseTagResult string
+	// release request, preparation jobs, and the final tag (success/failure/skipped).
+	SetupResult               string
+	PlanResult                string
+	RequestResult             string
+	PrepareChangelogResult    string
+	PrepareVersionFilesResult string
+	VersionBumpResult         string
+	ReleaseTagResult          string
+	AdmitSignerRunnerResult   string
+	// Direct per-target job results when build/publish jobs run directly in the
+	// orchestrator (without wrapper stage summaries).
+	BuildResults   map[string]string
+	PublishResults map[string]string
 	// Image signing, final promotion and promotion ladder job results
 	// (success/failure/skipped). Empty/skipped for releases without a
 	// container.
@@ -206,28 +214,43 @@ func githubReleaseRows(in ReleaseSummaryInput) ([]domainsummary.JobRow, error) {
 		return nil, fmt.Errorf("publish-stage plan-json: %w", err)
 	}
 
-	target := func(stage domainsummary.StageResultEnvelope, plan map[string]bool, key, label string) releaseRow {
-		return releaseRow{label: label, result: string(stage.TargetResult(key)), planned: plan[key]}
+	target := func(stage domainsummary.StageResultEnvelope, direct map[string]string, plan map[string]bool, key, label string) releaseRow {
+		result := direct[key]
+		if result == "" {
+			result = string(stage.TargetResult(key))
+		}
+
+		return releaseRow{label: label, result: result, planned: plan[key]}
 	}
 
-	prepareRows := []releaseRow{target(prepare, nil, pipeline.TargetVersionBump, "Prepare: version, release commit and tag")}
+	versionBumpResult := in.VersionBumpResult
+	if versionBumpResult == "" {
+		versionBumpResult = string(prepare.TargetResult(pipeline.TargetVersionBump))
+	}
+
+	prepareRows := []releaseRow{
+		{label: "Prepare: changelog", result: in.PrepareChangelogResult},
+		{label: "Prepare: version files without signing keys", result: in.PrepareVersionFilesResult},
+		{label: "Prepare: version, release commit and tag", result: versionBumpResult},
+	}
 	buildRows := []releaseRow{
-		target(build, buildPlan, pipeline.TargetMaven, "Build: Maven"),
-		target(build, buildPlan, pipeline.TargetNPM, "Build: npm"),
-		target(build, buildPlan, pipeline.TargetGradle, "Build: Gradle"),
-		target(build, buildPlan, pipeline.TargetGo, "Build: Go"),
-		target(build, buildPlan, pipeline.TargetCargo, "Build: Cargo"),
-		target(build, buildPlan, pipeline.TargetGradleAndroid, "Build: Android"),
-		target(build, buildPlan, pipeline.TargetXcodeIOS, "Build: Xcode"),
+		{label: "Check: signer runner", result: in.AdmitSignerRunnerResult},
+		target(build, in.BuildResults, buildPlan, pipeline.TargetMaven, "Build: Maven"),
+		target(build, in.BuildResults, buildPlan, pipeline.TargetNPM, "Build: npm"),
+		target(build, in.BuildResults, buildPlan, pipeline.TargetGradle, "Build: Gradle"),
+		target(build, in.BuildResults, buildPlan, pipeline.TargetGo, "Build: Go"),
+		target(build, in.BuildResults, buildPlan, pipeline.TargetCargo, "Build: Cargo"),
+		target(build, in.BuildResults, buildPlan, pipeline.TargetGradleAndroid, "Build: Android"),
+		target(build, in.BuildResults, buildPlan, pipeline.TargetXcodeIOS, "Build: Xcode"),
 	}
 	publishRows := []releaseRow{
-		target(publish, publishPlan, pipeline.TargetForgePackages, "Publish: GitHub Packages"),
-		target(publish, publishPlan, pipeline.TargetMavenCentral, "Publish: Maven Central"),
-		target(publish, publishPlan, pipeline.TargetXcodeIOS, "Publish: App Store"),
-		target(publish, publishPlan, pipeline.TargetGooglePlay, "Publish: Google Play"),
-		target(publish, publishPlan, pipeline.TargetContainers, "Images: build and publish"),
-		target(publish, publishPlan, pipeline.TargetCargoContainerFirst, "Build: Cargo SBOM"),
-		target(publish, publishPlan, pipeline.TargetGoContainerFirst, "Build: Go SBOM"),
+		target(publish, in.PublishResults, publishPlan, pipeline.TargetForgePackages, "Publish: GitHub Packages"),
+		target(publish, in.PublishResults, publishPlan, pipeline.TargetMavenCentral, "Publish: Maven Central"),
+		target(publish, in.PublishResults, publishPlan, pipeline.TargetXcodeIOS, "Publish: App Store"),
+		target(publish, in.PublishResults, publishPlan, pipeline.TargetGooglePlay, "Publish: Google Play"),
+		target(publish, in.PublishResults, publishPlan, pipeline.TargetContainers, "Images: build and publish"),
+		target(publish, in.PublishResults, publishPlan, pipeline.TargetCargoContainerFirst, "Build: Cargo SBOM"),
+		target(publish, in.PublishResults, publishPlan, pipeline.TargetGoContainerFirst, "Build: Go SBOM"),
 	}
 
 	all := slices.Concat(
@@ -341,10 +364,24 @@ func promotionRows(in ReleaseSummaryInput, planned bool) []releaseRow {
 func worstResult(in ReleaseSummaryInput) domainsummary.Result {
 	worst := domainsummary.ResultSuccess
 
-	for _, result := range []string{
-		in.SetupResult, in.PlanResult, in.RequestResult, in.ReleaseTagResult, in.CreateReleaseResult,
-		in.SignImagesResult, in.PrepareStageResult, in.BuildStageResult, in.PublishStageResult, in.PromoteResult,
-	} {
+	results := make([]string, 0, 14+len(in.BuildResults)+len(in.PublishResults))
+	results = append(results,
+		in.SetupResult, in.PlanResult, in.RequestResult,
+		in.PrepareChangelogResult, in.PrepareVersionFilesResult, in.VersionBumpResult,
+		in.ReleaseTagResult, in.AdmitSignerRunnerResult,
+		in.CreateReleaseResult, in.SignImagesResult,
+		in.PrepareStageResult, in.BuildStageResult, in.PublishStageResult, in.PromoteResult,
+	)
+
+	for _, r := range in.BuildResults {
+		results = append(results, r)
+	}
+
+	for _, r := range in.PublishResults {
+		results = append(results, r)
+	}
+
+	for _, result := range results {
 		switch result {
 		case string(domainsummary.ResultFailure):
 			return domainsummary.ResultFailure

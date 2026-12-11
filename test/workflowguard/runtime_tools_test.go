@@ -58,7 +58,7 @@ func TestWorkflowGuard_TrustedRuntimeToolOwners(t *testing.T) {
 	// the key-free version-file preparation.
 	profiles := map[string]string{}
 
-	for _, file := range []string{"release-orchestrator.yml", "release-prepare-stage.yml", "release-create-github.yml", "snapshot-images.yml", "release-snapshot-orchestrator.yml", "pullrequest-orchestrator.yml", "lint-nanolinter.yml", "lint-megalinter.yml"} {
+	for _, file := range []string{"release-orchestrator.yml", "release-create-github.yml", "snapshot-images.yml", "release-snapshot-orchestrator.yml", "pullrequest-orchestrator.yml", "lint-nanolinter.yml", "lint-megalinter.yml"} {
 		var receivers struct {
 			Jobs map[string]struct {
 				Container any `yaml:"container"`
@@ -88,10 +88,10 @@ func TestWorkflowGuard_TrustedRuntimeToolOwners(t *testing.T) {
 		}
 	}
 
-	require.Equal(t, "host-toolchain", profiles["release-prepare-stage.yml/prepare-version-files"])
-	require.Equal(t, "host", profiles["release-prepare-stage.yml/version-bump"])
+	require.Equal(t, "host-toolchain", profiles["release-orchestrator.yml/prepare-version-files"])
+	require.Equal(t, "host", profiles["release-orchestrator.yml/version-bump"])
 	require.Equal(t, 1, countValues(profiles, "host-toolchain"), "only key-free version-file preparation reaches runner toolchains")
-	require.GreaterOrEqual(t, len(profiles), 12)
+	require.GreaterOrEqual(t, len(profiles), 11)
 }
 
 func countValues(values map[string]string, want string) int {

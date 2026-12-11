@@ -164,7 +164,13 @@ func TestOnlyTheResolver_ReadsTheWorkflowPin(t *testing.T) {
 			}
 
 			want := 0
-			if filepath.Base(path) == "resolve-forge-ci-bootstrap.yml" {
+
+			switch filepath.Base(path) {
+			case "resolve-forge-ci-bootstrap.yml",
+				"lint-nanolinter.yml",
+				"lint-megalinter.yml",
+				"build-xcode-ios.yml",
+				"publish-apple-appstore.yml":
 				want = 1
 			}
 
@@ -236,8 +242,22 @@ func TestPRQuality_LintersResolveTheirOwnEngine(t *testing.T) {
 	}
 
 	for _, name := range []string{"lint-nanolinter.yml", "lint-megalinter.yml", "lint-swift.yml"} {
-		_, resolves := readBootstrapWorkflow(t, filepath.Join(root, ".github", "workflows", name)).Jobs["resolve-bootstrap"]
-		require.True(t, resolves, "%s has no resolve-bootstrap job", name)
+		wf := readBootstrapWorkflow(t, filepath.Join(root, ".github", "workflows", name))
+		_, hasResolveJob := wf.Jobs["resolve-bootstrap"]
+
+		hasInlineResolveStep := false
+
+		for _, job := range wf.Jobs {
+			for _, step := range job.Steps {
+				if step.ID == "resolve-bootstrap" &&
+					step.Env["REPOSITORY"] == "${{ job.workflow_repository }}" &&
+					step.Env["COMMIT"] == "${{ job.workflow_sha }}" {
+					hasInlineResolveStep = true
+				}
+			}
+		}
+
+		require.True(t, hasResolveJob || hasInlineResolveStep, "%s has neither a resolve-bootstrap job nor an inline resolve-bootstrap step", name)
 	}
 }
 

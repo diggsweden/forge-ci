@@ -66,13 +66,14 @@ only produces the SBOM beside the container build.
 ### SBOM placement reflects the pattern
 
 Artifact-first ecosystems produce the artifact and its Build SBOM together in
-`release-build-stage`; each artifact's `sboms` field controls that builder.
-Container-first ecosystems have nothing to compile in the build stage, so their
-manifest/lockfile-derived Build SBOM (`sbom-cargo.yml`, `sbom-go.yml`) runs in
-`release-publish-stage` beside the container build. Those container-first SBOM
-jobs run only when both the artifact policy and the effective `release-sboms`
-policy include `build`. For pure Cargo/container-first Go projects,
-`release-build-stage` runs zero jobs by design.
+the build jobs of `release-orchestrator.yml`; each artifact's `sboms` field
+controls that builder. Container-first ecosystems have nothing to compile in
+the build stage, so their manifest/lockfile-derived Build SBOM
+(`cargo-container-first`, `go-container-first`) runs alongside the container
+build in `release-orchestrator.yml`. Those container-first SBOM jobs run only
+when both the artifact policy and the effective `release-sboms` policy include
+`build`. For pure Cargo/container-first Go projects, the build jobs are skipped
+by design.
 
 Cargo's SBOM is metadata/lockfile-derived, not an observation of each compiled
 binary or container build. The generator uses the host target and default
@@ -757,10 +758,10 @@ External use cases:
 
 | Concern | Status | Notes |
 |---|---|---|
-| Build | n/a | `release-build-stage.yml` runs zero jobs |
+| Build | n/a | Build jobs in `release-orchestrator.yml` are skipped |
 | SBOM | n/a | `sboms: none` enforced |
 | Container | n/a | No `containers:` block honoured |
-| Publish | n/a | `release-publish-stage.yml` runs zero jobs |
+| Publish | n/a | Publish jobs in `release-orchestrator.yml` are skipped |
 | Changelog generation | ✅ | `generate-changelog.yml` runs against the meta artifact |
 | GitHub Release creation | ✅ | `release-create-github.yml` creates the release |
 | Tag signing | ✅ | Same `validate tag signature` flow as any other ecosystem |
@@ -784,9 +785,8 @@ When adding support for a new ecosystem:
    (`ValidProjectTypes`, and `SBOMSupportedTypes` if it produces SBOMs).
 3. For artifact-first: add `build-<tool>.yml`. For container-first: add
    `sbom-<tool>.yml` plus document the caller's Containerfile contract.
-4. Wire into `release-build-stage.yml` matrix (if a build/sbom workflow
-   produces something) and/or `release-publish-stage.yml` (if a new
-   publisher is needed).
+4. Wire into `release-orchestrator.yml` and `release-snapshot-orchestrator.yml`
+   build and publish jobs (if a new builder or publisher is needed).
 5. Add a section to this document with the same matrix structure as the
    cargo section above.
 6. Add a working example under `examples/<ecosystem>-app/`: its
