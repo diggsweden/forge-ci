@@ -301,6 +301,39 @@ func TestHostedImageWorkflowScope(t *testing.T) {
 	}
 }
 
+func TestHostedExpectedStages(t *testing.T) {
+	t.Parallel()
+
+	base := "jobs:\n  release:\n    uses: owner/engine/.github/workflows/release-orchestrator.yml@sha\n    with:\n      release-policy: stable-prerelease\n"
+	withLadder := base + "      promote-stage-ladder: true\n"
+	withRepo := base + "      promote-release-repo: owner/prod\n"
+
+	for _, tc := range []struct {
+		name       string
+		body       string
+		prerelease bool
+		wantCount  int
+	}{
+		{"default-stable-no-ladder", base, false, 0},
+		{"ladder-enabled-stable", withLadder, false, 3},
+		{"ladder-enabled-prerelease", withLadder, true, 0},
+		{"release-repo-stable", withRepo, false, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			stages, err := hostedExpectedStages([]byte(tc.body), tc.prerelease)
+			if err != nil {
+				t.Fatalf("hostedExpectedStages: %v", err)
+			}
+
+			if len(stages) != tc.wantCount {
+				t.Fatalf("got %d stages (%v), want %d", len(stages), stages, tc.wantCount)
+			}
+		})
+	}
+}
+
 func TestHostedImageDeclaredChannelAndPrerelease(t *testing.T) {
 	for _, prerelease := range []bool{false, true} {
 		in, entries := releaseOutputFixture(t)

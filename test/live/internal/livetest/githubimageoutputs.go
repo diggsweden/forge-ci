@@ -139,15 +139,19 @@ func (trial *GitHubTrial) CheckHostedImageOutputs(repo string, tree GitHubConsum
 	// SLSA/signing disabled. Its successful native admission is also required by judge.
 	checkpoint := trial.archiveMember(archive, artifactID, "dist/slsa-provenance.intoto.json")
 
-	var stages []imageledger.Stage
-
 	parsedTag, validTag := version.ParseSemverTag(final)
 	if !validTag {
 		trial.tb.Fatalf("invalid hosted release tag")
 	}
 
-	if parsedTag.Prerelease == "" {
-		stages = []imageledger.Stage{{Name: "dev"}, {Name: "staging"}, {Name: "production"}}
+	workflowBody, err := readHostedCheckoutFile(tree.Dir, filepath.Join(".github/workflows", workflow))
+	if err != nil {
+		trial.tb.Fatalf("hosted images: %v", err)
+	}
+
+	stages, err := hostedExpectedStages(workflowBody, parsedTag.Prerelease != "")
+	if err != nil {
+		trial.tb.Fatalf("hosted images: %v", err)
 	}
 
 	in := ReleaseImageOutputs{Plan: plan, Ledger: ledger, Repository: repository, Tag: final, Commit: tree.Main, Source: "https://github.com/" + trial.org + "/" + repo, Workflow: workflow}
@@ -355,7 +359,7 @@ func hostedImageWorkflowInputs(body []byte) (map[string]string, error) {
 
 		found = map[string]string{"release-sign-artifacts": variableTrue}
 
-		for _, key := range []string{"promote-release-repo", "release-sign-artifacts"} {
+		for _, key := range []string{"promote-release-repo", "promote-stage-ladder", "release-sign-artifacts"} {
 			if value, ok := job.With[key]; ok {
 				text := fmt.Sprint(value)
 				if strings.Contains(text, "${{") {
@@ -450,6 +454,23 @@ func (trial *GitHubTrial) releaseImagesPlan(root, workflow string, body []byte, 
 	}
 
 	return plan
+}
+
+func hostedExpectedStages(workflowBody []byte, prerelease bool) ([]imageledger.Stage, error) {
+	if prerelease {
+		return nil, nil
+	}
+
+	inputs, err := hostedImageWorkflowInputs(workflowBody)
+	if err != nil {
+		return nil, err
+	}
+
+	if inputs["promote-stage-ladder"] == "true" || inputs["promote-release-repo"] != "" {
+		return []imageledger.Stage{{Name: "dev"}, {Name: "staging"}, {Name: "production"}}, nil
+	}
+
+	return nil, nil
 }
 
 func (trial *GitHubTrial) admitHostedWorkflow(body []byte, variant string) {
