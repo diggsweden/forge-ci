@@ -322,7 +322,7 @@ func TestHostedExpectedStages(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			stages, err := hostedExpectedStages([]byte(tc.body), tc.prerelease)
+			stages, err := hostedExpectedStagesFromBody([]byte(tc.body), tc.prerelease)
 			if err != nil {
 				t.Fatalf("hostedExpectedStages: %v", err)
 			}

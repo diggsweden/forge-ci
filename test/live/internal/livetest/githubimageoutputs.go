@@ -144,12 +144,7 @@ func (trial *GitHubTrial) CheckHostedImageOutputs(repo string, tree GitHubConsum
 		trial.tb.Fatalf("invalid hosted release tag")
 	}
 
-	workflowBody, err := readHostedCheckoutFile(tree.Dir, filepath.Join(".github/workflows", workflow))
-	if err != nil {
-		trial.tb.Fatalf("hosted images: %v", err)
-	}
-
-	stages, err := hostedExpectedStages(workflowBody, parsedTag.Prerelease != "")
+	stages, err := hostedExpectedStages(tree.Dir, workflow, parsedTag.Prerelease != "")
 	if err != nil {
 		trial.tb.Fatalf("hosted images: %v", err)
 	}
@@ -456,7 +451,20 @@ func (trial *GitHubTrial) releaseImagesPlan(root, workflow string, body []byte, 
 	return plan
 }
 
-func hostedExpectedStages(workflowBody []byte, prerelease bool) ([]imageledger.Stage, error) {
+func hostedExpectedStages(root, workflow string, prerelease bool) ([]imageledger.Stage, error) {
+	if prerelease {
+		return nil, nil
+	}
+
+	workflowBody, err := readHostedCheckoutFile(root, filepath.Join(".github/workflows", workflow))
+	if err != nil {
+		return nil, err
+	}
+
+	return hostedExpectedStagesFromBody(workflowBody, prerelease)
+}
+
+func hostedExpectedStagesFromBody(workflowBody []byte, prerelease bool) ([]imageledger.Stage, error) {
 	if prerelease {
 		return nil, nil
 	}

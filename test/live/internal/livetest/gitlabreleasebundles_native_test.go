@@ -129,7 +129,9 @@ func TestGitLabReleaseEvidence_RejectsSubstitutions(t *testing.T) {
 		{"missing provenance bundle", func(_, _ map[string][]byte, p map[string][]byte) {
 			delete(p, apprelease.ProvenanceStatementName+".sigstore.json")
 		}},
-		{"corrupt Cosign bundle", func(_, _ map[string][]byte, p map[string][]byte) { p[fixture.checksum+".sigstore.json"] = []byte("corrupt") }},
+		{"corrupt Cosign bundle", func(_, _ map[string][]byte, p map[string][]byte) {
+			p[fixture.checksum+".sigstore.json"] = []byte("corrupt")
+		}},
 		{"mismatched Cosign bundle", func(_, _ map[string][]byte, p map[string][]byte) {
 			p[fixture.checksum+".sigstore.json"] = p[apprelease.ProvenanceStatementName+".sigstore.json"]
 		}},

@@ -179,6 +179,7 @@ func TestSSHCommands_SelectedDestinationRoundTrip(t *testing.T) {
 
 			invocations := git.Invocations("git")
 			require.Len(t, invocations, len(wantInvocations))
+
 			for i, wantArgs := range wantInvocations {
 				require.Equal(t, wantArgs, invocations[i].Args)
 			}
