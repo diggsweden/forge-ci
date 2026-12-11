@@ -7,10 +7,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/maven"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
@@ -48,7 +52,17 @@ func TestEvalExpression_ReturnsTrimmedStdout(t *testing.T) {
 		t.Fatalf("expected 1 invocation, got %d", len(invs))
 	}
 
-	want := []string{"help:evaluate", "-Dexpression=project.version", "-q", "-DforceStdout"}
+	want := []string{
+		"help:evaluate",
+		"-Dexpression=project.version",
+		"-q",
+		"-DforceStdout",
+		"-Daether.connector.http.retryHandler.count=5",
+		"-Daether.connector.http.retryHandler.interval=2000",
+		"-Daether.connector.http.retryHandler.intervalMax=30000",
+		"-Daether.connector.http.retryHandler.serviceUnavailable=429,500,502,503,504",
+		"-Daether.connector.basic.threads=3",
+	}
 	if !slices.Equal(invs[0].Args, want) {
 		t.Errorf("args = %v, want %v", invs[0].Args, want)
 	}
@@ -204,4 +218,291 @@ func TestRunInherit_ATransferFromAnUnreachedHostIsAnUnavailableDependency(t *tes
 			t.Errorf("Maven's output did not reach the caller: %q", stdout.String())
 		}
 	}
+}
+
+func TestRunInherit_TransportResilienceFlags(t *testing.T) {
+	t.Parallel()
+
+	defaultFlags := []string{
+		"-Daether.connector.http.retryHandler.count=5",
+		"-Daether.connector.http.retryHandler.interval=2000",
+		"-Daether.connector.http.retryHandler.intervalMax=30000",
+		"-Daether.connector.http.retryHandler.serviceUnavailable=429,500,502,503,504",
+		"-Daether.connector.basic.threads=3",
+	}
+
+	for _, tc := range []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{
+			name: "install receives default transport resilience flags",
+			args: []string{"install", "-DskipTests"},
+			want: append([]string{"install", "-DskipTests"}, defaultFlags...),
+		},
+		{
+			name: "clean package receives default transport resilience flags",
+			args: []string{"--batch-mode", "clean", "package"},
+			want: append([]string{"--batch-mode", "clean", "package"}, defaultFlags...),
+		},
+		{
+			name: "file flag with deploy value is not treated as deploy goal",
+			args: []string{"-f", "deploy", "package"},
+			want: append([]string{"-f", "deploy", "package"}, defaultFlags...),
+		},
+		{
+			name: "deploy phase never receives transport resilience flags",
+			args: []string{"--batch-mode", "deploy", "-Pcentral-release", "-DskipTests"},
+			want: []string{"--batch-mode", "deploy", "-Pcentral-release", "-DskipTests"},
+		},
+		{
+			name: "deploy-file goal never receives transport resilience flags",
+			args: []string{"--batch-mode", "org.apache.maven.plugins:maven-deploy-plugin:3.2.0:deploy-file", "-Dfile=a.jar"},
+			want: []string{"--batch-mode", "org.apache.maven.plugins:maven-deploy-plugin:3.2.0:deploy-file", "-Dfile=a.jar"},
+		},
+		{
+			name: "short deploy:deploy-file never receives transport resilience flags",
+			args: []string{"deploy:deploy-file", "-Dfile=a.jar"},
+			want: []string{"deploy:deploy-file", "-Dfile=a.jar"},
+		},
+		{
+			name: "site-deploy never receives transport resilience flags",
+			args: []string{"site-deploy"},
+			want: []string{"site-deploy"},
+		},
+		{
+			name: "explicit retryHandler.count=0 leaves args untouched",
+			args: []string{"install", "-Daether.connector.http.retryHandler.count=0"},
+			want: []string{"install", "-Daether.connector.http.retryHandler.count=0"},
+		},
+		{
+			name: "explicit retryHandler.count leaves args untouched",
+			args: []string{"install", "-Daether.connector.http.retryHandler.count=2"},
+			want: []string{"install", "-Daether.connector.http.retryHandler.count=2"},
+		},
+		{
+			name: "explicit basic.threads is preserved while injecting unset retryHandler flags",
+			args: []string{"install", "-Daether.connector.basic.threads=1"},
+			want: []string{
+				"install",
+				"-Daether.connector.basic.threads=1",
+				"-Daether.connector.http.retryHandler.count=5",
+				"-Daether.connector.http.retryHandler.interval=2000",
+				"-Daether.connector.http.retryHandler.intervalMax=30000",
+				"-Daether.connector.http.retryHandler.serviceUnavailable=429,500,502,503,504",
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := mockbinary.New(t)
+			m.Add("mvn", ":")
+
+			a := mockMaven(m.Path("mvn"))
+			a.RetryDelay = time.Millisecond
+
+			require.NoError(t, a.RunInherit(t.Context(), &bytes.Buffer{}, &bytes.Buffer{}, tc.args...))
+
+			invs := m.Invocations("mvn")
+			require.Len(t, invs, 1)
+			require.Equal(t, tc.want, invs[0].Args)
+		})
+	}
+}
+
+func TestRunInherit_RetriesTransient429And503AndSucceeds(t *testing.T) {
+	t.Parallel()
+
+	counter := filepath.Join(t.TempDir(), "attempts")
+	m := mockbinary.New(t)
+	m.Add("mvn", fmt.Sprintf(`
+count=0
+if [ -f %[1]q ]; then
+	count=$(cat %[1]q)
+fi
+count=$((count + 1))
+printf '%%s' "$count" > %[1]q
+if [ "$count" -eq 1 ]; then
+	printf '[ERROR] Could not transfer artifact org.example:lib:jar:1.0 from/to central (https://repo.maven.apache.org/maven2): status code: 429, reason phrase: Too Many Requests (429)\n'
+	exit 1
+fi
+if [ "$count" -eq 2 ]; then
+	printf '[ERROR] Could not transfer artifact org.example:lib:jar:1.0 from/to central (https://repo.maven.apache.org/maven2): status code: 503, reason phrase: Service Unavailable (503)\n' >&2
+	exit 1
+fi
+printf '[INFO] BUILD SUCCESS\n'
+`, counter))
+
+	a := mockMaven(m.Path("mvn"))
+	a.RetryDelay = time.Millisecond
+
+	var stdout, stderr bytes.Buffer
+
+	require.NoError(t, a.RunInherit(t.Context(), &stdout, &stderr, "install", "-DskipTests"))
+	require.Len(t, m.Invocations("mvn"), 3)
+	require.Contains(t, stdout.String(), "[INFO] BUILD SUCCESS")
+	require.Contains(t, stderr.String(), "attempt 1/3")
+	require.Contains(t, stderr.String(), "attempt 2/3")
+}
+
+func TestRunInherit_TransientErrorExhaustedReturnsExitError(t *testing.T) {
+	t.Parallel()
+
+	m := mockbinary.New(t)
+	m.Add("mvn", `printf '[ERROR] Transfer failed: HTTP Status: 429 Too Many Requests\n'; exit 17`)
+
+	a := mockMaven(m.Path("mvn"))
+	a.RetryAttempts = 3
+	a.RetryDelay = time.Millisecond
+
+	var stdout, stderr bytes.Buffer
+
+	err := a.RunInherit(t.Context(), &stdout, &stderr, "package")
+	require.Error(t, err)
+	require.Len(t, m.Invocations("mvn"), 3)
+
+	exitErr, ok := errors.AsType[*exec.ExitError](err)
+	require.True(t, ok, "expected wrapped *exec.ExitError, got %T: %v", err, err)
+	require.Equal(t, 17, exitErr.ExitCode())
+	require.Contains(t, stderr.String(), "attempt 1/3")
+	require.Contains(t, stderr.String(), "attempt 2/3")
+	require.NotContains(t, stderr.String(), "attempt 3/3")
+}
+
+func TestRunInherit_TransientAndPermanentClassification(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name      string
+		output    string
+		wantRetry bool
+	}{
+		{"status code 429", `[ERROR] status code: 429, reason phrase: Too Many Requests`, true},
+		{"HTTP Status 429", `[ERROR] HTTP Status: 429`, true},
+		{"status code 502", `[ERROR] status code: 502, reason phrase: Bad Gateway`, true},
+		{"status code 503", `[ERROR] status code: 503, reason phrase: Service Unavailable`, true},
+		{"status code 504", `[ERROR] status code: 504, reason phrase: Gateway Timeout`, true},
+		{"Too Many Requests", `[ERROR] 429 Too Many Requests`, true},
+		{"Service Unavailable", `[ERROR] 503 Service Unavailable`, true},
+		{"Bad Gateway", `[ERROR] 502 Bad Gateway`, true},
+		{"Gateway Timeout", `[ERROR] 504 Gateway Timeout`, true},
+		{"Connection reset", `[ERROR] java.net.SocketException: Connection reset`, true},
+		{"Read timed out", `[ERROR] java.net.SocketTimeoutException: Read timed out`, true},
+		{"Connect timed out", `[ERROR] java.net.SocketTimeoutException: Connect timed out`, true},
+		{"permanent 400", `[ERROR] status code: 400, reason phrase: Bad Request`, false},
+		{"permanent 401", `[ERROR] status code: 401, reason phrase: Unauthorized`, false},
+		{"permanent 403", `[ERROR] status code: 403, reason phrase: Forbidden`, false},
+		{"permanent 404", `[ERROR] status code: 404, reason phrase: Not Found`, false},
+		{"compilation error", `[ERROR] COMPILATION ERROR : cannot find symbol`, false},
+		{"test failure", "[INFO] BUILD FAILURE\n[ERROR] Failed to execute goal maven-surefire-plugin:3.5.2:test: There are test failures.", false},
+		{"warning then test failure", "[WARNING] status code: 503 Service Unavailable\n[INFO] BUILD FAILURE\n[ERROR] Failed to execute goal maven-surefire-plugin:3.5.2:test: There are test failures.", false},
+		{"POM validation error", `[ERROR] Non-parseable POM /workspace/pom.xml: expected start tag`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			state := filepath.Join(t.TempDir(), "failed-once")
+			m := mockbinary.New(t)
+			m.Add("mvn", fmt.Sprintf("if [ ! -e %[1]q ]; then : > %[1]q; printf '%%s\\n' %[2]q; exit 1; fi", state, tc.output))
+
+			a := mockMaven(m.Path("mvn"))
+			a.RetryAttempts = 3
+			a.RetryDelay = time.Millisecond
+
+			err := a.RunInherit(t.Context(), &bytes.Buffer{}, &bytes.Buffer{}, "test")
+			if tc.wantRetry {
+				require.NoError(t, err)
+				require.Len(t, m.Invocations("mvn"), 2)
+
+				return
+			}
+
+			require.Error(t, err)
+			require.Len(t, m.Invocations("mvn"), 1, "permanent error must not retry")
+		})
+	}
+}
+
+func TestRunInherit_DeployNeverRetriesOnTransient429Or503(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"deploy phase", []string{"--batch-mode", "deploy", "-Pcentral-release"}},
+		{"deploy-file goal", []string{"org.apache.maven.plugins:maven-deploy-plugin:3.2.0:deploy-file", "-Dfile=a.jar"}},
+		{"explicit retryHandler.count=0", []string{"install", "-Daether.connector.http.retryHandler.count=0"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := mockbinary.New(t)
+			m.Add("mvn", `printf '[ERROR] status code: 429, reason phrase: Too Many Requests (429)\n'; exit 1`)
+
+			a := mockMaven(m.Path("mvn"))
+			a.RetryAttempts = 3
+			a.RetryDelay = time.Millisecond
+
+			var stderr bytes.Buffer
+
+			err := a.RunInherit(t.Context(), &bytes.Buffer{}, &stderr, tc.args...)
+			require.Error(t, err)
+			require.Len(t, m.Invocations("mvn"), 1, "deploy / retry-disabled invocation must never retry")
+			require.NotContains(t, stderr.String(), "retrying in")
+		})
+	}
+}
+
+func TestRunInherit_ContextCancellationStopsRetriesImmediately(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	m := mockbinary.New(t)
+	m.Add("mvn", `printf '[ERROR] status code: 429, reason phrase: Too Many Requests\n'; exit 1`)
+
+	a := mockMaven(m.Path("mvn"))
+	a.RetryAttempts = 3
+	a.RetryDelay = time.Minute
+
+	errOut := &cancelOnWrite{cancel: cancel}
+	start := time.Now()
+
+	err := a.RunInherit(ctx, &bytes.Buffer{}, errOut, "install")
+	require.ErrorIs(t, err, context.Canceled)
+	require.Less(t, time.Since(start), 5*time.Second)
+	require.Len(t, m.Invocations("mvn"), 1)
+}
+
+func TestEvalExpression_RetriesTransient429AndSucceeds(t *testing.T) {
+	t.Parallel()
+
+	state := filepath.Join(t.TempDir(), "failed-once")
+	m := mockbinary.New(t)
+	m.Add("mvn", fmt.Sprintf("if [ ! -e %[1]q ]; then : > %[1]q; printf 'status code: 429 Too Many Requests\\n' >&2; exit 1; fi; printf '2.0.0\\n'", state))
+
+	a := mockMaven(m.Path("mvn"))
+	a.RetryAttempts = 3
+	a.RetryDelay = time.Millisecond
+
+	got, err := a.EvalExpression(t.Context(), "project.version")
+	require.NoError(t, err)
+	require.Equal(t, "2.0.0", got)
+	require.Len(t, m.Invocations("mvn"), 2)
+}
+
+type cancelOnWrite struct {
+	cancel context.CancelFunc
+}
+
+func (c *cancelOnWrite) Write(p []byte) (int, error) {
+	if bytes.Contains(p, []byte("retrying in")) {
+		c.cancel()
+	}
+
+	return len(p), nil
 }
