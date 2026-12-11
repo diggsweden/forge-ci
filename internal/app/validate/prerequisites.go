@@ -159,7 +159,7 @@ var checkOrder = []string{
 // paying ~3s container/process startup) with one Go invocation running
 // the underlying checks in parallel.
 //
-//nolint:cyclop // validates one provider/env/secret/bin/file invariant per branch.
+//nolint:cyclop,gocognit // validates one provider/env/secret/bin/file invariant per branch.
 func Prerequisites(
 	ctx context.Context,
 	deps PrerequisitesDeps,

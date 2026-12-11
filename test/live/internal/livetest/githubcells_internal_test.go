@@ -461,6 +461,7 @@ func TestGitHubCellRunsScopeKanikoCellToDefaultPlatform(t *testing.T) {
 	}
 
 	jobImage := imageBuilderJobImageVariable + "=" + githubTestKanikoJobImage
+
 	wantKaniko := "public\thello-cargo-container\trelease\tversion=0.2.0 CI_IMAGE_BUILDER=kaniko RELEASE_PLATFORMS=" + githubDefaultPlatforms +
 		" nanolinter-image=" + githubTestLintImage("rust") + " " + jobImage
 	if !slices.Contains(runs, wantKaniko) {

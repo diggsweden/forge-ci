@@ -63,8 +63,8 @@ func TestReleaseImagesPlanPublicSBOMMatrixFiltersEnabledImages(t *testing.T) {
 	disabled := false
 	plan := pipeline.ReleaseImagesPlan{
 		Images: []pipeline.ReleaseImage{
-			{Name: "api", ImageEvidenceControls: container.ImageEvidenceControls{EnableAnalyzedContainerSBOM: &enabled}},
-			{Name: "worker", ImageEvidenceControls: container.ImageEvidenceControls{EnableAnalyzedContainerSBOM: &disabled}},
+			{Name: "api", ImageEvidenceControls: container.ImageEvidenceControls{EnableAnalyzedContainerSBOM: &enabled}},     //nolint:modernize // Go does not allow omitting the embedded struct type in a struct literal.
+			{Name: "worker", ImageEvidenceControls: container.ImageEvidenceControls{EnableAnalyzedContainerSBOM: &disabled}}, //nolint:modernize // Go does not allow omitting the embedded struct type in a struct literal.
 			{Name: "cli"},
 		},
 		Builds: []pipeline.ReleaseImageBuild{
@@ -76,6 +76,7 @@ func TestReleaseImagesPlanPublicSBOMMatrixFiltersEnabledImages(t *testing.T) {
 	}
 
 	got := plan.PublicSBOMMatrix().Include
+
 	want := []pipeline.BuildRow{
 		{Name: "api", Arch: "amd64"},
 		{Name: "api", Arch: "arm64"},

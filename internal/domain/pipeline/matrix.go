@@ -52,6 +52,7 @@ func (plan ReleaseImagesPlan) PublicSBOMMatrix() Matrix[BuildRow] {
 	}
 
 	rows := []BuildRow{}
+
 	for _, build := range plan.Builds {
 		if enabled[build.Name] {
 			rows = append(rows, BuildRow{Name: build.Name, Arch: build.Arch})

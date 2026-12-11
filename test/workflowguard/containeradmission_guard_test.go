@@ -104,12 +104,14 @@ func TestEveryContainerImage_IsAdmittedByTheResolver(t *testing.T) {
 			imageValue := containerImageValue(image)
 			refs := containerImageInput.FindAllStringSubmatch(imageValue, -1)
 			require.NotEmptyf(t, refs, "%s/%s runs a container image that is not a caller input: %s", name, jobName, image)
+
 			if imageValue != image {
 				for branch := range strings.SplitSeq(imageValue, " || ") {
 					require.NotEmptyf(t, containerImageInput.FindStringSubmatch(branch),
 						"%s/%s conditional container image branch is not a caller input: %s", name, jobName, image)
 				}
 			}
+
 			require.Truef(t, needsTransitively(workflow, jobName, "resolve-bootstrap"),
 				"%s/%s starts its container without needing resolve-bootstrap, which admits it", name, jobName)
 
@@ -179,8 +181,8 @@ func resolverImageLines(t *testing.T, name string, workflow admissionWorkflow) m
 }
 
 func containerImageValue(expr string) string {
-	if idx := strings.LastIndex(expr, " && "); idx >= 0 {
-		if rhs := expr[idx+len(" && "):]; strings.Contains(rhs, " || ") {
+	if _, rhs, found := strings.CutLast(expr, " && "); found {
+		if strings.Contains(rhs, " || ") {
 			return rhs
 		}
 	}
