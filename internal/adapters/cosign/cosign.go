@@ -18,12 +18,14 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/release"
+	"github.com/diggsweden/forge-ci/internal/retry"
 	"github.com/diggsweden/forge-ci/internal/safeexec"
 )
 
@@ -125,6 +127,14 @@ type Adapter struct {
 	//
 	// Resolved by New/NewIsolated from $FORGE_CI_COSIGN_TRANSPARENCY.
 	Transparency release.Transparency
+
+	// RetryAttempts is the maximum number of signing attempts on transient
+	// Sigstore/network errors; zero uses defaultSigningRetryAttempts.
+	RetryAttempts int
+
+	// RetryDelay is the initial wait for exponential backoff between signing
+	// retries; zero uses defaultSigningRetryDelay. Tests shorten it.
+	RetryDelay time.Duration
 }
 
 // New returns an Adapter using the system cosign, with the transparency
@@ -529,37 +539,70 @@ func (a *Adapter) runWithStdout(ctx context.Context, out, errOut io.Writer, args
 	return err
 }
 
+// defaultSigningRetryAttempts, defaultSigningRetryDelay, and
+// defaultSigningRetryMaxWait bound the exponential-backoff retries of a signing
+// run that fails on a transient Sigstore or network error (waits of 2s, 4s, 8s).
+const (
+	defaultSigningRetryAttempts = 4
+	defaultSigningRetryDelay    = 2 * time.Second
+	defaultSigningRetryMaxWait  = 30 * time.Second
+)
+
 // rekorConflict is Rekor's answer to an upload whose entry it already holds.
 const rekorConflict = "createLogEntryConflict"
 
+// transientSigningPattern matches transient HTTP status lines, DNS temporary
+// failures, and unexpected EOFs in cosign stderr while avoiding permanent 4xx
+// or validation errors.
+var transientSigningPattern = regexp.MustCompile(
+	`(?i)\bstatus(?:\s+code)?:?\s+(?:429|500|502|503|504)\b` +
+		`|(?i)\b(?:429 Too Many Requests|500 Internal Server Error|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout)\b` +
+		`|(?i)\btemporary failure in name resolution\b` +
+		`|\b(?:unexpected )?EOF\b`,
+)
+
 // runSigning runs a cosign command that writes a transparency log entry.
 //
-// It runs the command once more after two kinds of failure. When Rekor is
-// slow, cosign's client retries an upload the log has already accepted, and
-// the retry fails with a conflict against cosign's own first entry; and a
-// Sigstore service can time out or answer 5xx. Either way the signature never
-// reaches the image or bundle, and one slow response failed a release. A
-// second run is safe: a keyless signature is made with fresh ephemeral keys
-// and a key signature with a fresh nonce, so a new entry is distinct, and an
-// earlier entry is a valid log record that nothing refers to. Any other
-// failure is returned as it is.
+// It retries with exponential backoff after transient Sigstore or transport
+// failures. When Rekor is slow, cosign's client retries an upload the log has
+// already accepted and fails with a conflict against its own first entry; a
+// Sigstore service can also time out, reset the connection, or answer 429/5xx.
+// Either way the signature never reaches the image or bundle, and one transient
+// response failed a release. Retrying is safe: a keyless signature is made with
+// fresh ephemeral keys and a key signature with a fresh nonce, so a new entry
+// is distinct, and an earlier entry is a valid log record that nothing refers
+// to. Any permanent failure is returned immediately without retry.
 func (a *Adapter) runSigning(ctx context.Context, errOut io.Writer, args ...string) error {
-	stderr, err := a.runCaptured(ctx, nil, args...)
-	if err != nil && ctx.Err() == nil {
-		if reason := signingRetryReason(stderr); reason != "" {
-			forwardStderr(errOut, stderr)
+	attempts := retry.Attempts(a.RetryAttempts, defaultSigningRetryAttempts)
+	delay := retry.Delay(a.RetryDelay, defaultSigningRetryDelay)
 
-			if errOut != nil {
-				_, _ = fmt.Fprintf(errOut, "cosign: %s; signing once more\n", reason)
-			}
+	var lastReason string
 
-			stderr, err = a.runCaptured(ctx, nil, args...)
+	return retry.Run(ctx, nil, attempts, delay, func() error {
+		stderr, err := a.runCaptured(ctx, nil, args...)
+		forwardStderr(errOut, stderr)
+
+		if err == nil {
+			return nil
 		}
-	}
 
-	forwardStderr(errOut, stderr)
+		if ctx.Err() != nil {
+			return retry.Permanent(err)
+		}
 
-	return err
+		reason := signingRetryReason(stderr)
+		if reason == "" {
+			return retry.Permanent(err)
+		}
+
+		lastReason = reason
+
+		return err
+	}, retry.WithBackoff(retry.Exponential), retry.WithMaxWait(defaultSigningRetryMaxWait), retry.OnRetry(func(attempt, total int, wait time.Duration, _ error) {
+		if errOut != nil {
+			_, _ = fmt.Fprintf(errOut, "cosign: %s (attempt %d/%d); retrying in %s...\n", lastReason, attempt, total, wait)
+		}
+	}))
 }
 
 // signingRetryReason says why a failed signing run is worth repeating, or
@@ -570,16 +613,22 @@ func signingRetryReason(stderr []byte) string {
 	}
 
 	// cosign's messages for a Sigstore service (Fulcio, Rekor, the timestamp
-	// authority) that did not answer in time or answered with a server error.
-	// The public services have such moments; the v0.90.0 release lost a run to
-	// a timestamp.sigstore.dev timeout.
+	// authority) or network path that did not answer in time or answered with a
+	// transient server/rate-limit error. The public services have such moments;
+	// v0.90.0 lost a run to a timestamp.sigstore.dev timeout, and Rekor has
+	// returned intermittent HTTP 500s with "unexpected result from transparency log".
 	for _, marker := range []string{
 		"context deadline exceeded", "Client.Timeout exceeded", "TLS handshake timeout",
-		"connection reset by peer", "][500]", "][502]", "][503]", "][504]",
+		"connection reset by peer", "i/o timeout", "unexpected result from transparency log",
+		"][429]", "][500]", "][502]", "][503]", "][504]",
 	} {
 		if bytes.Contains(stderr, []byte(marker)) {
-			return "a Sigstore service timed out or failed"
+			return "a Sigstore service timed out or returned a transient error"
 		}
+	}
+
+	if transientSigningPattern.Match(stderr) {
+		return "a Sigstore service timed out or returned a transient error"
 	}
 
 	return ""

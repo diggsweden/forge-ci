@@ -9,11 +9,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/cosign"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
@@ -299,7 +301,7 @@ func TestVerifyBlob_KeylessArgvShape(t *testing.T) {
 			bins := mockbinary.New(t)
 			bins.Add("cosign", ":")
 
-			a := &cosign.Adapter{Bin: bins.Path("cosign")}
+			a := &cosign.Adapter{Bin: bins.Path("cosign"), RetryDelay: time.Millisecond}
 
 			err := a.VerifyBlob(context.Background(), cosign.VerifyBlobInput{
 				Artifact:                     "app.tgz",
@@ -742,7 +744,7 @@ func TestAttestImage_SignsAgainOnlyAfterATransientFailure(t *testing.T) {
 			bins := mockbinary.New(t)
 			bins.Add("cosign", "if [ ! -e '"+state+"' ]; then : > '"+state+"'; printf '%s\\n' '"+test.message+"' >&2; exit 1; fi")
 
-			a := &cosign.Adapter{Bin: bins.Path("cosign")}
+			a := &cosign.Adapter{Bin: bins.Path("cosign"), RetryDelay: time.Millisecond}
 
 			err := a.AttestImage(t.Context(), cosign.AttestImageInput{
 				ImageRef: "ghcr.io/o/app@sha256:" + strings.Repeat("a", 64), KeyRef: "k.key",
@@ -798,4 +800,219 @@ func TestCosign_OnlySigningEndsAsAnUnavailableDependency(t *testing.T) {
 			t.Errorf("%s: err = %v, want %v", scenario.name, err, scenario.want)
 		}
 	}
+}
+
+func TestSignBlob_RetriesTransientRekor500AndSucceeds(t *testing.T) {
+	t.Parallel()
+
+	counter := filepath.Join(t.TempDir(), "attempts")
+	bins := mockbinary.New(t)
+	bins.Add("cosign", fmt.Sprintf(`
+count=0
+if [ -f %[1]q ]; then
+	count=$(cat %[1]q)
+fi
+count=$((count + 1))
+printf '%%s' "$count" > %[1]q
+if [ "$count" -lt 3 ]; then
+	cat <<'EOF' >&2
+-----BEGIN OPENSSH PRIVATE KEY-----
+NEVER-SHOULD-LEAK-ON-RETRY
+-----END OPENSSH PRIVATE KEY-----
+Post "https://rekor.sigstore.dev/api/v1/log/entries": giving up after 2 attempt(s): status 500: {"code":500,"message":"unexpected result from transparency log"}
+EOF
+	exit 1
+fi
+`, counter))
+
+	a := &cosign.Adapter{
+		Bin:        bins.Path("cosign"),
+		RetryDelay: time.Millisecond,
+	}
+
+	var errOut bytes.Buffer
+
+	err := a.SignBlob(t.Context(), cosign.SignBlobInput{
+		Artifact:   "app.tgz",
+		BundlePath: "app.tgz.bundle",
+		Keyless:    true,
+	}, &errOut)
+	if err != nil {
+		t.Fatalf("SignBlob: %v\nstderr:\n%s", err, errOut.String())
+	}
+
+	if runs := len(bins.Invocations("cosign")); runs != 3 {
+		t.Fatalf("cosign ran %d times, want 3", runs)
+	}
+
+	out := errOut.String()
+	if strings.Contains(out, "NEVER-SHOULD-LEAK-ON-RETRY") {
+		t.Errorf("secret material leaked across retries:\n%s", out)
+	}
+
+	if !strings.Contains(out, "attempt 1/4") || !strings.Contains(out, "attempt 2/4") {
+		t.Errorf("expected retry notices for attempts 1/4 and 2/4, got:\n%s", out)
+	}
+}
+
+func TestSignImage_TransientErrorExhaustedReturnsExitError(t *testing.T) {
+	t.Parallel()
+
+	bins := mockbinary.New(t)
+	bins.Add("cosign", `printf '%s\n' 'Post "https://rekor.sigstore.dev/api/v1/log/entries": giving up after 2 attempt(s): status 500: {"code":500,"message":"unexpected result from transparency log"}' >&2; exit 23`)
+
+	a := &cosign.Adapter{
+		Bin:           bins.Path("cosign"),
+		RetryAttempts: 3,
+		RetryDelay:    time.Millisecond,
+	}
+
+	var errOut bytes.Buffer
+
+	err := a.SignImage(t.Context(), cosign.SignImageInput{
+		ImageRef: testImageDigest,
+		Keyless:  true,
+	}, &errOut)
+	if err == nil {
+		t.Fatal("expected error after exhausting retries")
+	}
+
+	if runs := len(bins.Invocations("cosign")); runs != 3 {
+		t.Fatalf("cosign ran %d times, want 3", runs)
+	}
+
+	exitErr, ok := errors.AsType[*exec.ExitError](err)
+	if !ok {
+		t.Fatalf("expected wrapped *exec.ExitError, got %T: %v", err, err)
+	}
+
+	if exitErr.ExitCode() != 23 {
+		t.Errorf("exit code = %d, want 23", exitErr.ExitCode())
+	}
+
+	if !strings.Contains(errOut.String(), "attempt 1/3") || !strings.Contains(errOut.String(), "attempt 2/3") {
+		t.Errorf("expected retry notices in errOut, got:\n%s", errOut.String())
+	}
+
+	if strings.Contains(errOut.String(), "attempt 3/3") {
+		t.Errorf("final failed attempt must not log a retry notice:\n%s", errOut.String())
+	}
+}
+
+func TestSignBlob_TransientAndPermanentClassification(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name      string
+		stderr    string
+		wantRetry bool
+	}{
+		{"status 500", `Post "https://rekor.sigstore.dev/api/v1/log/entries": status 500: internal error`, true},
+		{"status 502", `Post "https://rekor.sigstore.dev/api/v1/log/entries": status 502: bad gateway`, true},
+		{"status 503", `Post "https://rekor.sigstore.dev/api/v1/log/entries": status 503: service unavailable`, true},
+		{"status 504", `Post "https://rekor.sigstore.dev/api/v1/log/entries": status 504: gateway timeout`, true},
+		{"status 429", `Post "https://rekor.sigstore.dev/api/v1/log/entries": status 429: too many requests`, true},
+		{"unexpected result from transparency log", `{"message":"unexpected result from transparency log"}`, true},
+		{"connection reset by peer", `read tcp 10.0.0.1:4321->34.117.1.1:443: read: connection reset by peer`, true},
+		{"i/o timeout", `dial tcp 34.117.1.1:443: i/o timeout`, true},
+		{"EOF", `Post "https://rekor.sigstore.dev/api/v1/log/entries": EOF`, true},
+		{"TLS handshake timeout", `net/http: TLS handshake timeout`, true},
+		{"temporary failure in name resolution", `dial tcp: lookup rekor.sigstore.dev: temporary failure in name resolution`, true},
+		{"permanent 400", `Post "https://rekor.sigstore.dev/api/v1/log/entries": status 400: bad request`, false},
+		{"permanent 401", `Post "https://fulcio.sigstore.dev/api/v2/signingCert": status 401: unauthorized`, false},
+		{"permanent 403", `Post "https://fulcio.sigstore.dev/api/v2/signingCert": status 403: forbidden`, false},
+		{"permanent 404", `Get "https://ghcr.io/v2/org/app/manifests/sha256:abc": status 404: not found`, false},
+		{"permanent bad key", `Error: signing: decrypting key: bad password`, false},
+		{"permanent OIDC auth", `Error: getting OIDC token: audience not allowed`, false},
+		{"permanent missing artifact", `Error: open missing.tgz: no such file or directory`, false},
+		{"permanent usage error", `Error: unknown flag: --bogus`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			state := filepath.Join(t.TempDir(), "failed-once")
+			bins := mockbinary.New(t)
+			bins.Add("cosign", fmt.Sprintf("if [ ! -e %[1]q ]; then : > %[1]q; printf '%%s\\n' %[2]q >&2; exit 1; fi", state, tc.stderr))
+
+			a := &cosign.Adapter{
+				Bin:           bins.Path("cosign"),
+				RetryAttempts: 3,
+				RetryDelay:    time.Millisecond,
+			}
+
+			err := a.SignBlob(t.Context(), cosign.SignBlobInput{
+				Artifact:   "app.tgz",
+				BundlePath: "app.tgz.bundle",
+				Keyless:    true,
+			}, nil)
+
+			if tc.wantRetry {
+				if err != nil {
+					t.Fatalf("expected transient error to succeed on retry, got %v", err)
+				}
+
+				if runs := len(bins.Invocations("cosign")); runs != 2 {
+					t.Fatalf("cosign ran %d times, want 2", runs)
+				}
+
+				return
+			}
+
+			if err == nil {
+				t.Fatal("expected permanent error to fail immediately")
+			}
+
+			if runs := len(bins.Invocations("cosign")); runs != 1 {
+				t.Fatalf("permanent error must not retry: cosign ran %d times, want 1", runs)
+			}
+		})
+	}
+}
+
+func TestSignBlob_ContextCancellationStopsRetriesImmediately(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	bins := mockbinary.New(t)
+	bins.Add("cosign", `printf '%s\n' 'status 500: unexpected result from transparency log' >&2; exit 1`)
+
+	a := &cosign.Adapter{
+		Bin:           bins.Path("cosign"),
+		RetryAttempts: 4,
+		RetryDelay:    time.Minute,
+	}
+
+	errOut := &cancelOnWrite{cancel: cancel}
+	start := time.Now()
+
+	err := a.SignBlob(ctx, cosign.SignBlobInput{
+		Artifact:   "app.tgz",
+		BundlePath: "app.tgz.bundle",
+		Keyless:    true,
+	}, errOut)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Fatalf("cancellation took %s, expected immediate stop", elapsed)
+	}
+
+	if runs := len(bins.Invocations("cosign")); runs != 1 {
+		t.Fatalf("cosign ran %d times, want 1", runs)
+	}
+}
+
+type cancelOnWrite struct {
+	cancel context.CancelFunc
+}
+
+func (c *cancelOnWrite) Write(p []byte) (int, error) {
+	if bytes.Contains(p, []byte("retrying in")) {
+		c.cancel()
+	}
+
+	return len(p), nil
 }
