@@ -416,7 +416,8 @@ RUN arch="$(dpkg --print-architecture)" \
   && mkdir -p "$JAVA_HOME" \
   && tar -xzf /tmp/jdk.tar.gz -C "$JAVA_HOME" --strip-components=1 \
   && rm -f /tmp/jdk.tar.gz \
-  && bash -c 'source /opt/forge-ci/scripts/bootstrap/install-common.sh; ci_download "$@"' -- \
+  && bash -c 'source /opt/forge-ci/scripts/bootstrap/install-common.sh; ci_download "$1" "$3" || ci_download "$2" "$3"' -- \
+       "https://archive.apache.org/dist/maven/maven-${MAVEN_VERSION%%.*}/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz" \
        "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.tar.gz" \
        /tmp/maven.tar.gz \
   && mkdir -p "$MAVEN_HOME" \
