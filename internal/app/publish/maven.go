@@ -44,7 +44,7 @@ type MavenCentralDeployInput struct {
 }
 
 // MavenCentralDeploy validates SettingsPath then runs `mvn $CLI_OPTS
-// deploy [-s <settings>] -P<profile> -DskipTests`. A missing
+// deploy [-s <settings>] -P<profile> -DskipTests -DskipITs`. A missing
 // SettingsPath fails as a pre-flight ErrUsage rather than as a
 // downstream Maven error, so the publish step surfaces the cause
 // immediately.
@@ -55,7 +55,7 @@ func MavenCentralDeploy(ctx context.Context, ops MavenOps, out, stderr io.Writer
 
 	_, _ = fmt.Fprintln(out, "Deploying to Maven Central...")
 
-	args := make([]string, 0, len(in.CLIOpts)+5)
+	args := make([]string, 0, len(in.CLIOpts)+6)
 	args = append(args, in.CLIOpts...)
 	args = append(args, "deploy")
 
@@ -68,7 +68,7 @@ func MavenCentralDeploy(ctx context.Context, ops MavenOps, out, stderr io.Writer
 		args = append(args, "--settings", path)
 	}
 
-	args = append(args, "-P"+in.Profile, "-DskipTests")
+	args = append(args, "-P"+in.Profile, "-DskipTests", "-DskipITs")
 	if err := ops.RunInherit(ctx, out, stderr, args...); err != nil {
 		return err
 	}

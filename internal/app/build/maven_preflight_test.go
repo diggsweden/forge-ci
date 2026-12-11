@@ -281,7 +281,7 @@ func TestMavenReleaseBuild_LocalPreflightPreservesNativeOrder(t *testing.T) {
 			wantEvents = append(wantEvents, "run clean", "summary", "summary")
 
 			wantRuns := [][]string{
-				{"--batch-mode", "-Drevision=4.5.6-SNAPSHOT", "-Pnative-profile", "install", "-DskipTests"},
+				{"--batch-mode", "-Drevision=4.5.6-SNAPSHOT", "-Pnative-profile", "install", "-DskipTests", "-DskipITs"},
 				{"--batch-mode", "-Drevision=4.5.6-SNAPSHOT", "-Pnative-profile", "clean", "package"},
 			}
 			if !slices.Equal(events, wantEvents) || !slices.Equal(evals, tc.evals) || !reflect.DeepEqual(runs, wantRuns) {

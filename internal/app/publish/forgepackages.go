@@ -28,7 +28,7 @@ type ForgePackagesDeployInput struct {
 // packages — from one binary-owned sequence. The per-forge coordinates + auth
 // come from the provider role (no platform switch here); this use case renders
 // the credentialed settings.xml to a 0600 temp file (the token never reaches
-// argv) and runs `mvn $CLI_OPTS deploy -DskipTests -s <settings>
+// argv) and runs `mvn $CLI_OPTS deploy -DskipTests -DskipITs -s <settings>
 // -DaltDeploymentRepository=…`.
 //
 // mvn runs in the process working directory (the job cd's into the project).
@@ -47,10 +47,10 @@ func ForgePackagesDeploy(ctx context.Context, ops MavenOps, resolver provider.Fo
 
 	_, _ = fmt.Fprintf(stdout, "Deploying to the forge package registry: %s\n", reg.URL)
 
-	args := make([]string, 0, len(in.CLIOpts)+4)
+	args := make([]string, 0, len(in.CLIOpts)+6)
 	args = append(args, in.CLIOpts...)
 
-	args = append(args, "deploy", "-DskipTests",
+	args = append(args, "deploy", "-DskipTests", "-DskipITs",
 		"--settings", settingsPath,
 		"-DaltDeploymentRepository="+reg.AltDeploymentRepository())
 	if in.Profile != "" {

@@ -55,14 +55,14 @@ func TestForgePackagesDeploy_BuildsMvnArgsFromResolvedRegistry(t *testing.T) {
 	// could not see an argument that should not be there, and matched "-B"
 	// inside any longer token. These are the arguments a deploy runs with.
 	argv := mvn.runs[0]
-	if len(argv) != 6 {
-		t.Fatalf("mvn args = %q, want six", argv)
+	if len(argv) != 7 {
+		t.Fatalf("mvn args = %q, want seven", argv)
 	}
 
 	// The settings path is generated per run, so it is taken from the argv and
 	// checked separately: it must be the temporary file the deploy credentials
 	// were written to, not an empty string or a path from elsewhere.
-	settings := argv[4]
+	settings := argv[5]
 	if !strings.HasSuffix(settings, ".xml") || !strings.Contains(filepath.Base(settings), "forge-ci-settings-") {
 		t.Errorf("--settings = %q, want the generated credentials file", settings)
 	}
@@ -71,6 +71,7 @@ func TestForgePackagesDeploy_BuildsMvnArgsFromResolvedRegistry(t *testing.T) {
 		"-B",
 		"deploy",
 		"-DskipTests",
+		"-DskipITs",
 		"--settings", settings,
 		"-DaltDeploymentRepository=gitlab-maven::default::https://gl/api/v4/projects/1/packages/maven",
 	}
@@ -194,7 +195,7 @@ func TestForgePackagesDeploy_ActivatesThePublicationProfile(t *testing.T) {
 
 	args := mvn.runs[0]
 
-	want := []string{"-B", "deploy", "-DskipTests", "--settings", args[4],
+	want := []string{"-B", "deploy", "-DskipTests", "-DskipITs", "--settings", args[5],
 		"-DaltDeploymentRepository=github::default::https://maven.pkg.github.com/example/library", "-Plibrary-attachments"}
 	if !slices.Equal(args, want) {
 		t.Fatalf("profile deploy args = %q, want %q", args, want)

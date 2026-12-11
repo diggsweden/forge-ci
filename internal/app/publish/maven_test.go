@@ -163,7 +163,7 @@ func TestMavenCentralDeploy_NoSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{"--batch-mode", "deploy", "-Pcentral-release", "-DskipTests"}
+	want := []string{"--batch-mode", "deploy", "-Pcentral-release", "-DskipTests", "-DskipITs"}
 	if len(ops.runs) != 1 || !slices.Equal(ops.runs[0], want) {
 		t.Errorf("args = %v, want %v", ops.runs[0], want)
 	}
@@ -181,7 +181,7 @@ func TestMavenCentralDeploy_WithSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{"deploy", "--settings", settings, "-Pcentral-release", "-DskipTests"}
+	want := []string{"deploy", "--settings", settings, "-Pcentral-release", "-DskipTests", "-DskipITs"}
 	if !slices.Equal(ops.runs[0], want) {
 		t.Errorf("args = %v, want %v", ops.runs[0], want)
 	}

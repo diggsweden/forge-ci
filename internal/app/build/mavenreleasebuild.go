@@ -72,11 +72,11 @@ type MavenReleaseBuildInput struct {
 
 // MavenInstall installs the project (and its modules) to the local repository
 // so multi-module builds resolve sibling modules: `mvn $CLI_OPTS install
-// -DskipTests`.
+// -DskipTests -DskipITs`.
 func MavenInstall(ctx context.Context, ops MavenOps, cliOpts []string, w, stderr io.Writer) error {
-	args := make([]string, 0, len(cliOpts)+2)
+	args := make([]string, 0, len(cliOpts)+3)
 	args = append(args, cliOpts...)
-	args = append(args, "install", "-DskipTests")
+	args = append(args, "install", "-DskipTests", "-DskipITs")
 
 	return ops.RunInherit(ctx, w, stderr, args...)
 }

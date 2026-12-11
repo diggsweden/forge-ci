@@ -138,7 +138,7 @@ func TestMavenReleaseBuild_RunsStepsInOrder(t *testing.T) {
 			buildType: "app",
 			sbom:      true,
 			want: [][]string{
-				{"install", "-DskipTests"},
+				{"install", "-DskipTests", "-DskipITs"},
 				{"clean", "package"},
 				{"org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom"},
 			},
@@ -148,7 +148,7 @@ func TestMavenReleaseBuild_RunsStepsInOrder(t *testing.T) {
 			buildType: "app",
 			skipTests: true,
 			want: [][]string{
-				{"install", "-DskipTests"},
+				{"install", "-DskipTests", "-DskipITs"},
 				{"clean", "package", "-DskipTests"},
 			},
 		},
@@ -160,7 +160,7 @@ func TestMavenReleaseBuild_RunsStepsInOrder(t *testing.T) {
 			profile:   "central-release",
 			sbom:      true,
 			want: [][]string{
-				{"install", "-DskipTests", "-Dgpg.skip=true"},
+				{"install", "-DskipTests", "-DskipITs", "-Dgpg.skip=true"},
 				{"clean", "compile", "-Pcentral-release", "-Dgpg.skip=true"},
 				{"test", "-Pcentral-release", "-Dgpg.skip=true"},
 				{"package", "-DskipTests=false", "-Pcentral-release", "-Dgpg.skip=true"},
@@ -174,7 +174,7 @@ func TestMavenReleaseBuild_RunsStepsInOrder(t *testing.T) {
 			buildType: "lib",
 			skipTests: true,
 			want: [][]string{
-				{"install", "-DskipTests", "-Dgpg.skip=true"},
+				{"install", "-DskipTests", "-DskipITs", "-Dgpg.skip=true"},
 				{"clean", "compile", "-Dgpg.skip=true"},
 				{"package", "-DskipTests=true", "-Dgpg.skip=true"},
 			},
@@ -214,6 +214,20 @@ func TestMavenReleaseBuild_RunsStepsInOrder(t *testing.T) {
 				t.Errorf("mvn steps =\n%v\nwant\n%v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestMavenInstall_SkipsUnitAndIntegrationTests(t *testing.T) {
+	t.Parallel()
+
+	ops := &fakeMaven{}
+	if err := appbuild.MavenInstall(t.Context(), ops, []string{"-B", "-ntp"}, io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+
+	want := [][]string{{"-B", "-ntp", "install", "-DskipTests", "-DskipITs"}}
+	if !slices.EqualFunc(ops.runs, want, slices.Equal) {
+		t.Fatalf("mvn runs = %v, want %v", ops.runs, want)
 	}
 }
 
