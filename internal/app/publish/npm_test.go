@@ -106,7 +106,7 @@ func TestWriteNPMRC_RejectsEncodedPathControlsBeforeWriting(t *testing.T) {
 func TestNPMValidateTarball_HappyPath(t *testing.T) {
 	fsys := testfs.NewReal(t)
 	makeNPMTarball(t, fsys.Root, "demo-1.0.0.tgz", map[string]string{
-		"package.json": `{"name":"demo"}`,
+		"package.json": `{"name":"demo","bin":{"demo":"dist/cli.js"}}`,
 		"dist/cli.js":  "#!/usr/bin/env node\n",
 	})
 
@@ -134,7 +134,7 @@ func TestNPMValidateTarball_HappyPath(t *testing.T) {
 func TestNPMValidateTarball_FlagsCLIJSMissing(t *testing.T) {
 	fsys := testfs.NewReal(t)
 	makeNPMTarball(t, fsys.Root, "demo-1.0.0.tgz", map[string]string{
-		"package.json":  `{"name":"demo"}`,
+		"package.json":  `{"name":"demo","bin":{"demo":"dist/cli.js"}}`,
 		"dist/index.js": "module.exports = {};",
 	})
 
@@ -148,6 +148,76 @@ func TestNPMValidateTarball_FlagsCLIJSMissing(t *testing.T) {
 	if !strings.Contains(out.String(), "✗ dist/cli.js NOT found") {
 		t.Errorf("missing miss-marker:\n%s", out.String())
 	}
+}
+
+func TestNPMValidateTarball_WebAppWithoutEntrypoint(t *testing.T) {
+	fsys := testfs.NewReal(t)
+	makeNPMTarball(t, fsys.Root, "demo-web-1.0.0.tgz", map[string]string{
+		"package.json":       `{"name":"@org/demo-web","version":"1.0.0"}`,
+		"dist/index.html":    "<!doctype html><html></html>",
+		"dist/assets/app.js": "console.log('spa');",
+	})
+
+	var out, stderr bytes.Buffer
+	if err := apppublish.NPMValidateTarball(t.Context(), &out, &stderr, output.NewAnnotator(&stderr, output.FormatGitHub), apppublish.NPMValidateTarballInput{Dir: fsys.Root}); err != nil {
+		t.Fatalf("NPMValidateTarball: %v\nstderr: %s", err, stderr.String())
+	}
+
+	body := out.String()
+	if !strings.Contains(body, "✓ package.json valid (no JS entrypoint declared)") {
+		t.Errorf("missing web-app validation line:\n%s", body)
+	}
+
+	matches, _ := filepath.Glob(filepath.Join(fsys.Root, "*.tgz"))
+	if len(matches) != 0 {
+		t.Errorf("expected tarball to be deleted, got %v", matches)
+	}
+
+	if got := string(fsys.ReadFile("dist/index.html")); !strings.Contains(got, "<html>") {
+		t.Errorf("dist/index.html content = %q", got)
+	}
+}
+
+func TestNPMValidateTarball_AbsentPackageJSON(t *testing.T) {
+	t.Run("accepts when dist/cli.js is present", func(t *testing.T) {
+		fsys := testfs.NewReal(t)
+		makeNPMTarball(t, fsys.Root, "legacy-1.0.0.tgz", map[string]string{
+			"dist/cli.js": "#!/usr/bin/env node\n",
+		})
+
+		var out bytes.Buffer
+		if err := apppublish.NPMValidateTarball(t.Context(), &out, io.Discard, output.Annotator{}, apppublish.NPMValidateTarballInput{Dir: fsys.Root}); err != nil {
+			t.Fatalf("NPMValidateTarball: %v", err)
+		}
+
+		if !strings.Contains(out.String(), "✓ dist/cli.js found") {
+			t.Errorf("missing cli.js success line:\n%s", out.String())
+		}
+	})
+
+	t.Run("rejects when dist/cli.js is missing without modifying workspace", func(t *testing.T) {
+		fsys := testfs.NewReal(t)
+		fsys.WriteFile("package.json", []byte("existing metadata"))
+		makeNPMTarball(t, fsys.Root, "broken-1.0.0.tgz", map[string]string{
+			"dist/index.html": "<html></html>",
+		})
+		archiveBefore := fsys.ReadFile("broken-1.0.0.tgz")
+
+		var out bytes.Buffer
+
+		err := apppublish.NPMValidateTarball(t.Context(), &out, io.Discard, output.Annotator{}, apppublish.NPMValidateTarballInput{Dir: fsys.Root})
+		if !errors.Is(err, errs.ErrValidation) {
+			t.Fatalf("err = %v, want ErrValidation", err)
+		}
+
+		if !strings.Contains(out.String(), "✗ dist/cli.js NOT found") {
+			t.Errorf("missing miss-marker:\n%s", out.String())
+		}
+
+		if string(fsys.ReadFile("package.json")) != "existing metadata" || !bytes.Equal(archiveBefore, fsys.ReadFile("broken-1.0.0.tgz")) {
+			t.Fatal("rejected tarball modified existing files or archive")
+		}
+	})
 }
 
 func TestNPMValidateTarball_LibraryEntrypoint(t *testing.T) {

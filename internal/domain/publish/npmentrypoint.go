@@ -4,6 +4,7 @@
 package publish
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -16,11 +17,19 @@ import (
 
 // NPMPackedEntrypoint resolves only the supported literal packed-metadata
 // contract. It neither reads files nor executes package code. A nil body means
-// absent metadata; CLI packages retain the historical dist/cli.js requirement.
+// absent metadata and retains the historical dist/cli.js requirement; CLI
+// packages (declaring bin) also require dist/cli.js; libraries declare a
+// literal exports or main path; packages with valid metadata and none of bin,
+// exports, or main (such as web/SPA bundles) return "" to indicate no JS
+// entrypoint file is required.
 func NPMPackedEntrypoint(body []byte) (string, error) {
 	const cliDefault = "dist/cli.js"
 	if body == nil {
 		return cliDefault, nil
+	}
+
+	if bytes.Equal(bytes.TrimSpace(body), []byte("null")) {
+		return "", fmt.Errorf("parse packed package metadata: %w", errs.ErrValidation)
 	}
 
 	var meta struct {
@@ -47,7 +56,7 @@ func NPMPackedEntrypoint(body []byte) (string, error) {
 	}
 
 	if entrypoint == "" {
-		return cliDefault, nil
+		return "", nil
 	}
 
 	if !pathsafe.Relative(entrypoint) || filepath.Clean(entrypoint) == "." || strings.ContainsFunc(entrypoint, unicode.IsControl) || strings.HasSuffix(entrypoint, " ") {

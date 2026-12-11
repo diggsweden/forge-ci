@@ -14,7 +14,10 @@ import (
 
 func TestPublish_NPMPackedEntrypoint(t *testing.T) {
 	for _, tc := range []struct{ metadata, want string }{
-		{`{}`, "dist/cli.js"},
+		{`{}`, ""},
+		{`{"name":"web-app","version":"1.0.0"}`, ""},
+		{`{"bin":null,"exports":null,"main":""}`, ""},
+		{`{"bin":"dist/cli.js"}`, "dist/cli.js"},
 		{`{"bin":{"cli":"another.js"},"main":"src/index.js","exports":42}`, "dist/cli.js"},
 		{`{"bin":null,"main":"src/index.js"}`, "src/index.js"},
 		{`{"exports":null,"main":"src/index.js"}`, "src/index.js"},
@@ -34,7 +37,7 @@ func TestPublish_NPMPackedEntrypoint(t *testing.T) {
 
 func TestNPMPackedEntrypoint_RejectsUnsupportedMetadata(t *testing.T) {
 	for _, body := range []string{
-		``, `{`, `[]`, `{"main":42}`,
+		``, `{`, `[]`, `null`, `{"main":42}`,
 		`{"main":"src/index.js","exports":{}}`,
 		`{"main":"src/index.js","exports":{ ".":"./missing.js"}}`,
 		`{"main":"src/index.js","exports":["./src/index.js"]}`,

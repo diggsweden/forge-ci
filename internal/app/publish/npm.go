@@ -323,14 +323,19 @@ func NPMValidateTarball(_ context.Context, out, stderr io.Writer, annot output.A
 	}
 
 	_, _ = fmt.Fprintln(out, "")
-	_, _ = fmt.Fprintf(out, "Verifying %s exists:\n", entrypoint)
 
-	if info, err := staging.Root().Lstat(entrypoint); err == nil && info.Mode().IsRegular() {
-		_, _ = fmt.Fprintf(out, "%s %s found\n", clicolor.Check(out), entrypoint)
+	if entrypoint != "" {
+		_, _ = fmt.Fprintf(out, "Verifying %s exists:\n", entrypoint)
+
+		if info, err := staging.Root().Lstat(entrypoint); err == nil && info.Mode().IsRegular() {
+			_, _ = fmt.Fprintf(out, "%s %s found\n", clicolor.Check(out), entrypoint)
+		} else {
+			_, _ = fmt.Fprintf(out, "%s %s NOT found\n", clicolor.Cross(out), entrypoint)
+
+			return fmt.Errorf("%s not found in extracted tarball: %w", entrypoint, errs.ErrValidation)
+		}
 	} else {
-		_, _ = fmt.Fprintf(out, "%s %s NOT found\n", clicolor.Cross(out), entrypoint)
-
-		return fmt.Errorf("%s not found in extracted tarball: %w", entrypoint, errs.ErrValidation)
+		_, _ = fmt.Fprintf(out, "%s package.json valid (no JS entrypoint declared)\n", clicolor.Check(out))
 	}
 
 	if err := staging.InstallWithRelativeSymlinks(); err != nil {
@@ -345,7 +350,9 @@ func NPMValidateTarball(_ context.Context, out, stderr io.Writer, annot output.A
 }
 
 // CLI packages retain the historical dist/cli.js requirement. Libraries may
-// instead declare a literal exports or main path; inspecting it executes no code.
+// instead declare a literal exports or main path; web/SPA packages with valid
+// package.json and none of bin, exports, or main require no JS entrypoint file.
+// Inspecting package.json executes no code.
 func npmTarballEntrypoint(root *os.Root) (string, error) {
 	body, err := root.ReadFile("package.json")
 	if os.IsNotExist(err) {
