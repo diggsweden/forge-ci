@@ -38,11 +38,10 @@ jobs:
       artifacts-config: .forge-ci/artifacts.yml
       changelog-creator: git-cliff
       release-publisher: github-cli
-      # runtime-image and canonical-builder-image are pinned by digest: the
+      # runtime-image is pinned by digest: the
       # release admits them before any job runs. Replace FIXME with the digests
       # of the release you call; see
       # https://github.com/diggsweden/forge-ci/blob/main/docs/runtime-images.md#advanced-pinning-recipe
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:0000000000000000000000000000000000000000000000000000000000000000 # FIXME v0.90.0 digest
-      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:0000000000000000000000000000000000000000000000000000000000000000 # FIXME v0.90.0 digest
       runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime:v0.90.0
       runtime-image-java: ghcr.io/diggsweden/forge-ci-runtime-java-25:v0.90.0

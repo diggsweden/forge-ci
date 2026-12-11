@@ -185,18 +185,8 @@ on:
         description: "Administrator-pinned forge-ci base runtime image@sha256 digest for control-plane and canonical receive jobs. Tags are refused by canonical admission."
         required: true
         type: string
-      forge-ci-source:
-        description: "Where the jobs of this run get Forge CI: image, the CLI the pinned runtime image carries, or build, the CLI the run compiles from the engine commit the uses: line pins. Either runs only when it matches the checksum that commit records."
-        required: false
-        default: image
-        type: string
       runtime-image-full:
         description: "forge-ci full runtime image for SBOM/security-capable release jobs. Pinned by digest (image@sha256:<64 hex>); required when the plan runs a job in it, which refuses an empty or unpinned value before its container starts."
-        required: false
-        default: ""
-        type: string
-      canonical-builder-image:
-        description: "Required when forge-ci-source=build: administrator-pinned Go-qualified image@sha256 digest for the canonical CLI build only. No fallback to policy or product runtimes."
         required: false
         default: ""
         type: string
@@ -415,26 +405,8 @@ jobs:
         runtime-image=${{ inputs['runtime-image'] }}
         runtime-image-rust?=${{ inputs['runtime-image-rust'] }}
   # ===== Stage 0: Configuration And Policy =====
-  # Only when the run builds its own CLI. By default every job takes the CLI
-  # the pinned runtime image carries and checks it against the pinned commit.
-  canonical-cli:
-    name: Setup
-    needs: [resolve-bootstrap]
-    if: ${{ inputs['forge-ci-source'] == 'build' }}
-    permissions:
-      contents: read
-      actions: read
-    # Integrated delivery owner; the approved engine commit must also contain
-    # the consumer action/script used by each receiving job.
-    uses: ./.github/workflows/canonical-cli-bootstrap.yml
-    with:
-      runtime-image: ${{ inputs['canonical-builder-image'] }}
-      receive-runtime-image: ${{ inputs['runtime-image'] }}
   parse-config:
-    needs: [resolve-bootstrap, canonical-cli]
-    # A skipped build still starts this job, so that its first step refuses
-    # an unknown forge-ci-source instead of the route ending with no checks.
-    if: ${{ !failure() && !cancelled() && (needs.canonical-cli.result == 'success' || needs.canonical-cli.result == 'skipped') }}
+    needs: [resolve-bootstrap]
     name: "Check: plan"
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     container:
@@ -442,7 +414,6 @@ jobs:
       options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
     permissions:
       contents: read
-      actions: read # Canonical metadata/download; intentional read-only increase.
     outputs:
       # Typed setup contracts used by the next escape-bash stages.
       image-repository: ${{ steps.image-repository.outputs.name }}
@@ -488,9 +459,6 @@ jobs:
           forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
-          source: ${{ inputs['forge-ci-source'] }}
-          canonical-delivery-json: &canonical-delivery >-
-            {"artifact-id":${{ toJSON(needs.canonical-cli.outputs.artifact-id) }},"artifact-name":${{ toJSON(needs.canonical-cli.outputs.artifact-name) }},"producer-run-id":${{ toJSON(needs.canonical-cli.outputs.producer-run-id) }},"producer-run-attempt":${{ toJSON(needs.canonical-cli.outputs.producer-run-attempt) }},"engine-repository":${{ toJSON(needs.canonical-cli.outputs.engine-repository) }},"engine-commit":${{ toJSON(needs.canonical-cli.outputs.engine-commit) }},"result":${{ toJSON(needs.canonical-cli.result) }}}
           tool-profile: runtime # The job container is the approved image.
       - name: Validate release workflow provider
         run: forge-ci validate release-provider
@@ -591,8 +559,8 @@ jobs:
   # ===== Stage 1: Validation =====
   validate-prerequisites:
     name: "Check: release request"
-    needs: [resolve-bootstrap, parse-config, canonical-cli]
-    if: ${{ !failure() && !cancelled() && needs.parse-config.result == 'success' && (needs.canonical-cli.result == 'success' || needs.canonical-cli.result == 'skipped') }}
+    needs: [resolve-bootstrap, parse-config]
+    if: ${{ !failure() && !cancelled() && needs.parse-config.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -670,7 +638,7 @@ jobs:
   # Release preparation now lives below this control-plane stage call.
   execute-prepare-stage:
     name: Prepare
-    needs: [resolve-bootstrap, parse-config, validate-prerequisites, canonical-cli]
+    needs: [resolve-bootstrap, parse-config, validate-prerequisites]
     if: ${{ !failure() && !cancelled() }}
     permissions:
       actions: read
@@ -684,8 +652,6 @@ jobs:
     uses: ./.github/workflows/release-prepare-stage.yml
     with:
       runs-on: ${{ inputs['runs-on'] }}
-      forge-ci-source: ${{ inputs['forge-ci-source'] }}
-      canonical-delivery-json: *canonical-delivery
       release-policy: ${{ inputs['release-policy'] }}
       cargo-lock-offline: ${{ inputs['cargo-lock-offline'] }}
       branch: ${{ needs.parse-config.outputs['release-branch'] }}
@@ -700,7 +666,7 @@ jobs:
       runtime-image: ${{ inputs['runtime-image'] }}
   validate-release-tag:
     name: "Prepare: check the release tag"
-    needs: [resolve-bootstrap, parse-config, execute-prepare-stage, canonical-cli]
+    needs: [resolve-bootstrap, parse-config, execute-prepare-stage]
     if: ${{ !failure() && !cancelled() }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     container:
@@ -708,7 +674,6 @@ jobs:
       options: --user ${{ vars.CI_CONTAINER_USER || '1001:0' }}
     permissions:
       contents: read
-      actions: read
     steps:
       - *required-native-request-source
       - *canonical-checkout
@@ -785,7 +750,7 @@ jobs:
   # release-artifact transfer plumbing the Go path uses.
   execute-publish-stage:
     name: Publish
-    needs: [resolve-bootstrap, parse-config, execute-prepare-stage, validate-release-tag, execute-build-stage, canonical-cli]
+    needs: [resolve-bootstrap, parse-config, execute-prepare-stage, validate-release-tag, execute-build-stage]
     if: ${{ !failure() && !cancelled() }}
     permissions:
       contents: write
@@ -822,8 +787,6 @@ jobs:
       release-sha: ${{ needs.execute-prepare-stage.outputs.release-sha }}
       source-date-epoch: ${{ needs.execute-prepare-stage.outputs.source-date-epoch }}
       publish-stage-plan-json: ${{ needs.parse-config.outputs.publish-stage-plan-json }}
-      forge-ci-source: ${{ inputs['forge-ci-source'] }}
-      canonical-delivery-json: *canonical-delivery
       runtime-image: ${{ inputs['runtime-image'] }}
       runtime-image-full: ${{ inputs['runtime-image-full'] }}
       runtime-image-java: ${{ inputs['runtime-image-java'] }}
@@ -840,7 +803,7 @@ jobs:
       cosign-public-key-sha256: ${{ inputs['cosign-public-key-sha256'] }}
   sign-images:
     name: "Sign: images"
-    needs: [canonical-cli, parse-config, execute-prepare-stage, execute-publish-stage, create-release]
+    needs: [parse-config, execute-prepare-stage, execute-publish-stage, create-release]
     if: ${{ !failure() && !cancelled() && needs.create-release.result == 'success' && fromJSON(needs.parse-config.outputs['publish-stage-plan-json']).targets.containers.runs }}
     permissions:
       actions: read
@@ -852,8 +815,6 @@ jobs:
       RELEASE_COSIGN_PRIVATE_KEY: ${{ secrets.RELEASE_COSIGN_PRIVATE_KEY }}
       RELEASE_COSIGN_PASSPHRASE: ${{ secrets.RELEASE_COSIGN_PASSPHRASE }}
     with:
-      forge-ci-source: ${{ inputs['forge-ci-source'] }}
-      canonical-delivery-json: *canonical-delivery
       runtime-image: ${{ inputs['runtime-image'] }}
       release-sha: ${{ needs.execute-prepare-stage.outputs.release-sha }}
       release-tag: ${{ needs.parse-config.outputs.release-tag }}
@@ -877,7 +838,7 @@ jobs:
   # the named production stage; reserved 'release' stays in the build repo.
   promote-images:
     name: Promote
-    needs: [canonical-cli, parse-config, sign-images]
+    needs: [parse-config, sign-images]
     if: ${{ !failure() && !cancelled() && needs.sign-images.result == 'success' }}
     permissions:
       actions: read
@@ -885,8 +846,6 @@ jobs:
       packages: write
     uses: ./.github/workflows/release-images-promote.yml
     with:
-      forge-ci-source: ${{ inputs['forge-ci-source'] }}
-      canonical-delivery-json: *canonical-delivery
       runtime-image: ${{ inputs['runtime-image'] }}
       checkpoint-artifact: ${{ needs.sign-images.outputs.artifact-name }}
       checkpoint-digest: ${{ needs.sign-images.outputs.digest }}
@@ -911,11 +870,10 @@ jobs:
   # Release creation stays top-level because it is the public end of the pipeline.
   create-release:
     name: "Publish: release"
-    needs: [resolve-bootstrap, canonical-cli, parse-config, execute-prepare-stage, validate-release-tag, execute-publish-stage]
+    needs: [resolve-bootstrap, parse-config, execute-prepare-stage, validate-release-tag, execute-publish-stage]
     # Explicit status check avoids GitHub Actions' implicit success(), which
-    # turns false when a skipped ancestor (canonical-cli or execute-build-stage)
-    # is in the graph.
-    if: ${{ !failure() && !cancelled() && needs.resolve-bootstrap.result == 'success' && (needs.canonical-cli.result == 'success' || needs.canonical-cli.result == 'skipped') && needs.parse-config.result == 'success' && needs.execute-prepare-stage.result == 'success' && needs.validate-release-tag.result == 'success' && needs.execute-publish-stage.result == 'success' && (fromJson(needs.parse-config.outputs['release-plan-json']).policy.create_release || fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.containers.runs) }}
+    # turns false when a skipped ancestor (execute-build-stage) is in the graph.
+    if: ${{ !failure() && !cancelled() && needs.resolve-bootstrap.result == 'success' && needs.parse-config.result == 'success' && needs.execute-prepare-stage.result == 'success' && needs.validate-release-tag.result == 'success' && needs.execute-publish-stage.result == 'success' && (fromJson(needs.parse-config.outputs['release-plan-json']).policy.create_release || fromJson(needs.parse-config.outputs['publish-stage-plan-json']).targets.containers.runs) }}
     permissions:
       actions: read
       contents: read
@@ -935,8 +893,6 @@ jobs:
       image-repository: ${{ needs.parse-config.outputs.image-repository }}
       publish-release: ${{ fromJSON(needs.parse-config.outputs['release-plan-json']).policy.create_release }}
       runs-on: ${{ inputs['runs-on'] }}
-      forge-ci-source: ${{ inputs['forge-ci-source'] }}
-      canonical-delivery-json: *canonical-delivery
       authorized-source-sha: ${{ github.sha }}
       request-is-release: ${{ !fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
       require-allowlisted-signer: ${{ fromJson(needs.parse-config.outputs['release-plan-json']).policy.require_allowlisted_signer }}
@@ -960,7 +916,6 @@ jobs:
   release-summary:
     name: "Summary: release"
     needs:
-      - canonical-cli
       - resolve-bootstrap
       - parse-config
       - validate-prerequisites
@@ -979,7 +934,6 @@ jobs:
     permissions:
       contents: read
       packages: read
-      actions: read
     steps:
       - *canonical-checkout
       - *canonical-consume
@@ -998,7 +952,6 @@ jobs:
           # carries every output, the config plan too, into one variable.
           JOB_RESULTS: |
             {
-            "canonical-cli":{"result":${{ toJSON(needs.canonical-cli.result) }},"outputs":{}},
             "parse-config":{"result":${{ toJSON(needs.parse-config.result) }},"outputs":{"build-stage-plan-json":${{ toJSON(needs.parse-config.outputs.build-stage-plan-json) }},"publish-stage-plan-json":${{ toJSON(needs.parse-config.outputs.publish-stage-plan-json) }}}},
             "validate-prerequisites":{"result":${{ toJSON(needs.validate-prerequisites.result) }},"outputs":{}},
             "execute-prepare-stage":{"result":${{ toJSON(needs.execute-prepare-stage.result) }},"outputs":{"result-json":${{ toJSON(needs.execute-prepare-stage.outputs.result-json) }}}},

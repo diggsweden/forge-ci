@@ -19,7 +19,6 @@ import (
 // orchestrator and the summary; the workflow guard pins them to the
 // orchestrator's job graph.
 const (
-	ReleaseJobSetup         = "canonical-cli"
 	ReleaseJobPlan          = "parse-config"
 	ReleaseJobRequest       = "validate-prerequisites"
 	ReleaseJobPrepare       = "execute-prepare-stage"
@@ -54,7 +53,6 @@ func (in *ReleaseSummaryInput) ApplyJobResults(raw string) error {
 // It is the one list of what the summary reads; the orchestrator guard
 // records the jobs and outputs by running it.
 func (in *ReleaseSummaryInput) applyNeeds(result func(job string) string, output func(job, name string) string) error {
-	in.SetupResult = result(ReleaseJobSetup)
 	in.PlanResult = result(ReleaseJobPlan)
 	in.RequestResult = result(ReleaseJobRequest)
 	in.ReleaseTagResult = result(ReleaseJobReleaseTag)

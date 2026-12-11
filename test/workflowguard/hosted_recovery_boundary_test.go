@@ -18,8 +18,8 @@ import (
 )
 
 // Run the shipped shell, not a reimplementation of canonical admission. A
-// failed-job-only native rerun increments GITHUB_RUN_ATTEMPT while retaining
-// the original successful producer's immutable receipt within the same run.
+// failed-job-only native rerun increments GITHUB_RUN_ATTEMPT; the gate admits
+// valid attempts and engine/image identity and refuses malformed values.
 func TestGitHubRecoveryCanonicalAttemptBoundary(t *testing.T) {
 	t.Parallel()
 
@@ -31,26 +31,23 @@ func TestGitHubRecoveryCanonicalAttemptBoundary(t *testing.T) {
 		accepted         bool
 	}{
 		{name: "original attempt", accepted: true},
-		{name: "native retry retains producer", key: "GITHUB_RUN_ATTEMPT", value: "2", accepted: true},
-		{name: "future producer attempt", key: "PRODUCER_RUN_ATTEMPT", value: "2"},
-		{name: "zero producer attempt", key: "PRODUCER_RUN_ATTEMPT", value: "0"},
-		{name: "overflow producer attempt", key: "PRODUCER_RUN_ATTEMPT", value: "18446744073709551617"},
-		{name: "arithmetic injection attempt", key: "PRODUCER_RUN_ATTEMPT", value: "x[$(touch unexpected)]"},
-		{name: "foreign run", key: "PRODUCER_RUN_ID", value: "78"},
-		{name: "foreign engine", key: "PRODUCER_ENGINE_COMMIT", value: strings.Repeat("b", 40)},
-		{name: "foreign artifact", key: "PRODUCER_ARTIFACT_NAME", value: "unowned"},
-		{name: "failed producer", key: "CANONICAL_PRODUCER_RESULT", value: "failure"},
+		{name: "native retry attempt", key: "GITHUB_RUN_ATTEMPT", value: "2", accepted: true},
+		{name: "zero attempt", key: "GITHUB_RUN_ATTEMPT", value: "0"},
+		{name: "overflow attempt", key: "GITHUB_RUN_ATTEMPT", value: "18446744073709551617"},
+		{name: "arithmetic injection attempt", key: "GITHUB_RUN_ATTEMPT", value: "x[$(touch unexpected)]"},
+		{name: "invalid run id", key: "GITHUB_RUN_ID", value: "0"},
+		{name: "short engine commit", key: "ENGINE_COMMIT", value: "deadbeef"},
+		{name: "invalid engine repository", key: "ENGINE_REPOSITORY", value: "unowned"},
+		{name: "tag runtime image", key: "RUNTIME_IMAGE", value: "registry.invalid/runtime:latest"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			outputFile := filepath.Join(t.TempDir(), "env")
 
 			env := map[string]string{
-				"GITHUB_RUN_ID": "77", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SERVER_URL": "https://github.com", "FORGE_CI_SOURCE": "build",
+				"GITHUB_RUN_ID": "77", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SERVER_URL": "https://github.com",
 				"ENGINE_REPOSITORY": "example/engine", "ENGINE_COMMIT": sha,
-				"PRODUCER_RUN_ID": "77", "PRODUCER_RUN_ATTEMPT": "1", "PRODUCER_ENGINE_REPOSITORY": "example/engine", "PRODUCER_ENGINE_COMMIT": sha,
-				"PRODUCER_ARTIFACT_ID": "99", "PRODUCER_ARTIFACT_NAME": "forge-ci-canonical-linux-77-1-" + sha,
-				"CANONICAL_PRODUCER_RESULT": "success", "RUNTIME_IMAGE": "registry.invalid/runtime@sha256:" + strings.Repeat("c", 64), "GITHUB_ENV": outputFile,
+				"RUNTIME_IMAGE": "registry.invalid/runtime@sha256:" + strings.Repeat("c", 64), "GITHUB_ENV": outputFile,
 			}
 			if tc.key != "" {
 				env[tc.key] = tc.value
@@ -67,7 +64,7 @@ func TestGitHubRecoveryCanonicalAttemptBoundary(t *testing.T) {
 
 				published, readErr := os.ReadFile(outputFile)
 				require.NoError(t, readErr)
-				require.Contains(t, string(published), "PRODUCER_RUN_ATTEMPT=1\n")
+				require.Contains(t, string(published), "ENGINE_ORIGIN=https://github.com/example/engine\n")
 			} else {
 				require.Error(t, err, string(body))
 

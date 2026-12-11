@@ -189,8 +189,7 @@ func githubInputOverrides(text string, overrides map[string]string) (string, []s
 }
 
 // requireOrchestratorImages refuses a fixture that calls an orchestrator
-// without passing runtime-image, or that asks for forge-ci-source: build
-// without passing canonical-builder-image. Only an image a fixture names can
+// without passing runtime-image. Only an image a fixture names can
 // be pointed at the organization's build of it, and every orchestrator admits
 // its images as digests.
 func requireOrchestratorImages(name, text string) error {
@@ -202,14 +201,6 @@ func requireOrchestratorImages(name, text string) error {
 		return fmt.Errorf("%s calls a forge-ci orchestrator without passing runtime-image; pass it, and the image of each "+
 			"project type the workflow builds (runtime-image-java for maven), as ghcr.io/diggsweden/forge-ci-runtime-*:<tag> "+
 			"or @sha256:<digest>, so the trial can point them at the engine under test: %w", name, errs.ErrValidation)
-	}
-
-	// Every orchestrator takes the CLI its runtime image carries by default;
-	// only a call that asks for a build in the run needs the builder image.
-	if githubSourceBuildInput.MatchString(text) && !githubCanonicalBuilderInput.MatchString(text) {
-		return fmt.Errorf("%s calls a forge-ci orchestrator that builds the CLI without passing canonical-builder-image; pass it as "+
-			"ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:<digest>, so the trial can point it at the engine under test: %w",
-			name, errs.ErrValidation)
 	}
 
 	return nil
@@ -245,7 +236,7 @@ func requireAdmittedImages(name, rendered string) error {
 		}
 
 		for _, input := range slices.Sorted(maps.Keys(call.With)) {
-			if !strings.HasPrefix(input, "runtime-image") && input != "canonical-builder-image" {
+			if !strings.HasPrefix(input, "runtime-image") {
 				continue
 			}
 
@@ -263,13 +254,8 @@ var (
 	// githubOrchestratorUse is a call of one of the engine's orchestrators,
 	// whose runtime-image inputs default to released images.
 	githubOrchestratorUse = regexp.MustCompile(`uses:[ \t]*['"]?[A-Za-z0-9_.-]+/forge-ci/\.github/workflows/[a-z-]+-orchestrator\.yml@`)
-	// githubSourceBuildInput asks an orchestrator to build the CLI in the run.
-	githubSourceBuildInput = regexp.MustCompile(`(?m)^[ \t]+forge-ci-source:[ \t]*['"]?build['"]?[ \t]*(#.*)?$`)
 	// githubRuntimeImageInput is the base runtime image passed as an input.
 	githubRuntimeImageInput = regexp.MustCompile(`(?m)^[ \t]+runtime-image:[ \t]*\S`)
-	// githubCanonicalBuilderInput is the Go builder image an orchestrator
-	// builds its canonical CLI in, passed as an input.
-	githubCanonicalBuilderInput = regexp.MustCompile(`(?m)^[ \t]+canonical-builder-image:[ \t]*\S`)
 )
 
 // SealGitHubSecret encrypts a secret value for GitHub's Actions secrets API:

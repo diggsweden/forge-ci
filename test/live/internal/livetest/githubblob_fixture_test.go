@@ -186,24 +186,19 @@ permissions:
   contents: read
   actions: read
 jobs:
-  canonical:
-    uses: @ENGINE@/.github/workflows/canonical-cli-bootstrap.yml@@COMMIT@
-    with:
-      runtime-image: @IMAGE@
 `
 
 	var jobs strings.Builder
 
 	for _, cell := range blobCells {
-		needs := "[canonical]"
+		needsLine := ""
 		if cell == "reuse" {
-			needs = "[canonical, seed]"
+			needsLine = "    needs: [seed]\n"
 		}
 
 		fmt.Fprintf(&jobs, `  %s:
     name: %s
-    needs: %s
-    runs-on: ubuntu-24.04
+%s    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       ENGINE_CHECKOUT: ${{ github.workspace }}/_forge_ci_bootstrap
@@ -219,8 +214,6 @@ jobs:
           forge-ci-repository: @ENGINE@
           forge-ci-sha: @COMMIT@
           runtime-image: @IMAGE@
-          canonical-delivery-json: >-
-            {"artifact-id":${{ toJSON(needs.canonical.outputs.artifact-id) }},"artifact-name":${{ toJSON(needs.canonical.outputs.artifact-name) }},"producer-run-id":${{ toJSON(needs.canonical.outputs.producer-run-id) }},"producer-run-attempt":${{ toJSON(needs.canonical.outputs.producer-run-attempt) }},"engine-repository":${{ toJSON(needs.canonical.outputs.engine-repository) }},"engine-commit":${{ toJSON(needs.canonical.outputs.engine-commit) }},"result":${{ toJSON(needs.canonical.result) }}}
           tool-profile: host
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
@@ -284,7 +277,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
-`, cell, cell, needs, cell, cell, cell, cell, cell, cell)
+`, cell, cell, needsLine, cell, cell, cell, cell, cell, cell)
 	}
 
 	text += jobs.String()

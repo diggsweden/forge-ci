@@ -1,82 +1,32 @@
 # Engine delivery on GitHub
 
-How the GitHub workflows build the forge-ci binary for a run, hand it to the
-jobs that need it, and choose the tools those jobs may call. This page is for
-maintainers. Jobs that run in a runtime-image container and do not receive
-the delivered binary, such as the `build-*.yml` product builds, use the
-binary baked into that image instead; see
+How the GitHub workflows verify the `forge-ci` binary from the pinned runtime
+image, hand it to the jobs that need it, and choose the tools those jobs may
+call. This page is for maintainers. Jobs that run in a runtime-image container
+and do not call `consume-canonical-cli`, such as the `build-*.yml` product
+builds, use the binary baked into that image directly; see
 [CLI binary channels](runtime-images.md#cli-binary-channels).
 
-## Build and hand-off
+## Runtime image verification
 
-`canonical-cli-bootstrap.yml` is a reusable workflow with read-only
-permissions and no signing or publishing credential. Each orchestrator calls
-it once with two pinned inputs, a Go builder image and a receiver image,
-both by `@sha256:` digest. The engine is the repository and commit serving
-the workflow, as GitHub records them for the caller's `uses:` line; no
-input names it. It has three jobs:
+Every Linux job of a route that runs on the plain runner, as well as the
+orchestrators' planning and summary jobs that run inside the runtime image
+(`compose-pr-plan`, `parse-config`, `summarize-prepare-stage`,
+`setup-snapshot`, `release-summary`, `snapshot-release-summary`), verifies
+`forge-ci` through the `consume-canonical-cli` composite action before it
+checks out consumer code:
 
-1. `resolve-bootstrap`, the shared resolver, reads that engine repository
-   and commit and admits both images and the container user before any
-   image starts.
-2. `canonical-build` checks out only the engine commit, without credentials,
-   LFS or submodules. `scripts/ci/canonical-cli-delivery.sh build` downloads
-   the modules into a fresh private cache with `go mod download`, using the
-   Go release `go.mod` pins and checksum-database verification, and stops if
-   that changes `go.mod` or `go.sum`. It then builds and verifies the
-   linux/amd64 and linux/arm64 binaries with `scripts/ci/engine-binary.sh`
-   against the checkout's `.engine/bin/*.sha256` records, and uploads the two
-   files as `forge-ci-canonical-linux-<run>-<attempt>-<commit>`, with
-   overwrite off.
-3. `canonical-receive` checks out the engine again and receives the
-   artifact the way every later job does.
-
-Every Linux job of a route that runs on the plain runner receives the
-binary through the `consume-canonical-cli` action, before it checks out
-anything else. So do the orchestrators' planning jobs that run inside the
-runtime image (`compose-pr-plan`, `parse-config`,
-`summarize-prepare-stage`, `setup-snapshot`). The three orchestrators do this
-only with `forge-ci-source: build`; see the next section. The job needs the
-`actions: read` permission to read the artifact's metadata and download it:
-
-- Its first step, `canonical-consumer.sh gate`, is the one check of the
-  delivery context, in shell because no CLI is trusted yet: the source is
-  `image` or `build`, the engine is `owner/name` at a 40-hex commit, the
-  runtime image is pinned by digest and, for a build, the producer belongs
-  to the same run at an attempt no newer than the current attempt, with
-  matching artifact name and engine commit. The job passes the engine
-  identity, its runtime image and the `canonical-delivery-json` object as
-  the action's inputs.
-- It reads the artifact's metadata and checks its ID, name, run, repository,
-  source commit, expiry and size (at most 128 MiB).
-- It downloads exactly that artifact ID, from this run, into an empty
-  directory.
-- The directory must hold exactly `forge-ci-linux-amd64` and
-  `forge-ci-linux-arm64`, both regular, nonempty files of at most 128 MiB,
-  and both must match the engine's `.sha256` records.
-- The job makes the file for its own architecture executable and runs it
-  through the bootstrap below, first with `--version`.
-
-The binary is valid for the run that built it, including failed-job-only
-reruns of later attempts in the same run that reuse the original producer
-artifact. A foreign run, a future attempt, or a relabelled artifact is
-refused.
-
-## Default source: the runtime image's binary
-
-The pull request, release, and snapshot orchestrators do not build the CLI by
-default. With `forge-ci-source: image`, the default of
-`pullrequest-orchestrator.yml`, `release-orchestrator.yml`, and
-`release-snapshot-orchestrator.yml`, `canonical-cli-bootstrap.yml` is skipped
-and the same `consume-canonical-cli` action takes `/usr/local/bin/forge-ci` out
-of the admitted `runtime-image`: a job in that container copies the file, a
-job on the plain runner creates the image without starting it and copies the
-file out. The file then goes through the bootstrap below exactly as a
-delivered binary does, so it runs only when it matches the `.sha256` record
-of the pinned engine commit. An image of another release is refused with a
-message that names the commit. `forge-ci-source: build` selects the build
-and hand-off above, which needs `canonical-builder-image`; Forge CI's own
-pull requests use it, because no image carries a commit under review.
+- Its first step, `canonical-consumer.sh gate`, admits the context in shell
+  before any CLI is trusted: the engine is `owner/name` at a 40-hex commit
+  (from `resolve-forge-ci-bootstrap.yml`), the runtime image is pinned by
+  `@sha256:` digest, and the GitHub run context is valid.
+- The next step takes `/usr/local/bin/forge-ci` out of the admitted
+  `runtime-image`: a job inside that container copies the file, while a job on
+  the plain runner creates a container from the image without starting it and
+  copies the file out.
+- The extracted file goes through the bootstrap below, so it runs only when it
+  matches the `.sha256` record of the pinned engine commit. An image of another
+  release is refused with a message that names the commit.
 
 ## Bootstrap
 

@@ -394,10 +394,9 @@ There is no darwin/amd64 CLI.
 ## Advanced Pinning Recipe
 
 After the required images have been published, pin a release caller. The
-`uses:` line pins the engine: the run builds its canonical CLI from the full
-commit it names, which GitHub records for the workflow. The release
-orchestrator admits `runtime-image` and `canonical-builder-image` in its first
-job, before any image starts, as `@sha256:` digests (a tag is refused). Every
+`uses:` line pins the engine commit, which GitHub records for the workflow.
+The release orchestrator admits `runtime-image` in its first job, before any
+image starts, as an `@sha256:` digest (a tag is refused). Every
 other `runtime-image*` input is a digest too, admitted by the workflow that
 runs it before the job starts; pass the ones the release's artifacts use. This
 is an input fragment for an existing release caller; retain its
@@ -420,7 +419,6 @@ jobs:
       artifacts-config: .forge-ci/artifacts.yml
       # Admitted by digest before any job runs: required.
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:<digest>
-      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:<digest>
       # Release assembly runs in the full image on every native release.
       runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime@sha256:<digest>
       # The family image of each artifact type the release builds; leave out
@@ -517,7 +515,6 @@ jobs:
       # Pinned by digest and admitted before any job runs; fill in
       # the digests of the release you call (docs/runtime-images.md).
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:PIN_BASE_IMAGE_DIGEST # v0.90.0 digest
-      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:PIN_GO_IMAGE_DIGEST # v0.90.0 digest
       runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime@sha256:PIN_FULL_IMAGE_DIGEST # v0.90.0 digest
       # Add the family image of each artifact type the snapshot builds, such
       # as runtime-image-java for Maven.

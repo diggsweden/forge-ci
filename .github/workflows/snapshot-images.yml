@@ -106,15 +106,6 @@ on:
         description: "forge-ci full runtime image (Trivy and syft baked in) for the publish job: every published image is scanned there, and its SBOM taken when configured"
         required: true
         type: string
-      # Canonical delivery of the same run: canonical-cli-bootstrap.yml's
-      # outputs, forwarded by the snapshot orchestrator or a direct caller.
-      # The host build legs admit them before the frozen source checkout.
-      canonical-delivery-json: {type: string, required: false, default: ""}
-      forge-ci-source:
-        description: "Where the jobs of this run get Forge CI: image, the CLI the pinned runtime image carries, or build, the CLI the run compiles from the engine commit the uses: line pins. Either runs only when it matches the checksum that commit records."
-        required: false
-        default: build
-        type: string
       artifact-name:
         description: "Distinct artifact namespace when calling more than once"
         default: snapshot-images
@@ -469,8 +460,6 @@ jobs:
           forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
-          source: ${{ inputs['forge-ci-source'] }}
-          canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           tool-profile: host # Buildah and the frozen source in scope: root-owned system tools only.
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:

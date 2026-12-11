@@ -2,7 +2,6 @@
 #
 # SPDX-License-Identifier: CC0-1.0
 # ⚠️ INTERNAL USE ONLY - PR validation workflow for forge-ci itself
-# This workflow validates pull requests to forge-ci using pullrequest-orchestrator.
 # For templates to use in YOUR project, see examples/ directory.
 name: Self Pull Request
 on:
@@ -17,60 +16,6 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  # GitHub keeps the owner's capitals, which an OCI repository path cannot
-  # hold, and expressions cannot lowercase. The PR route admits its
-  # control-plane and canonical builder images only as digests: read what
-  # the registry serves for the rolling pre-release line once, as
-  # self-release.yml does for the commit's own images.
-  image-namespace:
-    if: github.event_name == 'pull_request'
-    name: Resolve runtime image namespace
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    permissions: {}
-    outputs:
-      namespace: ${{ steps.namespace.outputs.namespace }}
-      base-digest: ${{ steps.images.outputs.base-digest }}
-      go-digest: ${{ steps.images.outputs.go-digest }}
-    steps:
-      - name: Derive the runtime image namespace
-        id: namespace
-        env:
-          IMAGE_NAMESPACE: ${{ vars.FORGE_CI_IMAGE_NAMESPACE }}
-        run: printf 'namespace=%s\n' "${IMAGE_NAMESPACE:-ghcr.io/${GITHUB_REPOSITORY_OWNER,,}}" >>"$GITHUB_OUTPUT"
-      - name: Resolve the pre-release runtime image digests
-        id: images
-        env:
-          NAMESPACE: ${{ steps.namespace.outputs.namespace }}
-        run: |
-          set -euo pipefail
-          resolve() {
-            digest="$(docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}')"
-            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { printf '::error::%s has no admissible digest: %s\n' "$1" "$digest" >&2; exit 1; }
-            printf '%s-digest=%s\n' "$2" "$digest" >>"$GITHUB_OUTPUT"
-          }
-          resolve "${NAMESPACE}/forge-ci-runtime-base:v0.90.0-pre" base
-          resolve "${NAMESPACE}/forge-ci-runtime-go-1.27:v0.90.0-pre" go
-  validate:
-    if: github.event_name == 'pull_request'
-    needs: [image-namespace]
-    uses: ./.github/workflows/pullrequest-orchestrator.yml
-    permissions:
-      actions: read
-      contents: read
-      packages: read
-    with:
-      # No runtime image carries the build of a commit under review.
-      forge-ci-source: build
-      # Released 0.90.0 images do not exist before the first release; use the
-      # repository's rolling pre-release image line, by the digests it serves.
-      runtime-image: ${{ needs.image-namespace.outputs.namespace }}/forge-ci-runtime-base@${{ needs.image-namespace.outputs.base-digest }}
-      canonical-builder-image: ${{ needs.image-namespace.outputs.namespace }}/forge-ci-runtime-go-1.27@${{ needs.image-namespace.outputs.go-digest }}
-      # This repo dogfoods nanolinter via the dedicated `lint` job below,
-      # which sets up Go for the go-* checks. Disable the orchestrator
-      # lint engine so it doesn't run a second, Go-less `nanolinter verify`
-      # that would fail. Consumer projects take the default (lint-engine: nanolinter).
-      lint-engine: none
   lint:
     if: github.event_name == 'pull_request'
     name: Lint (nanolinter verify)

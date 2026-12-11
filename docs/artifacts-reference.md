@@ -1304,7 +1304,6 @@ jobs:
       # Pinned by digest and admitted before any job runs; fill in
       # the digests of the release you call (runtime-images.md).
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:PIN_BASE_IMAGE_DIGEST # v0.90.0 digest
-      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:PIN_GO_IMAGE_DIGEST # v0.90.0 digest
       artifacts-config: .forge-ci/artifacts.yml
       release-publisher: github-cli
 ```
@@ -1623,7 +1622,6 @@ jobs:
       # Pinned by digest and admitted before any job runs; fill in
       # the digests of the release you call (runtime-images.md).
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:PIN_BASE_IMAGE_DIGEST # v0.90.0 digest
-      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:PIN_GO_IMAGE_DIGEST # v0.90.0 digest
       artifacts-config: .forge-ci/artifacts.yml
       changelog-creator: git-cliff
       release-publisher: github-cli

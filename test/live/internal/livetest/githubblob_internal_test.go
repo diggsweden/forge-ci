@@ -205,11 +205,6 @@ func TestBlobWorkflowConsumerPreparationContext(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		producer := workflow.Jobs["canonical"].With
-		if producer["runtime-image"] != image {
-			t.Fatal("producer lost approved image")
-		}
-
 		for _, cell := range blobCells {
 			job, ok := workflow.Jobs[cell]
 			if !ok {
@@ -240,10 +235,10 @@ func TestBlobWorkflowConsumerPreparationContext(t *testing.T) {
 				t.Fatalf("%s lost pinned checkout/preparation ordering", cell)
 			}
 
-			// The action's gate admits the delivery; the job passes it whole.
+			// The action's gate admits the pinned runtime image directly.
 			receive := job.Steps[1].With
 			want := map[string]string{
-				"runtime-image": producer["runtime-image"], "forge-ci-repository": engine, "forge-ci-sha": commit,
+				"runtime-image": image, "forge-ci-repository": engine, "forge-ci-sha": commit,
 			}
 
 			for key, value := range want {
@@ -252,12 +247,6 @@ func TestBlobWorkflowConsumerPreparationContext(t *testing.T) {
 				}
 			}
 
-			for _, field := range []string{"artifact-id", "artifact-name", "producer-run-id", "producer-run-attempt", "engine-repository", "engine-commit"} {
-				if !strings.Contains(receive["canonical-delivery-json"], `"`+field+`":${{ toJSON(needs.canonical.outputs.`+field+`) }}`) {
-					t.Fatalf("%s delivery lacks %s", cell, field)
-				}
-			}
-			// Same literal digest grammar as canonical-cli-delivery.sh prepare.
 			if !regexp.MustCompile(`^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$`).MatchString(receive["runtime-image"]) {
 				t.Fatalf("%s image fails prepare admission", cell)
 			}

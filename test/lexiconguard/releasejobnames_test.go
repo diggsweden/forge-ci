@@ -31,12 +31,6 @@ var releaseJobName = regexp.MustCompile(`^(` + strings.Join(releaseStages, "|") 
 // the reason it stays.
 func releaseNameExceptions() map[string]string {
 	return map[string]string{
-		// The engine build the pull request workflow runs too: its jobs are
-		// required status checks there, matched on these names.
-		"Setup: check build images": "shared with the pull request workflow",
-		"Setup: build Forge CI":     "shared with the pull request workflow",
-		"Setup: verify Forge CI":    "shared with the pull request workflow",
-		"Setup":                     "the call of the engine build shared with the pull request workflow",
 		// GitLab's trigger job is shown as the downstream release pipeline,
 		// and policies and docs name it.
 		"release": "GitLab's trigger of the release child pipeline",

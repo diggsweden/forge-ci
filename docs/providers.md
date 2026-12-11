@@ -90,15 +90,12 @@ No GitHub workflow installs forge-ci at run time. Container jobs run in a
 forge-ci runtime image pinned by digest, which carries the engine. Linux host
 jobs and planning jobs of the pull request, release, and snapshot routes take
 the CLI out of the pinned runtime image, checked against the pinned engine
-commit, unless `forge-ci-source: build` asks the run's `canonical-cli` job to
-build it. macOS jobs build it from
+commit. macOS jobs build it from
 that commit themselves. Every
 workflow takes the engine commit from GitHub's record of its `uses:` line
 (`job.workflow_sha`), a full 40-hex commit; GitHub Enterprise Server has no
 such record, and the layer stops there with exit 78. [Engine delivery](engine-delivery.md)
-describes each path. A direct caller of a leaf workflow that needs the
-canonical CLI adds a `canonical-cli` job of its own, as the
-[lint workflows](components.md#lint-nanolinteryml-default) show.
+describes each path.
 
 A person installs the CLI from a GitHub release and verifies `checksums.sha256`
 against its Sigstore bundle, as [verification](verification.md) describes.

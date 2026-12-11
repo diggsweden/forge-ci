@@ -18,7 +18,6 @@ func TestReleaseSummaryInput_ApplyJobResults_ReadsTheOrchestratorNeeds(t *testin
 
 	err := in.ApplyJobResults(`{
 		"resolve-bootstrap": {"result": "success", "outputs": {"engine": "x"}},
-		"canonical-cli": {"result": "success", "outputs": {}},
 		"parse-config": {"result": "success", "outputs": {"build-stage-plan-json": "{\"b\":1}", "publish-stage-plan-json": "{\"p\":1}"}},
 		"validate-prerequisites": {"result": "success", "outputs": {}},
 		"execute-prepare-stage": {"result": "success", "outputs": {"result-json": "{\"prepare\":1}", "release-sha": "abc"}},
@@ -35,7 +34,7 @@ func TestReleaseSummaryInput_ApplyJobResults_ReadsTheOrchestratorNeeds(t *testin
 
 	want := appsummary.ReleaseSummaryInput{
 		ReleaseVersion: "v1.2.3",
-		SetupResult:    "success", PlanResult: "success", RequestResult: "success", ReleaseTagResult: "success",
+		PlanResult:     "success", RequestResult: "success", ReleaseTagResult: "success",
 		BuildPlanJSON: `{"b":1}`, PublishPlanJSON: `{"p":1}`,
 		PrepareStageResult: "success", PrepareStageJSON: `{"prepare":1}`,
 		BuildStageResult: "failure", BuildStageJSON: `{"build":1}`,

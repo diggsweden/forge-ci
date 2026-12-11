@@ -19,10 +19,10 @@
 # in the image, as the runner's unprivileged user with no capabilities;
 # checkout, summary and SARIF steps run on the runner like any other job.
 #
-# forge-ci itself is the canonical CLI of the run: the caller's
-# canonical-cli-bootstrap.yml builds it from the approved engine commit and
-# this job receives it, through the engine's consume-canonical-cli action,
-# before the consumer checkout. Nothing is installed.
+# forge-ci itself is the canonical CLI of the run: this job extracts it from
+# the pinned runtime image and verifies it against the approved engine commit,
+# through the engine's consume-canonical-cli action, before the consumer
+# checkout. Nothing is installed.
 #
 # How to use:
 # 1. Ensure your project has a nanolinter.toml verify plan.
@@ -64,17 +64,8 @@ on:
         default: '["ubuntu-26.04"]'
         type: string
       runtime-image:
-        description: "Administrator-pinned forge-ci base runtime image@sha256 digest the canonical delivery of this run admitted; the job runs on the runner and checks the pin"
+        description: "Administrator-pinned forge-ci base runtime image@sha256 digest carrying the verified CLI; the job runs on the runner and checks the pin"
         required: true
-        type: string
-      # Canonical delivery of the same run: canonical-cli-bootstrap.yml's
-      # outputs, forwarded by the quality stage or a direct caller. The job
-      # admits them before it checks anything out.
-      canonical-delivery-json: {type: string, required: false, default: ""}
-      forge-ci-source:
-        description: "Where the jobs of this run get Forge CI: image, the CLI the pinned runtime image carries, or build, the CLI the run compiles from the engine commit the uses: line pins. Either runs only when it matches the checksum that commit records."
-        required: false
-        default: build
         type: string
       upload-sarif:
         description: "Upload nanolinter's security SARIF to GitHub Code Scanning"
@@ -115,7 +106,6 @@ jobs:
       job-url: ${{ job.check_run_id && format('{0}/{1}/actions/runs/{2}/job/{3}', github.server_url, github.repository, github.run_id, job.check_run_id) || '' }}
     permissions:
       contents: read
-      actions: read # Canonical metadata/download; intentional read-only increase.
     env:
       NANOLINTER_IMAGE: ${{ inputs['nanolinter-image'] }}
     steps:
@@ -144,8 +134,6 @@ jobs:
           forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
-          canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
-          source: ${{ inputs['forge-ci-source'] }}
           tool-profile: host # Docker and the consumer checkout in scope: root-owned system tools only.
       - name: Checkout repository
         # Full history of the head, and the pull request's target branch as

@@ -10,7 +10,6 @@ on:
     inputs:
       runtime-image: {type: string, required: true}
       runtime-image-full: {type: string, required: true}
-      canonical-delivery-json: {type: string, required: true}
       runs-on: {type: string, default: '["ubuntu-26.04"]'}
       build-runs-on-linux-amd64: {type: string, default: '["ubuntu-26.04"]'}
       build-runs-on-linux-arm64: {type: string, default: '["ubuntu-26.04-arm"]'}
@@ -178,7 +177,6 @@ jobs:
           forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
-          canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
           tool-profile: host
       - name: Refuse PR-context trigger
         run: forge-ci validate event-context

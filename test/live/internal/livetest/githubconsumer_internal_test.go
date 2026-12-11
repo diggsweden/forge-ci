@@ -776,11 +776,6 @@ func TestRenderGitHubConsumer_AnOrchestratorNeedsTheBuilderOnlyForABuild(t *test
 		if _, _, err := RenderGitHubConsumer(orchestrator, call, engine, nil); err != nil {
 			t.Fatalf("RenderGitHubConsumer(%s) = %v, want a default image-source call without a builder image to render", orchestrator, err)
 		}
-
-		if _, _, err := RenderGitHubConsumer(orchestrator, call+"      forge-ci-source: build\n", engine, nil); !errors.Is(err, errs.ErrValidation) ||
-			!strings.Contains(err.Error(), "canonical-builder-image") {
-			t.Fatalf("RenderGitHubConsumer(%s) = %v, want the missing canonical-builder-image named", orchestrator, err)
-		}
 	}
 }
 
@@ -799,27 +794,20 @@ func TestRenderGitHubConsumer_RequiresTheRuntimeImageOfAnOrchestratorCall(t *tes
 	}
 
 	withImage := call + "      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base:v0.90.0\n"
-	if _, _, err := RenderGitHubConsumer("release-workflow.yml", withImage+"      forge-ci-source: build\n", engine, nil); !errors.Is(err, errs.ErrValidation) ||
-		!strings.Contains(err.Error(), "canonical-builder-image") {
-		t.Fatalf("RenderGitHubConsumer() = %v, want the missing canonical-builder-image named", err)
-	}
-
-	withBuilder := withImage + "      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:" + strings.Repeat("0", 64) + "\n"
-	if _, _, err := RenderGitHubConsumer("release-workflow.yml", withBuilder, engine, nil); !errors.Is(err, errs.ErrValidation) ||
+	if _, _, err := RenderGitHubConsumer("release-workflow.yml", withImage, engine, nil); !errors.Is(err, errs.ErrValidation) ||
 		!strings.Contains(err.Error(), "digest") {
 		t.Fatalf("RenderGitHubConsumer() = %v, want a refusal while the engine knows no digests", err)
 	}
 
-	engine.Digests = map[string]string{"forge-ci-runtime-base": "sha256:" + strings.Repeat("b", 64), "forge-ci-runtime-go-1.27": "sha256:" + strings.Repeat("c", 64)}
+	engine.Digests = map[string]string{"forge-ci-runtime-base": "sha256:" + strings.Repeat("b", 64)}
 
-	rendered, _, err := RenderGitHubConsumer("release-workflow.yml", withBuilder, engine, nil)
+	rendered, _, err := RenderGitHubConsumer("release-workflow.yml", withImage, engine, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	for _, want := range []string{
 		"runtime-image: " + engine.Registry() + "/forge-ci-runtime-base@sha256:" + strings.Repeat("b", 64),
-		"canonical-builder-image: " + engine.Registry() + "/forge-ci-runtime-go-1.27@sha256:" + strings.Repeat("c", 64),
 	} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("rendered release call lacks %q:\n%s", want, rendered)

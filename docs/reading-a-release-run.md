@@ -46,7 +46,6 @@ below, each as `calling job / called jobs`, in the order they run:
 
 ```text
 Check / Check: release pins
-Setup / Setup: check build images, Setup: build Forge CI, Setup: verify Forge CI
 Check: plan
 Check: release request / Check / Check: release request pins, Check: release request
 Prepare / Check: prepare stage pins, Prepare: changelog, Prepare: version ..., Summary: prepare

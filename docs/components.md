@@ -31,7 +31,6 @@ column is the name; the right column lists names that are retired and that
 | Pull-only credential of a private build registry (secret) | `REGISTRY_READ_PASSWORD` | `registry-read-password` |
 | Credential of a promotion stage's registry (secret) | `STAGE_REGISTRY_PASSWORD`, `PRODUCTION_REGISTRY_PASSWORD` | `stage-registry-password`, `production-registry-password` |
 | Digest-pinned toolchain image of a producer family | `runtime-image-<family>` | `artifact-job-image-<family>` |
-| The canonical CLI delivery of the run | `canonical-delivery-json` | `canonical-artifact-id`, `canonical-artifact-name`, `canonical-producer-run-id`, `canonical-producer-run-attempt`, `canonical-producer-engine-repository`, `canonical-producer-engine-commit`, `canonical-producer-result` |
 | Repository serving the layer | `forge-ci-repository` | the `FORGE_CI_REPOSITORY` variable (Forgejo) |
 | Commit serving the layer | `forge-ci-sha` (Forgejo, GitLab); GitHub reads it from the `uses:` line | `forge-ci-binary-ref`, `engine-sha` |
 
@@ -43,7 +42,7 @@ Every file in `.github/workflows/` that can be called with `workflow_call`:
 |---|---|---|
 | Supported orchestrators | `pullrequest-orchestrator.yml` (pull requests), `release-orchestrator.yml` (releases), `release-snapshot-orchestrator.yml` (development branches) | Recommended consumer entrypoints |
 | Internal composition stages | `pullrequest-quality-stage.yml`, `release-prepare-stage.yml`, `release-build-stage.yml`, `release-publish-stage.yml`, `release-snapshot-build-stage.yml`, `release-snapshot-publish-stage.yml`, `snapshot-images.yml` | Orchestrator internals; callable but less stable |
-| Bootstrap | `resolve-forge-ci-bootstrap.yml`, `canonical-cli-bootstrap.yml` | The first jobs of the workflows that run forge-ci: admit the engine commit and the runtime image digests, and build the canonical CLI |
+| Bootstrap | `resolve-forge-ci-bootstrap.yml` | The first job of workflows that run forge-ci: admits the engine commit and the runtime image digests |
 | Build leaves | `build-maven.yml`, `build-npm.yml`, `build-go.yml`, `build-cargo.yml`, `build-gradle-app.yml`, `build-gradle-android.yml`, `build-xcode-ios.yml` | Direct-call building blocks |
 | SBOM leaves | `sbom-go.yml`, `sbom-cargo.yml` | Direct-call container-first SBOM building blocks |
 | Publish and promotion leaves | `publish-maven-github.yml`, `publish-maven-central.yml`, `base-image-lifecycle.yml`, `publish-apple-appstore.yml`, `publish-google-play.yml`, `publish-snapshot-npm.yml` | Direct-call privileged building blocks; trigger constraint below applies. The [base lifecycle](github.md#consumer-owned-base-images) handles one cold stage, a root or siblings of one parent, with consumer-owned graph and reuse policy. |
@@ -100,9 +99,8 @@ with:
 
 The internal `release-images-build.yml` helper supplies the shared GitHub
 plan/fetch/native-build/aggregate-publication boundary for the release
-orchestrator. Its `canonical-delivery-json`
-is the original canonical producer's output object plus `result`; the helper
-verifies run, attempt, engine and artifact identity before consuming the CLI.
+orchestrator. It verifies the pinned engine commit and runtime image digest
+before consuming the CLI.
 It supports GHCR job-token authentication and separate external registry
 reader/writer credentials. `release-images-sign.yml` verifies the file and image
 handoffs before per-image signing; `release-images-promote.yml` owns gated final
@@ -422,35 +420,12 @@ jobs:
     with:
       nanolinter-image: ghcr.io/itiquette/nanolinter:java@sha256:PIN_DIGEST
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:PIN_BASE_IMAGE_DIGEST # v0.90.0 digest
-      # The CLI the runtime image carries, checked against the commit above.
-      forge-ci-source: image
 ```
 
 The lint workflows, like every workflow of the layer, start with their own
 `resolve-forge-ci-bootstrap.yml` job, which reads the repository and the
-commit of the `uses:` line from GitHub.
-
-With `forge-ci-source: image`, as above, a direct call needs none of the
-`canonical-*` inputs: the lint job takes the CLI out of `runtime-image` and
-checks it against the commit of the `uses:` line. Without it, the default,
-a direct call is a canonical receiver: a `canonical-cli` job in your workflow
-builds the CLI of the run from the engine commit
-(`canonical-cli-bootstrap.yml`, in the pinned Go builder image the
-orchestrator's `canonical-builder-image` input takes), and the lint job
-receives it before the checkout. The lint receiver takes its seven
-`canonical-*` fields individually.
-
-```yaml
-jobs:
-  canonical-cli:
-    permissions:
-      contents: read
-      actions: read
-    uses: diggsweden/forge-ci/.github/workflows/canonical-cli-bootstrap.yml@PIN_FORGE_CI_SHA # v0.90.0
-    with:
-      runtime-image: <go-builder-image>@sha256:<digest>
-      receive-runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:<digest>
-```
+commit of the `uses:` line from GitHub. The lint job takes the CLI out of
+`runtime-image` and checks it against the commit of the `uses:` line.
 
 **Flavour image.** The examples pin a flavour of
 `ghcr.io/itiquette/nanolinter` by digest. Replace `PIN_DIGEST` with the digest your registry serves for the
@@ -520,7 +495,6 @@ uses: diggsweden/forge-ci/.github/workflows/lint-megalinter.yml@PIN_FORGE_CI_SHA
 with:
   megalinter-image: oxsecurity/megalinter@sha256:REVIEWED_SHA256
   runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:PIN_BASE_IMAGE_DIGEST # v0.90.0 digest
-  forge-ci-source: image
 ```
 
 ### Security Workflows

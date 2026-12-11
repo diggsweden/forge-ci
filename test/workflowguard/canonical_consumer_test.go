@@ -26,7 +26,8 @@ func TestWorkflowGuard_CanonicalConsumerIntegratedWorkflowContract(t *testing.T)
 		}
 	}
 
-	require.Contains(t, documents, "canonical-cli-bootstrap.yml", "the actual integrated dependency is mandatory")
+	_, exists := documents["canonical-cli-bootstrap.yml"]
+	require.False(t, exists, "the legacy build-from-source bootstrap workflow was removed")
 
 	failures, err := internalContractViolations(documents)
 	require.NoError(t, err)
@@ -55,44 +56,27 @@ func TestWorkflowGuard_CanonicalConsumerActionOrder(t *testing.T) {
 		} `yaml:"runs"`
 	}
 	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/actions/consume-canonical-cli/action.yml"), &action))
-	require.Len(t, action.Runs.Steps, 7)
+	require.Len(t, action.Runs.Steps, 2)
 
-	// The one admission of the delivery context runs first, for either
-	// source, before the engine is copied or anything is fetched.
+	// The one admission of the engine identity and runtime image digest runs
+	// first, before the engine is copied or the CLI is extracted.
 	gate := action.Runs.Steps[0]
 	require.Empty(t, gate.If)
 	require.Equal(t, `/bin/bash -p "$GITHUB_ACTION_PATH/../../../scripts/ci/canonical-consumer.sh" gate`, gate.Run)
-	require.Equal(t, "${{ inputs.source }}", gate.Env["FORGE_CI_SOURCE"])
+	require.Equal(t, "${{ inputs.forge-ci-repository }}", gate.Env["ENGINE_REPOSITORY"])
 	require.Equal(t, "${{ inputs.forge-ci-sha }}", gate.Env["ENGINE_COMMIT"])
-	require.Equal(t, "${{ fromJSON(inputs.canonical-delivery-json || '{}').result }}", gate.Env["CANONICAL_PRODUCER_RESULT"])
+	require.Equal(t, "${{ inputs.runtime-image }}", gate.Env["RUNTIME_IMAGE"])
 
-	steps := action.Runs.Steps[1:]
-	require.Contains(t, steps[0].Run, " prepare")
-	require.Contains(t, steps[1].Run, "gh api")
-	require.Equal(t, map[string]string{"GH_TOKEN": "${{ github.token }}", "TOOL_PROFILE": "${{ inputs.tool-profile }}"}, steps[1].Env)
-	require.Contains(t, steps[2].Run, " admit")
-	require.Equal(t, "actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c", steps[3].Uses)
-	require.Equal(t, "${{ env.PRODUCER_ARTIFACT_ID }}", steps[3].With["artifact-ids"])
-	require.NotContains(t, steps[3].With, "name")
-	require.NotContains(t, steps[3].With, "github-token")
-	require.Contains(t, steps[4].Run, " receive")
-
-	// The run's own build is the path unless the caller names the image: an
-	// unknown source takes it, and it refuses without its producer context.
-	for _, step := range steps[:5] {
-		require.Equal(t, "${{ inputs.source != 'image' }}", step.If)
-	}
-
-	// The image source prepares, reads the file out of the admitted image and
+	// The image step prepares, reads the file out of the admitted image and
 	// verifies it, in that order and from the retained engine.
-	image := steps[5]
-	require.Equal(t, "${{ inputs.source == 'image' }}", image.If)
+	image := action.Runs.Steps[1]
+	require.Empty(t, image.If)
 	require.Equal(t, map[string]string{"TOOL_PROFILE": "${{ inputs.tool-profile }}"}, image.Env)
 
 	prepare, extract, receive := strings.Index(image.Run, " image-prepare"), strings.Index(image.Run, " image-extract"), strings.Index(image.Run, " image-receive")
 	require.True(t, prepare >= 0 && prepare < extract && extract < receive, image.Run)
 	require.Equal(t, 2, strings.Count(image.Run, `"$RUNNER_TEMP/forge-ci-approved-engine/scripts/ci/canonical-consumer.sh"`))
-	require.Equal(t, "${{ steps.receive.outputs.verified || steps.image.outputs.verified }}", action.Outputs["verified"].Value)
+	require.Equal(t, "${{ steps.image.outputs.verified }}", action.Outputs["verified"].Value)
 }
 
 type canonicalConsumerWorkflow struct {
@@ -143,7 +127,6 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 		workflow := readCanonicalConsumerWorkflow(t, file)
 		for _, name := range jobs {
 			job := workflow.Jobs[name]
-			require.Equal(t, "read", job.Permissions["actions"], file+name)
 			require.GreaterOrEqual(t, len(job.Steps), 3)
 
 			offset := 0
@@ -183,7 +166,8 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 			require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}", receive.With["forge-ci-sha"])
 			require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", receive.With["forge-ci-repository"])
 			require.NotEmpty(t, receive.With["runtime-image"])
-			require.NotEmpty(t, receive.With["canonical-delivery-json"])
+			require.NotContains(t, receive.With, "canonical-delivery-json")
+			require.NotContains(t, receive.With, "source")
 
 			for _, step := range job.Steps[offset : offset+2] {
 				require.Empty(t, step.If, "%s/%s consumes the canonical CLI unconditionally", file, name)
@@ -211,138 +195,54 @@ func TestWorkflowGuard_CanonicalConsumerWorkflowGraph(t *testing.T) {
 	}
 
 	root := readCanonicalConsumerWorkflow(t, "release-orchestrator.yml")
-	require.Contains(t, root.Jobs["parse-config"].Steps[2].With["canonical-delivery-json"], "${{ toJSON(needs.canonical-cli.outputs.artifact-id) }}")
-
-	for _, caller := range []string{"execute-prepare-stage", "execute-publish-stage", "sign-images", "promote-images", "create-release"} {
-		require.Contains(t, root.Jobs[caller].Needs, "canonical-cli")
-		require.Contains(t, root.Jobs[caller].With["canonical-delivery-json"], `"result":${{ toJSON(needs.canonical-cli.result) }}`)
-		require.Equal(t, "${{ inputs['forge-ci-source'] }}", root.Jobs[caller].With["forge-ci-source"], caller)
-	}
+	require.NotContains(t, root.Jobs, "canonical-cli")
+	require.NotContains(t, root.On.Call.Inputs, "forge-ci-source")
+	require.NotContains(t, root.On.Call.Inputs, "canonical-builder-image")
 
 	for _, input := range []string{"runtime-image"} {
 		spec, _ := root.On.Call.Inputs[input].(map[string]any)
 		require.Equal(t, true, spec["required"], "%s is an administrator pin the route admits, not a resolved default", input)
 	}
 
-	releaseSource, _ := root.On.Call.Inputs["forge-ci-source"].(map[string]any)
-	require.Equal(t, "image", releaseSource["default"])
-	require.Equal(t, "${{ inputs['forge-ci-source'] == 'build' }}", root.Jobs["canonical-cli"].If)
-	require.Contains(t, root.Jobs["parse-config"].If, "needs.canonical-cli.result == 'skipped'")
-	require.Contains(t, root.Jobs["validate-prerequisites"].If, "needs.canonical-cli.result == 'skipped'")
-	require.Contains(t, root.Jobs["create-release"].If, "needs.canonical-cli.result == 'skipped'")
 	require.Contains(t, root.Jobs["create-release"].If, "!failure() && !cancelled()")
 
 	for _, dep := range []string{"resolve-bootstrap", "parse-config", "execute-prepare-stage", "validate-release-tag", "execute-publish-stage"} {
 		require.Contains(t, root.Jobs["create-release"].If, "needs."+dep+".result == 'success'", "create-release must require direct dependency %s", dep)
 	}
 
-	releaseBuilder, _ := root.On.Call.Inputs["canonical-builder-image"].(map[string]any)
-	require.Equal(t, false, releaseBuilder["required"])
-	require.Empty(t, releaseBuilder["default"], "no builder image is resolved for a caller that names none")
-
-	// The snapshot route admits the same pins and forwards the delivery to
-	// the image workflow, whose host build legs receive it.
 	snapshot := readCanonicalConsumerWorkflow(t, "release-snapshot-orchestrator.yml")
-	require.Contains(t, snapshot.Jobs["execute-snapshot-images"].Needs, "canonical-cli")
-	require.Contains(t, snapshot.Jobs["execute-snapshot-images"].With["canonical-delivery-json"], `"result":${{ toJSON(needs.canonical-cli.result) }}`)
-	require.Contains(t, snapshot.Jobs["execute-snapshot-images"].With["canonical-delivery-json"], "${{ toJSON(needs.canonical-cli.outputs.artifact-id) }}")
-	require.Equal(t, "${{ inputs['forge-ci-source'] }}", snapshot.Jobs["execute-snapshot-images"].With["forge-ci-source"])
+	require.NotContains(t, snapshot.Jobs, "canonical-cli")
+	require.NotContains(t, snapshot.On.Call.Inputs, "forge-ci-source")
+	require.NotContains(t, snapshot.On.Call.Inputs, "canonical-builder-image")
 
 	for _, input := range []string{"runtime-image"} {
 		spec, _ := snapshot.On.Call.Inputs[input].(map[string]any)
 		require.Equal(t, true, spec["required"], "snapshot route: %s is an administrator pin", input)
 	}
 
-	snapshotSource, _ := snapshot.On.Call.Inputs["forge-ci-source"].(map[string]any)
-	require.Equal(t, "image", snapshotSource["default"])
-	require.Equal(t, "${{ inputs['forge-ci-source'] == 'build' }}", snapshot.Jobs["canonical-cli"].If)
-	require.Contains(t, snapshot.Jobs["setup-snapshot"].If, "needs.canonical-cli.result == 'skipped'")
-
-	snapshotBuilder, _ := snapshot.On.Call.Inputs["canonical-builder-image"].(map[string]any)
-	require.Equal(t, false, snapshotBuilder["required"])
-	require.Empty(t, snapshotBuilder["default"], "no builder image is resolved for a caller that names none")
-
-	// The pull-request route admits the same pins and relays the delivery
-	// directly to the lint jobs, which run on the runner and receive it.
 	pr := readCanonicalConsumerWorkflow(t, "pullrequest-orchestrator.yml")
-	for _, lint := range []string{"nanolinter", "megalinter"} {
-		require.Contains(t, pr.Jobs[lint].Needs, "canonical-cli")
-		require.Contains(t, pr.Jobs[lint].With["canonical-delivery-json"], `"result":${{ toJSON(needs.canonical-cli.result) }}`)
-		require.Contains(t, pr.Jobs[lint].With["canonical-delivery-json"], "${{ toJSON(needs.canonical-cli.outputs.artifact-id) }}")
-	}
+	require.NotContains(t, pr.Jobs, "canonical-cli")
+	require.NotContains(t, pr.On.Call.Inputs, "forge-ci-source")
+	require.NotContains(t, pr.On.Call.Inputs, "canonical-builder-image")
 
 	for _, input := range []string{"runtime-image"} {
 		spec, _ := pr.On.Call.Inputs[input].(map[string]any)
 		require.Equal(t, true, spec["required"], "pull-request route: %s is an administrator pin", input)
 	}
 
-	// A pull request takes the CLI its pinned runtime image carries unless
-	// the caller asks for a build, and only a build needs the builder image.
-	source, _ := pr.On.Call.Inputs["forge-ci-source"].(map[string]any)
-	require.Equal(t, "image", source["default"])
-	require.Equal(t, "${{ inputs['forge-ci-source'] == 'build' }}", pr.Jobs["canonical-cli"].If)
-	require.Equal(t, "${{ inputs['forge-ci-source'] }}", pr.Jobs["nanolinter"].With["forge-ci-source"])
-	require.Equal(t, "${{ inputs['forge-ci-source'] }}", pr.Jobs["megalinter"].With["forge-ci-source"])
-
-	// A skipped build still starts the plan job, whose gate refuses an
-	// unknown source; a failed or cancelled build stops later jobs.
-	require.Equal(t, "${{ !failure() && !cancelled() && (needs.canonical-cli.result == 'success' || needs.canonical-cli.result == 'skipped') }}", pr.Jobs["compose-pr-plan"].If)
 	require.Contains(t, pr.Jobs["nanolinter"].If, "needs.compose-pr-plan.result == 'success'")
 	require.Contains(t, pr.Jobs["megalinter"].If, "needs.compose-pr-plan.result == 'success'")
 
-	// Every job of the PR, release and snapshot routes that runs the CLI
-	// states the source to the action, whose gate keeps the build's producer
-	// checks for anything but the image.
-	for file, jobs := range map[string][]string{
-		"pullrequest-orchestrator.yml":      {"compose-pr-plan", "summarize-quality-stage"},
-		"lint-nanolinter.yml":               {"nanolinter-lint"},
-		"lint-megalinter.yml":               {"megalinter-lint"},
-		"release-orchestrator.yml":          {"parse-config", "validate-release-tag", "release-summary"},
-		"release-prepare-stage.yml":         {"prepare-version-files", "version-bump", "summarize-prepare-stage"},
-		"release-images-build.yml":          {"build", "publish"},
-		"release-images-sign.yml":           {"sign", "checkpoint"},
-		"release-images-promote.yml":        {"promote"},
-		"release-create-github.yml":         {"sign-release-gpg", "create-release"},
-		"release-snapshot-orchestrator.yml": {"setup-snapshot", "snapshot-release-summary"},
-		"snapshot-images.yml":               {"build"},
-	} {
-		var wf struct {
-			Jobs map[string]struct {
-				Steps []canonicalConsumerStep `yaml:"steps"`
-			} `yaml:"jobs"`
-		}
-		require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/"+file), &wf), file)
-
-		for _, job := range jobs {
-			steps := wf.Jobs[job].Steps
-			consume := steps[consumeIndex(t, steps)]
-			require.Equal(t, "${{ inputs['forge-ci-source'] }}", consume.With["source"], "%s %s", file, job)
-		}
-	}
-
-	publishStage := readCanonicalConsumerWorkflow(t, "release-publish-stage.yml")
-	require.Equal(t, "${{ inputs['forge-ci-source'] }}", publishStage.Jobs["containers"].With["forge-ci-source"])
-
 	// The lint workflows run on the runner and are callable on their own, so
 	// each resolves the engine from its own pin; no caller names it.
-	stage := readCanonicalConsumerWorkflow(t, "pullrequest-orchestrator.yml")
-
 	for _, lint := range []string{"nanolinter", "megalinter"} {
-		require.NotContains(t, stage.Jobs[lint].With, "forge-ci-repository")
+		require.NotContains(t, pr.Jobs[lint].With, "forge-ci-repository")
+		require.Equal(t, "${{ inputs['runtime-image'] }}", pr.Jobs[lint].With["runtime-image"], lint)
 
 		callee := readCanonicalConsumerWorkflow(t, "lint-"+lint+".yml")
 		require.Contains(t, callee.Jobs, "resolve-bootstrap")
 		require.Equal(t, "${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}", callee.Jobs[lint+"-lint"].Steps[consumeIndex(t, callee.Jobs[lint+"-lint"].Steps)].With["forge-ci-repository"])
 		require.NotContains(t, callee.On.Call.Inputs, "forge-ci-repository")
-	}
-
-	builder, _ := pr.On.Call.Inputs["canonical-builder-image"].(map[string]any)
-	require.Equal(t, false, builder["required"])
-	require.Empty(t, builder["default"], "no builder image is resolved for a caller that names none")
-
-	for _, lint := range []string{"nanolinter", "megalinter"} {
-		require.NotEmpty(t, stage.Jobs[lint].With["canonical-delivery-json"], lint)
-		require.Equal(t, "${{ inputs['runtime-image'] }}", stage.Jobs[lint].With["runtime-image"], lint)
 	}
 }
 
@@ -356,7 +256,7 @@ func TestPullRequest_ReportsFromOneVerifiedJob(t *testing.T) {
 	require.NotContains(t, stage.Jobs, "quality-status")
 	require.NotContains(t, stage.Jobs, "restricted-profile")
 	report := stage.Jobs["summarize-quality-stage"]
-	require.ElementsMatch(t, []string{"resolve-bootstrap", "canonical-cli", "compose-pr-plan", "nanolinter", "megalinter", "swift"}, report.Needs)
+	require.ElementsMatch(t, []string{"resolve-bootstrap", "compose-pr-plan", "nanolinter", "megalinter", "swift"}, report.Needs)
 	require.Contains(t, report.If, "!cancelled()", "report after a failed check, not after cancellation")
 	require.Empty(t, report.Secrets)
 	require.Len(t, report.Steps, 9)
@@ -432,7 +332,7 @@ func TestReleaseAcquisition_SeparatesSourceFromProducerInventory(t *testing.T) {
 func TestCanonicalConsumerContext_RefusesBeforeInertEffect(t *testing.T) {
 	t.Parallel()
 
-	for field, values := range map[string][]string{"": {""}, "CANONICAL_PRODUCER_RESULT": {"", "failure", "skipped", "cancelled"}, "PRODUCER_RUN_ID": {"", "122"}, "PRODUCER_RUN_ATTEMPT": {"", "0", "1", "3", "18446744073709551617"}, "PRODUCER_ARTIFACT_ID": {"", "0", "$(touch forbidden)"}, "PRODUCER_ARTIFACT_NAME": {"foreign"}, "PRODUCER_ENGINE_COMMIT": {strings.Repeat("b", 40)}, "ENGINE_COMMIT": {"short"}, "ENGINE_REPOSITORY": {""}, "RUNTIME_IMAGE": {"sdk:latest"}, "FORGE_CI_SOURCE": {"", "images"}} {
+	for field, values := range map[string][]string{"": {""}, "GITHUB_RUN_ID": {"", "0"}, "GITHUB_RUN_ATTEMPT": {"", "0", "18446744073709551617"}, "ENGINE_COMMIT": {"short"}, "ENGINE_REPOSITORY": {""}, "RUNTIME_IMAGE": {"sdk:latest"}, "GITHUB_SERVER_URL": {"http://approved.invalid"}} {
 		for _, value := range values {
 			t.Run(field+"/"+value, func(t *testing.T) {
 				t.Parallel()
@@ -485,10 +385,6 @@ func TestLintGate_RefusesAnUnapprovedIdentity(t *testing.T) {
 
 	for name, change := range map[string]map[string]string{
 		"image":          {},
-		"build":          {"FORGE_CI_SOURCE": "build"},
-		"unknown source": {"FORGE_CI_SOURCE": "images"},
-		"no source":      {"FORGE_CI_SOURCE": ""},
-		"failed build":   {"FORGE_CI_SOURCE": "build", "CANONICAL_PRODUCER_RESULT": "failure"},
 		"no repository":  {"ENGINE_REPOSITORY": ""},
 		"no owner":       {"ENGINE_REPOSITORY": "engine"},
 		"parent segment": {"ENGINE_REPOSITORY": "approved/.."},
@@ -497,26 +393,17 @@ func TestLintGate_RefusesAnUnapprovedIdentity(t *testing.T) {
 		"short commit":   {"ENGINE_COMMIT": "aaaaaaa"},
 		"image by tag":   {"RUNTIME_IMAGE": "registry.invalid/tools:latest"},
 		"plain origin":   {"GITHUB_SERVER_URL": "http://approved.invalid"},
-		"split value":    {"PRODUCER_RUN_ID": "1\nPATH=/tmp"},
+		"split value":    {"ENGINE_COMMIT": strings.Repeat("a", 40) + "\nPATH=/tmp"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
 			dir := t.TempDir()
 			env := canonicalConsumerContextEnv(dir)
-			env["FORGE_CI_SOURCE"] = "image"
-
-			// The image source has no producer in the run.
-			if change["FORGE_CI_SOURCE"] != "build" {
-				for _, producer := range []string{"CANONICAL_PRODUCER_RESULT", "PRODUCER_RUN_ID", "PRODUCER_RUN_ATTEMPT", "PRODUCER_ARTIFACT_ID", "PRODUCER_ARTIFACT_NAME", "PRODUCER_ENGINE_REPOSITORY", "PRODUCER_ENGINE_COMMIT"} {
-					env[producer] = ""
-				}
-			}
-
 			maps.Copy(env, change)
 
 			out, err := runCanonicalGate(t, dir, env)
-			if name == "image" || name == "build" {
+			if name == "image" {
 				require.NoError(t, err, string(out))
 				require.FileExists(t, filepath.Join(dir, "effect"))
 
@@ -535,11 +422,9 @@ func canonicalConsumerContextEnv(dir string) map[string]string {
 
 	return map[string]string{
 		"GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2", "GITHUB_SERVER_URL": "https://approved.invalid",
-		"FORGE_CI_SOURCE": "build", "GITHUB_ENV": filepath.Join(dir, "environment"),
-		"CANONICAL_PRODUCER_RESULT": "success", "PRODUCER_RUN_ID": "123", "PRODUCER_RUN_ATTEMPT": "2",
-		"PRODUCER_ARTIFACT_ID": "456", "PRODUCER_ARTIFACT_NAME": "forge-ci-canonical-linux-123-2-" + commit,
-		"ENGINE_REPOSITORY": "approved/engine", "PRODUCER_ENGINE_REPOSITORY": "approved/engine",
-		"ENGINE_COMMIT": commit, "PRODUCER_ENGINE_COMMIT": commit,
+		"GITHUB_ENV": filepath.Join(dir, "environment"),
+		"ENGINE_REPOSITORY": "approved/engine",
+		"ENGINE_COMMIT": commit,
 		"RUNTIME_IMAGE": "registry.invalid/tools@sha256:" + strings.Repeat("c", 64),
 	}
 }

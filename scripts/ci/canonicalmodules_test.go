@@ -245,28 +245,12 @@ func TestCanonicalModuleDownload_CannotRepairLock(t *testing.T) {
 }
 
 func TestCI_CanonicalModuleWorkflowOrdering(t *testing.T) {
-	body, err := os.ReadFile("../../.github/workflows/canonical-cli-bootstrap.yml")
+	body, err := os.ReadFile("canonical-cli-delivery.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	last := -1
-
-	for _, boundary := range []string{"Checkout approved engine only", "ref: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}", "persist-credentials: false", "GO: /usr/local/go/bin/go", "canonical-cli-delivery.sh\" build", "Upload exactly the canonical Linux files", "steps.build.outputs.artifact-name"} {
-		index := strings.Index(string(body)[last+1:], boundary)
-		if index < 0 {
-			t.Fatalf("missing/out-of-order workflow boundary: %s", boundary)
-		}
-
-		last += index + 1
-	}
-
-	body, err = os.ReadFile("canonical-cli-delivery.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	last = -1
 
 	for _, boundary := range []string{"wrong engine checkout", "wrong engine origin", "files+=(go.mod go.sum)", "modified engine file:", "mktemp -d", "mod download\n", "module preparation changed", "engine-binary.sh\" build \"$arch\"", "engine-binary.sh\" verify \"$arch\"", "GITHUB_OUTPUT:?"} {
 		index := strings.Index(string(body), boundary)

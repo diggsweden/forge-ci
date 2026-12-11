@@ -41,48 +41,17 @@ func TestWorkflowGuard_TrustedRuntimeToolOwners(t *testing.T) {
 	require.Contains(t, consumer, `[[ "${TOOL_PROFILE:-}" =~ ^[a-z][a-z-]*$ ]]`)
 	require.Contains(t, consumer, "\n  \"$TOOL_PROFILE\" >\"$directory/forge-ci\"", "the launcher bakes the admitted literal")
 
-	var workflow struct {
-		Jobs map[string]struct {
-			Steps []canonicalConsumerStep `yaml:"steps"`
-		} `yaml:"jobs"`
-	}
-	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/canonical-cli-bootstrap.yml"), &workflow))
-
-	prepared := false
-	found := false
-
-	for _, step := range workflow.Jobs["canonical-receive"].Steps {
-		if strings.Contains(step.Run, `canonical-cli-delivery.sh" prepare`) {
-			prepared = true
-		}
-
-		if strings.Contains(step.Run, "gh api") {
-			require.True(t, prepared, "the actual helper file must be admitted before metadata")
-			require.Contains(t, step.Run, `/bin/bash -p "$ENGINE_CHECKOUT/scripts/ci/trusted-runtime-tools.sh" runtime gh api`)
-			require.Equal(t, "${{ github.token }}", step.Env["GH_TOKEN"])
-
-			found = true
-		}
-	}
-
-	require.True(t, found)
-
 	var action struct {
 		Runs struct {
 			Steps []canonicalConsumerStep `yaml:"steps"`
 		} `yaml:"runs"`
 	}
 	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/actions/consume-canonical-cli/action.yml"), &action))
-	// The gate runs no tool but bash; every later step states the profile.
+	// The gate runs no tool but bash; the image step states the profile.
+	require.Len(t, action.Runs.Steps, 2)
 	require.Contains(t, action.Runs.Steps[0].Run, `canonical-consumer.sh" gate`)
-	require.Contains(t, action.Runs.Steps[1].Run, "prepare")
-	require.Contains(t, action.Runs.Steps[2].Run, `/bin/bash -p "$RUNNER_TEMP/forge-ci-approved-engine/scripts/ci/trusted-runtime-tools.sh" "$TOOL_PROFILE" gh api`)
-
-	for index, step := range action.Runs.Steps[1:] {
-		if step.Run != "" {
-			require.Equal(t, "${{ inputs.tool-profile }}", step.Env["TOOL_PROFILE"], "action step %d", index)
-		}
-	}
+	require.Contains(t, action.Runs.Steps[1].Run, "image-prepare")
+	require.Equal(t, "${{ inputs.tool-profile }}", action.Runs.Steps[1].Env["TOOL_PROFILE"])
 
 	// Every receiver states its profile as a literal in admitted YAML: runtime
 	// inside the approved image, host on a hosted runner, host-toolchain only for

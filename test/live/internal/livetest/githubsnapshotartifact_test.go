@@ -110,24 +110,13 @@ permissions:
   actions: read
   packages: write
 jobs:
-  canonical-cli:
-    permissions:
-      contents: read
-      actions: read
-    uses: ENGINE_REPOSITORY/.github/workflows/canonical-cli-bootstrap.yml@ENGINE_SHA
-    with:
-      runtime-image: GO_IMAGE
-      receive-runtime-image: BASE_IMAGE
   snapshot:
-    needs: canonical-cli
     uses: ENGINE_REPOSITORY/.github/workflows/snapshot-images.yml@ENGINE_SHA
     with:
       branch: feature/artifact-source
       runtime-image: BASE_IMAGE
       runtime-image-full: FULL_IMAGE
       runtime-image-go: GO_IMAGE
-      canonical-delivery-json: >-
-        {"artifact-id":${{ toJSON(needs.canonical-cli.outputs.artifact-id) }},"artifact-name":${{ toJSON(needs.canonical-cli.outputs.artifact-name) }},"producer-run-id":${{ toJSON(needs.canonical-cli.outputs.producer-run-id) }},"producer-run-attempt":${{ toJSON(needs.canonical-cli.outputs.producer-run-attempt) }},"engine-repository":${{ toJSON(needs.canonical-cli.outputs.engine-repository) }},"engine-commit":${{ toJSON(needs.canonical-cli.outputs.engine-commit) }},"result":${{ toJSON(needs.canonical-cli.result) }}}
 `)
 	minimalWrite(t, dir, ".github/workflows/snapshot-smoke.yml", workflow)
 	trial.git(dir, "init", "--quiet", "--object-format=sha1", "--initial-branch=main")

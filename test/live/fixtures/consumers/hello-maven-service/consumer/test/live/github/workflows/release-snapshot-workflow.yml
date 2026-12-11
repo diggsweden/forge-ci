@@ -43,6 +43,5 @@ jobs:
       # engine under test published for it, as every workflow admits only
       # digest-pinned images; the tags only say which image.
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base:v0.90.0
-      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27:v0.90.0
       runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime:v0.90.0
       runtime-image-java: ghcr.io/diggsweden/forge-ci-runtime-java-25:v0.90.0

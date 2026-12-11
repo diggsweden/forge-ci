@@ -94,44 +94,10 @@ func collectRuntimeTagSites(rel, content string, verifyTagAllowedFiles map[strin
 }
 
 // selfGraphImageTag reports whether tag is one of the images this repository's
-// own PR and release gates consume instead of a released version: the rolling
-// v0.90.0-pre line Self Runtime Container publishes, used by Self Pull Request, and
-// the release commit's own sha-<short> tag, which Self Release builds with an
-// expression. Neither is a released image.
+// own release gate consumes instead of a released version: the release commit's
+// own sha-<short> tag, which Self Release builds with an expression.
 func selfGraphImageTag(rel, tag string) bool {
-	switch rel {
-	case ".github/workflows/self-pullrequest.yml":
-		// TestSelfPullRequest_UsesThePublishedRollingImageTag pins the exact value.
-		return rollingImageTag.MatchString(tag)
-	case ".github/workflows/self-release.yml":
-		return tag == "$"
-	default:
-		return false
-	}
-}
-
-// rollingImageTag is the shape of the rolling image line, for example v0.90.0-pre.
-var rollingImageTag = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+-pre$`)
-
-// TestSelfPullRequest_UsesThePublishedRollingImageTag keeps the rolling tag in
-// one place: Self Pull Request must consume exactly the tag Self Runtime
-// Container publishes, so moving the release baseline moves both.
-func TestSelfPullRequest_UsesThePublishedRollingImageTag(t *testing.T) {
-	t.Parallel()
-
-	published := regexp.MustCompile(`RUNTIME_CHANNEL:.*'(v[0-9]+\.[0-9]+\.[0-9]+-pre)'`).FindStringSubmatch(
-		string(reporoot.ReadFile(t, ".github/workflows/self-runtime-container.yml")))
-	require.Len(t, published, 2, "self-runtime-container.yml publishes no rolling vX.Y.Z-pre tag")
-
-	// The route admits digests only, so Self Pull Request resolves the rolling
-	// tag's base and Go builder images to the digests the registry serves.
-	consumed := regexp.MustCompile(`forge-ci-runtime-[a-z0-9.-]+:(v[0-9]+\.[0-9]+\.[0-9]+-pre)\b`).FindAllStringSubmatch(
-		string(reporoot.ReadFile(t, ".github/workflows/self-pullrequest.yml")), -1)
-	require.Len(t, consumed, 2, "self-pullrequest.yml resolves the rolling base and Go builder images")
-
-	for _, match := range consumed {
-		require.Equal(t, published[1], match[1], "Self Pull Request must use the rolling tag Self Runtime Container publishes")
-	}
+	return rel == ".github/workflows/self-release.yml" && tag == "$"
 }
 
 // TestRuntimeImageTagGuard_FindsPins proves the guard's scanner flags a pinned
@@ -155,16 +121,13 @@ func TestRuntimeImageTagGuard_FindsPins(t *testing.T) {
 	collectRuntimeTagSites(".github/workflows/build-z.yml",
 		`image: forge-ci-runtime-node-26:verify`, allowed, sites)
 
-	collectRuntimeTagSites(".github/workflows/self-pullrequest.yml",
-		`runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base:v0.90.0-pre`, allowed, sites)
 	collectRuntimeTagSites(".github/workflows/self-release.yml",
 		`runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base:${{ needs.resolve-branch.outputs.image-tag }}`, allowed, sites)
 	collectRuntimeTagSites(".github/workflows/build-w.yml",
 		`runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base:v0.90.0-pre`, allowed, sites)
 
 	require.Len(t, sites, 4, "expected the two versions, the non-allowlisted verify tag, and v0.90.0-pre outside the self graph")
-	require.Equal(t, []string{".github/workflows/build-w.yml:1"}, sites["v0.90.0-pre"],
-		"the rolling image line is only modeled for Self Pull Request")
+	require.Equal(t, []string{".github/workflows/build-w.yml:1"}, sites["v0.90.0-pre"])
 	require.Equal(t, []string{".github/workflows/build-x.yml:1"}, sites["v3.0.0"])
 	require.ElementsMatch(t, []string{".github/workflows/build-v.yml:1", ".github/workflows/build-y.yml:1"}, sites["v3.1.0"])
 	require.Equal(t, []string{".github/workflows/build-z.yml:1"}, sites["verify"],

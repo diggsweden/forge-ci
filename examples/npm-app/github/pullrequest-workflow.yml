@@ -23,7 +23,6 @@ jobs:
       # Optional: uploads lint security findings (SARIF) to Code Scanning.
       CODE_SCANNING_TOKEN: ${{ secrets.CODE_SCANNING_TOKEN }}
     permissions:
-      actions: read
       contents: read
     with:
       # Pinned by digest and admitted before any job runs; fill in the

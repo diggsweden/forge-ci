@@ -26,7 +26,6 @@ jobs:
       # Optional: uploads lint security findings (SARIF) to Code Scanning.
       CODE_SCANNING_TOKEN: ${{ secrets.CODE_SCANNING_TOKEN }}
     permissions:
-      actions: read
       contents: read
     with:
       # The lint image, pinned by digest: the plan job refuses a tag.

@@ -19,9 +19,8 @@
 #
 # The job uses MegaLinter's exit status as the lint gate, emits SARIF, and uses
 # forge-ci to enrich and upload available findings to Code Scanning. That
-# forge-ci is the canonical CLI of the run, built by the caller's
-# canonical-cli-bootstrap.yml from the approved engine commit and received
-# before the consumer checkout; nothing is installed.
+# forge-ci is the canonical CLI from the pinned runtime image, verified against
+# the approved engine commit before the consumer checkout; nothing is installed.
 name: Lint MegaLinter
 on:
   workflow_call: # yamllint disable-line rule:truthy
@@ -36,17 +35,8 @@ on:
         default: '["ubuntu-26.04"]'
         type: string
       runtime-image:
-        description: "Administrator-pinned forge-ci base runtime image@sha256 digest the canonical delivery of this run admitted; the job runs on the runner and checks the pin"
+        description: "Administrator-pinned forge-ci base runtime image@sha256 digest carrying the verified CLI; the job runs on the runner and checks the pin"
         required: true
-        type: string
-      # Canonical delivery of the same run: canonical-cli-bootstrap.yml's
-      # outputs, forwarded by the quality stage or a direct caller. The job
-      # admits them before it checks anything out.
-      canonical-delivery-json: {type: string, required: false, default: ""}
-      forge-ci-source:
-        description: "Where the jobs of this run get Forge CI: image, the CLI the pinned runtime image carries, or build, the CLI the run compiles from the engine commit the uses: line pins. Either runs only when it matches the checksum that commit records."
-        required: false
-        default: build
         type: string
       upload-sarif:
         description: "Upload MegaLinter's security SARIF to GitHub Code Scanning"
@@ -81,7 +71,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      actions: read # Canonical metadata/download; intentional read-only increase.
     env:
       # MegaLinter writes its SARIF here under the mounted workspace.
       SARIF_FILE: megalinter-reports/megalinter-report.sarif
@@ -111,8 +100,6 @@ jobs:
           forge-ci-repository: ${{ needs.resolve-bootstrap.outputs.forge-ci-repository }}
           forge-ci-sha: ${{ needs.resolve-bootstrap.outputs.forge-ci-sha }}
           runtime-image: ${{ inputs['runtime-image'] }}
-          canonical-delivery-json: ${{ inputs['canonical-delivery-json'] }}
-          source: ${{ inputs['forge-ci-source'] }}
           tool-profile: host # Docker and the consumer checkout in scope: root-owned system tools only.
       - name: Checkout repository
         # Full history so MegaLinter can scope to the PR diff against the base.

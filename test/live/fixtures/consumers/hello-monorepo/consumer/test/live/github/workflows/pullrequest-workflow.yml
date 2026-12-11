@@ -23,7 +23,6 @@ jobs:
       # Optional: uploads lint security findings (SARIF) to Code Scanning.
       CODE_SCANNING_TOKEN: ${{ secrets.CODE_SCANNING_TOKEN }}
     permissions:
-      actions: read
       contents: read
     with:
       # The first artifact's type; the lint gate runs over the whole tree.

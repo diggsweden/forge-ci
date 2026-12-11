@@ -1,12 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
 # SPDX-License-Identifier: CC0-1.0
 name: Consume approved canonical CLI
-description: "Run only from the fresh explicitly pinned ENGINE checkout, before consumer checkout. Its first step is the one admission of the delivery context; source build also requires job-specific actions read."
+description: "Run only from the fresh explicitly pinned ENGINE checkout, before consumer checkout. Its first step admits the engine identity and runtime image digest, then verifies the CLI the pinned runtime image carries against the checksum the pinned engine commit records."
 inputs:
-  source:
-    description: "Where the CLI comes from: build, the artifact the run's canonical build job uploaded, or image, the CLI the pinned runtime image carries. Either is run only when it matches the checksum the pinned engine commit records. Any other value is refused."
-    required: false
-    default: build
   forge-ci-repository:
     description: "The engine as owner/name, the resolver's forge-ci-repository output unchanged"
     required: true
@@ -16,75 +12,26 @@ inputs:
   runtime-image:
     description: "The admitted runtime image of this job, pinned as image@sha256:<64 hex>"
     required: true
-  canonical-delivery-json:
-    description: "The canonical CLI delivery of this run as one JSON object: artifact-id, artifact-name, producer-run-id, producer-run-attempt, engine-repository, engine-commit and result, the build job's result. Empty for source image, which has no producer."
-    required: false
-    default: ""
   tool-profile:
     description: "Literal tool profile of scripts/ci/trusted-runtime-tools.sh for this job: runtime inside the approved image, host on a hosted runner, host-toolchain only for key-free version-file preparation. The calling workflow states it; there is no default."
     required: true
 outputs:
   verified:
     description: "Local step completion only, not an authorization token for another job"
-    value: ${{ steps.receive.outputs.verified || steps.image.outputs.verified }}
+    value: ${{ steps.image.outputs.verified }}
 runs:
   using: composite
   steps:
     # Shell, before any CLI is trusted: the one admission of the context.
-    - name: Require original canonical success and approved identity
+    - name: Require approved identity
       shell: /bin/bash --noprofile --norc -peuo pipefail {0}
       env:
-        FORGE_CI_SOURCE: ${{ inputs.source }}
         ENGINE_REPOSITORY: ${{ inputs.forge-ci-repository }}
         ENGINE_COMMIT: ${{ inputs.forge-ci-sha }}
         RUNTIME_IMAGE: ${{ inputs.runtime-image }}
-        PRODUCER_ARTIFACT_ID: ${{ fromJSON(inputs.canonical-delivery-json || '{}')['artifact-id'] }}
-        PRODUCER_ARTIFACT_NAME: ${{ fromJSON(inputs.canonical-delivery-json || '{}')['artifact-name'] }}
-        PRODUCER_RUN_ID: ${{ fromJSON(inputs.canonical-delivery-json || '{}')['producer-run-id'] }}
-        PRODUCER_RUN_ATTEMPT: ${{ fromJSON(inputs.canonical-delivery-json || '{}')['producer-run-attempt'] }}
-        PRODUCER_ENGINE_REPOSITORY: ${{ fromJSON(inputs.canonical-delivery-json || '{}')['engine-repository'] }}
-        PRODUCER_ENGINE_COMMIT: ${{ fromJSON(inputs.canonical-delivery-json || '{}')['engine-commit'] }}
-        CANONICAL_PRODUCER_RESULT: ${{ fromJSON(inputs.canonical-delivery-json || '{}').result }}
       run: /bin/bash -p "$GITHUB_ACTION_PATH/../../../scripts/ci/canonical-consumer.sh" gate
-    - name: Retain approved engine and admit original delivery context
-      if: ${{ inputs.source != 'image' }}
-      shell: /bin/bash --noprofile --norc -peuo pipefail {0}
-      env:
-        TOOL_PROFILE: ${{ inputs.tool-profile }}
-      run: /bin/bash -p "$GITHUB_ACTION_PATH/../../../scripts/ci/canonical-consumer.sh" prepare
-    - name: Read fresh native metadata with this job's token
-      if: ${{ inputs.source != 'image' }}
-      shell: /bin/bash --noprofile --norc -peuo pipefail {0}
-      env:
-        GH_TOKEN: ${{ github.token }}
-        TOOL_PROFILE: ${{ inputs.tool-profile }}
-      run: |
-        unset GH_DEBUG
-        /bin/bash -p "$RUNNER_TEMP/forge-ci-approved-engine/scripts/ci/trusted-runtime-tools.sh" "$TOOL_PROFILE" gh api --hostname "${GITHUB_SERVER_URL#https://}" \
-          "repos/$GITHUB_REPOSITORY/actions/artifacts/$PRODUCER_ARTIFACT_ID" >"$RUNNER_TEMP/forge-ci-canonical-metadata.json"
-    - name: Admit exact metadata before extraction
-      if: ${{ inputs.source != 'image' }}
-      shell: /bin/bash --noprofile --norc -peuo pipefail {0}
-      env:
-        TOOL_PROFILE: ${{ inputs.tool-profile }}
-      run: /bin/bash -p "$RUNNER_TEMP/forge-ci-approved-engine/scripts/ci/canonical-consumer.sh" admit
-    - name: Download only the original canonical ID
-      if: ${{ inputs.source != 'image' }}
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-      with:
-        artifact-ids: ${{ env.PRODUCER_ARTIFACT_ID }}
-        path: ${{ runner.temp }}/forge-ci-canonical-${{ github.run_id }}-${{ github.run_attempt }}
-        merge-multiple: true
-    - name: Verify raw bytes and bootstrap before installing a launcher
-      if: ${{ inputs.source != 'image' }}
-      id: receive
-      shell: /bin/bash --noprofile --norc -peuo pipefail {0}
-      env:
-        TOOL_PROFILE: ${{ inputs.tool-profile }}
-      run: /bin/bash -p "$RUNNER_TEMP/forge-ci-approved-engine/scripts/ci/canonical-consumer.sh" receive
     - name: Verify the pinned runtime image's CLI before installing a launcher
       id: image
-      if: ${{ inputs.source == 'image' }}
       shell: /bin/bash --noprofile --norc -peuo pipefail {0}
       env:
         TOOL_PROFILE: ${{ inputs.tool-profile }}

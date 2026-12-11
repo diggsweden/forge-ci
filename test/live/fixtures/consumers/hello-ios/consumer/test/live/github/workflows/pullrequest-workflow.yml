@@ -13,7 +13,6 @@ jobs:
   pr-checks:
     uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@v0.90.0
     permissions:
-      actions: read
       contents: read
     with:
       lint-engine: nanolinter
@@ -21,4 +20,3 @@ jobs:
       # publishes no Swift flavor, so the gate lints with the core one.
       nanolinter-image: codefloe.com/itiquette/nanolinter:core@sha256:0000000000000000000000000000000000000000000000000000000000000000
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base:v0.90.0
-      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27:v0.90.0

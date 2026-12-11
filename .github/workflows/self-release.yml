@@ -327,7 +327,6 @@ jobs:
     with:
       branch: ${{ needs.resolve-branch.outputs.branch }}
       runtime-image: ${{ needs.resolve-branch.outputs.image-namespace }}/forge-ci-runtime-base@${{ needs.wait-for-images.outputs.base-digest }}
-      canonical-builder-image: ${{ needs.resolve-branch.outputs.image-namespace }}/forge-ci-runtime-go-1.27@${{ needs.wait-for-images.outputs.go-digest }}
       runtime-image-full: ${{ needs.resolve-branch.outputs.image-namespace }}/forge-ci-runtime@${{ needs.wait-for-images.outputs.full-digest }}
       runtime-image-java: ${{ needs.resolve-branch.outputs.image-namespace }}/forge-ci-runtime-java-25@${{ needs.wait-for-images.outputs.java-digest }}
       runtime-image-node: ${{ needs.resolve-branch.outputs.image-namespace }}/forge-ci-runtime-node-26@${{ needs.wait-for-images.outputs.node-digest }}

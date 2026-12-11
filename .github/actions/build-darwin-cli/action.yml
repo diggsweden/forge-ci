@@ -4,9 +4,8 @@
 #
 # Build forge-ci for a macOS runner from the approved engine checkout.
 #
-# Canonical delivery (canonical-cli-bootstrap.yml) builds the two Linux files
-# in a Linux builder image, and its tool profiles are Linux directory layouts,
-# so it serves no darwin job. The macOS lanes (lint-swift.yml,
+# Canonical delivery verifies the Linux CLI carried by the pinned runtime image,
+# and its tool profiles are Linux directory layouts, so it serves no darwin job. The macOS lanes (lint-swift.yml,
 # build-xcode-ios.yml, publish-apple-appstore.yml) take this separate path:
 # the workflow checks the engine out at the resolved full commit under
 # _forge_ci_engine and runs this action from that checkout, so the action, the
