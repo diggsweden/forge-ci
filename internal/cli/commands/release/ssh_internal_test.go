@@ -16,6 +16,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
+	"github.com/diggsweden/forge-ci/internal/jobuser"
 	"github.com/diggsweden/forge-ci/internal/testutil/mockbinary"
 	"github.com/diggsweden/forge-ci/internal/testutil/sshkey"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
@@ -166,10 +167,21 @@ func TestSSHCommands_SelectedDestinationRoundTrip(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, os.FileMode(0o700), parent.Mode().Perm())
 
+			wantInvocations := [][]string{
+				{"config", "gpg.format", "ssh"},
+				{"config", "user.signingkey", want},
+			}
+			if !jobuser.Current(t.Context()).Listed {
+				wantInvocations = append(wantInvocations, []string{
+					"config", "gpg.ssh.program", filepath.Join(sshAccountDir(want), "ssh-keygen"),
+				})
+			}
+
 			invocations := git.Invocations("git")
-			require.Len(t, invocations, 2)
-			require.Equal(t, []string{"config", "gpg.format", "ssh"}, invocations[0].Args)
-			require.Equal(t, []string{"config", "user.signingkey", want}, invocations[1].Args)
+			require.Len(t, invocations, len(wantInvocations))
+			for i, wantArgs := range wantInvocations {
+				require.Equal(t, wantArgs, invocations[i].Args)
+			}
 
 			for range 2 {
 				require.NoError(t, sshCleanupCmd().Run(t.Context(), append([]string{"cleanup"}, flags...)))
@@ -177,10 +189,12 @@ func TestSSHCommands_SelectedDestinationRoundTrip(t *testing.T) {
 
 			_, err = os.Stat(want)
 			require.ErrorIs(t, err, os.ErrNotExist)
+			_, err = os.Stat(sshAccountDir(want))
+			require.ErrorIs(t, err, os.ErrNotExist)
 			body, err = os.ReadFile(unrelated)
 			require.NoError(t, err)
 			require.Equal(t, "keep", string(body))
-			require.Len(t, git.Invocations("git"), 2)
+			require.Len(t, git.Invocations("git"), len(wantInvocations))
 
 			_, err = os.Stat(filepath.Join(env.Temp, "forge-ci-ssh-signing-key"))
 			require.ErrorIs(t, err, os.ErrNotExist)

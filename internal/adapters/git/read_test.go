@@ -124,7 +124,7 @@ fi
 printf 'Good "git" signature for release-request/v1.2.3\n'
 `)
 
-	repo := &adaptergit.Repo{GitBin: mock.Path("git")}
+	repo := &adaptergit.Repo{GitBin: mock.Path("git"), SSHAccount: &jobuser.Account{Listed: true}}
 
 	ok, out, err := repo.VerifyTagSSHAgainstAllowedSigners(context.Background(), "release-request/v1.2.3", "allowed_signers")
 	if err != nil {
@@ -221,7 +221,7 @@ func TestVerifyTagSSHAgainstAllowedSigners_ClassifiesEachFailure(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fake := newFakeGitBinary(t, "", tc.stderr, 1)
-			repo := &adaptergit.Repo{GitBin: fake.path}
+			repo := &adaptergit.Repo{GitBin: fake.path, SSHAccount: &jobuser.Account{Listed: true}}
 
 			ok, out, err := repo.VerifyTagSSHAgainstAllowedSigners(
 				context.Background(), "v1.2.3", "allowed_signers")
