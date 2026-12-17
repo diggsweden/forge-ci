@@ -10,7 +10,7 @@ minimum_release_age = "7d"
 "aqua:golangci/golangci-lint" = "2.15.0"
 # The module's toolchain: golangci-lint type-checks against the Go on PATH, and
 # a newer mise-global Go than the linter supports breaks that check.
-go = "1.27.2"
+go = "1.27.5"
 # The default Go release build generates a build SBOM; match CI's generator.
 "go:github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod" = "1.10.0"
 # Match the compatibility workflow's JDK; macOS /usr/bin/java is a launcher,
