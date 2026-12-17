@@ -91,12 +91,12 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | CLI | `--release-tag` (`container prepare-kaniko-action --release-images`) | pass `--tag` explicitly; this command does not read `RELEASE_TAG` |
 | CLI | `--release-commit`, `RELEASE_COMMIT` | `--release-sha`, `RELEASE_SHA` |
 | CLI | `--release-repository`, `RELEASE_REPOSITORY` (`plan snapshot-release`, `report snapshot-release`) | the global `--repository` |
-| CLI | `--plan` (container, snapshot-images and `plan gitlab-snapshot-pipeline` verbs) | `--image-plan` |
+| CLI | `--plan` (container, snapshot-images and `plan gitlab snapshot` verbs) | `--image-plan` |
 | CLI | `--enforce-lint` and the other `--enforce-<check>` flags | `--enforce <check>=true\|false`, repeatable |
 | CLI | `--enforce-namespace`, `ENFORCE_NAMESPACE` | `--required-namespace`, `REQUIRED_NAMESPACE` |
 | CLI | `--attempts` (`build go download`, `build cargo fetch`) | `--retry-attempts` |
 | CLI | `--retry-delay-seconds` (`container manifest digest`, `toolchain install-mise-tools`), `MANIFEST_DIGEST_RETRY_DELAY_SECONDS`, `MISE_INSTALL_RETRY_DELAY_SECONDS` | `--retry-delay` (a duration: `15s`), `MANIFEST_DIGEST_RETRY_DELAY`, `MISE_INSTALL_RETRY_DELAY` |
-| CLI | `release validate-tag`, `release validate-{assembly,dist,published,request}`, `release assembly` | `validate release-tag`, `validate {assembly,dist,published,release-request}`, `validate assembly` |
+| CLI | `release validate-tag`, `release validate-{assembly,dist,published,request}`, `release assembly` | `validate release tag`, `validate {assembly,dist,published,release-request}`, `validate assembly` |
 | CLI | `release validate-changelog`; `validate changelog --path` | `validate changelog --required`; `--changelog-file` |
 | CLI | `validate tag format`, `validate pin-reachability` | none: removed |
 | CLI | output `all_found` of `container base-images validate` | `found`: `all`, `none` or `some` |
@@ -108,7 +108,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | CLI | `BASE_IMAGES_EXPECTED_SOURCE`, `BASE_IMAGES_EXPECTED_REPOSITORY` | `EXPECTED_SOURCE`, `EXPECTED_REPOSITORY` |
 | CLI | `PACKAGE_SCOPE` | `SCOPE` |
 | CLI | `SETTINGS_PATH` (`publish maven-central deploy`, `build maven metadata`) | `MAVEN_SETTINGS_PATH` |
-| CLI | `ALLOWED_SIGNERS_PATH`, `ALLOWED_GPG_KEYS_PATH` (`validate allowed-signers`, `validate gpg-keys`) | none: pass `--path` |
+| CLI | `ALLOWED_SIGNERS_PATH`, `ALLOWED_GPG_KEYS_PATH` (`validate signing allowed-signers`, `validate signing gpg-keys`) | none: pass `--path` |
 | CLI | `PRUNE_DIRS`, `UPLOAD_DIST_PRUNE`, `UPLOAD_DIST_PATH` | none: pass `--prune-dirs` and `--dist-dir` |
 | CLI | `--json`, `FORGE_CI_JSON` (global) | `--format json`, `FORGE_CI_FORMAT=json` |
 | CLI | `REPOSITORY`, `CI_REPO`, `FORGEJO_REPO`, `FORGEJO_SERVER` on a runner | none: the runner's own names win; pass `--repository`, `--server-url` (another forge than the runner's needs `--server-url`) |
@@ -122,7 +122,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | CLI | `--output-key`, `OUTPUT_KEY` (`platform checkout`, `resolve-ref`, `stage-public-key`) | none: the outputs keep their fixed names |
 | CLI | `--json-output-key`, `--json-field` (`report stage-result`) | `--artifact-field`, into the `artifacts-json` output |
 | CLI | step output `registry-user` of `container release-images plan` | `registry-username` |
-| CLI | `--engine-sha` (`plan gitlab-snapshot-pipeline`) | `--forge-ci-sha` |
+| CLI | `--engine-sha` (`plan gitlab snapshot`) | `--forge-ci-sha` |
 | CLI | `--plan` (`sbom assemble`) | `--config-plan-json` |
 | CLI | `--plan-json` (`version bump-plan`) | `--prepare-stage-plan-json` |
 | CLI | `--name` (`sbom assemble`, `sbom build`), `--name-override` (`build gradle-android run`); `BINARY_NAME` | `--artifact-name`, `ARTIFACT_NAME` |
@@ -144,7 +144,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | CLI | `--release-draft` (`plan release`) | `--draft` |
 | CLI | `--changelog` (`version commit-changelog-release`), `--changelog-path` (`version render-changelog`) | `--changelog-file` |
 | CLI | `--target-branch`, `TARGET_BRANCH`, `--has-maven-central-signing-key` (`validate prerequisites`) | `--branch`, `BRANCH`, `--has-release-gpg-private-key` |
-| CLI | `RELEASE_REQUEST_SHA` (`validate release-request --expected-commit`) | none: pass `--expected-commit` |
+| CLI | `RELEASE_REQUEST_SHA` (`validate release request --expected-commit`) | none: pass `--expected-commit` |
 | CLI | `GPG_SIGNING_KEY`, `GPG_SIGNING_PASSWORD`, `GPG_SIGNING_FINGERPRINT` (`release gpg sign-packages`) | `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `GPG_FINGERPRINT` |
 | CLI | `--signing-certificate-base64`, `--provisioning-profile-base64`, `--xcconfig-base64`, `--export-options-base64`, `--cert-passphrase-file` (`build xcode-ios run`) | none: set `IOS_SIGNING_CERTIFICATE_BASE64`, `PROVISIONING_PROFILE_BASE64`, `XCCONFIG_BASE64`, `EXPORT_OPTIONS_BASE64`, `IOS_SIGNING_CERTIFICATE_PASSPHRASE` |
 | CLI | `--export-options-var`, `EXPORT_OPTIONS_VAR` (`build xcode-ios run`) | none: removed |
@@ -158,7 +158,7 @@ leave an old name silently at its default: check a Forgejo caller by hand.
 | CLI | `release assemble --release-files-dir/--release-artifacts-dir`; `release checksums --release-artifacts-dir`; `release files manifest --project-name`; `release provenance --external-parameters-json` | none: removed |
 | CLI | `report publish forge-packages --registry-name`; `report status prerequisites --project-types/--publish-to` | none: removed |
 | CLI | `toolchain expose-mise-tools\|install-changelog-renderer\|setup-mise-env --bin-home`, `TOOLCHAIN_BIN_HOME`; `toolchain install-mise --dest-dir`, `MISE_INSTALL_DEST_DIR` | none: removed; tools go to `$HOME/.local/bin` |
-| CLI | `validate artifact-signature --public-key`, `PUBLIC_KEY`; `validate published --asset` | `--public-key-file`; none |
+| CLI | `validate signature artifact --public-key`, `PUBLIC_KEY`; `validate published --asset` | `--public-key-file`; none |
 | CLI | `version commit-changelog-release --commit-message-file/--commit-body-path/--signed`; `tag-release --signed`; `render-changelog --commit-body-path/--commit-message-file`; `derive-release --resolve-release-request/--revision`; `generate-snapshot --container-tag`; `TAG_RELEASE_SIGNED`, `COMMIT_MESSAGE_FILE`, `COMMIT_BODY_PATH` | none: removed |
 | A fork's own pipeline | variable `RUNTIME_IMAGE_NAMESPACE` | `FORGE_CI_IMAGE_NAMESPACE` |
 | A fork's own pipeline | variable `FORGE_CI_REPOSITORY` (Self Runtime Container) | `FORGE_CI_PRERELEASE_REPOSITORY` |

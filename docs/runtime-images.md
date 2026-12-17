@@ -77,9 +77,10 @@ version and installation recipe. Layer reuse depends on matching platform, input
 Each image ends with the templates and the engine binary, the inputs that
 change most often, so a new engine rebuilds only those last layers and
 reuses every tool and toolchain layer before them.
-One further stage, `go-toolchain` (the Go release, taken from the official
-`golang` image pinned by tag and digest), only feeds `runtime-go-1.27` and is
-not published.
+The unpublished `go-toolchain` stage uses the official `golang` image pinned
+by tag and digest. Its Debian CA bundle lets the shared `tools` stage fetch
+packages over HTTPS before installing `ca-certificates`. Only
+`runtime-go-1.27` copies the Go toolchain itself.
 
 The tools that `scripts/bootstrap` helpers install are upstream release
 binaries, checked against the SHA-256 per architecture the helper pins; the
@@ -208,12 +209,13 @@ each in a fresh container: the image's own user, which must be `65532:0`;
 UIDs 54321 (an arbitrary one, as OpenShift's restricted-v2 SCC assigns) and
 1000 (as its restricted-v3 SCC assigns in a user namespace), both in group 0
 with no `/etc/passwd` entry; it fails when either UID has one. The GitHub
-build runs them with
+and GitLab builds run the local image without networking, so the checks
+use only installed tools and require no rootless network helper. Both use
 [`scripts/ci/runtime-smoke-users.sh`](../scripts/ci/runtime-smoke-users.sh),
 the arbitrary UID the way a cluster would:
 
 ```shell
-podman run --rm -i --user 54321:0 --cap-drop=ALL \
+podman run --rm --network=none -i --user 54321:0 --cap-drop=ALL \
   --security-opt no-new-privileges --passwd=false \
   IMAGE bash -s -- TARGET GO_VERSION <scripts/ci/runtime-smoke.sh
 ```
@@ -261,8 +263,16 @@ manual dispatch. Its header lists the triggers to add for publication on
 pushes to `main` that touch the image sources and weekly. It does not run on
 pull requests and publishes no CLI release.
 
-Static tests check the workflow, but no live test has run it yet, so keep a
-production publisher and its published pins until one has.
+The [live evidence](testing-evidence.md) records interrupted Forgejo trials.
+Keep the current production publisher and its pins until the full matrix
+passes.
+
+Buildah runtime jobs require a successful layered build probe. Use a
+job-local scratch filesystem that supports overlay in the runner's user
+namespace. If the FUSE probe fails, setup retries with a fresh store and
+lets the container runtime select the overlay mount implementation. If
+neither probe succeeds, the job stops before building the runtime layout.
+VFS copies can exhaust job storage even when the final archive fits.
 
 ### Configuration
 
@@ -292,18 +302,31 @@ and optionally `CI_RUNNER_LENDER_TOKEN`. The signing key reaches only the
 signer job. Private packages and a private source repository both work: the
 registry token pulls the candidates, the forge's job token reads the source.
 
+For a separate scanner, set `with.publish-image` to a digest-pinned image
+that passes the same strict toolchain check as the signer and includes Trivy.
+Only the candidate publication job uses it. Omitting it selects the signer
+image. Choose one database policy in the reviewed caller:
+
+- Set `trivy-cache-dir` to an absolute path in that image and
+  `trivy-db-max-age` to a duration such as `48h`. Both databases must be
+  fresh according to their upstream `UpdatedAt` values. No network database
+  update runs in this mode.
+- Set `trivy-db-repository` and `trivy-java-db-repository` together for
+  internal OCI mirrors.
+- Omit all four inputs for the public database sources.
+
 ### What a run does
 
 1. Rebuilds the CLI from the source commit and requires its bytes to match the
    recorded checksum.
-2. Builds each runtime image per architecture natively and pushes it as a
-   candidate.
-3. Runs the smoke script in each candidate as a native job container.
-4. After all smoke tests pass, extracts the CLI from each candidate and
-   compares it with the recorded checksum, scans each image, generates its
-   SBOM and assembles the index. Findings are reported; with the workflow's
+2. Builds each runtime image natively and uploads its OCI layout as a
+   run artifact, without registry publication credentials.
+3. Downloads the planned architectures for each target, scans the layouts,
+   generates SBOMs and publishes the candidate index. Findings are reported; with the workflow's
    `enforce-vulnerabilities: true` a `CRITICAL` finding not approved in
    `.trivyignore.yaml` blocks, and a scanner failure always does.
+4. Runs each candidate by digest as a native job container, verifies the
+   installed CLI checksum and records the digest that passed the smoke test.
 5. Signs the index and its children with the organization's key, with no
    transparency log, and attests each SBOM and the SLSA provenance.
 6. Verifies the signatures, refuses a `main` that has moved on, and tags the

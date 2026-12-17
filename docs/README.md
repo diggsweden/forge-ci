@@ -80,6 +80,7 @@ Current architectural decisions and the constraints future changes must retain.
 ## Maintainer Docs
 
 - [Development](DEVELOPMENT.md) - Project identity, local development, testing, branch verification, and releasing forge-ci itself.
+- [Self-pipelines across forges](self-pipelines.md) - Which checks, runtime images and releases each forge runs, and which require a separate caller.
 - [Testing](testing.md) - Test layers, Go test helpers, conventions and guards.
 - [Testing Matrices](testing-matrices.md) - What each project kind and variant is proven to do live, per forge.
 - [Live Runs](live-runs.md) - Plan, launch and retain evidence for resource-aware asynchronous live runs.

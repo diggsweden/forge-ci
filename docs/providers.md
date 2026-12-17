@@ -218,7 +218,7 @@ exits 1.
 
 Behavior when a capability is absent:
 
-- **SARIF upload** (`security report upload-sarif`): only github implements
+- **SARIF upload** (`security upload-sarif`): only github implements
   the code-scanning role. On gitlab/forgejo/local the command emits a
   `Notice` and exits 0; route findings to a [configured summary](#summary-destinations)
   or an uploaded artifact instead. No failed API call.
@@ -432,8 +432,16 @@ workflow may set them once for its named-stage jobs:
 | Destination | What moves |
 | --- | --- |
 | The build repository (no `--stage-repo`) | the tag only; no blob or signature is copied |
-| Another repository on the same registry | the image and its signatures, every blob mounted from the build repository |
+| Another repository on the same registry | the image and its signatures; the registry can mount blobs when the destination login may read the source |
 | Another registry | the image and its signatures, every blob copied once; logs in with `--stage-registry-username` and `--stage-registry-password-file` |
+
+On one registry the build login serves both repositories by default.
+For independent projects, explicitly pass both `--stage-registry-username`
+and `--stage-registry-password-file` with `--stage-repo` for promotion and
+rollback. The source login then reads only the build repository, and the
+stage login serves only the exact destination. Use HTTPS and pin the
+forge's `--server-url` if it issues registry tokens on a different host.
+Stage credential environment variables alone never select this mode.
 
 Named stages retain each immutable final tag and its signatures/attestations
 in every destination before moving the pointer. Those tags keep previous

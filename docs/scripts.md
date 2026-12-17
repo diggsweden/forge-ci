@@ -41,6 +41,7 @@ the layers' contract; see the [Forgejo guide](forgejo.md) and the
 | Path | Purpose |
 |------|---------|
 | `.engine/bin/lib-forge-ci.sh` | The shared resolver for the layers' forge-ci binary: downloads it by the recorded `forge-ci-linux-<arch>.sha256` digest and verifies it before it runs. Sourced by the Forgejo and GitLab layer scripts. |
+| `.engine/bin/lib-buildah-env.sh` | Applies Buildah setup's storage config and temp directory to same-shell snapshot and GitLab release builds. |
 | `.forgejo/actions/setup-forge-ci/setup-forge-ci.sh` | The `setup-forge-ci` action: makes the engine root's forge-ci binary present in the job, verifies it against the recorded checksum and an optional caller pin, then exposes it. |
 | `.forgejo/bin/setup-image-builder.sh` | Exec glue for the `setup-image-builder` action and callable workflows: runs `forge-ci container setup-image-builder` for the selected image builder. |
 | `.forgejo/bin/snapshot-images.sh` | Native snapshot steps sourced by `snapshot-images.yml` from the pinned layer checkout; the engine owns planning and publication. |
@@ -81,11 +82,7 @@ contract.
 | `scripts/ci/canonical-cli-delivery.sh` | Protected canonical delivery glue for `canonical-cli-bootstrap.yml`; transport is the pinned native Actions upload/download pair. |
 | `scripts/ci/buildah-job-smoke.sh` | Smoke test run inside the Buildah job image by `just buildah-job-image-archive`: builds an image with a `RUN` step in vfs storage with chroot isolation, as the container's user; skipped with a note where the container may not create a user namespace. |
 | `scripts/ci/canonical-consumer.sh` | Receiver glue for the `consume-canonical-cli` action, run from a fresh administrator-pinned engine checkout; see [GitHub](github.md#images-and-the-engine-binary). |
-| `scripts/ci/image-build-settings.sh` | Sourced by the image-building recipes (`just test-live-image`, `just runtime-image-archive`, `just buildah-job-image-archive`): turns their optional resource settings into build arguments; Go does the validation. |
 | `scripts/ci/engine-binary.sh` | The shared delivery-binary build, checksum and publisher: behind `just refresh-engine-binary`, `just check-engine-binary`, and Forgejo/GitLab generic package publication. See [GitLab bootstrap](gitlab.md#checksum-bound-engine-bootstrap) for GitLab coordinates and token types. |
-| `scripts/ci/run-live-tests.sh` | The live conformance tier's entry, behind `just test-live`, `just test-live-consumer` and `just demo`: builds the Go launcher `test/live/cmd/liverun` and runs it in its place. |
-| `scripts/ci/runtime-evidence.sh` | Uploads a runtime image's evidence directory under its artifact name and retention; called by `runtime-images.sh`. |
-| `scripts/ci/runtime-images.sh` | Runtime image publication orchestration for `.forgejo/workflows/runtime-images.yml`: binds the runtime roster to the source commit, registry namespace, run and artifact names. |
 | `scripts/ci/runtime-smoke.sh` | Smoke test run inside a candidate runtime image, without publication credentials; the caller passes the Go version from the source Containerfile. |
 | `scripts/ci/runtime-smoke-users.sh` | Runs `runtime-smoke.sh` in a local candidate image with Podman once for each user a job may have: the image's own, which must be 65532:0, 65532:65532, and UIDs 54321 and 1000 in group 0 without a passwd entry. |
 | `scripts/ci/sign-reproducible-release.sh` | Run by the GitHub release workflows after GoReleaser and before signing: compares the payload with the final-tag rebuild, validates the checksums, then runs the given `forge-ci release sign` command. |
@@ -117,42 +114,9 @@ checkout.
 | Path | Purpose |
 |------|---------|
 | `internal/app/container/github-kaniko-action.sh` | Entrypoint of the disposable GitHub Docker action that runs a kaniko image, extract or snapshot build through the CLI. |
-| `test/live/internal/livetest/probes/credential-setup-forgejo.sh` | Live-tier in-runner probe prelude: takes the Forgejo OIDC token endpoint out of the environment, failing when none was injected. |
-| `test/live/internal/livetest/probes/credential-setup-gitlab.sh` | Live-tier in-runner probe prelude: takes the GitLab `SIGSTORE_ID_TOKEN` out of the environment, failing when none was minted. |
 
-## `test/live/` fixtures
+## Live fixtures
 
-Consumer-side scripts of the live tier's cases and demos. They run in trial
-consumer repositories, not in this repository's CI.
-
-| Path | Purpose |
-|------|---------|
-| `test/live/fixtures/services/npm-rest-service/installed-oracle.sh` | Installs the retained npm package into a scratch prefix and checks the installed CLI; set as the case's oracle in `operator.env`. |
-| `test/live/fixtures/development/rust-development/consumer/ci/build.sh` | Tests and builds the fixture's static Rust binaries offline and checks their versions. |
-| `test/live/fixtures/development/rust-development/consumer/ci/produce.sh` | The native provider job's development build: runs `build.sh`, builds and scans the images and writes `development-artifacts/`. |
-| `test/live/fixtures/development/rust-development/consumer/ci/receipt.sh` | Runs the fixture's receipt example in `development-artifacts/`; called by `produce.sh`. |
-| `test/live/fixtures/adapters/generic-cli/prepare.sh` | Operator-only: creates an unsigned disposable adapter snapshot; see its README. |
-| `test/live/fixtures/adapters/generic-cli/check-release.sh` | The adapter's release checks for a Go or Cargo consumer. |
-| `test/live/fixtures/adapters/generic-cli/build-release.sh` | The adapter's release build into `dist/` for a Go or Cargo consumer. |
-| `test/live/fixtures/adapters/generic-cli/verify-rust-job.sh` | Checks the Rust job image's user, toolchain and tools; installed into the image by `rust-job.Containerfile`. |
-
-Each built-in demo with a GitLab release carries the same small set of GitLab
-release scripts under `test/live/fixtures/consumers/<name>/consumer/.gitlab/`:
-
-| Script | Purpose | Demos |
-|--------|---------|-------|
-| `check-release.sh` | Merge-request and release-candidate checks, run by Forge CI's check job. | every demo with a GitLab release |
-| `build-release.sh` | Release build in a key-free job; leaves the unsigned hand-off in `dist/`. | every demo with a GitLab release |
-| `export-release.sh` | Per-platform binary export from the Containerfile into `dist/`, run by the release policy's export jobs. | `hello-cargo-container`, `hello-cargo-workspace` |
-
-A few demos carry scripts of their own in the consumer root:
-
-| Path | Purpose |
-|------|---------|
-| `hello-base-images/consumer/base-plan.sh` | A copy of the example's `base-plan.sh`. |
-| `hello-maven-reactor/consumer/run-app.sh` | Runs the application jar as a user of the release does; every forge's gate calls it after the build. |
-| `hello-meta/consumer/install.sh` | The demo's Git-distributed script: `sh install.sh` runs it; sources `lib/greeting.sh`. |
-| `hello-meta/consumer/lib/greeting.sh` | A shell library that `install.sh` sources. |
-
-The `gradlew` files in the Gradle demos are Gradle's own wrapper and are not
-listed here.
+The [E2E scenarios](../e2e/tests/live/) overlay workflows and build scripts
+on [consumer fixtures](../e2e/fixtures/) before pushing disposable projects.
+See [live runs](live-runs.md) for setup and cleanup.

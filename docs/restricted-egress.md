@@ -44,7 +44,7 @@ from Forge CI's release support.
 | `trivy-db-repository` + `trivy-java-db-repository` | Trusted workflow inputs or `--trivy-db-repository` / `--trivy-java-db-repository` | Public Trivy DBs (`ghcr.io` / `mirror.gcr.io`) | Internal OCI database mirrors (set both or neither); disables telemetry and public fallback. |
 | `trivy-cache-dir` + `trivy-db-max-age` | Trusted workflow inputs or `--trivy-cache-dir` / `--trivy-db-max-age` | Online DB pull | Disconnected cache-only Trivy scan (do not combine with mirror inputs); missing or stale DB fails the gate. |
 | `cargo-lock-offline` | Trusted workflow input or `--cargo-lock-offline` | `false` (offline-first, online-retry) | Fails Cargo lock refresh on cache miss instead of retrying online. |
-| `publish-image` | Forgejo `release-images.yml` | Runner's default image | Digest-pinned internal job image carrying preinstalled tools and the site's trusted CA. |
+| `publish-image` | Forgejo `release-images.yml` and `base-image-lifecycle.yml` | Runner's default image | Digest-pinned internal job image carrying preinstalled tools and the site's trusted CA. |
 | `transparency-log` | Signing workflows | `none` (offline / no Rekor) | Set `public` only when opting into the Sigstore transparency log. |
 
 For organization-wide gate enforcement (`enforce-lint`, `enforce-vulnerabilities`,
@@ -241,10 +241,11 @@ For live acceptance, select one existing endpoint and runner pool using the
 [live-run setup](live-runs.md#running-it). Start with a Forgejo Compose lane,
 then reuse the same checks on k3s and GitLab. Before changing the lab, check
 the scoped contract with `forge-labctl targets explain --account forgeci` and
-run the smallest [image publication preflight](live-runs.md#focused-resolved-image-plan-smoke):
+check API access before running the [publication scenario](live-runs.md#release-and-registry-checks):
 
 ```sh
-LAB_ENDPOINTS=forgejo just test-live-preflight '^TestForgejoLayer_ResolvedImagePlan$'
+LAB_ENDPOINTS=forgejo just test-e2e-preflight
+LAB_ENDPOINTS=forgejo just test-e2e '^TestRelease_ContainerBuildah$'
 ```
 
 That scenario is a live build, scan and publication baseline, not an air-gap

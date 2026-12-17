@@ -4,16 +4,15 @@ Test architecture for the Go runtime. Follow these patterns when adding new
 code; PR review checks that the layers are respected and the helpers are
 used.
 
-For what each project kind and variant is proven on per forge, see the
-generated [Testing matrices](testing-matrices.md) and the live marks in
-`test/live/evidence.txt`. Test layers below describe what
+For the assertions exercised per forge, see the
+[scenario map](testing-matrices.md). Test layers below describe what
 can run; they do not establish that a feature has passed on a real forge.
 
 ## Layers
 
 Tests sit in one of the buckets below. Each has a different shape, build
 tag, and CI gate. Two of them live outside this repository's `go test ./...`:
-the black-box suite is its own repository, and the live tier needs a lab.
+`blackbox/` and `e2e/` each have their own Go module.
 
 | Layer | What it tests | Build tag | Speed | Parallel | Network / CLI |
 |---|---|---|---|---|---|
@@ -22,8 +21,8 @@ the black-box suite is its own repository, and the live tier needs a lab.
 | **repo guards** | rules about the tree itself, not about behaviour | (default) | <1s | yes | no |
 | **Forgejo layer** | the shell of `.forgejo/` workflows and actions, against fakes and against the CLI built from the tree | (default; Linux) | seconds, plus one CLI build | yes | builds binary |
 | **CLI smoke** | the binary as a black box, in this repo | `smoke` | <5s | no | builds binary |
-| **black-box suite** | the binary against real toolchains and fixtures in the external testsuite | `blackbox`, in that repo | minutes | yes | real tools; forge endpoints faked; package downloads may use network |
-| **live / conformance** | the same scenario against configured real lab forges (GitLab and Forgejo), plus hosted GitHub trials | `live` | minutes | per-forge subtests only (`-p 1`) | a real lab |
+| **black-box suite** | the binary against real toolchains and fixtures | `blackbox`, in `blackbox/` | minutes | yes | real tools; forge endpoints faked; package downloads may use network |
+| **live / conformance** | real forge, runner, registry, signing and delivery boundaries | `live` for Forge Lab; `live,hosted` for hosted trials | minutes | per-forge subtests only (`-p 1`) | disposable targets |
 
 Run them as:
 
@@ -51,14 +50,11 @@ The pull-request workflow runs:
 - `just test-smoke`
 - `just test-fuzz` (seed corpus only; not active mutation fuzzing)
 
-The release workflow runs `just test-integration-strict` instead, in a job the
-release depends on. The two gates differ on purpose. A contributor without
-buildah or trivy should still get a run that tells them something, so the
-pull-request tier skips what their machine cannot prove and tallies it. A
-release may not: a runner that lost a tool would otherwise publish a release
-whose gate proved less than the last one did, with nothing in the log saying
-so. `TestReleaseGateRunsTheStrictIntegrationTier` pins both halves, including
-that the pull-request gate stays permissive.
+The GitHub self-release workflow currently skips `just test-integration-strict`
+and the strict black-box suite on `release-request/v*` tag pushes under
+temporary waivers. Release depends on branch resolution, checksums and image
+readiness. `TestReleaseGate_PreservesTheStrictIntegrationTier` checks the
+waivers and keeps pull-request integration tests permissive.
 
 The native Go gate runs on GitHub and Forgejo pull requests and GitLab merge
 requests. All three use the existing commands, in the same order:
@@ -75,30 +71,32 @@ go vet ./...
 This builds and exercises the checked-out source, not the binary bundled in
 the job image. It does not publish images, install the CLI locally, sign a
 release, or launch live tests. The full GitHub PR gate additionally runs its
-lint, integration, checksum and external black-box checks; apart from the
+lint, integration, checksum and black-box checks; apart from the
 black-box suite below, those additional jobs are not claimed as cross-forge
 parity.
 
 For a Go-only trial, dispatch `self-pullrequest.yml` on GitHub or Forgejo, or
 start a branch pipeline through GitLab's UI/API. A manual dispatch skips the
-additional PR jobs on both forges. The native job has a 30-minute total limit;
-the unit-test invocation has a 15-minute per-package limit.
+additional PR jobs on both forges. The native job has a 40-minute total limit
+on GitLab and 30 minutes on GitHub and Forgejo. Each package has a 15-minute
+unit-test limit.
 
-The external black-box suite runs for pull requests on GitHub and, where an
-administrator configures it, on Forgejo. The variables have the same names on
-both; GitLab's own pipeline has no black-box job.
+The black-box suite lives in the nested `blackbox/` Go module and runs for
+pull requests on GitHub and,
+where an administrator configures `FORGE_CI_TESTSUITE_IMAGE`, on Forgejo and
+GitLab.
 
-| Variable | GitHub | Forgejo |
+| Variable | GitHub | Forgejo / GitLab |
 |---|---|---|
-| `FORGE_CI_TESTSUITE_REPOSITORY` | optional; defaults to the upstream suite | the suite's `owner/name` on the same forge; the job is skipped while it is unset |
-| `FORGE_CI_TESTSUITE_SHA` | not read; the workflow pins the commit | required: the full commit of the reviewed suite |
 | `FORGE_CI_TESTSUITE_IMAGE` | not read; the job runs on the hosted runner | required: a digest-pinned image with mise, Git, GnuPG and working Buildah; the job is skipped while it is unset. The job runs a pull request's code, a fork's too: do not make its runner privileged for Buildah's sake |
-| `CI_RUNNER_LABEL_CONTAINER` | not read | required for the optional Buildah suite: JSON labels for an explicit build pool; on k3s use `["nested-container"]`. The suite does not fall back to the ordinary runner |
+| `CI_RUNNER_LABEL_CONTAINER` | not read | required for the optional Buildah suite on Forgejo: JSON labels for an explicit build pool; on k3s use `["nested-container"]`. The suite does not fall back to the ordinary runner |
 
-The Forgejo job checks the repository name and the commit before it fetches
-anything, reads nothing from the pull request but the checked-out source, and
-is given no release credentials. It fetches the suite without a token, so
-the suite repository must be readable without one.
+All three PR jobs test the candidate CLI with `blackbox/`, including its
+own `.mise.toml` and `mise.lock`, from the base revision, without release
+credentials. Only the pre-import base uses a frozen suite tree and pinned
+tool files. If a change also updates tests, run the
+[candidate suite](../blackbox/docs/ci.md#check-the-suite-in-your-checkout)
+locally to exercise those changes.
 
 GitLab administrators must set `FORGE_CI_SELF_BUILD_IMAGE` to an approved
 digest-pinned native Go runtime containing the Go version in `go.mod`,
@@ -113,9 +111,12 @@ installs the full lint toolchain. Native Go jobs run as an ordinary user with
 a writable home and workspace; permission-sensitive tests require ordinary
 user semantics. On Docker, the image must specify a non-root default user.
 On Kubernetes, the pod profile supplies the UID; choose an image that runs
-with that UID and does not depend on root-owned writable paths. Forgejo no
+with that UID and does not depend on root-owned writable paths. If the UID
+has no passwd entry, the SSH signing tests require `libnss_wrapper` (the
+`libnss-wrapper` package on Debian and Ubuntu). Forgejo no
 longer forces a UID and refuses to check out contributor code when the
-effective user is root. Run untrusted PR/MR code only on isolated disposable runners without
+effective user is root. Run untrusted PR/MR code only on isolated disposable
+runners without
 protected signing, publication or deployment credentials. A workflow file or
 a local test pass is not live acceptance; retain the real job logs and exact
 candidate commit for each forge trial.
@@ -211,10 +212,10 @@ neither read the environment nor cross a layer; a variant that needs an import
 is linted and guarded under a GOOS that builds it. The same test fails if a
 generated product file appears.
 
-`TestEveryCommandGroup_HasALiveDisposition` maps every command group under
-`internal/cli/commands` either to one conformance scenario or to its coverage
-gap. It fails on an unmapped group, a stale entry, or a named scenario that is
-gone or no longer holds its group's name as a string literal.
+`TestAcceptanceModulesDoNotImportEngineInternals` in `test/archguard` checks
+all Go files in `blackbox/` and `e2e/` for imports of `forge-ci/internal/*`,
+regardless of build tags. Both modules share the engine's import prefix, so
+Go's `internal` rule alone does not enforce this boundary.
 
 ### The engine layer tier
 
@@ -236,7 +237,8 @@ CLI there instead: `scripts/ci/engine-binary.sh build` builds it from the tree
 once per test binary, and the step's own shell runs against it. A renamed verb
 or flag, a refusal the workflow relies on, or a manifest the signer step would
 finalize differently fails here and not inside a release job
-(`TestForgejoBehavior_ForgeCICLIContract` checks every call in `.forgejo/`, the Forgejo and
+(`TestForgejoBehavior_ForgeCICLIContract` checks every call in `.forgejo/`,
+the Forgejo and
 GitLab examples under `examples/`, `.github/workflows/`, `templates/` and
 `.gitlab/bin/` against the built CLI's own help). Nothing in the tier
 reaches a forge, a registry or a container runtime.
@@ -260,24 +262,60 @@ strict mode, and `engine-binary.sh publish`.
 
 What this tier cannot show is the runner: how Forgejo expands a called
 workflow, resolves `vars`, or schedules the jobs. The
-[live tests](live-runs.md#scenarios-are-repeatable-by-construction) do: their
-`TestForgejoLayer_*` scenarios serve this checkout's `.forgejo/` from a scratch
-repository on the lab, and `just test-live-consumer forgejo` runs a real
-consumer's own workflow against it; see
-[Trying a consumer](live-runs.md#trying-a-consumer).
+[live tests](live-runs.md) serve this checkout's `.forgejo/` from a scratch
+repository on the lab and exercise it from disposable consumer fixtures.
 
-### The black-box tier lives in another repository
+### The black-box module
 
 `cmd/forge-ci/smoke_test.go` is the in-repo smoke harness; the bulk of the
-black-box scenarios are in the external suite repository.
+black-box scenarios are in the [nested suite](../blackbox/README.md).
 [CLI black-box testing](cli-black-box.md) is the catalogue for both and says
 which scenario goes where.
 
 ### The live tier
 
-The live tests run Forge CI against real forges: a Forgejo and a GitLab in a
-local lab, and a GitHub test organization. They are destructive and started by
-a person, never by CI. [Live runs](live-runs.md) is their manual.
+Operators start live runs against disposable targets. In `e2e/`, use
+`just live <selector>` for Forge Lab (Forgejo and GitLab) or
+`just hosted <selector>` for GitHub. See [Live runs](live-runs.md) for
+admission and evidence.
+
+#### Live test architecture rules
+
+Apply these rules when adding, migrating or reviewing a scenario. Start by
+asking: **What fact can only the real system establish?**
+
+1. **Start with the cheapest faithful test.** Keep product logic and tree
+   guards in the root module. Test public CLI behavior in `blackbox/` when
+   local tools, fixtures or a loopback service suffice. Offline tests in
+   `e2e/` check the harness and its fixtures. Neither independent module
+   imports `forge-ci/internal/*`.
+2. **Cross a real boundary only when necessary.** Use a live test for the
+   fact that requires a real forge, runner, registry or signing service.
+   For example, check scan conversion locally, artifact upload through the
+   forge, and ingestion through a findings query. An upload alone proves
+   nothing about ingestion.
+3. **Write ordinary Go tests.** Keep setup, the operation and observable
+   assertions together in `e2e/tests/live/`. Use `t.Run` for selectable
+   cases. Write `t.Run(liveCase(t, name), ...)` for live subtests so the
+   verdict knows about children even when the selector filters them out.
+   When `live.RunScenario` fits, check `run.Repo`, `run.HeadSHA` and
+   the resulting side effects directly after it returns, including after
+   an expected refusal. Avoid callback chains and custom test languages.
+4. **Share mechanisms, keep expectations in the test.** Put reusable
+   provider operations, authentication, polling and cleanup in
+   `e2e/internal/live/`. Use `live.NewScratchRepo` for additional repositories.
+   Share a scenario across providers when the behavior is the same; use
+   provider-specific checks where their evidence differs.
+5. **Preserve guarantees, not historical helpers.** Identify the trigger,
+   actor, revision, expected outcome and side effects. Check the actual
+   run and independently read back the result. For a refusal, require the
+   intended diagnostic and check that prohibited writes did not occur.
+   Record gaps or changed expectations in the [scenario map](testing-matrices.md).
+6. **Keep one obvious way to run each case.** Extend an existing scenario
+   or add a named Go test under the same `just live` entry point. Document
+   prerequisites in the [E2E README](../e2e/README.md) and the guarantee in
+   the scenario map. Use exact required leaves for acceptance. Compilation,
+   offline checks and preflight are separate from a passing live verdict.
 
 ## Tests live next to source
 
@@ -304,7 +342,7 @@ answerable for. This table is the list; the package docs do not repeat it.
 | `test/archguard` | where code may live: which layer may read the environment, mint a credential, or branch on the platform (import direction, ADR 0004, is the depguard `layer-*` rules in `development/golangci-lint/golangci.yml`); and that test code changes the process environment and working directory only through `testing` | Go source under `internal/`; test code in every tree |
 | `test/forgejoguard` | the Forgejo layer's signing boundary and consumer contract: secrets per job, signer bootstrap order, coordinate preflight, routing, strict YAML, no organization named, workflows that start only when called, actions that call no sibling by path and take no credential | `.forgejo/`, `containers/signer/`, the Forgejo examples under `examples/` |
 | `test/lexiconguard` | a spelling, regex, or pattern literal is declared once | every file in the repo |
-| `test/syncguard` | a generated file still matches the Go it is generated from, or the tree it describes | `docs/`, `.forge-ci/`, `test/live/` |
+| `test/syncguard` | a generated file still matches the Go it is generated from, or the tree it describes | `docs/`, `.forge-ci/` |
 | `test/workflowguard` | the workflow contract adopters code against | `.github/workflows/`, `examples/` |
 
 The rule: a guard that reads files outside its own package goes in one of
@@ -440,13 +478,15 @@ Assert with `testify/require` or with the standard library (`t.Fatalf`,
 `testify/assert` goes on after a failed check, so the first failure is buried
 under the ones it causes. Use it only for the independent observations of one
 refusal (nothing written, nothing called, nothing printed), where each should
-be reported even when another fails; the four preflight test files do. `t.Helper()` on
+be reported even when another fails; the four preflight test files do.
+`t.Helper()` on
 every test helper.
 
 A test takes its context from `t.Context()`. `context.Background()` is for
 `TestMain` and for cleanup, which runs after the test's context is cancelled.
-Live operations use `livetest.Context(t)` so process interruption also cancels
-their work; live resource cleanup uses the kit's separate cleanup context.
+Live operations also use `t.Context()`. Register cleanup with `t.Cleanup`
+as soon as a resource is acquired. Give cleanup a bounded timeout independent
+of test cancellation, as `live.NewScratchRepo` does.
 Many older files still call `context.Background()` in the test body; change
 them to `t.Context()` when you touch them.
 
@@ -463,7 +503,8 @@ func FuzzRefTag(f *testing.F) {
     f.Add("feat/x")
     f.Add("a\xffb")
     f.Fuzz(func(t *testing.T, ref string) {
-        if tag := container.RefTag(ref); tag != "" && !container.ValidOCITagComponent(tag) {
+        tag := container.RefTag(ref)
+        if tag != "" && !container.ValidOCITagComponent(tag) {
             t.Fatalf("RefTag(%q) = %q, not a valid tag", ref, tag)
         }
     })
@@ -499,7 +540,8 @@ change before committing it.
 
 ## testutil packages
 
-All test helpers live under `internal/testutil/`. Each package is small,
+Shared root-module test helpers live under `internal/testutil/`. Each package
+is small,
 returns concrete types, and registers `t.Cleanup` itself, so tests never
 call `defer cleanup()`.
 
@@ -587,11 +629,12 @@ func TestRepo_FetchMetadata(t *testing.T) {
     t.Parallel()
 
     srv := fakegitserver.New(t)
-    srv.OnGet("/repos/owner/repo", func(_ fakegitserver.Request) fakegitserver.Response {
+    handler := func(_ fakegitserver.Request) fakegitserver.Response {
         return fakegitserver.Response{
             Body: `{"description":"x","license":{"spdx_id":"Apache-2.0"}}`,
         }
-    })
+    }
+    srv.OnGet("/repos/owner/repo", handler)
     p := &github.Provider{
         Env:             func(string) string { return "" },
         APIBaseOverride: srv.URL(),

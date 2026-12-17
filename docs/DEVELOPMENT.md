@@ -6,8 +6,8 @@
 |---|---|
 | Engine repository and executable | `forge-ci` |
 | Engine Go module | `github.com/diggsweden/forge-ci` |
-| External black-box suite repository | `forge-ci-blackbox-tests` |
-| External black-box suite Go module | `github.com/diggsweden/forge-ci-blackbox-tests` |
+| Black-box suite nested Go module | `github.com/diggsweden/forge-ci/blackbox` (`blackbox/`) |
+| Live E2E suite nested Go module | `github.com/diggsweden/forge-ci/e2e` (`e2e/`) |
 | Configuration and build metadata directory | `.forge-ci` |
 | Product environment prefix | `FORGE_CI_*` |
 | Engine binary under test | `FORGE_CI_TEST_BINARY` |
@@ -25,8 +25,8 @@ The Go module has no major-version suffix. Project-owned headers and REUSE
 metadata use `2026 Digg - Agency for Digital Government`; third-party licence
 notices keep their own attribution.
 
-The engine's own workflows pin the black-box suite by a reviewed commit and
-select the candidate binary with `FORGE_CI_TEST_BINARY`.
+The engine's own workflows run the nested `blackbox/` module directly from the
+checked-out commit and select the candidate binary with `FORGE_CI_TEST_BINARY`.
 
 ## Source checkout
 

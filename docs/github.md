@@ -818,7 +818,6 @@ Release, reads these variables as well:
 | `RUNTIME_IMAGE_RETENTION` | unset: nothing is deleted | how many of the newest `sha-*` images of each runtime image to keep after publishing; release and pre-release tags, and everything a kept image needs, stay. `forge-ci container package-retention --dry-run` shows what a value would delete |
 | `FORGE_CI_COSIGN_TRANSPARENCY` | unset: `public` | `none` publishes the runtime images, their attestations and the CLI unsigned, and skips the rolling pre-release CLI, so the fork never appears in the public transparency log; any other value fails the run |
 | `FORGE_CI_RUNTIME_VULNERABILITIES` | unset: report | `enforce` refuses a runtime image with a `CRITICAL` finding not approved in `.trivyignore.yaml`; unset, findings are reported. Consumer images take `enforce-vulnerabilities` from their caller instead |
-| `FORGE_CI_TESTSUITE_REPOSITORY` | `diggsweden/forge-ci-blackbox-tests` | the external black-box suite the pull-request and release gates check out |
 | `RELEASE_BRANCH` | the branch whose head the release-request tag names | an explicit release branch when several branches share that head |
 
 `vars` resolve in the calling repository. A consumer that calls a fork's

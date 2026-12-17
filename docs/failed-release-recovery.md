@@ -152,7 +152,7 @@ forge-ci --provider forgejo container release-images rollback \
 ```
 
 The images are at `<host>/<owner>/<repo>` unless the release set
-`image-repository`; then pass that value as `--expected-image-repository`.
+`image-repository`; then pass that value as `--image-repository`.
 On GitLab the images are in the publication project, on the registry host:
 
 ```sh
@@ -160,7 +160,7 @@ forge-ci --provider gitlab container release-images rollback \
   --journal image-promotions.jsonl --tag vX.Y.Z \
   --server-url https://gitlab.example --repository group/project \
   --registry registry.gitlab.example \
-  --expected-image-repository registry.gitlab.example/group/project-releases \
+  --image-repository registry.gitlab.example/group/project-releases \
   --registry-username release-bot --registry-password-file registry-token \
   --provider-token-file gitlab-token --dry-run=false
 ```
@@ -181,6 +181,9 @@ with the engine that wrote them; the new pointers do not migrate old aliases.
 When `--stage-repo` is on another registry, pass that registry's user and
 token file with `--stage-registry-username` and
 `--stage-registry-password-file`; its tags are deleted there.
+For [separate project logins on one registry](providers.md), repeat both
+stage credential flags on rollback. Keep the original source and destination
+repository paths and the stage journal together.
 
 The external plain OCI deleter refuses deletion when a new pointer shares a
 retained immutable manifest. This leaves both tags intact; use the registry's

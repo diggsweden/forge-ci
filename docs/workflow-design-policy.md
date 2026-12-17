@@ -271,7 +271,7 @@ Current CLI alternatives, subject to their provider and runtime contracts:
   user namespaces, `--image-builder kaniko` builds the same layout with kaniko
   in the kaniko job image; the push, scan and ledger do not change. See
   [Runners and runner lending](runners.md#building-on-the-pool-with-kaniko).
-- `github/codeql-action/upload-sarif` → `security report upload-sarif` (stamps
+- `github/codeql-action/upload-sarif` → `security upload-sarif` (stamps
   the category into each run's `automationDetails.id`, the field Code Scanning
   keys analyses on).
 - `docker/login-action` → `container login` (writes the shared `{"auths":…}`

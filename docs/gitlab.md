@@ -319,8 +319,8 @@ describes. Source-check jobs refuse `GITLAB_TOKEN`.
 The build and publish components require `runtime-image`: a component cannot
 tell which registry serves the images, so it names none. Pin it by digest to
 the runtime images the GitHub workflows use, or, for an installation that must
-not pull from `ghcr.io`, to your mirror of them. `forge-ci plan
-gitlab-build-pipeline` takes the same images as `--runtime-image-java`,
+not pull from `ghcr.io`, to your mirror of them. `forge-ci plan gitlab
+build` takes the same images as `--runtime-image-java`,
 `-node`, `-go`, `-rust` and `-android`, one per toolchain family the plan
 builds, and the `release` component as its `runtime-image-<family>` inputs. [Runtime Images](runtime-images.md) has the roster and pinning
 conventions.
@@ -453,6 +453,79 @@ anonymously and checks the same checksum. Storage is not a trust root.
 the build is reproduced and what the checksum does and does not prove; the
 same holds here.
 
+### Publishing Forge CI runtime images
+
+For a GitLab mirror of Forge CI, adapt `.gitlab/self-runtime-images.example.yml`.
+It includes `.gitlab/runtime-images.yml` locally. Use digest-pinned job and
+signer images with a compatible `forge-ci`, Bash, Git and jq. The job image
+also needs Syft and Trivy, and the signer image needs Cosign.
+For publication without public database downloads, set `trivy-cache-dir`
+and `trivy-db-max-age` for both staged databases, or use `trivy-db-repository`
+and `trivy-java-db-repository` together for registry mirrors. Only the
+publish jobs receive these scanner settings.
+
+1. [Publish the recorded build](#publish-the-recorded-build) to this project's
+   anonymously readable generic packages for each selected architecture.
+   For a private mirror, set `engine-package-project` to a same-instance
+   `group/project` serving those packages publicly. The builder still checks
+   the digest recorded in the private checkout. Use
+   `linux/amd64` or `linux/amd64,linux/arm64` and select native runner tags.
+   Android requires AMD64. Each builder needs Bash, Git, jq, curl, sha256sum,
+   `mktemp`, the selected builder and Podman for native smoke tests. Provide
+   an executable temporary filesystem (`TMPDIR` or `/tmp`). The job fetches
+   the native CLI into its own private directory, checks the checkout's
+   recorded digest and stages it as `cli-prebuilt/forge-ci`. For Buildah,
+   provide a working overlay store, for example `fuse-overlayfs` with access
+   to `/dev/fuse`. The job requires a successful layered build probe without
+   installing packages and passes the selected configuration to Buildah and
+   Podman. It refuses VFS because a runtime build can exceed a 20 GiB job
+   limit before the layout is ready.
+   GitLab 18.6+ matrix expressions select only the native layouts for each
+   publisher. Android always consumes AMD64 alone. The build job hands off
+   one OCI layout and its smoke receipt, without pushing an unscanned image
+   to a registry. Size the project's artifact limit for the largest compressed
+   pair, not the sum of the matrix. Forge Lab measured up to 1,029,376,460
+   bytes for one AMD64 archive. Budget local disk separately: a publisher
+   pod was evicted at 3 GiB during the same trial. On Kubernetes runners
+   that allow resource overrides, the Forge Lab caller sets
+   `KUBERNETES_EPHEMERAL_STORAGE_REQUEST: 2Gi` and
+   `KUBERNETES_EPHEMERAL_STORAGE_LIMIT: 8Gi` under `Runtime publish.variables`.
+   Android inherits those settings. Check the effective pod resources;
+   the runner can disallow overrides.
+   After every publisher succeeds, `Runtime verify plan` regenerates the
+   plan from the same commit and checks its SHA-256 against the original.
+   Each signer and promoter downloads only its target's evidence and the
+   verified plan. Promotion waits for all signatures, including Android.
+2. Set `registry` and `image-namespace` to a registry and project path writable
+   with the job's GitLab registry identity, or supply `RELEASE_REGISTRY_USER`
+   and `RELEASE_REGISTRY_TOKEN` together for the destination.
+3. Use `signing-method: kms`. Scope protected `COSIGN_KEY` and
+   `COSIGN_PASSWORD` variables to the `runtime-sign` environment only.
+   Supply the public PEM as `COSIGN_PUBLIC_KEY` without its trailing newline
+   to both promotion jobs. Pin the SHA-256 of the PEM **with** one final
+   newline in `cosign-public-key-sha256`. Keyless signing is unavailable here.
+4. Protect the publication branch and release tags. The example uses
+   `mode: auto` so the same committed caller publishes `sha-<full commit>`
+   on the protected branch or `release-request/vX.Y.Z`. The protected final
+   `vX.Y.Z` tag promotes the matching request's images. It must name that
+   same commit or a single-parent child changing only `CHANGELOG.md`.
+   For single-purpose callers,
+   `publish` (the default) and `promote-release` restrict the operation.
+
+Before publishing immutable request tags, check the mirror project's
+[latest-artifact retention](https://docs.gitlab.com/ci/jobs/job_artifacts/#keep-artifacts-from-most-recent-successful-jobs)
+under **Settings → CI/CD → Artifacts**. GitLab can keep the latest successful
+artifacts on each ref regardless of `expire_in`. Neither a final tag nor
+the next release request supersedes `release-request/vX.Y.Z` on its own ref.
+
+If all pipelines in the project can rely on normal expiration, disable
+**Keep artifacts from most recent successful jobs** (`keep_latest_artifact`)
+before the first request. Allow one day for retries that need the plan or
+native layouts and five days for publisher evidence. A producer retry can
+create another archive. Preserve longer-term evidence separately and review
+previously retained tags individually: changing the setting alone does not
+release their existing archives.
+
 ## Pull-request gates and lint
 
 A merge-request pipeline is a static graph: the consumer's `.gitlab-ci.yml`
@@ -571,7 +644,7 @@ native artifacts. Container builds run their `RUN` steps on the job's own networ
 GitLab has no run-artifact API, so a later job receives files through native
 `artifacts:` and `needs:`, never `forge-ci artifact download`. GitLab also
 cannot expand a matrix from a value computed at run time: for an
-`artifacts.yml` with several artifacts, `forge-ci plan gitlab-build-pipeline`
+`artifacts.yml` with several artifacts, `forge-ci plan gitlab build`
 generates a child pipeline with one build component per planned item, and a
 trigger job runs it. It refuses a plan that names a component that does not
 exist.
@@ -678,7 +751,10 @@ the build and signing, as the Forgejo
    statement and every signature are made after it, by the signing job. No
    image SBOM is a release file of its own.
 4. `Sign: files and images` reads that hand-off, and only it, and imports the
-   staging images into the publication project.
+   staging images into the publication project. The job token reads the
+   exact staging repository. The separate publication login writes and
+   verifies the copy, even when both projects share a registry host.
+   Neither identity needs access to the other project.
 
 `Publish: tidy up` removes the candidate tags in the publication project,
 not the `staging-<final tag>` tags in this project's registry. Set a bounded
@@ -810,7 +886,7 @@ version, release commit, builds, images, signing and publication, its jobs
 handing their files on through native `needs:`. `Check: release plan`, in the
 parent pipeline before the child starts, plans the request commit's
 `artifacts-config` (empty is `.forge-ci/artifacts.yml`) with
-`forge-ci plan gitlab-release-pipeline`, the planner GitHub's release uses,
+`forge-ci plan gitlab release`, the planner GitHub's release uses,
 and writes the child's plan-driven jobs. The child is two files: the policy's
 `templates/release-jobs.yml`, included with the policy's inputs as written,
 and that generated file, which only names jobs, each extending its family's

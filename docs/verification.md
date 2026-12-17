@@ -399,7 +399,7 @@ release when authorisation is required.
 
 ## Signing Methods for Release Artifacts
 
-`forge-ci release sign` supports three signing backends. Pick one per repo via `--method` (or `sign.method` in `.forge-ci/artifacts.yml`). All three produce verification material the consumer reads via `forge-ci validate artifact-signature`, which auto-detects the method from the sidecar layout (`.asc` vs `.sigstore.json`).
+`forge-ci release sign` supports three signing backends. Pick one per repo via `--method` (or `sign.method` in `.forge-ci/artifacts.yml`). All three produce verification material the consumer reads via `forge-ci validate signature artifact`, which auto-detects the method from the sidecar layout (`.asc` vs `.sigstore.json`).
 
 | | `--method=gpg` (default) | `--method=sigstore` | `--method=kms` |
 |---|---|---|---|
@@ -408,7 +408,7 @@ release when authorisation is required.
 | External-service dependency | none | Fulcio + Rekor (Sigstore public infrastructure) | KMS provider (or self-hosted OpenBao) |
 | Public Sigstore dependency | none | Fulcio + Rekor + TUF | configurable; `transparency: none` avoids public Sigstore but still requires the KMS endpoint |
 | Sidecar file | `<art>.asc` | `<art>.sigstore.json` (v3 Sigstore bundle) | `<art>.sigstore.json` (v3 Sigstore bundle) |
-| Consumer command | `gpg --verify` (universal) | `forge-ci validate artifact-signature --cert-identity-regexp=...` | `forge-ci validate artifact-signature --key=...` |
+| Consumer command | `gpg --verify` (universal) | `forge-ci validate signature artifact --cert-identity-regexp=...` | `forge-ci validate signature artifact --key=...` |
 | Swap policy applies | yes (decrypted key in heap) | no | no |
 
 The cosign methods share infrastructure: cosign 3.x is baked into the runtime image and emits the [Sigstore v3 bundle format](https://docs.sigstore.dev/cosign/key_management/overview/) (one JSON file containing signature, optional Fulcio cert, and Rekor proof) regardless of backend.
@@ -578,7 +578,7 @@ and with `--fingerprint` refuses a key whose fingerprint is another.
 and declares `containers` refuses it before any build; use `sign.method:
 sigstore` or `kms` for the images and `sign.files-method: gpg` for the files.
 
-Produces `<artifact>.asc`. Consumer verifies with `gpg --verify <art>.asc <art>` against an out-of-band-distributed public key, or with `forge-ci validate artifact-signature --artifact <art> --public-key-file pubkey.asc`.
+Produces `<artifact>.asc`. Consumer verifies with `gpg --verify <art>.asc <art>` against an out-of-band-distributed public key, or with `forge-ci validate signature artifact --artifact <art> --public-key-file pubkey.asc`.
 
 This is the lowest-friction backend for downstream consumers, because gpg is in every distro. It also has the heaviest operator burden. The long-lived private key requires rotation discipline, swap-page-safe handling (see [Swap policy](#swap-policy)), and a distribution mechanism for the matching pubkey.
 
@@ -619,7 +619,7 @@ Override the detected default with `--oidc-issuer <URL>` when needed.
 
 Produces `<artifact>.sigstore.json` (v3 Sigstore bundle JSON).
 
-**Verifying inside CI (zero-config):** when `validate artifact-signature` runs on
+**Verifying inside CI (zero-config):** when `validate signature artifact` runs on
 a keyless-capable forge (GitHub / GitLab), each constraint you leave out is
 derived from the forge's `SigningIdentityResolver`, from what the runner
 injected. The issuer comes from the detected platform. On GitLab the identity
@@ -632,14 +632,14 @@ certificate's repository claim, which names the repository whose run signed.
 "Verify as this repo on this forge" therefore needs no flags:
 
 ```bash
-forge-ci validate artifact-signature --artifact app.tgz --method sigstore
+forge-ci validate signature artifact --artifact app.tgz --method sigstore
 ```
 
 **Verifying elsewhere (or pinning a different repo):** supply the constraints
 explicitly. Explicit flags always win over the derived defaults:
 
 ```bash
-forge-ci validate artifact-signature \
+forge-ci validate signature artifact \
     --artifact app.tgz \
     --cert-identity-regexp '^https://github\.com/' \
     --cert-oidc-issuer 'https://token.actions.githubusercontent.com' \
@@ -672,7 +672,7 @@ refs/tags/release-request/vX.Y.Z`), as the
 
 Moving from `sign.method: gpg` to Sigstore or KMS changes the consumer's
 verification interface: `gpg --verify` is replaced by
-`forge-ci validate artifact-signature` and the selected cosign trust inputs.
+`forge-ci validate signature artifact` and the selected cosign trust inputs.
 When existing consumers need a transition, maintain the old and new signing
 backends in separate releases and document which verifier applies; do not imply
 that a GPG verifier authenticates a Sigstore bundle.
@@ -733,7 +733,7 @@ git add release-pubkey.pem && git commit -m "Add release signing pubkey"
 Produces `<artifact>.sigstore.json`. The signature was computed inside OpenBao; the private key has never been in the Go heap (so the [swap policy](#swap-policy) doesn't apply). Consumer verifies with the committed pubkey:
 
 ```bash
-forge-ci validate artifact-signature --artifact app.tgz --key release-pubkey.pem
+forge-ci validate signature artifact --artifact app.tgz --key release-pubkey.pem
 ```
 
 ### `sign.transparency`: what the signing run publishes about itself
@@ -747,7 +747,7 @@ visibility from its event context; direct plan callers can pass
 disabled signing do not contact a transparency log and need no such consent.
 
 The GitHub base-image lifecycle applies the same preflight through
-`forge-ci validate signing-privacy` before signing. Its `transparency-log`
+`forge-ci validate signing privacy` before signing. Its `transparency-log`
 input is empty by default: public repositories resolve it to
 `public`, while private/unknown repositories must explicitly choose. Required
 signing or provenance is never silently disabled. Standalone local signing
@@ -858,7 +858,7 @@ all verifiable on **any** registry or forge (GitHub / Forgejo / GitLab) with the
 
 | Evidence | How it is produced | How to verify |
 | --- | --- | --- |
-| **Signature** (integrity + identity) | `forge-ci container release-images sign` (cosign, recursive over per-arch children) | `cosign verify` / `forge-ci validate container-signature` |
+| **Signature** (integrity + identity) | `forge-ci container release-images sign` (cosign, recursive over per-arch children) | `cosign verify` / `forge-ci validate signature container` |
 | **SLSA v1.0 provenance** (how/where it was built) | `forge-ci container attest --type slsaprovenance1`, a **signed** in-toto attestation whose predicate is generated from the CI environment | `cosign verify-attestation --type slsaprovenance1` |
 | **SBOM** (what is inside) | `container attest --type cyclonedx`, a **signed** in-toto attestation, one per per-arch image digest (syft) | `cosign verify-attestation --type cyclonedx` |
 
@@ -894,7 +894,7 @@ consumers too (they run `cosign verify-attestation` like everyone else).
 When verifying the image *signature* from inside CI, `forge-ci validate
 container-signature <image>` derives `--cert-identity-regexp`,
 `--cert-oidc-issuer` and, on GitHub, `--cert-github-workflow-repository` from
-the forge exactly like `validate artifact-signature` above. No flags are
+the forge exactly like `validate signature artifact` above. No flags are
 needed on GitHub / GitLab, explicit flags still win, and a `--key` (KMS)
 verification skips the derivation. External consumers running
 `cosign verify` directly must supply the identity constraints themselves, as
@@ -1092,7 +1092,7 @@ git cat-file tag v1.2.3 | gpg --status-fd 1 --verify 2>/dev/null | grep VALIDSIG
 ### Binding the release to its request
 
 The release commit P is prepared from the request commit Q that the signed
-`release-request/vX.Y.Z` tag names. `forge-ci validate release-tag
+`release-request/vX.Y.Z` tag names. `forge-ci validate release tag
 --expected-parent Q` checks that the two belong together:
 
 1. P differs from Q and has exactly one parent, Q.
@@ -1555,21 +1555,21 @@ are distinct. A future authorized release is needed to validate this hosted fix.
 | NPM | `.tgz` | npm ≥ 10 (fixed in npm/cli#3536) | Runtime image pins node 26 LTS (npm 10+) |
 | Container image (both flows) | OCI image-config + layer blobs | `SOURCE_DATE_EPOCH` env on the build step (buildah `--timestamp`) | Yes, automatic (computed once in `prep` from `git log -1 --format=%ct HEAD`) |
 
-Black-box reproducibility coverage lives in the external
-`forge-ci-blackbox-tests` repository. Its
-`tests/blackbox/build_go_test.go` compares Go binary and multi-platform rebuilds;
-`tests/blackbox/container_build_reproducibility_test.go` checks a generic
+Black-box reproducibility coverage lives in the nested
+`blackbox/` Go module. Its
+`blackbox/tests/blackbox/build_go_test.go` compares Go binary and multi-platform rebuilds;
+`blackbox/tests/blackbox/container_build_reproducibility_test.go` checks a generic
 Buildah OCI manifest digest, including a changed-epoch control.
-`tests/blackbox/validate_jvm_reproducibility_test.go` checks admission of Maven
+`blackbox/tests/blackbox/validate_jvm_reproducibility_test.go` checks admission of Maven
 and Gradle reproducibility settings, not equality of rebuilt artifacts.
 The former `tests/blackbox/reproducibility_test.go` is no longer present.
 Do not infer Maven, Gradle, Cargo, npm or Android artifact rebuild coverage
 from the implementation table or from the suite's installed toolchains.
 
-The external suite has two explicit modes. Its default local mode keeps
+The black-box suite has two explicit modes. Its default local mode keeps
 `requireTool` skips so a developer can run the available subset without first
-installing every ecosystem toolchain. Authoritative suite CI and the engine
-PR/release gates set `FORGE_CI_BLACKBOX_PROFILE=strict`: required tools are
+installing every ecosystem toolchain. The engine PR/release gates set
+`FORGE_CI_BLACKBOX_PROFILE=strict`: required tools are
 preflighted, post-preflight Buildah failures are fatal, and a minimum scenario
 floor rejects partial runs. Go test-selection flags such as `-run` and `-skip`
 are rejected before execution rather than left for the floor to infer. A green
@@ -1577,17 +1577,14 @@ strict run therefore cannot
 silently mean that Maven, Gradle, Cargo, npm, Buildah, or signing coverage was
 omitted.
 
-The GitHub compatibility gates pin the reviewed suite commit in
-`.github/workflows/self-pullrequest.yml` and `.github/workflows/self-release.yml`.
-Both validate the checked-out source contract before tool setup and run the
-suite with the strict profile enabled. Updates must deliberately bump both
-gates to one reviewed immutable commit SHA; a mutable branch or tag is not an
-acceptable fallback. The Forgejo gate in
-`.forgejo/workflows/self-pullrequest.yml` runs only where an administrator
-names the same-forge suite: `FORGE_CI_TESTSUITE_REPOSITORY`, its reviewed full
-commit SHA `FORGE_CI_TESTSUITE_SHA` and the digest-pinned job image
-`FORGE_CI_TESTSUITE_IMAGE`. Without the repository or the image the job is
-skipped; with them it validates the contract and runs strict mode.
+The GitHub compatibility gates in `.github/workflows/self-pullrequest.yml` and
+`.github/workflows/self-release.yml` run directly from the nested `blackbox/`
+directory at the checked-out commit, validate the strict contract before tool
+setup, and run the suite with the strict profile enabled. The Forgejo and
+GitLab gates in `.forgejo/workflows/self-pullrequest.yml` and `.gitlab-ci.yml`
+run the same in-tree `blackbox/` module whenever an administrator configures the
+digest-pinned job image `FORGE_CI_TESTSUITE_IMAGE`. Without the image the job
+is skipped; with it, it validates the contract and runs strict mode.
 
 ### What `validate jvm-reproducibility` does
 

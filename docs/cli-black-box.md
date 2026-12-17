@@ -14,7 +14,7 @@ Two harnesses run these scenarios:
   in-repo smoke harness. It builds with the pinned Go toolchain and covers the
   root contract: command discovery, help, version, flag parsing, the exit-code
   ladder, stream discipline.
-- The external black-box testsuite, where most scenarios live. It drives the
+- The [nested black-box suite](../blackbox/README.md), where most scenarios live. It drives the
   built binary against committed fixture projects with the real toolchains
   (`syft`, `gpg`, `cosign`, `mvn`, `gradle`, `cargo`, `npm`). Forge and service
   endpoints are faked; package tools may download public dependencies into
@@ -267,4 +267,3 @@ resource-limit handling, full arch/package matrix) is not run by any CI job.
 | `cmd/forge-ci/smoke_test.go` and `smoke_cli_contract_test.go` | The in-repo smoke harness, including binary `ART-01`–`ART-05`. |
 | `cmd/forge-ci/smoke_init_test.go` | Built-binary `init` from a local checkout, offline, for `CLI-11` and `CLI-12`. |
 | `cmd/forge-ci/smoke_git_credentials_test.go` | Built-binary rejection of literal Git-token flags, file-input discovery and read-failure boundaries for `SEC-02`. |
-| `test/live/conformance/artifact_test.go` | Opt-in named run-artifact round trip on Forgejo; not pattern or zero-match coverage. |

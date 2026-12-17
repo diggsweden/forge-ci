@@ -144,13 +144,18 @@ Start with the [Documentation Index](docs/README.md) for the full map.
 
 ## Working on Forge CI
 
-This repository is enough to build the engine and run its unit tests. External
-compatibility checks also need
-[forge-ci-blackbox-tests](https://github.com/diggsweden/forge-ci-blackbox-tests),
-which runs the real binary against fixtures and toolchains, with no forge
-involved. Live consumer trials run real pull requests and releases on local
-GitLab and Forgejo instances and on hosted GitHub, and additionally need a
-Forge Lab; see [Live runs](docs/live-runs.md).
+Start with the smallest test that can prove the behavior. The root module
+and the two nested Go modules have separate test runs.
+
+| What are you checking? | Where to start |
+|---|---|
+| An internal rule or implementation | [Root module tests](docs/testing.md) beside the code |
+| CLI output, exit codes or files you can check locally | [blackbox/](blackbox/README.md) · [Go build example](blackbox/tests/blackbox/build_go_test.go) |
+| What a forge, runner or registry actually did | [e2e/](e2e/README.md) · [Artifact handoff example](e2e/tests/live/artifact_test.go) |
+
+From the repository root, try `just test-blackbox '^TestGoBuild_Reproducible$'`.
+No forge account is needed. For live work, read [Live runs](docs/live-runs.md)
+before starting a scenario.
 
 - **[Development](docs/DEVELOPMENT.md)** • Source checkout, installing the CLI
   from it, prerequisites, checks and branch testing
@@ -179,4 +184,4 @@ program's licence.
 See [LICENSE](LICENSE) for the full statement. Every file carries an SPDX
 identifier, which is authoritative for that file.
 
-[blackbox-running]: https://github.com/diggsweden/forge-ci-blackbox-tests/blob/main/docs/running.md
+[blackbox-running]: blackbox/docs/running.md

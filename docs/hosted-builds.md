@@ -154,10 +154,8 @@ run ID, reconcile the request in GitHub before retrying.
 
 3. **Live, when you're ready:** use the Forgejo example with one target.
    Verify its `run_id`, artifact ID, and ZIP and binary digests before adding
-   more targets. The [maintainer live test][live-pilot] is optional and uses
-   a lender supplied by the operator.
-
-[live-pilot]: live-runs.md#github-hosted-native-build-pilot
+   more targets. The [hosted smoke test](live-runs.md#hosted-github) checks
+   the runner only, not the lender protocol.
 
 ## Where a real build gets its source
 
@@ -220,10 +218,7 @@ preparation step has produced a new commit. This job needs source read access
 and `forge-ci` on `PATH`, but no GitHub token. The receipt gives the local
 bundle path and SHA-256. Keep a private bundle out of logs and public artifacts.
 
-For next steps, see [planning Go and Rust macOS builds][native-plans]. If you
-only need a pure-Go binary, consider cross-compiling instead of using a lender.
-
-[native-plans]: live-runs.md#plan-go-and-rust-macos-builds
+If you only need a pure-Go binary, consider cross-compiling instead of using a lender.
 
 ## Stage a project binary for GoReleaser
 

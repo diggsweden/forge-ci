@@ -127,6 +127,15 @@ with the narrowest scopes, such as `read:repository`, `write:repository` and
 `write:package`, and pass them only to the steps that need them. The layer's
 workflows request no OIDC token.
 
+The release workflows default to `release-token-source: secret`. To use
+the calling repository's automatic token, set `release-token-source: job`
+in **both** `prepare-release.yml` and `sign-and-publish-release.yml` calls
+and remove both `RELEASE_TOKEN` bindings. Each job resolves its own
+`forgejo.token`; passing it through the caller's `secrets` mapping can
+leave it empty. Preparation checks repository read access before signing.
+Publication and any asset retention also need write access. Neither source
+falls back to the other for writes. Registry credentials are separate.
+
 See Forgejo's [workflow differences](https://forgejo.org/docs/v17.0/user/actions/github-actions/)
 and [access-token scopes](https://forgejo.org/docs/v17.0/user/authentication/token-scope/).
 
@@ -374,7 +383,7 @@ alone. Each `action.yml` documents its own inputs and outputs.
 | `registry-login`, `setup-buildah` | Registry login and Buildah preparation for native image jobs. Shared `container release-images publish` admits retained layouts, scans them and writes the pinned image ledger. |
 | `setup-image-builder` | Prepares Buildah, or checks the kaniko job image, before an image build. The calling workflow selects the job container; setup does not launch one. |
 | `prune-base-images` | Base-image maintenance on a schedule: deletes promoted base images that no supported release image's attestation names. A dry run unless told otherwise. |
-| `verify-forgejo-token` | Checks a release token before it is needed; `prepare-release.yml` runs it on `RELEASE_TOKEN` itself. |
+| `verify-forgejo-token` | Checks the selected release API token before it is needed. |
 
 The `lint-nanolinter` action takes `enforce-lint` and `enforce-vulnerabilities`,
 `check-restricted-profile` takes `enforce-restricted-profile`,
@@ -442,7 +451,8 @@ names, which are not these.
 | `FORGE_CI_BUILD_SECRETS_JSON` | JSON envelope `{"NAME":"value"}` of the `containers[].build-secrets` | Mounted into the release image builds that declare them, in `release-images.yml`'s build step alone; the consumer's build code can read them. See [`build-secrets`](artifacts-reference.md#build-secrets). Optional. | same name |
 | `RELEASE_REGISTRY_TOKEN` | Token that may write packages of the owner, or, for images on another registry, a token for that registry | Signing, promoting and cleaning up container images, and, in the signer-image workflow, pushing the signer image and uploading the layer's binary; and publishing `.deb`, `.rpm` and `.apk` packages to the owner's registries, when `artifacts.yml` declares `distro-packages`. A release with neither an image ledger nor that block does not need it. Removing staging tags, which the release and `base-image-lifecycle.yml` do once the final tag exists, takes delete permission too (`delete:packages` on GHCR). A token without it leaves the tags in place, reported. | no such secret |
 
-Every release needs `RELEASE_SSH_SIGNING_KEY`, `RELEASE_TOKEN`,
+Every release needs `RELEASE_SSH_SIGNING_KEY`, a [release API token](#authorization-and-job-tokens)
+(`RELEASE_TOKEN` by default),
 `RELEASE_COSIGN_PRIVATE_KEY` and `RELEASE_COSIGN_PASSPHRASE`, and the prepare
 workflow checks them before its own checkout. The `RELEASE_GPG_*` secrets are
 needed only with `sign-distro-packages: 'true'` or `sign.method: gpg`, and
@@ -1691,7 +1701,7 @@ signature. Drafts are neither counted nor touched.
 `forge-ci release asset-retention --repository <owner/repo> --keep <N>` is a
 dry run that lists what a value would delete; `--keep-files` changes which
 files old releases keep.
-The job deletes with `RELEASE_TOKEN`.
+The job deletes with the selected release API token.
 
 ### Images on another registry
 
@@ -1739,7 +1749,7 @@ Call `prepare-release.yml`; do not compose the prepare job from its actions.
 It checks the release settings itself before it pushes anything:
 
 - every secret the enabled features need is configured, by name;
-- `RELEASE_TOKEN` is accepted by the forge and reads the repository, in a
+- the selected release API token is accepted by the forge and reads the repository, in a
   job of its own that holds no other secret and no checkout of the caller,
   so the token never enters the job that holds the SSH signing key;
 - with `release-images-with`, the release images are planned by the
@@ -1851,7 +1861,7 @@ back the late failure, or, when the changelog comes out unchanged, tag an old
 commit.
 
 A consumer that tested the request before preparation can enforce its
-changelog-only policy with `validate release-tag --expected-parent <request
+changelog-only policy with `validate release tag --expected-parent <request
 commit> --changelog-only`, alongside `--release-sha` and `--tag`. It requires
 one child commit changing exactly `CHANGELOG.md`, a regular file at its
 parent's mode, and the local
@@ -2433,11 +2443,9 @@ nor linux/arm64, is listed under [Limits](#limits).
 
 ### Try your repository against your copy, on a lab
 
-Before you move your consumers' pin to a commit of your copy, you can run a
-consumer against that commit on a disposable lab with
-`just test-live-consumer forgejo /path/to/consumer pull-request` or
-`release`; see [Trying a consumer](live-runs.md#trying-a-consumer). It shows
-that the consumer and the layer agree on the lab's runner, not on yours.
+Before moving a pin, run the [lab fixture](live-runs.md#running-it) with
+`LAB_ENDPOINTS=forgejo just test-e2e '^TestPR_QualityGate$'`. Then check your
+own consumer on a disposable project with the same pin and runner settings.
 
 ## Troubleshooting
 
