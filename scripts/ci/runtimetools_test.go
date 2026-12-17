@@ -38,19 +38,22 @@ var runtimeToolProfiles = map[string]string{
 	"host-toolchain": "/usr/bin:/bin:/usr/local/bin:$HOME/.cargo/bin",
 }
 
-// The profile assumes a hosted runner has cargo in the runner user's Cargo
-// directory. The key-free version-file job must find it there, or a Cargo bump cannot
-// refresh Cargo.lock; the jobs that hold keys must not.
+// The profile assumes a hosted runner has cargo tools in the runner user's
+// Cargo bin directory. The key-free version-file job must find them there, or
+// a Cargo bump cannot refresh Cargo.lock; the jobs that hold keys must not.
+// Use a synthetic tool name so a distro-installed /usr/bin/cargo (which
+// precedes $HOME/.cargo/bin on PATH) cannot shadow the fixture.
 func TestHostToolchain_FindsRunnerCargo(t *testing.T) {
 	home := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(home, ".cargo/bin"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 
-	canonicalWrite(t, filepath.Join(home, ".cargo/bin/cargo"), "#!/bin/bash\nprintf 'runner cargo %s\\n' \"$*\"\n", 0o700)
+	const probeTool = "cargo-host-toolchain-probe"
+	canonicalWrite(t, filepath.Join(home, ".cargo/bin", probeTool), "#!/bin/bash\nprintf 'runner cargo %s\\n' \"$*\"\n", 0o700)
 
 	run := func(profile string) (string, error) {
-		cmd := exec.CommandContext(t.Context(), "/bin/bash", "-p", "trusted-runtime-tools.sh", profile, "cargo", "update")
+		cmd := exec.CommandContext(t.Context(), "/bin/bash", "-p", "trusted-runtime-tools.sh", profile, probeTool, "update")
 		cmd.Env = []string{"HOME=" + home, "PATH=/consumer/hostile"}
 
 		out, err := cmd.CombinedOutput()

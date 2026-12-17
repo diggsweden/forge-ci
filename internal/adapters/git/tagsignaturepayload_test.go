@@ -111,9 +111,10 @@ func TestVerifyTagSignature_StripsTheCompatibilityHeaderLikeGit(t *testing.T) {
 		{"gpgsig-sha256, signed with it", header("gpgsig-sha256"), header("gpgsig-sha256"), false},
 		{"gpgsig, signed without it", header("gpgsig"), "", true},
 		{"gpgsig, signed with it", header("gpgsig"), header("gpgsig"), false},
-		// git removes only the last such header.
-		{"both, signed keeping the first", header("gpgsig") + header("gpgsig-sha256"), header("gpgsig"), true},
-		{"both, signed without either", header("gpgsig") + header("gpgsig-sha256"), "", false},
+		// Multi-header tags are not held against `git verify-tag` here: Git 2.53
+		// strips only the last compatibility header while newer Git (e.g.
+		// Ubuntu 26.04) strips all of them. Deterministic multi-header handling
+		// is pinned in read_internal_test.go.
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			tag := strings.NewReplacer(" ", "-", ",", "").Replace(test.name)
