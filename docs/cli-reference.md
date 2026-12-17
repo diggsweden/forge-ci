@@ -1957,7 +1957,7 @@ EXAMPLE:
 | `--require-job-image` | require a digest-pinned job image for either backend (GitLab release policy) | bool | `false` | n/a |
 | `--image-builder` | image builder type: buildah (default; rootless, needs user namespaces) or kaniko (for a pool that denies them; runs as root in the job image CI_IMAGE_BUILDER_JOB_IMAGE names, builds to a layout, exports a stage's files in local mode, no load mode, no build secrets). | string | `"buildah"` | `$CI_IMAGE_BUILDER` |
 | `--job-image` | Kaniko job image pinned by digest | string | `""` | `$CI_IMAGE_BUILDER_JOB_IMAGE` |
-| `--arch` | architecture the Kaniko job image must serve: the job's build architecture (default: this binary's) | string | `"amd64"` | n/a |
+| `--arch` | architecture the Kaniko job image must serve: the job's build architecture (default: this binary's) | string | `host architecture` | n/a |
 | `--engine-repository` | trusted engine source repository HTTPS URL | string | `""` | `$FORGE_CI_REPOSITORY_URL` |
 | `--auth-file` | registry auth file for Kaniko job-image inspection | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
 

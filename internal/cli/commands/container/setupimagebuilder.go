@@ -71,7 +71,7 @@ EXAMPLE:
 			&cli.BoolFlag{Name: "require-job-image", Usage: "require a digest-pinned job image for either backend (GitLab release policy)"},
 			&cli.StringFlag{Name: flagImageBuilder, Value: imageBuilderBuildah, Sources: cli.EnvVars(envImageBuilder), Usage: imageBuilderUsage},
 			&cli.StringFlag{Name: "job-image", Sources: cli.EnvVars("CI_IMAGE_BUILDER_JOB_IMAGE"), Usage: "Kaniko job image pinned by digest"},
-			&cli.StringFlag{Name: "arch", Value: runtime.GOARCH, Usage: "architecture the Kaniko job image must serve: the job's build architecture (default: this binary's)"},
+			&cli.StringFlag{Name: "arch", Value: runtime.GOARCH, DefaultText: "host architecture", Usage: "architecture the Kaniko job image must serve: the job's build architecture (default: this binary's)"},
 			&cli.StringFlag{Name: "engine-repository", Sources: cli.EnvVars("FORGE_CI_REPOSITORY_URL"), Usage: "trusted engine source repository HTTPS URL"},
 			regflags.AuthFile(regflags.AuthFileOpts{Usage: "registry auth file for Kaniko job-image inspection"}),
 		},
