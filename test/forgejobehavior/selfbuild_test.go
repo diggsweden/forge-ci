@@ -188,7 +188,8 @@ func TestSelfBuildDispatch_DoesNotLaunchTheFullGitHubGate(t *testing.T) {
 			if job.If != "" || job.Needs != nil {
 				t.Fatal("native Go dispatch must not depend on the broader PR gate")
 			}
-		} else if job.If != "github.event_name == 'pull_request'" {
+		} else if job.If != "github.event_name == 'pull_request'" &&
+			!strings.HasPrefix(job.If, "github.event_name == 'pull_request' && ") {
 			t.Fatalf("dispatch could launch the full %s job: %q", name, job.If)
 		}
 	}

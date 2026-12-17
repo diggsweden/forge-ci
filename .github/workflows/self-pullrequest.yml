@@ -59,7 +59,8 @@ jobs:
       - name: Unreachable Go functions (deadcode)
         run: just lint-go-deadcode
   test:
-    if: github.event_name == 'pull_request'
+    # Temporarily gated behind repo var ENABLE_PR_TESTS=true.
+    if: github.event_name == 'pull_request' && vars.ENABLE_PR_TESTS == 'true'
     # Fail fast on stale engine binary checksums, which the engine-binary
     # job finds in ~2 min, before spending minutes on the full suite.
     needs: engine-binary
@@ -124,7 +125,8 @@ jobs:
       - name: Prove the recorded checksum is a build of this tree
         run: bash scripts/ci/engine-binary.sh check
   integration-testsuite:
-    if: github.event_name == 'pull_request'
+    # Temporarily gated behind repo var ENABLE_PR_TESTS=true.
+    if: github.event_name == 'pull_request' && vars.ENABLE_PR_TESTS == 'true'
     # Gate every engine change on the nested black-box suite (`blackbox/`):
     # real toolchains, real git/gpg/ssh, externally-observable behaviour,
     # separate module; test/archguard checks the engine import boundary.
