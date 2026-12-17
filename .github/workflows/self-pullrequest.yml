@@ -146,7 +146,7 @@ jobs:
           tree=$(git rev-parse --verify "${GRADE_BASE}:blackbox" 2>/dev/null) || {
             # Only the pre-monorepo base may use the frozen import.
             test "$GRADE_BASE" = 2e8d94e287335b5cb6c506fd1cdb504dc21ea4f0
-            tree=1cfe9f68bd6bb6e2385cbbe1e887ae7cdc0ba539
+            tree=70ce99373b1f2ce0da93639018df59b01c50406c
             # The frozen import omitted its tool manifest and lockfile.
             git cat-file blob 1c419a6a57225b927c3f338537c1c727d938e590 >"$grade/blackbox/.mise.toml"
             git cat-file blob 238244a27640bbaa8403ddeb6101accc07aa1f5e >"$grade/blackbox/mise.lock"

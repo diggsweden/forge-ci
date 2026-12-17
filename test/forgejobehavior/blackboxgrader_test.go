@@ -164,7 +164,7 @@ git add scripts frozen
 git commit -qm pre-import
 if [[ "$FORMAT" == sha1 ]]; then
   git update-ref "refs/replace/$PRE_IMPORT" HEAD
-  git update-ref refs/replace/1cfe9f68bd6bb6e2385cbbe1e887ae7cdc0ba539 HEAD:frozen
+  git update-ref refs/replace/70ce99373b1f2ce0da93639018df59b01c50406c HEAD:frozen
   git update-ref refs/replace/1c419a6a57225b927c3f338537c1c727d938e590 "$(printf frozen-manifest | git hash-object -w --stdin)"
   git update-ref refs/replace/238244a27640bbaa8403ddeb6101accc07aa1f5e "$(printf frozen-lock | git hash-object -w --stdin)"
 fi
