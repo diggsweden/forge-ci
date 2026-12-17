@@ -379,8 +379,9 @@ func TestCanonicalConsumerContext_RefusesBeforeInertEffect(t *testing.T) {
 func runCanonicalGate(t *testing.T, dir string, env map[string]string) ([]byte, error) {
 	t.Helper()
 
+	bash := testBash(t)
 	script := filepath.Join(reporoot.Path(t), "scripts/ci/canonical-consumer.sh")
-	cmd := exec.CommandContext(t.Context(), testBash(t), "-c", `/bin/bash -p "$1" gate && printf private > effect`, "gate", script)
+	cmd := exec.CommandContext(t.Context(), bash, "-c", `"$1" -p "$2" gate && printf private > effect`, "gate", bash, script)
 
 	cmd.Dir = dir
 	for key, value := range env {

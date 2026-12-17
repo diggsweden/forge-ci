@@ -15,6 +15,7 @@ import (
 
 	"github.com/diggsweden/forge-ci/internal/testutil/mockbinary"
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
+	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 )
 
 // Run the shipped shell, not a reimplementation of canonical admission. A
@@ -54,7 +55,7 @@ func TestGitHubRecoveryCanonicalAttemptBoundary(t *testing.T) {
 				env[tc.key] = tc.value
 			}
 
-			cmd := exec.CommandContext(t.Context(), "/bin/bash", "-p", script, "gate")
+			cmd := exec.CommandContext(t.Context(), testenv.GNUExecutable(t, "bash"), "-p", script, "gate")
 			for key, value := range env {
 				cmd.Env = append(cmd.Env, key+"="+value)
 			}

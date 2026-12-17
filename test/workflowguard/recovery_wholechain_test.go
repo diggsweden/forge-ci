@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
+	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 )
@@ -66,7 +67,7 @@ func TestSharedReleaseWholeChainCanonicalAdmission(t *testing.T) {
 				"RUNTIME_IMAGE": tc.image, "GITHUB_ENV": output,
 			}
 
-			cmd := exec.CommandContext(t.Context(), "/bin/bash", "-p", script, "gate")
+			cmd := exec.CommandContext(t.Context(), testenv.GNUExecutable(t, "bash"), "-p", script, "gate")
 			for key, value := range env {
 				cmd.Env = append(cmd.Env, key+"="+value)
 			}
