@@ -1,0 +1,230 @@
+// SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+// SPDX-License-Identifier: EUPL-1.2 OR GPL-3.0-or-later
+
+//go:build blackbox
+
+package blackbox
+
+import (
+	"archive/zip"
+	"encoding/xml"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestGradlePublication_PreflightBeforeWrapperPreparation(t *testing.T) {
+	t.Parallel()
+	lockToolchains(t, "gradle")
+
+	project := t.TempDir()
+	wrapper := filepath.Join(project, "gradlew")
+	if err := os.WriteFile(wrapper, []byte("#!/bin/sh\nexit 99\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, stderr, code := run(t, runOpts{dir: project}, "build", "gradle", "export-publications", "--version", "1.2.3", "--output", "publication", "--dry-run")
+	if code != 0 {
+		t.Fatalf("preflight must accept a wrapper before the build makes it executable: %d: %s", code, stderr)
+	}
+
+	info, err := os.Stat(wrapper)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("preflight changed wrapper permissions: %v", info.Mode())
+	}
+	entries, err := os.ReadDir(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "gradlew" {
+		t.Fatalf("preflight changed project files: %v", entries)
+	}
+}
+
+func TestGradlePublication_MultiProjectBoundaries(t *testing.T) {
+	t.Parallel()
+	lockToolchains(t, "gradle")
+
+	requireTool(t, "java")
+	for _, tc := range []struct{ name, override, diagnostic string }{
+		{"two publications", "", ""},
+		{"duplicate coordinates", "publishing.publications.library.artifactId = 'alpha'", "Duplicate Maven publication coordinates"},
+		{"mixed versions", "publishing.publications.library.version = '2.2.0'", "Every publication must have the prepared release version"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			project := copyGradleFixture(t, "gradle-multi-library")
+			if tc.override != "" {
+				if err := os.WriteFile(filepath.Join(project, "beta", "build.gradle"), []byte(tc.override), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out := filepath.Join(t.TempDir(), "publication")
+			_, stderr, code := run(t, runOpts{dir: project, env: map[string]string{"JAVA_HOME": detectJavaHome(t)}}, "build", "gradle", "export-publications", "--version", "2.1.0", "--output", out)
+			if tc.diagnostic != "" {
+				if code == 0 || !strings.Contains(stderr, tc.diagnostic) {
+					t.Fatalf("expected refusal %q, got %d: %s", tc.diagnostic, code, stderr)
+				}
+				// ArtifactStaging creates the destination root up front; a
+				// refusal must remove all staging data and install no files.
+				entries, readErr := os.ReadDir(out)
+				if readErr != nil || len(entries) != 0 {
+					t.Fatalf("failed export left files or unreadable output: %v, %v", entries, readErr)
+				}
+
+				return
+			}
+			if code != 0 {
+				t.Fatalf("export: %d: %s", code, stderr)
+			}
+			for _, module := range []string{"alpha", "beta"} {
+				pom := filepath.Join(out, "org/example/fixture", module, "2.1.0", module+"-2.1.0.pom")
+				if !fileExists(pom) {
+					t.Errorf("missing exported module %s", module)
+				}
+			}
+		})
+	}
+}
+
+func TestGradlePublication_ExportsResolvedRepository(t *testing.T) {
+	t.Parallel()
+	lockToolchains(t, "gradle")
+
+	requireTool(t, "java")
+	proj := copyGradleFixture(t, "gradle-library")
+	out := filepath.Join(t.TempDir(), "publication")
+	_, stderr, code := run(t, runOpts{dir: proj, env: map[string]string{"JAVA_HOME": detectJavaHome(t)}}, "build", "gradle", "export-publications", "--version", "2.1.0", "--output", out, "--central")
+	if code != 0 {
+		t.Fatalf("Gradle publication export: %d: %s", code, stderr)
+	}
+	stem := filepath.Join(out, "org/example/test/gradle-library/2.1.0/gradle-library-2.1.0")
+	checkGradleMetadata(t, stem)
+	checkGradleJar(t, stem+".jar", "demo/Library.class")
+	checkGradleJar(t, stem+"-sources.jar", "demo/Library.java")
+	if !fileExists(stem + "-javadoc.jar") {
+		t.Errorf("missing resolved publication %s-javadoc.jar", stem)
+	}
+	_, stderr, code = run(t, runOpts{dir: proj}, "publish", "maven-central", "validate-publication", "--working-dir", out, "--version", "2.1.0")
+	if code != 0 {
+		t.Fatalf("publication validation: %d: %s", code, stderr)
+	}
+}
+
+func checkGradleMetadata(t *testing.T, stem string) {
+	t.Helper()
+	type coordinates struct {
+		Group   string `json:"group"   xml:"groupId"`
+		Module  string `json:"module"  xml:"artifactId"`
+		Version string `json:"version" xml:"version"`
+	}
+	want := coordinates{Group: "org.example.test", Module: "gradle-library", Version: "2.1.0"}
+	pom := readFile(t, stem+".pom")
+	var project coordinates
+	if err := xml.Unmarshal([]byte(pom), &project); err != nil {
+		t.Fatal(err)
+	}
+	if project != want {
+		t.Errorf("POM coordinates = %+v, want %+v", project, want)
+	}
+	if !strings.Contains(pom, "published-with-gradle-metadata") {
+		t.Error("POM does not direct Gradle consumers to module metadata")
+	}
+
+	type artifact struct {
+		Name   string `json:"name"`
+		Size   int64  `json:"size"`
+		SHA256 string `json:"sha256"`
+	}
+	var metadata struct {
+		Component coordinates `json:"component"`
+		CreatedBy struct {
+			Gradle struct {
+				Version string `json:"version"`
+			} `json:"gradle"`
+		} `json:"createdBy"`
+		Variants []struct {
+			Name  string     `json:"name"`
+			Files []artifact `json:"files"`
+		} `json:"variants"`
+	}
+	decodeJSON(t, "Gradle module", readFile(t, stem+".module"), &metadata)
+	if metadata.Component != want {
+		t.Errorf("module coordinates = %+v, want %+v", metadata.Component, want)
+	}
+	if metadata.CreatedBy.Gradle.Version == "" {
+		t.Error("module metadata omits the Gradle creator version")
+	}
+	jar := stem + ".jar"
+	info, err := os.Stat(jar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := artifact{Name: filepath.Base(jar), Size: info.Size(), SHA256: sha256File(t, jar)}
+	for _, name := range []string{"apiElements", "runtimeElements"} {
+		count := 0
+		for _, variant := range metadata.Variants {
+			if variant.Name != name {
+				continue
+			}
+			count++
+			if len(variant.Files) != 1 || variant.Files[0] != expected {
+				t.Errorf("%s files = %+v, want only %+v", name, variant.Files, expected)
+			}
+		}
+		if count != 1 {
+			t.Errorf("found %d %s variants, want one", count, name)
+		}
+	}
+}
+
+func checkGradleJar(t *testing.T, path, entry string) {
+	t.Helper()
+	archive, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = archive.Close() })
+	if _, err := fs.Stat(archive, entry); err != nil {
+		t.Errorf("%s lacks %s: %v", path, entry, err)
+	}
+}
+
+func TestGradlePublication_SelectsExactProject(t *testing.T) {
+	t.Parallel()
+	lockToolchains(t, "gradle")
+
+	requireTool(t, "java")
+	for _, version := range []string{"2.1.0", "2.1.1-SNAPSHOT"} {
+		t.Run(version, func(t *testing.T) {
+			project := copyGradleFixture(t, "gradle-multi-library")
+			if err := os.WriteFile(filepath.Join(project, "gradle.properties"), []byte("version="+version+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			// An unselected sibling must neither be version-checked nor exported.
+			if err := os.WriteFile(filepath.Join(project, "beta", "build.gradle"), []byte("publishing.publications.library.version = '9.9.9'\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			out := filepath.Join(t.TempDir(), "publication")
+			args := []string{"build", "gradle", "export-publications", "--project", ":alpha", "--version", version, "--output", out}
+			if strings.HasSuffix(version, "-SNAPSHOT") {
+				args = append(args, "--snapshot")
+			}
+			_, stderr, code := run(t, runOpts{dir: project, env: map[string]string{"JAVA_HOME": detectJavaHome(t)}}, args...)
+			if code != 0 {
+				t.Fatalf("selected project export: %d: %s", code, stderr)
+			}
+			if !fileExists(filepath.Join(out, "org/example/fixture/alpha", version, "alpha-"+version+".pom")) {
+				t.Fatal("selected publication missing")
+			}
+			entries, err := os.ReadDir(filepath.Join(out, "org/example/fixture"))
+			if err != nil || len(entries) != 1 || entries[0].Name() != "alpha" {
+				t.Fatalf("unexpected exported projects: %v: %v", entries, err)
+			}
+		})
+	}
+}

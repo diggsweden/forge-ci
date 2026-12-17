@@ -14,6 +14,27 @@ Thumbs.db
 /bin/
 /dist/
 
+# Local tool and IDE outputs in fixture projects. Rust src/bin is source.
+/blackbox/fixtures/android-library/.gradle/
+/blackbox/fixtures/android-library/build/
+/blackbox/fixtures/android-library/lib/build/
+/blackbox/fixtures/android-library/lib/bin/
+/blackbox/fixtures/gradle-*/.gradle/
+/blackbox/fixtures/gradle-*/build/
+/blackbox/fixtures/gradle-*/bin/
+/blackbox/fixtures/gradle-multi-library/*/build/
+/blackbox/fixtures/gradle-multi-library/*/bin/
+/blackbox/fixtures/maven-*/target/
+/blackbox/fixtures/maven-multi/*/target/
+/blackbox/fixtures/cargo-*/target/
+/blackbox/fixtures/npm-*/node_modules/
+/e2e/fixtures/gradle-jvm/*/build/
+/e2e/fixtures/gradle-jvm/*/bin/
+/e2e/fixtures/maven-lib/target/
+/e2e/fixtures/cargo-cli/target/
+/e2e/fixtures/rust-development/target/
+/e2e/fixtures/npm-*/node_modules/
+
 # Go test artefacts (stray binaries from `go test -c`, coverage profiles)
 *.test
 *.out
@@ -41,3 +62,5 @@ gl-container-scanning-report.json
 trivy-results.json
 trivy-results.sarif
 dist/
+
+/.forge-ci/runtime-layouts/

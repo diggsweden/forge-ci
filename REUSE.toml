@@ -36,6 +36,9 @@ SPDX-License-Identifier = "CC0-1.0"
 path = [
   ".forge-ci/allowed_signers",
   ".gitignore",
+  "blackbox/go.mod",
+  "blackbox/go.sum",
+  "blackbox/mise.lock",
   "containers/runtime/images.json",
   "examples/monorepo/Containerfile.multi-artifact",
   "examples/signing/sigstore-keyless/.forge-ci/allowed_signers.example",
@@ -76,6 +79,7 @@ SPDX-License-Identifier = "CC0-1.0"
 [[annotations]]
 path = [
   "examples/base-images/images/base/base.txt",
+  "blackbox/fixtures/**",
   "examples/base-images/images/debug/debug.txt",
   "examples/base-images/images/tools/tools.txt",
   "examples/container-snapshot/hello.txt",
