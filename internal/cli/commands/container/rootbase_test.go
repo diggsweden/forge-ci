@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -43,6 +44,14 @@ func TestContainer_RootBaseNativeCLIJourney(t *testing.T) {
 
 func TestContainer_ChildBaseNativeCLIJourney(t *testing.T) {
 	nativeBaseCLIJourney(t, true)
+}
+
+func nonHostArch() string {
+	if runtime.GOARCH == "arm64" {
+		return "amd64"
+	}
+
+	return "arm64"
 }
 
 func nativeBaseCLIJourney(t *testing.T, child bool) {
@@ -120,10 +129,12 @@ func nativeBaseCLIJourney(t *testing.T, child bool) {
 	write("Containerfile", []byte("FROM scratch\n"))
 	write("auth.json", []byte(`{"auths":{}}`))
 
+	hostArch, otherArch := runtime.GOARCH, nonHostArch()
+
 	plan := pipeline.ReleaseImagesPlan{
 		Images: []pipeline.ReleaseImage{{Name: "root", Role: "base", ImageKind: "base", Flavor: "opaque", BaseInputID: id,
-			ImageRepository: repository, FinalTagName: id + "-opaque", CandidateTag: "staging-" + id + "-opaque", Archs: "amd64", Scan: true}},
-		Builds: []pipeline.ReleaseImageBuild{{Name: "root", Arch: "amd64", Platform: "linux/amd64", ContainerFile: "Containerfile", Context: ".",
+			ImageRepository: repository, FinalTagName: id + "-opaque", CandidateTag: "staging-" + id + "-opaque", Archs: hostArch, Scan: true}},
+		Builds: []pipeline.ReleaseImageBuild{{Name: "root", Arch: hostArch, Platform: "linux/" + hostArch, ContainerFile: "Containerfile", Context: ".",
 			ImageRepository: repository, FinalTagName: id + "-opaque", CandidateTag: "staging-" + id + "-opaque"}},
 	}
 	body, err := json.Marshal(plan)
@@ -134,7 +145,7 @@ func nativeBaseCLIJourney(t *testing.T, child bool) {
 	config, err := empty.Image.ConfigFile()
 	require.NoError(t, err)
 
-	config.OS, config.Architecture = "linux", "amd64"
+	config.OS, config.Architecture = "linux", hostArch
 	config.Config.Labels = map[string]string{"org.opencontainers.image.revision": revision}
 	image, err := mutate.ConfigFile(empty.Image, config)
 	require.NoError(t, err)
@@ -233,15 +244,15 @@ fi`, captured, captured+".sbom", captured))
 		"--server-url", "https://source.example", "--repository", "org/app")
 	job = append(job, extra...)
 
-	const amd64Runner = `build-runs-on-linux-amd64=["builder"]`
+	hostRunner := "build-runs-on-linux-" + hostArch + `=["builder"]`
 	// The layer schedules its native build jobs from the builds output.
-	planned := run(append([]string{"container", "base-images", "plan", "--image-plan", "consumer-plan.json", "--output", "plan.json", "--runner-input", amd64Runner}, job...)...)
+	planned := run(append([]string{"container", "base-images", "plan", "--image-plan", "consumer-plan.json", "--output", "plan.json", "--runner-input", hostRunner}, job...)...)
 	require.Contains(t, planned, "builds")
-	require.Contains(t, planned, `"build-matrix": "{\"include\":[{\"name\":\"root\",\"arch\":\"amd64\"}]}"`)
-	require.Contains(t, planned, `"builds-by-name": "{\"root\":{\"amd64\":{`)
+	require.Contains(t, planned, `"build-matrix": "{\"include\":[{\"name\":\"root\",\"arch\":\"`+hostArch+`\"}]}"`)
+	require.Contains(t, planned, `"builds-by-name": "{\"root\":{\"`+hostArch+`\":{`)
 	// A job collects the layouts by the names the plan printed, and a build
 	// job of a stage with several images builds the one it is given.
-	require.Contains(t, planned, "root-amd64")
+	require.Contains(t, planned, "root-"+hostArch)
 
 	// The GitLab jobs run the same verb, and their output file is a dotenv
 	// report, which takes one line a value. Every output of the plan must
@@ -250,12 +261,12 @@ fi`, captured, captured+".sbom", captured))
 	t.Setenv("CI_OUTPUT", dotenv)
 	require.NoError(t, rootcli.New(rootcli.BuildInfo{Version: "dev"}).Run(t.Context(), append([]string{
 		"forge-ci", "--provider", "gitlab", "--runner", "gitlab", "container", "base-images", "plan", "--image-plan", "consumer-plan.json",
-		"--output", "gitlab-plan.json", "--runner-input", `build-runner-tags-linux-amd64=["builder"]`,
+		"--output", "gitlab-plan.json", "--runner-input", "build-runner-tags-linux-" + hostArch + `=["builder"]`,
 	}, job...)))
 
 	gitlabOutputs, readErr := os.ReadFile(dotenv)
 	require.NoError(t, readErr)
-	require.Contains(t, string(gitlabOutputs), "\nLAYOUTS=root-amd64\n")
+	require.Contains(t, string(gitlabOutputs), "\nLAYOUTS=root-"+hostArch+"\n")
 	require.Contains(t, string(gitlabOutputs), "BUILDS=[{")
 
 	// A build runs on its own platform's image build runner or not at all:
@@ -271,31 +282,31 @@ fi`, captured, captured+".sbom", captured))
 		return rootcli.New(rootcli.BuildInfo{Version: "dev"}).Run(t.Context(), args)
 	}
 
-	err = refused(`runs-on=["ordinary"]`, "build-runs-on-linux-amd64=", `build-runs-on-linux-arm64=["builder-arm"]`)
+	err = refused(`runs-on=["ordinary"]`, "build-runs-on-linux-"+hostArch+"=", "build-runs-on-linux-"+otherArch+`=["builder-other"]`)
 	require.ErrorIs(t, err, errs.ErrUsage)
-	require.ErrorContains(t, err, "build-runs-on-linux-amd64")
+	require.ErrorContains(t, err, "build-runs-on-linux-"+hostArch)
 	require.ErrorIs(t, refused(), errs.ErrUsage)
 	require.NoFileExists(t, "refused-plan.json")
 
-	arm64Base := plan
-	arm64Base.Images, arm64Base.Builds = slices.Clone(plan.Images), slices.Clone(plan.Builds)
-	arm64Base.Images[0].Archs, arm64Base.Builds[0].Arch, arm64Base.Builds[0].Platform = "arm64", "arm64", "linux/arm64"
-	body, err = json.Marshal(arm64Base)
+	otherBase := plan
+	otherBase.Images, otherBase.Builds = slices.Clone(plan.Images), slices.Clone(plan.Builds)
+	otherBase.Images[0].Archs, otherBase.Builds[0].Arch, otherBase.Builds[0].Platform = otherArch, otherArch, "linux/"+otherArch
+	body, err = json.Marshal(otherBase)
 	require.NoError(t, err)
-	write("arm64-plan.json", body)
+	write("other-arch-plan.json", body)
 
-	arm64Args := append([]string{"forge-ci", "--provider", "forgejo", "container", "base-images", "plan", "--image-plan", "arm64-plan.json",
-		"--output", "refused-plan.json", "--runner-input", amd64Runner, "--runner-input", "build-runs-on-linux-arm64=[]"}, job...)
-	err = rootcli.New(rootcli.BuildInfo{Version: "dev"}).Run(t.Context(), arm64Args)
+	otherArgs := append([]string{"forge-ci", "--provider", "forgejo", "container", "base-images", "plan", "--image-plan", "other-arch-plan.json",
+		"--output", "refused-plan.json", "--runner-input", hostRunner, "--runner-input", "build-runs-on-linux-" + otherArch + "=[]"}, job...)
+	err = rootcli.New(rootcli.BuildInfo{Version: "dev"}).Run(t.Context(), otherArgs)
 	require.ErrorIs(t, err, errs.ErrUsage)
-	require.ErrorContains(t, err, "build-runs-on-linux-arm64")
+	require.ErrorContains(t, err, "build-runs-on-linux-"+otherArch)
 	require.NoFileExists(t, "refused-plan.json")
 
 	// A caller that names the stage's flavors holds the plan to exactly them,
 	// and no plan gives a final tag another name than its content address.
 	planWith := func(file string, flavors string) error {
 		args := append([]string{"forge-ci", "--provider", "forgejo", "container", "base-images", "plan", "--image-plan", file,
-			"--output", "refused-plan.json", "--runner-input", amd64Runner, "--stage-flavors", flavors}, job...)
+			"--output", "refused-plan.json", "--runner-input", hostRunner, "--stage-flavors", flavors}, job...)
 
 		return rootcli.New(rootcli.BuildInfo{Version: "dev"}).Run(t.Context(), args)
 	}
@@ -320,7 +331,7 @@ fi`, captured, captured+".sbom", captured))
 	require.ErrorIs(t, err, errs.ErrInvalidConfig)
 	require.ErrorContains(t, err, "must be <base-input-id>-<flavor>")
 
-	buildArgs := append([]string{"container", "base-images", "build", "--image-plan", "plan.json", "--arch", "amd64", "--image", "root", "--metadata-dir", "layouts", "--created", baseStartedOn}, job...)
+	buildArgs := append([]string{"container", "base-images", "build", "--image-plan", "plan.json", "--arch", hostArch, "--image", "root", "--metadata-dir", "layouts", "--created", baseStartedOn}, job...)
 
 	if child {
 		require.NoError(t, os.Mkdir("inputs", 0o700))
@@ -332,10 +343,10 @@ fi`, captured, captured+".sbom", captured))
 		stageFetch := func(arch string) []string {
 			return append([]string{"container", "base-images", "fetch-inputs", "--image-plan", "plan.json", "--inputs-dir", "stage-inputs", "--auth-file", "auth.json", "--arch", arch}, job...)
 		}
-		run(stageFetch("arm64")...)
+		run(stageFetch(otherArch)...)
 		require.NoDirExists(t, "stage-inputs")
-		run(stageFetch("amd64")...)
-		require.DirExists(t, "stage-inputs/root-arch-amd64/PARENT_IMAGE")
+		run(stageFetch(hostArch)...)
+		require.DirExists(t, "stage-inputs/root-arch-"+hostArch+"/PARENT_IMAGE")
 
 		buildJSON, encodeErr := json.Marshal(plan.Builds[0])
 		require.NoError(t, encodeErr)
@@ -399,12 +410,12 @@ fi`, captured, captured+".sbom", captured))
 		require.ErrorContains(t, testFetch("insecure-exchange-refused", credential...), "use https")
 		insecureTokenExchange.Store(false)
 		require.Zero(t, cleartextRequests.Load(), "no registry or token request may reach the HTTP server")
-		run(append(append(slices.Clone(fetch), "--inputs-dir", "inputs/root-arch-amd64"), credential...)...)
+		run(append(append(slices.Clone(fetch), "--inputs-dir", "inputs/root-arch-"+hostArch), credential...)...)
 		privateParent.Store(false)
 
-		staged, readErr := os.ReadFile("stage-inputs/root-arch-amd64/PARENT_IMAGE/forge-ci-source-manifest.json")
+		staged, readErr := os.ReadFile("stage-inputs/root-arch-" + hostArch + "/PARENT_IMAGE/forge-ci-source-manifest.json")
 		require.NoError(t, readErr)
-		fetched, readErr := os.ReadFile("inputs/root-arch-amd64/PARENT_IMAGE/forge-ci-source-manifest.json")
+		fetched, readErr := os.ReadFile("inputs/root-arch-" + hostArch + "/PARENT_IMAGE/forge-ci-source-manifest.json")
 		require.NoError(t, readErr)
 		require.Equal(t, fetched, staged)
 		privateParent.Store(true)
@@ -434,7 +445,7 @@ fi`, captured, captured+".sbom", captured))
 	}
 	// Each native job's root is its own layout source, as release-images
 	// publish takes them; without one the publication is refused.
-	layouts := []string{"--layout-source", "amd64=layouts", "--layout-source", "arm64=absent-arm64-layouts"}
+	layouts := []string{"--layout-source", hostArch + "=layouts", "--layout-source", otherArch + "=absent-" + otherArch + "-layouts"}
 
 	none := append([]string{"forge-ci", "--provider", "forgejo", "container", "base-images", "publish", "--image-plan", "plan.json",
 		"--output-dir", "never-payload", "--auth-file", "auth.json"}, job...)
@@ -504,9 +515,11 @@ fi`, captured, captured+".sbom", captured))
 func releasePlanFetch(t *testing.T, base pipeline.ReleaseImagesPlan, repository, releaseSHA string, credential []string) {
 	t.Helper()
 
+	hostArch, otherArch := runtime.GOARCH, nonHostArch()
+
 	parentBuild := base.Builds[0]
-	image := pipeline.ReleaseImage{Name: "app", ImageRepository: repository, FinalTagName: "v1.2.3", CandidateTag: "staging-v1.2.3", Archs: "amd64", Scan: true}
-	build := pipeline.ReleaseImageBuild{Name: "app", Arch: "amd64", Platform: "linux/amd64", ContainerFile: "Containerfile", Context: ".",
+	image := pipeline.ReleaseImage{Name: "app", ImageRepository: repository, FinalTagName: "v1.2.3", CandidateTag: "staging-v1.2.3", Archs: hostArch, Scan: true}
+	build := pipeline.ReleaseImageBuild{Name: "app", Arch: hostArch, Platform: "linux/" + hostArch, ContainerFile: "Containerfile", Context: ".",
 		ImageRepository: repository, FinalTagName: "v1.2.3", CandidateTag: "staging-v1.2.3",
 		BuildArgs: parentBuild.BuildArgs, RegistryInputs: parentBuild.RegistryInputs}
 	// A build with no registry inputs is not fetched, so the scoped pull,
@@ -530,19 +543,19 @@ func releasePlanFetch(t *testing.T, base pipeline.ReleaseImagesPlan, repository,
 	}
 
 	for _, refused := range [][]string{{"--build-json", "{}"}, {"--tag", ""}} {
-		require.ErrorIs(t, fetch("amd64", "refused-plan-inputs", append(slices.Clone(credential), refused...)...), errs.ErrUsage)
+		require.ErrorIs(t, fetch(hostArch, "refused-plan-inputs", append(slices.Clone(credential), refused...)...), errs.ErrUsage)
 		require.NoDirExists(t, "refused-plan-inputs")
 	}
 
-	require.ErrorIs(t, fetch("amd64", "../escaped-plan-inputs", credential...), errs.ErrUsage)
-	require.ErrorIs(t, fetch("amd64", "other-repo-inputs", "--image-repository", repository+"-other"), errs.ErrInvalidConfig)
+	require.ErrorIs(t, fetch(hostArch, "../escaped-plan-inputs", credential...), errs.ErrUsage)
+	require.ErrorIs(t, fetch(hostArch, "other-repo-inputs", "--image-repository", repository+"-other"), errs.ErrInvalidConfig)
 	// An architecture without a registry input fetches nothing and reads no
 	// credential: the password file is absent.
-	require.NoError(t, fetch("arm64", "arm64-plan-inputs", "--parent-registry-repository", credential[1], "--parent-registry-username", "fixture-reader",
+	require.NoError(t, fetch(otherArch, "other-arch-plan-inputs", "--parent-registry-repository", credential[1], "--parent-registry-username", "fixture-reader",
 		"--parent-registry-password-file", "absent-file"))
-	require.NoDirExists(t, "arm64-plan-inputs")
+	require.NoDirExists(t, "other-arch-plan-inputs")
 
-	require.NoError(t, fetch("amd64", "plan-inputs", credential...))
-	require.DirExists(t, "plan-inputs/app-arch-amd64/PARENT_IMAGE")
-	require.NoDirExists(t, "plan-inputs/plain-arch-amd64")
+	require.NoError(t, fetch(hostArch, "plan-inputs", credential...))
+	require.DirExists(t, "plan-inputs/app-arch-"+hostArch+"/PARENT_IMAGE")
+	require.NoDirExists(t, "plan-inputs/plain-arch-"+hostArch)
 }

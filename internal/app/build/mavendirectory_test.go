@@ -28,7 +28,9 @@ func TestMavenProjectDirectory_RefusesEscapesWithoutChangingCWD(t *testing.T) {
 
 	cwd, err := os.Getwd()
 	require.NoError(t, err)
+	evalCWD, err := filepath.EvalSymlinks(cwd)
+	require.NoError(t, err)
 	absolute, err := filepath.EvalSymlinks(root)
 	require.NoError(t, err)
-	require.Equal(t, absolute, cwd)
+	require.Equal(t, absolute, evalCWD)
 }

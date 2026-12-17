@@ -66,7 +66,10 @@ func TestBlobActionRetentionRealProcesses(t *testing.T) {
 
 	for _, tc := range []struct{ policy, request, want int }{{1, 7, 1}, {90, 7, 7}, {90, 1, 1}} {
 		t.Run(strconv.Itoa(tc.policy)+"-"+strconv.Itoa(tc.request), func(t *testing.T) {
-			root := t.TempDir()
+			root, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
 
 			bin := filepath.Join(root, "forge-ci-canonical-bin")
 			if err := os.Mkdir(bin, 0700); err != nil {

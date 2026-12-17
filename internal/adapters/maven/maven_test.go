@@ -75,7 +75,9 @@ func TestProjectDirectory_BindsLifecycleAndMetadataWithoutGlobalChdir(t *testing
 
 	before, err := os.Getwd()
 	require.NoError(t, err)
-	directory := t.TempDir()
+	directory, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+
 	adapter := mockMaven("")
 	adapter.Dir = directory
 	metadata, err := adapter.EvalExpression(t.Context(), "project.version")
@@ -180,7 +182,10 @@ func TestRunInheritIn_RunsInsideTheGivenDirectory(t *testing.T) {
 	mock := mockbinary.New(t)
 	mock.Add("mvn", `pwd`)
 
-	dir := t.TempDir()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	var stdout bytes.Buffer
 	if err := mockMaven(mock.Path("mvn")).RunInheritIn(context.Background(), dir, &stdout, &bytes.Buffer{}, "package"); err != nil {

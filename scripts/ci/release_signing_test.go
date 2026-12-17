@@ -69,7 +69,9 @@ func TestReleaseSigning_RequiresMatchingRebuild(t *testing.T) {
 		t.Run(scenario, func(t *testing.T) {
 			t.Parallel()
 
-			root := t.TempDir()
+			root, evalErr := filepath.EvalSymlinks(t.TempDir())
+			require.NoError(t, evalErr)
+
 			first, second := filepath.Join(root, "reference"), filepath.Join(root, "release")
 
 			bin := filepath.Join(root, "bin")

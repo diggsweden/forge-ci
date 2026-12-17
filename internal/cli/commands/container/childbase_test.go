@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -81,13 +82,13 @@ func verifyChildCLI(t *testing.T, run func(...string) string, bins *mockbinary.M
 func refuseReplacedPreparedParent(t *testing.T, bins *mockbinary.Mock, buildArgs []string) {
 	t.Helper()
 
-	directory := "inputs/root-arch-amd64/PARENT_IMAGE"
+	directory := "inputs/root-arch-" + runtime.GOARCH + "/PARENT_IMAGE"
 	require.NoError(t, os.Rename(directory, "saved-parent"))
 
 	config, err := empty.Image.ConfigFile()
 	require.NoError(t, err)
 
-	config.OS, config.Architecture = "linux", "amd64"
+	config.OS, config.Architecture = "linux", runtime.GOARCH
 	config.Config.Labels = map[string]string{"replacement": "internally-valid-but-unadmitted"}
 	image, err := mutate.ConfigFile(empty.Image, config)
 	require.NoError(t, err)

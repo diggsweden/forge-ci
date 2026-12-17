@@ -103,7 +103,11 @@ func TestContainerLoan_RegistersThenServesOneJobWithCleanEnvironment(t *testing.
 		t.Skip("bash is not available")
 	}
 
-	scratch := t.TempDir()
+	scratch, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	fake := filepath.Join(scratch, "runner")
 
 	const runner = `#!/bin/sh

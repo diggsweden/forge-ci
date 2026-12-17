@@ -440,7 +440,7 @@ func TestScopedParentPullRequiresExactlyOneParent(t *testing.T) {
 func TestReleaseImagesBuild_RefusesUnsatisfiedBuildSecretsBeforeBuilding(t *testing.T) {
 	writeReleaseJobsArtifacts(t)
 	require.NoError(t, os.WriteFile(".forge-ci/artifacts.yml", []byte(releaseJobsArtifacts+
-		"    tag-suffix: -plain\n  - name: secret\n    container-file: Containerfile\n    context: .\n    build-secrets: [PRIVATE_TOKEN]\n"), 0o600))
+		"    tag-suffix: -plain\n  - name: secret\n    container-file: Containerfile\n    context: .\n    platforms: linux/amd64,linux/arm64\n    build-secrets: [PRIVATE_TOKEN]\n"), 0o600))
 	require.NoError(t, cliroot.Run(t.Context(), releaseImagesPlanCmd(), releaseJobsPlanArgs("--output", "plan.json")))
 	require.NoError(t, os.WriteFile("wrong.json", []byte(`{"OTHER":"fake-secret-value"}`), 0o600))
 

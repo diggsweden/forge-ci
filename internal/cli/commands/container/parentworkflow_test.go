@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -81,7 +82,7 @@ func parentWorkflowFetchJourney(t *testing.T, build, parent, revision, repositor
 			command.Dir = workspace
 			command.Env = append(os.Environ(), "HELPERS_DIR="+helpers, "GITHUB_WORKSPACE="+workspace,
 				"STAGE_REQUIRED=true", "BUILD_JSON="+build, "PARENT_BASE_JSON="+parent,
-				"IMAGE_NAME=go", "IMAGE_ARCH=amd64", "RELEASE_SHA="+revision,
+				"IMAGE_NAME=go", "IMAGE_ARCH="+runtime.GOARCH, "RELEASE_SHA="+revision,
 				"FORGEJO_SERVER=https://source.example", "FORGEJO_REPO=org/app",
 				"PARENT_REGISTRY_REPOSITORY="+tc.repo, "PARENT_REGISTRY_USER="+tc.user,
 				"PARENT_REGISTRY_AUTH_ORIGIN=", "PARENT_REGISTRY_READ_TOKEN=fixture-read-token",
@@ -110,7 +111,7 @@ func parentWorkflowFetchJourney(t *testing.T, build, parent, revision, repositor
 			err = rootcli.New(rootcli.BuildInfo{Version: "dev"}).Run(t.Context(), append([]string{"forge-ci", "--provider", "forgejo"}, args...))
 			if tc.valid {
 				require.NoError(t, err)
-				require.FileExists(t, "registry-inputs/go-arch-amd64/inputs.json")
+				require.FileExists(t, "registry-inputs/go-arch-"+runtime.GOARCH+"/inputs.json")
 			} else {
 				require.ErrorIs(t, err, errs.ErrUsage)
 				require.ErrorContains(t, err, "authenticated parent pulls require")
