@@ -61,7 +61,7 @@ func TestTransparencyLog_IsOffUnlessTheCallerAsksForThePublicLog(t *testing.T) {
 		}
 
 		for name, target := range loadWorkflow(t, relative).jobs {
-			if target.containerImage() != signerImage {
+			if !strictSignerImage(target.containerImage()) {
 				continue
 			}
 

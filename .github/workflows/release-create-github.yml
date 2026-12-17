@@ -497,7 +497,7 @@ jobs:
           forge-ci validate tag signature --tag "$RELEASE_TAG" --require-valid-signature --require-allowlisted-signer=false --allowed-gpg-keys-file /dev/null
           # Last read before key setup/publication: remote request object AND
           # peeled Q, exact final P and supersession. Not an atomic remote lease.
-          forge-ci validate release-tag --expected-parent "$RELEASE_REQUEST_SHA"
+          forge-ci validate release tag --expected-parent "$RELEASE_REQUEST_SHA"
       - name: Import GPG key
         # No git signing configuration: this job signs files, not commits,
         # and never configures Git signing in the metadata checkouts.
@@ -613,7 +613,7 @@ jobs:
           trusted_public_key=$(printf '%s' "${TRUSTED_KEY_INPUT}")
           printf '%s\n' "${trusted_public_key}" >"${trusted_key}"
           printf '%s\n' "${TRUSTED_KEY_SHA256_INPUT}" >"${trusted_key}.sha256"
-          forge-ci validate signing-key \
+          forge-ci validate signing key \
             --trusted-public-key "${trusted_key}" --trusted-public-key-digest "${trusted_key}.sha256"
       - name: Sign artifacts
         if: ${{ inputs['sign-artifacts'] }}

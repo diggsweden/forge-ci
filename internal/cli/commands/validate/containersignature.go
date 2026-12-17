@@ -30,11 +30,11 @@ import (
 // repo's artifacts.yml sign.method) or supplies it explicitly.
 func containerSignatureCmd() *cli.Command {
 	return &cli.Command{
-		Name:      "container-signature",
+		Name:      "container",
 		Usage:     "verify a cosign signature on an OCI image (sigstore or kms). Reads from the registry — no local sidecar.",
 		ArgsUsage: "<registry/image@sha256:...>",
 		Description: `EXAMPLE:
-   forge-ci validate container-signature ghcr.io/org/app@sha256:abc... --method sigstore \
+   forge-ci validate signature container ghcr.io/org/app@sha256:abc... --method sigstore \
      --cert-identity-regexp '^https://github\.com/' --cert-oidc-issuer https://token.actions.githubusercontent.com \
      --cert-github-workflow-repository org/app`,
 		Flags: []cli.Flag{
@@ -68,7 +68,7 @@ func containerSignatureCmd() *cli.Command {
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			image := cmd.Args().First()
 			if image == "" {
-				return fmt.Errorf("validate container-signature: image reference is required (registry/image@sha256:...): %w", errs.ErrMissingInput)
+				return fmt.Errorf("validate signature container: image reference is required (registry/image@sha256:...): %w", errs.ErrMissingInput)
 			}
 
 			method, err := domainrelease.ParseSignMethod(cmd.String(flagMethod))

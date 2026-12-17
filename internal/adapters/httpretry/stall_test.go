@@ -12,34 +12,18 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/httpretry"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
 
-// trickle answers with rounds bytes, one per gap, then stalls forever when
-// stall is set.
-func trickle(rounds int, gap time.Duration, stall bool) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		flusher, _ := w.(http.Flusher)
+func stalledBody(w http.ResponseWriter, req *http.Request) {
+	_, _ = w.Write([]byte{'x'})
+	_ = http.NewResponseController(w).Flush()
 
-		for range rounds {
-			_, _ = w.Write([]byte{'x'})
-
-			flusher.Flush()
-
-			select {
-			case <-req.Context().Done():
-				return
-			case <-time.After(gap):
-			}
-		}
-
-		if stall {
-			<-req.Context().Done()
-		}
-	})
+	<-req.Context().Done()
 }
 
 func fetch(ctx context.Context, client *http.Client, url string, transfer *httpretry.Transfer) (int, error) {
@@ -69,33 +53,55 @@ func fetch(ctx context.Context, client *http.Client, url string, transfer *httpr
 	return len(got), err
 }
 
+// Use virtual time for the gap between bytes. A busy runner can deschedule
+// a loopback server for longer than the stall timeout.
+func movingResponse(req *http.Request) (*http.Response, error) {
+	body, writer := io.Pipe()
+
+	go func() {
+		defer func() { _ = writer.Close() }()
+
+		for range 10 {
+			select {
+			case <-req.Context().Done():
+				_ = writer.CloseWithError(req.Context().Err())
+
+				return
+			case <-time.After(40 * time.Millisecond):
+			}
+
+			if _, err := writer.Write([]byte{'x'}); err != nil {
+				return
+			}
+		}
+	}()
+
+	return &http.Response{StatusCode: http.StatusOK, Body: body}, nil
+}
+
 func TestTransfer_ABodyThatKeepsMovingOutlivesTheClientTimeout(t *testing.T) {
 	t.Parallel()
 
-	srv := httptest.NewServer(trickle(10, 40*time.Millisecond, false))
-	t.Cleanup(srv.Close)
+	synctest.Test(t, func(t *testing.T) {
+		client := &http.Client{Timeout: 150 * time.Millisecond, Transport: roundTripFunc(movingResponse)}
+		if _, err := fetch(t.Context(), client, testURL, nil); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("400ms body under a 150ms client timeout: got %v, want deadline exceeded", err)
+		}
 
-	client := &http.Client{Timeout: 150 * time.Millisecond}
+		ctx, transfer := httpretry.StartTransfer(t.Context(), 150*time.Millisecond)
+		defer transfer.Stop()
 
-	// The whole-request Timeout alone cuts the 400ms body off: the fault seen
-	// live, a large artifact entry cut off after 30 seconds.
-	if _, err := fetch(context.Background(), client, srv.URL, nil); err == nil {
-		t.Fatal("a 400ms body under a 150ms client Timeout succeeded; the test no longer shows the fault")
-	}
-
-	ctx, transfer := httpretry.StartTransfer(context.Background(), 150*time.Millisecond)
-	defer transfer.Stop()
-
-	n, err := fetch(ctx, client, srv.URL, transfer)
-	if err != nil || n != 10 {
-		t.Fatalf("transfer read %d bytes, err %v; want all 10", n, err)
-	}
+		n, err := fetch(ctx, client, testURL, transfer)
+		if err != nil || n != 10 {
+			t.Fatalf("transfer read %d bytes, err %v; want all 10", n, err)
+		}
+	})
 }
 
 func TestTransfer_AStalledBodySaysItStalled(t *testing.T) {
 	t.Parallel()
 
-	srv := httptest.NewServer(trickle(1, time.Millisecond, true))
+	srv := httptest.NewServer(http.HandlerFunc(stalledBody))
 	t.Cleanup(srv.Close)
 
 	ctx, transfer := httpretry.StartTransfer(context.Background(), 100*time.Millisecond)

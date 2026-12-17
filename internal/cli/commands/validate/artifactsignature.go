@@ -26,14 +26,14 @@ import (
 // `.tgz` / `.jar` / `.crate`) against its sidecar signature file.
 func artifactSignatureCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "artifact-signature",
+		Name:  "artifact",
 		Usage: "verify a release artifact's signature (gpg .asc, or cosign .sigstore.json / legacy .bundle for sigstore/kms); method auto-detected from sidecars unless --method is set",
 		Description: `EXAMPLES:
    # GPG signature with an armored public key
-   forge-ci validate artifact-signature --artifact app.tgz --method gpg --public-key-file release.asc
+   forge-ci validate signature artifact --artifact app.tgz --method gpg --public-key-file release.asc
 
    # Keyless (sigstore) signature from a GitHub release workflow of org/app
-   forge-ci validate artifact-signature --artifact app.tgz --method sigstore \
+   forge-ci validate signature artifact --artifact app.tgz --method sigstore \
      --cert-identity-regexp '^https://github\.com/' --cert-oidc-issuer https://token.actions.githubusercontent.com \
      --cert-github-workflow-repository org/app`,
 		Flags: []cli.Flag{
@@ -44,7 +44,7 @@ func artifactSignatureCmd() *cli.Command {
 				Usage:    "path to the artifact whose signature is verified (e.g. ./app.tgz)",
 			},
 			&cli.StringFlag{
-				Name:    "signature",
+				Name:    nameSignature,
 				Sources: cli.EnvVars("SIGNATURE"),
 				Usage:   "path to the signature sidecar (default: <artifact>.sig or <artifact>.asc, auto-detected)",
 			},

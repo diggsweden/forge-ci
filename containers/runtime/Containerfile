@@ -92,9 +92,14 @@ FROM debian:${DEBIAN_VERSION} AS tools
 
 ARG DEBIAN_FRONTEND=noninteractive
 
+# Debian slim has no CA bundle. Bootstrap HTTPS from the pinned trixie
+# toolchain, then let Debian's ca-certificates package maintain the bundle.
+COPY --from=go-toolchain /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+
 # hadolint ignore=DL3008
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends \
+RUN sed -i 's|^URIs: http://deb.debian.org/|URIs: https://deb.debian.org/|' /etc/apt/sources.list.d/debian.sources \
+  && apt-get -o Acquire::https::CaInfo=/etc/ssl/certs/ca-certificates.crt --error-on=any update \
+  && apt-get -o Acquire::https::CaInfo=/etc/ssl/certs/ca-certificates.crt install -y --no-install-recommends \
     bash \
     ca-certificates \
     curl \

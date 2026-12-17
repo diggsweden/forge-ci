@@ -13,7 +13,7 @@ import (
 	appvalidate "github.com/diggsweden/forge-ci/internal/app/validate"
 )
 
-// allowedSignersCmd wires `forge-ci validate allowed-signers`. It is a
+// allowedSignersCmd wires `forge-ci validate signing allowed-signers`. It is a
 // pre-flight format check on the OpenSSH allowed_signers file — catches
 // malformed entries (missing principal, unknown key type, invalid base64)
 // before they reach CI tag-verification, where the error is less obvious.
@@ -31,8 +31,8 @@ Empty files authorize nobody. Reports each malformed entry and exits
 non-zero on failure. Useful as a pre-commit hook or CI pre-flight check.
 
 EXAMPLE:
-   forge-ci validate allowed-signers
-   forge-ci validate allowed-signers --path .forge-ci/allowed_signers`,
+   forge-ci validate signing allowed-signers
+   forge-ci validate signing allowed-signers --path .forge-ci/allowed_signers`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:  flagPath,

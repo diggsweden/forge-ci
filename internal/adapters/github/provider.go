@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	gogithub "github.com/google/go-github/v76/github"
+	gogithub "github.com/google/go-github/v91/github"
 
 	"github.com/diggsweden/forge-ci/internal/domain/provider"
 	"github.com/diggsweden/forge-ci/internal/runcontext"
@@ -142,4 +142,5 @@ var (
 	_ provider.RunArtifactDeleter      = (*Provider)(nil)
 	_ provider.SigningIdentityResolver = (*Provider)(nil)
 	_ provider.RegistryAuthResolver    = (*Provider)(nil)
+	_ provider.BranchHeadResolver      = (*Provider)(nil)
 )

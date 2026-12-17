@@ -255,7 +255,7 @@ func (f *pruneFixture) run(t *testing.T, verb string, extra ...string) error {
 
 	args := []string{"forge-ci", "--provider", "local", "--format", "text", "container", "base-images", verb,
 		"--server-url", "https://forge.example", "--repository", "owner/builder",
-		"--expected-repository", pruneBaseRepo, "--local-registry", "--auth-file", "auth.json"}
+		"--image-repository", pruneBaseRepo, "--local-registry", "--auth-file", "auth.json"}
 	if verb == "prune" {
 		args = append(args, "--cosign-public-key-path", "cosign.pub", "--release-images", pruneRegistry+"/team/release@sha256:"+strings.Repeat("d", 64))
 	}

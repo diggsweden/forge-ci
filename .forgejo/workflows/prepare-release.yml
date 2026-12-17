@@ -33,6 +33,10 @@ env:
 on:
   workflow_call:
     inputs:
+      release-token-source:
+        description: "Release API credential: secret (RELEASE_TOKEN) or job (this job's repository token). Use the same source for publication."
+        type: string
+        default: secret
       release-policy:
         description: "Accepted release versions: stable, stable-prerelease, or fork:WORD for a fork's vX.Y.Z-WORD.N."
         type: string
@@ -292,7 +296,7 @@ jobs:
       # requirements discovered from the plan, without exposing credentials here.
       - name: Check required secrets
         env:
-          SECRET_RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
+          SECRET_RELEASE_TOKEN: ${{ (inputs['release-token-source'] == 'secret' && secrets.RELEASE_TOKEN != '') || (inputs['release-token-source'] == 'job' && forgejo.token != '') }}
           SECRET_RELEASE_REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN != '' }}
           SECRET_RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY != '' }}
           SECRET_RELEASE_GPG_FINGERPRINT: ${{ secrets.RELEASE_GPG_FINGERPRINT != '' }}
@@ -402,7 +406,7 @@ jobs:
           set -euo pipefail
           # shellcheck source=/dev/null
           source ./.forge-ci-helpers/.engine/bin/lib-forge-ci.sh
-          run_forge_ci validate release-author --require-ssh-host-pin
+          run_forge_ci validate release author --require-ssh-host-pin
 
       - name: Checkout consumer repository at release request tag
         env:
@@ -562,10 +566,9 @@ jobs:
             --runner-input "build-runs-on-linux-arm64=${BUILD_RUNS_ON_LINUX_ARM64}" >/dev/null
 
   # The release API token reaches the forge before anything is pushed: a
-  # missing, rejected or mis-scoped RELEASE_TOKEN stops the release here
-  # instead of at publication. A job of its own, with neither a checkout of
-  # the caller nor any other secret: no token may enter the job that holds
-  # the SSH signing key, and the plan job names no secret.
+  # missing token or denied repository read stops the release here.
+  # This job checks out no caller code and holds no other secret.
+  # The job with the SSH key never receives the release API secret.
   token:
     name: "Check: release API token"
     needs: coordinates
@@ -618,7 +621,7 @@ jobs:
       - name: Verify the release API token
         uses: ./.forge-ci-helpers/.forgejo/actions/verify-forgejo-token
         with:
-          token: ${{ secrets.RELEASE_TOKEN }}
+          token: ${{ inputs['release-token-source'] == 'secret' && secrets.RELEASE_TOKEN || inputs['release-token-source'] == 'job' && forgejo.token || '' }}
 
   render:
     name: "Prepare: changelog"

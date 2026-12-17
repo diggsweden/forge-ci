@@ -38,6 +38,13 @@ const (
 	toolchainStep = 3
 )
 
+// Runtime assembly requires the strict signer toolchain even with its own image.
+const runtimePublishImage = "${{ needs.coordinates.outputs.publish_image }}"
+
+func strictSignerImage(image string) bool {
+	return image == signerImage || image == runtimePublishImage
+}
+
 // signerWorkflows pins how many signer jobs each workflow declares. The counts
 // are deliberate: adding a job that runs inside the signer image is a
 // signing-boundary change and should fail here until it is reviewed.
@@ -87,7 +94,7 @@ func checkSignerBootstrap(data []byte, wantJobs int) error {
 	signerJobCount := 0
 
 	for name, job := range parsed.jobs {
-		if job.containerImage() != signerImage {
+		if !strictSignerImage(job.containerImage()) {
 			continue
 		}
 
@@ -174,7 +181,7 @@ func TestNoUnlistedWorkflow_RunsInTheSignerImage(t *testing.T) {
 
 		parsed := loadWorkflow(t, relative)
 		for name, job := range parsed.jobs {
-			if job.containerImage() == signerImage {
+			if strictSignerImage(job.containerImage()) {
 				t.Errorf("%s job %s runs in the signer image but is not listed in signerWorkflows", relative, name)
 			}
 		}

@@ -99,6 +99,9 @@ jobs:
     name: "Images: plan bases"
     needs: prepare
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
+    # Both planners need jq and GNU findutils. No signing keys are passed.
+    container:
+      image: FORGE_HOST/OWNER/forge-ci-signer@sha256:PIN_SIGNER_IMAGE_DIGEST
     timeout-minutes: 10
     outputs:
       plan: ${{ steps.plan.outputs.plan }}
@@ -121,7 +124,9 @@ jobs:
           set -euo pipefail
           plan=$(bash base-plan.sh base "${BASE_IMAGE_REPOSITORY:?}")
           printf 'plan=%s\n' "${plan}" >>"${FORGEJO_OUTPUT:?}"
-          printf 'expected-inputs-json=%s\n' "$(printf '%s' "${plan}" | jq -c '[.images[] | {flavor, input_id: .["base-input-id"]}]')" >>"${FORGEJO_OUTPUT:?}"
+          # base-plan.sh uses one hash for both staging and final tags.
+          expected=$(jq -ce '[.images[] | {flavor, content_id: .["base-input-id"], base_input_id: .["base-input-id"]}]' <<<"${plan}")
+          printf 'expected-inputs-json=%s\n' "${expected}" >>"${FORGEJO_OUTPUT:?}"
   base:
     name: "Images: base lifecycle"
     needs: [prepare, base-plan]
@@ -154,6 +159,8 @@ jobs:
     name: "Images: plan flavors"
     needs: [prepare, base]
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
+    container:
+      image: FORGE_HOST/OWNER/forge-ci-signer@sha256:PIN_SIGNER_IMAGE_DIGEST
     timeout-minutes: 10
     outputs:
       plan: ${{ steps.plan.outputs.plan }}
@@ -178,7 +185,10 @@ jobs:
           set -euo pipefail
           plan=$(bash base-plan.sh tools,debug "${BASE_IMAGE_REPOSITORY:?}" "${PARENT_REF:?}" "${PARENT_INPUT_ID:?}")
           printf 'plan=%s\n' "${plan}" >>"${FORGEJO_OUTPUT:?}"
-          printf 'expected-inputs-json=%s\n' "$(printf '%s' "${plan}" | jq -c --arg parent_ref "${PARENT_REF}" --arg parent_id "${PARENT_INPUT_ID}" '[.images[] | {flavor, input_id: .["base-input-id"], parent_base: {ref: $parent_ref, input_id: $parent_id}}]')" >>"${FORGEJO_OUTPUT:?}"
+          expected=$(jq -ce --arg parent_ref "${PARENT_REF}" --arg parent_id "${PARENT_INPUT_ID}" '
+            [.images[] | {flavor, content_id: .["base-input-id"], base_input_id: .["base-input-id"],
+              parent_base: {ref: $parent_ref, input_id: $parent_id}}]' <<<"${plan}")
+          printf 'expected-inputs-json=%s\n' "${expected}" >>"${FORGEJO_OUTPUT:?}"
   flavors:
     name: "Images: flavors lifecycle"
     needs: [prepare, base, flavors-plan]

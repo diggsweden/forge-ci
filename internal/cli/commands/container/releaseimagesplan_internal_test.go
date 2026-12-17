@@ -103,6 +103,8 @@ func TestReleaseImagesPlan_ResolvedPolicyAndNamedFileAreExclusive(t *testing.T) 
 // repository, as the signer defaults it; without a forge to name it, the
 // plan refuses.
 func TestReleaseImagesPlan_ImageRepositoryDefaultsToTheForgesRegistry(t *testing.T) {
+	testenv.New(t)
+
 	for _, tc := range []struct {
 		name string
 		args []string

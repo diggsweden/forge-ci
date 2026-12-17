@@ -86,13 +86,16 @@
   "self-runtime-container.yml jobs.build-cli": [
     "id-token: write"
   ],
-  "self-runtime-container.yml jobs.publish-cli": [
-    "contents: write"
+  "self-runtime-container.yml jobs.promote-release": [
+    "packages: write"
   ],
-  "self-runtime-container.yml jobs.publish-merge": [
+  "self-runtime-container.yml jobs.publish": [
     "id-token: write",
     "packages: write",
     "security-events: write"
+  ],
+  "self-runtime-container.yml jobs.publish-cli": [
+    "contents: write"
   ],
   "snapshot-images.yml jobs.publish": [
     "packages: write"

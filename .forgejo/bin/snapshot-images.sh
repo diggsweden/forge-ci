@@ -180,12 +180,18 @@ snapshot_setup_builder() (
   fi
   snapshot_engine container setup-image-builder --image-builder "$builder" \
     --job-image "${CI_IMAGE_BUILDER_JOB_IMAGE:-}" --engine-repository "${FORGE_CI_REPOSITORY_URL:-}" \
-    --install-packages=true --probe-build=true --print-store=false --summary=false "${auth[@]}" --arch "$arch"
+    --install-packages=true --probe-build=true --print-store=false --summary=false "${auth[@]}" --arch "$arch" "${@:3}"
 )
 
 snapshot_build() {
   local name=$1 arch=$2 builder=${CI_IMAGE_BUILDER:-buildah}
-  snapshot_setup_builder "$builder" "$arch" || return
+  if [ "$builder" = buildah ]; then
+    # shellcheck source=.engine/bin/lib-buildah-env.sh
+    source "${SNAPSHOT_HELPERS:?}/.engine/bin/lib-buildah-env.sh" || return
+    forge_ci_setup_buildah snapshot_setup_builder "$builder" "$arch" || return
+  else
+    snapshot_setup_builder "$builder" "$arch" || return
+  fi
   (
     cd snapshot-source || exit
     # Checkout and artifact reads have finished. No registry or release

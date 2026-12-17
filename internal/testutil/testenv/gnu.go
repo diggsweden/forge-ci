@@ -19,22 +19,6 @@ const minBashMajor = 4
 
 var bashVersion = regexp.MustCompile(`version (\d+)\.`)
 
-// ToolPath exposes only the requested host tools, found on PATH, in a private
-// directory. It does not change the process environment or install missing
-// prerequisites.
-func ToolPath(t *testing.T, names ...string) string {
-	t.Helper()
-
-	return linkTools(t, names, func(name string) string {
-		binary, err := exec.LookPath(name)
-		if err != nil {
-			t.Fatalf("%s is required for this fixture: %v; see docs/DEVELOPMENT.md", name, err)
-		}
-
-		return binary
-	})
-}
-
 // GNUPath exposes only the requested GNU-compatible tools (GNU, or uutils
 // coreutils) in a private directory.
 // Linux workflow fixtures need their actual tool semantics even on macOS/BSD;

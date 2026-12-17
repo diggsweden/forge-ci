@@ -20,13 +20,48 @@ type runtimePromotionRegistry interface {
 }
 
 // RuntimePublicationPromoteInput binds the verified index to its source commit
-// and trusted public key. Promotion creates only the same-repository sha tag.
+// and trusted verification identity (Cosign public key or OIDC keyless identity).
 type RuntimePublicationPromoteInput struct {
-	PlanPath          string
-	Target            string
-	PublicationBranch string
-	Manifest          SignerImageAssembleInput
-	PublicKey         string
+	PlanPath                     string
+	Target                       string
+	PublicationBranch            string
+	AliasPolicy                  string
+	PublicationRef               string
+	ReleaseTag                   string
+	Weekly                       bool
+	Channel                      string
+	BuildStamp                   string
+	Manifest                     SignerImageAssembleInput
+	PublicKey                    string
+	Keyless                      bool
+	CertIdentityRegexp           string
+	CertOIDCIssuer               string
+	CertGitHubWorkflowRepository string
+}
+
+func validateRuntimePromoteInputs(registry runtimePromotionRegistry, verifier imageEvidenceVerifier, in RuntimePublicationPromoteInput) error {
+	if registry == nil || verifier == nil {
+		return fmt.Errorf("runtime promotion requires registry and verifier: %w", errs.ErrUsage)
+	}
+
+	if !in.Keyless && in.PublicKey == "" {
+		return fmt.Errorf("runtime promotion requires trusted public key or keyless identity: %w", errs.ErrUsage)
+	}
+
+	return nil
+}
+
+func checkRuntimeBranchFreshness(ctx context.Context, source provider.BranchHeadResolver, in RuntimePublicationPromoteInput, branch string) error {
+	head, err := source.BranchHead(ctx, in.Manifest.ServerURL, in.Manifest.Repository, branch)
+	if err != nil {
+		return err
+	}
+
+	if head != in.Manifest.SourceSHA {
+		return fmt.Errorf("refusing stale runtime publication: %s no longer matches the source commit: %w", branch, errs.ErrValidation)
+	}
+
+	return nil
 }
 
 // PromoteRuntimePublication verifies the native index and every signature and
@@ -38,8 +73,8 @@ func PromoteRuntimePublication(ctx context.Context, registry runtimePromotionReg
 		return "", err
 	}
 
-	if registry == nil || verifier == nil || source == nil || in.PublicKey == "" {
-		return "", fmt.Errorf("runtime promotion requires registry, verifier, source reader and trusted key: %w", errs.ErrUsage)
+	if err := validateRuntimePromoteInputs(registry, verifier, in); err != nil {
+		return "", err
 	}
 
 	branch, err := domaincontainer.RuntimePublicationBranch(in.PublicationBranch)
@@ -47,9 +82,13 @@ func PromoteRuntimePublication(ctx context.Context, registry runtimePromotionReg
 		return "", err
 	}
 
-	finals, err := runtimePromotionDestinations(in, branch)
+	finals, checkBranchHead, err := runtimePromotionDestinations(in, branch)
 	if err != nil {
 		return "", err
+	}
+
+	if checkBranchHead && source == nil {
+		return "", fmt.Errorf("runtime branch promotion requires source branch reader: %w", errs.ErrUsage)
 	}
 
 	meta, _, err := verifyRuntimePromotionInput(ctx, registry, verifier, out, in)
@@ -57,13 +96,10 @@ func PromoteRuntimePublication(ctx context.Context, registry runtimePromotionReg
 		return "", err
 	}
 
-	head, err := source.BranchHead(ctx, in.Manifest.ServerURL, in.Manifest.Repository, branch)
-	if err != nil {
-		return "", err
-	}
-
-	if head != in.Manifest.SourceSHA {
-		return "", fmt.Errorf("refusing stale runtime publication: %s no longer matches the source commit: %w", branch, errs.ErrValidation)
+	if checkBranchHead {
+		if err := checkRuntimeBranchFreshness(ctx, source, in, branch); err != nil {
+			return "", err
+		}
 	}
 
 	if err := ctx.Err(); err != nil {
@@ -125,12 +161,35 @@ func verifyRuntimePromotedBytes(ctx context.Context, registry RawManifestRegistr
 	return nil
 }
 
+func runtimeImageVerifyRequest(in RuntimePublicationPromoteInput, ref string) domaincontainer.ImageVerifyRequest {
+	return domaincontainer.ImageVerifyRequest{
+		ImageRef:                     ref,
+		Keyless:                      in.Keyless,
+		CertIdentityRegexp:           in.CertIdentityRegexp,
+		CertOIDCIssuer:               in.CertOIDCIssuer,
+		CertGitHubWorkflowRepository: in.CertGitHubWorkflowRepository,
+		KeyRef:                       in.PublicKey,
+	}
+}
+
+func runtimeAttestationVerifyRequest(in RuntimePublicationPromoteInput, ref, predicateType string) domaincontainer.AttestationVerifyRequest {
+	return domaincontainer.AttestationVerifyRequest{
+		ImageRef:                     ref,
+		PredicateType:                predicateType,
+		Keyless:                      in.Keyless,
+		CertIdentityRegexp:           in.CertIdentityRegexp,
+		CertOIDCIssuer:               in.CertOIDCIssuer,
+		CertGitHubWorkflowRepository: in.CertGitHubWorkflowRepository,
+		KeyRef:                       in.PublicKey,
+	}
+}
+
 func verifyRuntimeImageEvidence(ctx context.Context, verifier imageEvidenceVerifier, out io.Writer, in RuntimePublicationPromoteInput, derived signerImageManifestDerived, ref string) error {
-	if err := verifier.VerifyImage(ctx, domaincontainer.ImageVerifyRequest{ImageRef: ref, KeyRef: in.PublicKey}, out); err != nil {
+	if err := verifier.VerifyImage(ctx, runtimeImageVerifyRequest(in, ref), out); err != nil {
 		return err
 	}
 
-	if err := verifier.VerifyAttestation(ctx, domaincontainer.AttestationVerifyRequest{ImageRef: ref, KeyRef: in.PublicKey, PredicateType: domaincontainer.PredicateTypeSLSAProvenance1}, out); err != nil {
+	if err := verifier.VerifyAttestation(ctx, runtimeAttestationVerifyRequest(in, ref, domaincontainer.PredicateTypeSLSAProvenance1), out); err != nil {
 		return err
 	}
 
@@ -140,11 +199,11 @@ func verifyRuntimeImageEvidence(ctx context.Context, verifier imageEvidenceVerif
 			return err
 		}
 
-		if err := verifier.VerifyImage(ctx, domaincontainer.ImageVerifyRequest{ImageRef: child, KeyRef: in.PublicKey}, out); err != nil {
+		if err := verifier.VerifyImage(ctx, runtimeImageVerifyRequest(in, child), out); err != nil {
 			return err
 		}
 
-		if err := verifier.VerifyAttestation(ctx, domaincontainer.AttestationVerifyRequest{ImageRef: child, KeyRef: in.PublicKey, PredicateType: domaincontainer.PredicateTypeCycloneDX}, out); err != nil {
+		if err := verifier.VerifyAttestation(ctx, runtimeAttestationVerifyRequest(in, child, domaincontainer.PredicateTypeCycloneDX), out); err != nil {
 			return err
 		}
 	}

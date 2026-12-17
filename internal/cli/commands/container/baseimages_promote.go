@@ -35,7 +35,7 @@ with the trusted key, then makes its candidate the immutable final tag.
 Use --ledger to admit and project a publication base-image ledger directly,
 or --all-images-json for the existing metadata contract, never both.
 
-Every image must be in the one base-image repository, --expected-repository
+Every image must be in the one base-image repository, --image-repository
 or the one derived from --server-url and --repository; the login goes to its
 registry.
 
@@ -219,7 +219,7 @@ build's declared lineage, which promotion then requires in each image's own
 verified statement; it does not authenticate a parent.`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagLedger, Required: true, Usage: "base-image ledger to project"},
-			&cli.StringFlag{Name: "expected-repository", Required: true, Usage: "exact base-image repository of every ledger ref and tag"},
+			&cli.StringFlag{Name: flagImageRepository, Required: true, Usage: "exact base-image repository of every ledger ref and tag"},
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			body, err := cliio.ReadRegularFile(cmd.String(flagLedger))
@@ -227,7 +227,7 @@ verified statement; it does not authenticate a parent.`,
 				return err
 			}
 
-			inputs, err := appbaseimages.BaseInputsFromLedger(body, cmd.String("expected-repository"))
+			inputs, err := appbaseimages.BaseInputsFromLedger(body, cmd.String(flagImageRepository))
 			if err != nil {
 				return err
 			}

@@ -16,7 +16,7 @@ import (
 	"net/url"
 	"strings"
 
-	gogithub "github.com/google/go-github/v76/github"
+	gogithub "github.com/google/go-github/v91/github"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/httpretry"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
@@ -81,9 +81,9 @@ func (p *Provider) releaseClient(_ context.Context) (*gogithub.Client, error) {
 
 		// The token transport below adds the credential to every request the
 		// client sends, redirects included, so a redirect must not leave the API.
-		c := gogithub.NewClient(httpretry.SameAuthority(httpClient, "GitHub")) //nolint:varnamelen // idiomatic short name (testing/http/io conventions).
+		opts := []gogithub.ClientOptionsFunc{gogithub.WithHTTPClient(httpretry.SameAuthority(httpClient, "GitHub"))}
 		if token := p.apiToken(); token != "" {
-			c = c.WithAuthToken(token)
+			opts = append(opts, gogithub.WithAuthToken(token))
 		}
 
 		base := strings.TrimSpace(p.apiBase())
@@ -99,8 +99,15 @@ func (p *Provider) releaseClient(_ context.Context) (*gogithub.Client, error) {
 				return
 			}
 
-			c.BaseURL = u
-			c.UploadURL = githubUploadURL(u)
+			upload := githubUploadURL(u).String()
+			opts = append(opts, gogithub.WithURLs(&withSlash, &upload))
+		}
+
+		c, err := gogithub.NewClient(opts...)
+		if err != nil {
+			p.ghErr = fmt.Errorf("configure GitHub client: %w", err)
+
+			return
 		}
 
 		p.ghClient = c

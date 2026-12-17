@@ -46,6 +46,9 @@ type Repo struct {
 	// SSHAccount is the account ssh-keygen verifies tags as; nil for the
 	// job's own, jobuser.Current.
 	SSHAccount *jobuser.Account
+	// SSHVerifyProgram is the job's prepared ssh-keygen for verify-tag.
+	// Empty leaves git's configured verifier in effect.
+	SSHVerifyProgram string
 
 	// gogitMu serialises every use of the memoised go-git repository,
 	// not just its open: go-git's object storage (pack index, object

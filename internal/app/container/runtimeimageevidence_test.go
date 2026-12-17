@@ -17,7 +17,9 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/imageledger"
 	domainsbom "github.com/diggsweden/forge-ci/internal/domain/sbom"
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
+	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 )
 
 func TestSharedPublisherRetainsRuntimeSmokeAndSignerEvidence(t *testing.T) {
@@ -52,11 +54,37 @@ func TestSharedPublisherRetainsRuntimeSmokeAndSignerEvidence(t *testing.T) {
 	require.NoFileExists(t, filepath.Join(fixture.in.OutputDir, "sboms.sha256"))
 }
 
+func githubRuntimeSignScript(t *testing.T) string {
+	t.Helper()
+
+	var wf struct {
+		Jobs map[string]struct {
+			Steps []struct {
+				Name string `yaml:"name"`
+				Run  string `yaml:"run"`
+			} `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
+	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/self-runtime-container.yml"), &wf))
+
+	for _, step := range wf.Jobs["publish"].Steps {
+		if step.Name == "Sign image and attest retained inventories and source provenance" {
+			return step.Run
+		}
+	}
+
+	t.Fatal("sign step not found in .github/workflows/self-runtime-container.yml")
+
+	return ""
+}
+
 // Only external executables (git timestamp, cosign) and the already-tested
 // runtime planner are doubled. Publication, evidence generation, provenance
 // CLI and signing admission execute their production paths.
 func TestRuntimeGitHubSharedPublicationProvenanceAndSign(t *testing.T) {
-	script := filepath.Join(reporoot.Path(t), "scripts/ci/runtime-github.sh")
+	testenv.New(t)
+
+	signScript := githubRuntimeSignScript(t)
 	for _, mutation := range []string{"", "index", "inventory", "ledger", "post-provenance-inventory"} {
 		t.Run(mutation, func(t *testing.T) {
 			fixture := newReleaseImagesPublishFixture(t)
@@ -85,17 +113,14 @@ func TestRuntimeGitHubSharedPublicationProvenanceAndSign(t *testing.T) {
 				require.NoError(t, os.WriteFile("dist/release-images.json", []byte(strings.ReplaceAll(string(body), entries[0].Digest, "sha256:"+strings.Repeat("0", 64))), 0o600))
 			}
 
-			for _, dir := range []string{"bin", ".git", "containers/runtime"} {
+			for _, dir := range []string{"bin", "runtime-plan"} {
 				require.NoError(t, os.MkdirAll(dir, 0o700))
 			}
 
-			require.NoError(t, os.WriteFile("containers/runtime/images.json", []byte(`[]`), 0o600))
-
 			plan, _ := json.Marshal(map[string]any{"publications": []any{map[string]string{"target": "go", "repository": fixture.in.Plan.Images[0].ImageRepository, "tag": fixture.in.ReleaseTag}}})
-			require.NoError(t, os.WriteFile("plan.json", plan, 0o600))
+			require.NoError(t, os.WriteFile("runtime-plan/runtime-plan.json", plan, 0o600))
 			require.NoError(t, os.WriteFile("bin/forge-ci", []byte(`#!/bin/sh
 set -eu
-if [ "$1 $2 $3" = 'container release-images plan' ]; then cp plan.json .git/runtime-plan.json; exit; fi
 if [ "$1 $2" = 'release provenance' ] && [ -n "${TAMPER_AFTER_PROVENANCE:-}" ]; then
   RUNTIME_EVIDENCE_CLI=1 "$TEST_BINARY" -test.run='^TestRuntimeEvidenceCLIProcess$' -- "$@"
   printf '{}' > "$TAMPER_AFTER_PROVENANCE"
@@ -110,7 +135,7 @@ RUNTIME_EVIDENCE_CLI=1 exec "$TEST_BINARY" -test.run='^TestRuntimeEvidenceCLIPro
 			require.NoError(t, err)
 			cwd, err := os.Getwd()
 			require.NoError(t, err)
-			cmd := exec.CommandContext(t.Context(), "bash", script, "sign")
+			cmd := exec.CommandContext(t.Context(), "bash", "-c", signScript)
 
 			cmd.Env = append(os.Environ(), "PATH="+filepath.Join(cwd, "bin")+":"+os.Getenv("PATH"), "TEST_BINARY="+binary, "TMPDIR="+t.TempDir(),
 				"GITHUB_ACTIONS=true", "GITHUB_SERVER_URL=https://github.com", "GITHUB_REPOSITORY=org/app", "GITHUB_SHA="+fixture.in.ReleaseSHA, "GITHUB_REF=refs/heads/main", "GITHUB_REF_NAME=main", "GITHUB_RUN_ID=12", "GITHUB_RUN_ATTEMPT=1", "GITHUB_WORKFLOW_REF=org/app/.github/workflows/runtime.yml@refs/heads/main",

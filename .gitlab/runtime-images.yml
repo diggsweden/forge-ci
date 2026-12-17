@@ -1,0 +1,526 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+#
+# Internal GitLab pipeline for forge-ci's own runtime container images.
+# Implements the unified 5-stage pipeline (plan -> build -> publish -> sign -> promote)
+# plus zero-rebuild release-tag promotion (promote-release), sharing the exact
+# same Go CLI engine (forge-ci container runtime-images) as GitHub and Forgejo.
+spec:
+  inputs:
+    server-url:
+      description: GitLab instance URL (https://host[:port]), verified against CI_SERVER_URL.
+      regex: '^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$'
+    engine-package-project:
+      description: Same-instance project serving the checksum-pinned CLI anonymously. Defaults to this project.
+      default: ''
+      regex: '^([A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)+)?$'
+    registry:
+      description: Target container registry host[:port] (e.g. registry.gitlab.example.com).
+      regex: '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$'
+    image-namespace:
+      description: Destination OCI namespace (e.g. registry.gitlab.example.com/group/ci).
+      regex: '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?(/[a-z0-9]([a-z0-9._-]*[a-z0-9])?)+$'
+    publication-branch:
+      description: Protected branch allowed to publish runtime images.
+      default: main
+      regex: '^[A-Za-z0-9_][A-Za-z0-9_./-]*$'
+    mode:
+      description: Use auto for protected branch/request publication and final-tag promotion, or restrict the caller to one operation.
+      options: [publish, promote-release, auto]
+      default: publish
+    job-image:
+      description: Digest-pinned non-root image containing forge-ci, jq, syft, trivy and git.
+      regex: '^[^[:space:]]+@sha256:[0-9a-f]{64}$'
+    build-image:
+      description: Digest-pinned native builder with Bash, git, jq, curl, sha256sum, Buildah or Kaniko, and Podman able to run local OCI layouts.
+      regex: '^[^[:space:]]+@sha256:[0-9a-f]{64}$'
+    signer-image:
+      description: Digest-pinned isolated signer image containing forge-ci and cosign.
+      regex: '^[^[:space:]]+@sha256:[0-9a-f]{64}$'
+    image-builder:
+      description: Container build engine.
+      options: [buildah, kaniko]
+      default: buildah
+    signing-method:
+      description: Cosign signing and verification with a pinned public key.
+      options: [kms]
+      default: kms
+    cosign-public-key-sha256:
+      description: Reviewed SHA-256 hex digest of COSIGN_PUBLIC_KEY including its final newline.
+      regex: '^[0-9a-f]{64}$'
+    enforce-vulnerabilities:
+      type: boolean
+      default: false
+      description: When true, fail publication if Trivy reports high/critical vulnerabilities.
+    trivy-db-repository:
+      default: ''
+      regex: '^[a-zA-Z0-9._:/@-]*$'
+    trivy-java-db-repository:
+      default: ''
+      regex: '^[a-zA-Z0-9._:/@-]*$'
+    trivy-cache-dir:
+      default: ''
+      regex: '^$|^/[a-zA-Z0-9._/-]*$'
+    trivy-db-max-age:
+      default: ''
+      regex: '^[0-9a-z.]*$'
+    release-platforms:
+      description: AMD64 is required for Android. Optionally add native ARM64 for all other targets.
+      default: linux/amd64
+      options: [linux/amd64, 'linux/amd64,linux/arm64']
+    build-cache-repo:
+      description: Optional OCI repository for remote Buildah/Kaniko layer caching.
+      default: ''
+      regex: '^$|^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?(/[a-z0-9]([a-z0-9._-]*[a-z0-9])?)+$'
+    runner-tags:
+      type: array
+      default: []
+      description: Runner tags for plan, publish, sign and promote jobs.
+    build-runner-tags-linux-amd64:
+      type: array
+      description: Runner tags for linux/amd64 container builds (required, no default).
+    build-runner-tags-linux-arm64:
+      type: array
+      description: Runner tags for linux/arm64 container builds (required; pass [] when there is no arm64 runner).
+    stage-plan:
+      default: plan
+      regex: '^[A-Za-z0-9_.-]+$'
+    stage-build:
+      default: build
+      regex: '^[A-Za-z0-9_.-]+$'
+    stage-publish:
+      default: publish
+      regex: '^[A-Za-z0-9_.-]+$'
+    stage-sign:
+      default: sign
+      regex: '^[A-Za-z0-9_.-]+$'
+    stage-promote:
+      default: promote
+      regex: '^[A-Za-z0-9_.-]+$'
+---
+stages:
+  - $[[ inputs.stage-plan ]]
+  - $[[ inputs.stage-build ]]
+  - $[[ inputs.stage-publish ]]
+  - $[[ inputs.stage-sign ]]
+  - $[[ inputs.stage-promote ]]
+
+.forge-ci-runtime-common:
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+    FORGE_CI_PROVIDER: gitlab
+    SSL_CERT_FILE: $CI_SERVER_TLS_CA_FILE
+    RUNTIME_IMAGE_NAMESPACE: $[[ inputs.image-namespace ]]
+    RUNTIME_PUBLICATION_BRANCH: $[[ inputs.publication-branch ]]
+    RELEASE_PLATFORMS: $[[ inputs.release-platforms ]]
+    BUILD_CACHE_REPO: $[[ inputs.build-cache-repo ]]
+    CI_IMAGE_BUILDER: $[[ inputs.image-builder ]]
+  before_script:
+    - |
+      set -euo pipefail
+      if [ "${CI_SERVER_URL%/}" != "$[[ inputs.server-url ]]" ]; then
+        echo "Refusing runtime job: CI_SERVER_URL ($CI_SERVER_URL) differs from pinned server-url ($[[ inputs.server-url ]])." >&2
+        exit 1
+      fi
+
+# Stage 1: Plan runtime roster once -> pinned runtime-plan.json artifact.
+Runtime plan:
+  extends: .forge-ci-runtime-common
+  retry: 0
+  stage: $[[ inputs.stage-plan ]]
+  image:
+    name: $[[ inputs.job-image ]]
+  tags: $[[ inputs.runner-tags ]]
+  rules: &runtime-publish-rules
+    - if: &runtime-publish-if >-
+        "$[[ inputs.mode ]]" != "promote-release" && $CI_COMMIT_REF_PROTECTED == "true" && ($CI_COMMIT_BRANCH == "$[[ inputs.publication-branch ]]" || $CI_COMMIT_TAG =~ /^release-request\/v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/)
+  script:
+    - &runtime-write-plan |
+      set -euo pipefail
+      mkdir -p runtime-plan
+      pub_ref="refs/heads/${CI_COMMIT_BRANCH:-}"
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        pub_ref="refs/tags/${CI_COMMIT_TAG}"
+      fi
+      forge-ci container runtime-images plan \
+        --roster containers/runtime/images.json \
+        --platforms "$RELEASE_PLATFORMS" \
+        --image-namespace "$RUNTIME_IMAGE_NAMESPACE" \
+        --source-sha "$CI_COMMIT_SHA" \
+        --checked-out-sha "$(git rev-parse HEAD)" \
+        --run-id "${CI_PIPELINE_ID}-1" \
+        --publication-ref "$pub_ref" \
+        --publication-branch "$RUNTIME_PUBLICATION_BRANCH" \
+        --alias-policy gitlab \
+        --output runtime-plan/runtime-plan.json \
+        --write-only
+  artifacts:
+    expire_in: 1 day
+    paths:
+      - runtime-plan/runtime-plan.json
+
+# Stage 2: fetch the native engine from the selected project's generic packages.
+.forge-ci-runtime-build:
+  extends: .forge-ci-runtime-common
+  retry: 0
+  stage: $[[ inputs.stage-build ]]
+  image:
+    name: $[[ inputs.build-image ]]
+  needs:
+    - job: Runtime plan
+      artifacts: true
+  script:
+    - |
+      set -euo pipefail
+      command -v podman >/dev/null || {
+        echo 'Runtime smoke tests require Podman in build-image for both Buildah and Kaniko.' >&2
+        exit 1
+      }
+      source .engine/bin/lib-forge-ci.sh
+      export FORGE_CI_PACKAGE_PROVIDER=gitlab
+      package_project='$[[ inputs.engine-package-project ]]'
+      export FORGE_CI_REPOSITORY_URL="${CI_SERVER_URL%/}/${package_project:-${CI_PROJECT_PATH:?}}"
+      echo 'Runtime build: fetch engine'
+      # The runner helper may own the checkout. Install as the build user.
+      engine_dir=$(mktemp -d)
+      image=
+      cleanup_runtime_build() {
+        rm -rf -- "$engine_dir"
+        if [ -n "$image" ]; then podman rmi -f "$image" >/dev/null 2>&1 || true; fi
+      }
+      trap cleanup_runtime_build EXIT
+      fetch_forge_ci "$engine_dir"
+      engine="$engine_dir/forge-ci"
+      echo 'Runtime build: stage engine'
+      "$engine" container runtime-images stage-cli --arch "$RUNTIME_ARCH" --file "$engine"
+      if [ "$CI_IMAGE_BUILDER" = buildah ]; then
+        # Probe layered storage before the large runtime build. Podman must
+        # import and smoke the layout with the same storage configuration.
+        CI_OUTPUT="$engine_dir/setup.env" "$engine" container setup-image-builder --image-builder "$CI_IMAGE_BUILDER" \
+          --require-layered-storage --install-packages=false --env-file "$engine_dir/builder.env"
+        while IFS= read -r setting; do
+          case "$setting" in
+            CONTAINERS_STORAGE_CONF=*|TMPDIR=*|XDG_RUNTIME_DIR=*) export "$setting" ;;
+            *) exit 1 ;;
+          esac
+        done < "$engine_dir/builder.env"
+        test -f "${CONTAINERS_STORAGE_CONF:?}"
+        test -d "${XDG_RUNTIME_DIR:?}"
+      fi
+      row=$(jq -ce --arg target "$RUNTIME_TARGET" '.publications[] | select(.target == $target)' runtime-plan/runtime-plan.json)
+      repo=$(jq -er .repository <<<"$row")
+      tag=$(jq -er .tag <<<"$row")
+      cache=()
+      if [ -n "${BUILD_CACHE_REPO:-}" ]; then cache=(--cache-repo "$BUILD_CACHE_REPO"); fi
+      leg="${RUNTIME_TARGET}-${RUNTIME_ARCH}"
+      echo 'Runtime build: build layout'
+      "$engine" container release-images build \
+        --image-plan runtime-plan/runtime-plan.json --target "$RUNTIME_TARGET" \
+        --image-repository "$repo" --tag "$tag" --release-sha "$CI_COMMIT_SHA" \
+        --arch "$RUNTIME_ARCH" --created "$(git show -s --format=%cI "$CI_COMMIT_SHA")" \
+        --metadata-dir "runtime-layouts/$leg" "${cache[@]}"
+      native="$PWD/runtime-layouts/$leg/runtime-${RUNTIME_TARGET}-arch-${RUNTIME_ARCH}"
+      echo 'Runtime build: import layout'
+      image=$(podman pull --quiet "oci:$native/layout")
+      echo 'Runtime build: smoke users'
+      bash scripts/ci/runtime-smoke-users.sh "$image" "$RUNTIME_TARGET"
+      echo 'Runtime build: write receipt'
+      mkdir -p runtime-smoke
+      jq -e --arg source "$CI_COMMIT_SHA" --arg target "$RUNTIME_TARGET" --arg arch "$RUNTIME_ARCH" \
+        '{source:$source,target:$target,arch:$arch,ref:.ref}' \
+        "$native/runtime-$leg.json" >"runtime-smoke/$leg.json"
+  artifacts:
+    expire_in: 1 day
+    paths:
+      - runtime-layouts/${RUNTIME_TARGET}-${RUNTIME_ARCH}/
+      - runtime-smoke/${RUNTIME_TARGET}-${RUNTIME_ARCH}.json
+
+Runtime build amd64:
+  extends: .forge-ci-runtime-build
+  tags: $[[ inputs.build-runner-tags-linux-amd64 ]]
+  parallel:
+    matrix:
+      - RUNTIME_ARCH: amd64
+        RUNTIME_TARGET: [base, full, java, node, rust, go, android]
+  rules: *runtime-publish-rules
+
+Runtime build arm64:
+  extends: .forge-ci-runtime-build
+  tags: $[[ inputs.build-runner-tags-linux-arm64 ]]
+  parallel:
+    matrix:
+      - RUNTIME_ARCH: arm64
+        RUNTIME_TARGET: [base, full, java, node, rust, go]
+  rules:
+    - if: '"$[[ inputs.release-platforms ]]" == "linux/amd64"'
+      when: never
+    - if: *runtime-publish-if
+
+# GitLab cannot combine optional needs with a matrix selector. Select the
+# dependency list at compile time, using the same platforms as the plan.
+.runtime-layouts-linux/amd64:
+  needs:
+    - &runtime-plan-input
+      job: Runtime plan
+      artifacts: true
+    - &runtime-amd64-input
+      job: Runtime build amd64
+      artifacts: true
+      parallel:
+        matrix:
+          - RUNTIME_ARCH: amd64
+            RUNTIME_TARGET: ['$[[ matrix.RUNTIME_TARGET ]]']
+
+.runtime-layouts-linux/amd64,linux/arm64:
+  needs:
+    - *runtime-plan-input
+    - *runtime-amd64-input
+    - job: Runtime build arm64
+      artifacts: true
+      parallel:
+        matrix:
+          - RUNTIME_ARCH: arm64
+            RUNTIME_TARGET: ['$[[ matrix.RUNTIME_TARGET ]]']
+
+# Stage 3: Scan only this target's layouts and verify each child's smoke receipt.
+Runtime publish:
+  extends:
+    - .forge-ci-runtime-common
+    - .runtime-layouts-$[[ inputs.release-platforms ]]
+  retry: 0
+  stage: $[[ inputs.stage-publish ]]
+  image:
+    name: $[[ inputs.job-image ]]
+  tags: $[[ inputs.runner-tags ]]
+  parallel: &runtime-standard-targets
+    matrix:
+      - RUNTIME_TARGET: [base, full, java, node, rust, go]
+  rules: *runtime-publish-rules
+  script:
+    - |
+      set -euo pipefail
+      work="$(mktemp -d)"
+      trap 'rm -rf -- "$work"' EXIT
+      export DOCKER_CONFIG="$work/docker"
+      install -d -m 700 "$DOCKER_CONFIG"
+      REGISTRY_USER="${RELEASE_REGISTRY_USER:-$CI_REGISTRY_USER}" \
+        REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:-$CI_REGISTRY_PASSWORD}" \
+        forge-ci container login --registry "$[[ inputs.registry ]]" --auth-file "$DOCKER_CONFIG/config.json"
+      row=$(jq -ce --arg target "$RUNTIME_TARGET" '.publications[] | select(.target == $target)' runtime-plan/runtime-plan.json)
+      repo=$(jq -er .repository <<<"$row")
+      tag=$(jq -er .tag <<<"$row")
+      archs=$(jq -er '.plan.builds[].arch' <<<"$row")
+      sources=()
+      while read -r arch; do
+        sources+=(--layout-source "$arch=runtime-layouts/${RUNTIME_TARGET}-${arch}")
+      done <<<"$archs"
+      readonly RUNTIME_ADMIN_VULNERABILITIES='$[[ inputs.enforce-vulnerabilities ]]'
+      readonly TRIVY_VULN_MIRROR='$[[ inputs.trivy-db-repository ]]' \
+        TRIVY_JAVA_MIRROR='$[[ inputs.trivy-java-db-repository ]]' \
+        TRIVY_STAGED_CACHE='$[[ inputs.trivy-cache-dir ]]' \
+        TRIVY_STAGED_MAX_AGE='$[[ inputs.trivy-db-max-age ]]'
+      source .forgejo/bin/trivy-db.sh
+      trivy_db_args db_args
+      CI_OUTPUT="$work/publish.env" forge-ci container release-images publish \
+        --image-plan runtime-plan/runtime-plan.json --target "$RUNTIME_TARGET" \
+        --image-repository "$repo" --tag "$tag" --release-sha "$CI_COMMIT_SHA" \
+        "${sources[@]}" --output-dir "runtime-evidence/${RUNTIME_TARGET}" \
+        --prepublication-sboms --auth-file "$DOCKER_CONFIG/config.json" \
+        --enforce vulnerabilities="$RUNTIME_ADMIN_VULNERABILITIES" "${db_args[@]}"
+      while read -r arch; do
+        digest=$(jq -er --arg arch "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' "runtime-evidence/${RUNTIME_TARGET}/index-runtime-${RUNTIME_TARGET}.json")
+        forge-ci container runtime-images validate-cli --arch "$arch" --image-ref "$repo@$digest" \
+          --auth-file "$DOCKER_CONFIG/config.json"
+        forge-ci container runtime-images validate-smoke --receipt "runtime-smoke/${RUNTIME_TARGET}-${arch}.json" \
+          --source-sha "$CI_COMMIT_SHA" --target "$RUNTIME_TARGET" --arch "$arch" --image-ref "$repo@$digest"
+      done <<<"$archs"
+  artifacts:
+    when: always
+    expire_in: 5 days
+    paths:
+      - runtime-evidence/${RUNTIME_TARGET}/
+    reports:
+      container_scanning: runtime-evidence/*/gl-container-scanning.json
+
+Runtime publish android:
+  extends:
+    - Runtime publish
+    - .runtime-layouts-linux/amd64
+  parallel: &runtime-android-target
+    matrix:
+      - RUNTIME_TARGET: [android]
+
+# Wait for every publisher before exposing signing keys. Reproduce the plan
+# from source once, without downloading any image or SBOM.
+Runtime verify plan:
+  extends: Runtime plan
+  stage: $[[ inputs.stage-publish ]]
+  needs:
+    - *runtime-plan-input
+    - job: Runtime publish
+      artifacts: false
+    - job: Runtime publish android
+      artifacts: false
+  script:
+    - expected=$(sha256sum runtime-plan/runtime-plan.json)
+    - *runtime-write-plan
+    - printf '%s\n' "$expected" | sha256sum -c -
+
+# Stage 4: Isolated signing & SLSA provenance attestation.
+Runtime sign:
+  extends: .forge-ci-runtime-common
+  environment:
+    name: runtime-sign
+    action: access
+  retry: 0
+  stage: $[[ inputs.stage-sign ]]
+  image:
+    name: $[[ inputs.signer-image ]]
+  tags: $[[ inputs.runner-tags ]]
+  needs:
+    - &runtime-verified-plan
+      job: Runtime verify plan
+      artifacts: true
+    - &runtime-target-evidence
+      job: Runtime publish
+      artifacts: true
+      parallel:
+        matrix:
+          - RUNTIME_TARGET: ['$[[ matrix.RUNTIME_TARGET ]]']
+  parallel: *runtime-standard-targets
+  rules: *runtime-publish-rules
+  script:
+    - |
+      set -euo pipefail
+      row=$(jq -ce --arg target "$RUNTIME_TARGET" '.publications[] | select(.target == $target)' runtime-plan/runtime-plan.json)
+      repo=$(jq -er .repository <<<"$row")
+      tag=$(jq -er .tag <<<"$row")
+      # Producer-pinned ledger entries name their inventories under dist/.
+      if [[ -e dist || -L dist ]]; then
+        echo 'Refusing to overwrite an existing dist directory in the runtime signing job.' >&2
+        exit 1
+      fi
+      mv "runtime-evidence/${RUNTIME_TARGET}" dist
+      forge-ci release provenance --image-ledger dist/release-images.json --go-sum '' \
+        --image-repository "$repo" --image-ledger-tag "$tag" --include-image-evidence \
+        --started-on-commit "$CI_COMMIT_SHA" --output dist/slsa-provenance.intoto.json
+      REGISTRY_USER="${RELEASE_REGISTRY_USER:-$CI_REGISTRY_USER}" \
+        REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:-$CI_REGISTRY_PASSWORD}" \
+        forge-ci container release-images sign --dist-dir dist --tag "$tag" \
+          --image-repository "$repo" --registry "$[[ inputs.registry ]]" \
+          --recursive --method "$[[ inputs.signing-method ]]" --key env://COSIGN_KEY
+
+Runtime sign android:
+  extends: Runtime sign
+  needs:
+    - *runtime-verified-plan
+    - &runtime-android-evidence
+      job: Runtime publish android
+      artifacts: true
+  parallel: *runtime-android-target
+
+# Stage 5: Verify Cosign signatures + branch freshness, then promote tags.
+Runtime promote:
+  extends: .forge-ci-runtime-common
+  retry: 0
+  stage: $[[ inputs.stage-promote ]]
+  image:
+    name: $[[ inputs.signer-image ]]
+  tags: $[[ inputs.runner-tags ]]
+  needs:
+    - *runtime-verified-plan
+    - *runtime-target-evidence
+    - &runtime-signed
+      job: Runtime sign
+      artifacts: false
+    - &runtime-android-signed
+      job: Runtime sign android
+      artifacts: false
+  parallel: *runtime-standard-targets
+  rules: *runtime-publish-rules
+  script:
+    - |
+      set -euo pipefail
+      work="$(mktemp -d)"
+      trap 'rm -rf -- "$work"' EXIT
+      export DOCKER_CONFIG="$work/docker"
+      install -d -m 700 "$DOCKER_CONFIG"
+      REGISTRY_USER="${RELEASE_REGISTRY_USER:-$CI_REGISTRY_USER}" \
+        REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:-$CI_REGISTRY_PASSWORD}" \
+        forge-ci container login --registry "$[[ inputs.registry ]]" --auth-file "$DOCKER_CONFIG/config.json"
+      row=$(jq -ce --arg target "$RUNTIME_TARGET" '.publications[] | select(.target == $target)' runtime-plan/runtime-plan.json)
+      repo=$(jq -er .repository <<<"$row")
+      tag=$(jq -er .tag <<<"$row")
+      archs=$(jq -er '.plan.images[0].archs' <<<"$row")
+      pub_ref="refs/heads/${CI_COMMIT_BRANCH:-}"
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        pub_ref="refs/tags/${CI_COMMIT_TAG}"
+      fi
+      (
+        cd "runtime-evidence/${RUNTIME_TARGET}"
+        key=$(mktemp .cosign.pub.XXXXXXXX)
+        trap 'rm -f -- "$key"' EXIT
+        printf '%s\n' "${COSIGN_PUBLIC_KEY:?}" >"$key"
+        forge-ci container runtime-images promote \
+          --image-plan "../../runtime-plan/runtime-plan.json" \
+          --target "$RUNTIME_TARGET" \
+          --alias-policy gitlab \
+          --publication-ref "$pub_ref" \
+          --publication-branch "$RUNTIME_PUBLICATION_BRANCH" \
+          --source-sha "$CI_COMMIT_SHA" \
+          --image-repository "$repo" \
+          --name "runtime-$RUNTIME_TARGET" \
+          --tag "staging-$tag" \
+          --archs "$archs" \
+          --auth-file "$DOCKER_CONFIG/config.json" \
+          --method "$[[ inputs.signing-method ]]" --cosign-public-key-path "$key" \
+          --cosign-public-key-sha256 "$[[ inputs.cosign-public-key-sha256 ]]"
+      )
+
+Runtime promote android:
+  extends: Runtime promote
+  needs:
+    - *runtime-verified-plan
+    - *runtime-android-evidence
+    - *runtime-signed
+    - *runtime-android-signed
+  parallel: *runtime-android-target
+
+# Zero-rebuild release-tag promotion (build-once / promote-many parity with GitHub & Forgejo).
+Runtime promote release:
+  extends: .forge-ci-runtime-common
+  retry: 0
+  stage: $[[ inputs.stage-promote ]]
+  image:
+    name: $[[ inputs.signer-image ]]
+  tags: $[[ inputs.runner-tags ]]
+  variables:
+    GIT_DEPTH: '0' # Include the matching annotated release-request tag.
+  rules:
+    - if: >-
+        "$[[ inputs.mode ]]" != "publish" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/
+  script:
+    - |
+      set -euo pipefail
+      work="$(mktemp -d)"
+      trap 'rm -rf -- "$work"' EXIT
+      export DOCKER_CONFIG="$work/docker"
+      install -d -m 700 "$DOCKER_CONFIG"
+      REGISTRY_USER="${RELEASE_REGISTRY_USER:-$CI_REGISTRY_USER}" \
+        REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:-$CI_REGISTRY_PASSWORD}" \
+        forge-ci container login --registry "$[[ inputs.registry ]]" --auth-file "$DOCKER_CONFIG/config.json"
+      source_sha="$(git rev-parse --verify "refs/tags/release-request/${CI_COMMIT_TAG}^{commit}")"
+      key=$(mktemp .cosign.pub.XXXXXXXX)
+      trap 'rm -f -- "$key"; rm -rf -- "$work"' EXIT
+      printf '%s\n' "${COSIGN_PUBLIC_KEY:?}" >"$key"
+      forge-ci container runtime-images promote-release \
+        --roster containers/runtime/images.json \
+        --platforms "$RELEASE_PLATFORMS" \
+        --image-namespace "$RUNTIME_IMAGE_NAMESPACE" \
+        --source-sha "$source_sha" \
+        --release-sha "$CI_COMMIT_SHA" \
+        --release-tag "$CI_COMMIT_TAG" \
+        --alias-policy gitlab \
+        --auth-file "$DOCKER_CONFIG/config.json" \
+        --method "$[[ inputs.signing-method ]]" --cosign-public-key-path "$key" \
+        --cosign-public-key-sha256 "$[[ inputs.cosign-public-key-sha256 ]]"

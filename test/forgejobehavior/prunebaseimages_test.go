@@ -48,7 +48,7 @@ func TestForgejoBehavior_PruneBaseImages(t *testing.T) {
 			"container", "base-images", "prune",
 			"--release-images", "forge.example/o/app@sha256:" + strings.Repeat("a", 64),
 			"--cosign-public-key-path", "keys/cosign.pub", "--repository-suffix", "-base",
-			"--expected-repository", "", "--max-delete", "20", "--dry-run=true", "--local-registry=false",
+			"--image-repository", "", "--max-delete", "20", "--dry-run=true", "--local-registry=false",
 		}
 		if got.status != 0 || !slices.Equal(box.argv(), want) {
 			t.Fatalf("status %d argv %q, want %q; stderr %s", got.status, box.argv(), want, got.stderr)

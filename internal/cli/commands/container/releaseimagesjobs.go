@@ -20,6 +20,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/adapters/kaniko"
 	"github.com/diggsweden/forge-ci/internal/adapters/ociregistry"
 	"github.com/diggsweden/forge-ci/internal/adapters/syft"
+	"github.com/diggsweden/forge-ci/internal/adapters/trivy"
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/cli/commonflags"
@@ -82,7 +83,7 @@ holds build secrets.
 EXAMPLE:
    forge-ci container release-images build --image-plan plan.json --arch amd64 --image-repository registry.example.com/group/app --tag v1.2.3 --release-sha "$(git rev-parse HEAD)" --created 2026-01-02T03:04:05Z --source-dir consumer --metadata-dir staged`,
 		Flags: append(append(jobFlags,
-			&cli.StringFlag{Name: "cache-repo", Usage: "optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers"},
+			&cli.StringFlag{Name: flagCacheRepo, Usage: "optional anonymous-readable registry layer cache; access is checked before build, private caches require separate materialization; never exports cache layers"},
 			&cli.BoolFlag{Name: "cache-from-published", Usage: "best-effort read-only layer cache from each image's own published repository when --cache-repo is empty and the repository is anonymously readable; never exports cache layers"},
 			&cli.StringFlag{Name: flagArch, Required: true, Usage: "architecture to build, the host's own: amd64 or arm64"},
 			&cli.StringFlag{Name: flagSourceDir, Value: ".", Usage: "release checkout the plan's Containerfile and context paths are relative to"},
@@ -99,66 +100,102 @@ EXAMPLE:
 	}
 }
 
+type nativeBuildOptions struct {
+	Arch               string
+	Tag                string
+	ReleaseSHA         string
+	Created            string
+	SourceDir          string
+	MetadataDir        string
+	BinariesDir        string
+	CacheRepo          string
+	CacheFromPublished bool
+	InputsDir          string
+	Image              string
+	BuildSecretsFile   string
+	RetryAttempts      int
+}
+
+func nativeBuildOptionsFromCmd(cmd *cli.Command) nativeBuildOptions {
+	return nativeBuildOptions{
+		Arch:               cmd.String(flagArch),
+		Tag:                cmd.String(flagTag),
+		ReleaseSHA:         cmd.String(flagReleaseSHA),
+		Created:            cmd.String(flagCreated),
+		SourceDir:          cmd.String(flagSourceDir),
+		MetadataDir:        cmd.String(flagMetadataDir),
+		BinariesDir:        cmd.String("binaries-dir"),
+		CacheRepo:          cmd.String(flagCacheRepo),
+		CacheFromPublished: cmd.Bool("cache-from-published"),
+		InputsDir:          cmd.String(flagInputsDir),
+		Image:              cmd.String(flagImage),
+		BuildSecretsFile:   cmd.String(flagBuildSecretsFile),
+		RetryAttempts:      cmd.Int(commonflags.FlagRetryAttempts),
+	}
+}
+
 func runNativeImagesBuild(ctx context.Context, cmd *cli.Command, readPlan func(*cli.Command) (pipeline.ReleaseImagesPlan, error)) error {
 	plan, err := readPlan(cmd)
 	if err != nil {
 		return err
 	}
 
+	return executeNativeImagesBuild(ctx, cmd, plan, nativeBuildOptionsFromCmd(cmd))
+}
+
+func executeNativeImagesBuild(ctx context.Context, cmd *cli.Command, plan pipeline.ReleaseImagesPlan, opt nativeBuildOptions) error {
 	builder, err := imageBuilderFromCmd(cmd)
 	if err != nil {
 		return err
 	}
 
-	builds, err := selectNativeImageBuilds(cmd, plan)
+	builds, err := selectNativeImageBuilds(opt, plan)
 	if err != nil {
 		return err
 	}
 
-	envelope, err := regflags.FileOrEnv(cmd.String(flagBuildSecretsFile))
+	envelope, err := regflags.FileOrEnv(opt.BuildSecretsFile)
 	if err != nil {
 		return fmt.Errorf("read --%s: %w", flagBuildSecretsFile, err)
 	}
 
-	if err := admitReleaseImageBuilds(cmd, builder, builds, envelope); err != nil {
+	if err := admitReleaseImageBuilds(cmd, opt, builder, builds, envelope); err != nil {
 		return err
 	}
 
-	explicitCache := cmd.String("cache-repo")
 	if len(builds) > 0 {
-		if err := appcontainer.AdmitBuildCacheRepository(ctx, ociregistry.NewAnonymous(), explicitCache); err != nil {
+		if err := appcontainer.AdmitBuildCacheRepository(ctx, ociregistry.NewAnonymous(), opt.CacheRepo); err != nil {
 			return err
 		}
 	}
 
 	for _, build := range builds {
-		cacheRepo := resolveNativeBuildCacheRepo(ctx, explicitCache, cmd.Bool("cache-from-published"), build.ImageRepository)
-		if err := stageReleaseImageBuild(ctx, cmd, builder, build, releaseImageBaseRef(plan, build.Name), cacheRepo, envelope); err != nil {
+		cacheRepo := resolveNativeBuildCacheRepo(ctx, opt.CacheRepo, opt.CacheFromPublished, build.ImageRepository)
+		if err := stageReleaseImageBuildWithOpts(ctx, cmd, opt, builder, build, releaseImageBaseRef(plan, build.Name), cacheRepo, envelope); err != nil {
 			return fmt.Errorf("release image %s (%s): %w", build.Name, build.Arch, err)
 		}
 	}
 
-	_, _ = fmt.Fprintf(os.Stderr, "release images: %d %s layout(s) staged\n", len(builds), cmd.String(flagArch))
+	_, _ = fmt.Fprintf(os.Stderr, "release images: %d %s layout(s) staged\n", len(builds), opt.Arch)
 
 	return nil
 }
 
-func selectNativeImageBuilds(cmd *cli.Command, plan pipeline.ReleaseImagesPlan) ([]pipeline.ReleaseImageBuild, error) {
-	arch := cmd.String(flagArch)
-	if cache := cmd.String("cache-repo"); cache != "" && !domaincontainer.ValidRepositoryName(cache) {
+func selectNativeImageBuilds(opt nativeBuildOptions, plan pipeline.ReleaseImagesPlan) ([]pipeline.ReleaseImageBuild, error) {
+	if opt.CacheRepo != "" && !domaincontainer.ValidRepositoryName(opt.CacheRepo) {
 		return nil, fmt.Errorf("cache-repo must be an explicit registry repository: %w", errs.ErrUsage)
 	}
 
-	builds := releaseImageBuildsOf(plan, arch)
+	builds := releaseImageBuildsOf(plan, opt.Arch)
 
-	if name := cmd.String(flagImage); name != "" {
-		builds = slices.DeleteFunc(builds, func(build pipeline.ReleaseImageBuild) bool { return build.Name != name })
+	if opt.Image != "" {
+		builds = slices.DeleteFunc(builds, func(build pipeline.ReleaseImageBuild) bool { return build.Name != opt.Image })
 		if len(builds) == 0 {
-			return nil, fmt.Errorf("the plan builds no image %q on %s: %w", name, arch, errs.ErrUsage)
+			return nil, fmt.Errorf("the plan builds no image %q on %s: %w", opt.Image, opt.Arch, errs.ErrUsage)
 		}
 	}
 
-	if root := cmd.String(flagInputsDir); root != "" && !filepath.IsLocal(root) {
+	if opt.InputsDir != "" && !filepath.IsLocal(opt.InputsDir) {
 		return nil, fmt.Errorf("inputs-dir must be a safe relative directory: %w", errs.ErrUsage)
 	}
 
@@ -191,19 +228,19 @@ func releaseImageBaseRef(plan pipeline.ReleaseImagesPlan, name string) string {
 
 // admitReleaseImageBuilds checks the whole native share before the first
 // build, then masks the declared secret values on a runner that reads masks.
-func admitReleaseImageBuilds(cmd *cli.Command, builder imageBuilder, builds []pipeline.ReleaseImageBuild, envelope string) error {
+func admitReleaseImageBuilds(cmd *cli.Command, opt nativeBuildOptions, builder imageBuilder, builds []pipeline.ReleaseImageBuild, envelope string) error {
 	if err := admitBuildSecretsJob(builder, builds, envelope); err != nil {
 		return err
 	}
 
 	for _, build := range builds {
 		if len(build.BinaryPaths) > 0 {
-			if err := appcontainer.AdmitBinaryOutputRoots(cmd.String(flagMetadataDir), cmd.String("binaries-dir")); err != nil {
+			if err := appcontainer.AdmitBinaryOutputRoots(opt.MetadataDir, opt.BinariesDir); err != nil {
 				return err
 			}
 		}
 
-		if err := validateReleaseImageBuilder(builder, build, cmd.String(flagInputsDir) != ""); err != nil {
+		if err := validateReleaseImageBuilder(builder, build, opt.InputsDir != ""); err != nil {
 			return err
 		}
 
@@ -275,6 +312,10 @@ func checkReleaseImageSecrets(build pipeline.ReleaseImageBuild, envelope string)
 // publish fetches them. A fetched parent's build keeps them, as publish holds
 // no credential for it.
 func stageReleaseImageBuild(ctx context.Context, cmd *cli.Command, builder imageBuilder, build pipeline.ReleaseImageBuild, baseRef, cacheRepo, envelope string) error {
+	return stageReleaseImageBuildWithOpts(ctx, cmd, nativeBuildOptionsFromCmd(cmd), builder, build, baseRef, cacheRepo, envelope)
+}
+
+func stageReleaseImageBuildWithOpts(ctx context.Context, cmd *cli.Command, opt nativeBuildOptions, builder imageBuilder, build pipeline.ReleaseImageBuild, baseRef, cacheRepo, envelope string) error {
 	root, err := cienv.TempRoot("")
 	if err != nil {
 		return err
@@ -286,12 +327,12 @@ func stageReleaseImageBuild(ctx context.Context, cmd *cli.Command, builder image
 	}
 	defer removeSecrets()
 
-	input := releaseImageBuildInput(cmd, build)
+	input := releaseImageBuildInputWithOpts(cmd, opt, build)
 	input.CacheRepo = cacheRepo
 	input.Secrets = mounts
 
-	if cmd.String(flagInputsDir) != "" && len(build.RegistryInputs) > 0 {
-		return stagePreparedReleaseImageBuild(ctx, builder, build, input, filepath.Join(cmd.String(flagInputsDir), build.Name+"-arch-"+build.Arch))
+	if opt.InputsDir != "" && len(build.RegistryInputs) > 0 {
+		return stagePreparedReleaseImageBuild(ctx, builder, build, input, filepath.Join(opt.InputsDir, build.Name+"-arch-"+build.Arch))
 	}
 
 	input.BaseRef, input.Base = baseRef, ociregistry.NewAnonymous()
@@ -317,28 +358,32 @@ func releaseImageBuildsOf(plan pipeline.ReleaseImagesPlan, arch string) []pipeli
 
 // releaseImageBuildInput binds one planned native build to its source.
 func releaseImageBuildInput(cmd *cli.Command, build pipeline.ReleaseImageBuild) appcontainer.SignerImageBuildArchInput {
-	source := cmd.String(flagSourceDir)
+	return releaseImageBuildInputWithOpts(cmd, nativeBuildOptionsFromCmd(cmd), build)
+}
+
+func releaseImageBuildInputWithOpts(cmd *cli.Command, opt nativeBuildOptions, build pipeline.ReleaseImageBuild) appcontainer.SignerImageBuildArchInput {
+	source := opt.SourceDir
 	sourceURL := strings.TrimRight(cienv.ServerURLOf(cmd), "/") + "/" + cienv.RepositoryOf(cmd)
 
 	// A base has no release: its tag is content-addressed, so it is built
 	// with no version label.
 	var version []string
-	if tag := cmd.String(flagTag); tag != "" {
-		version = []string{"org.opencontainers.image.version=" + tag}
+	if opt.Tag != "" {
+		version = []string{"org.opencontainers.image.version=" + opt.Tag}
 	}
 
 	labels := slices.Concat(version, []string{
 		"org.opencontainers.image.url=" + sourceURL,
 		"org.opencontainers.image.documentation=" + sourceURL + "#readme",
 		"org.opencontainers.image.ref.name=" + build.FinalTagName,
-		"org.opencontainers.image.created=" + cmd.String(flagCreated),
+		"org.opencontainers.image.created=" + opt.Created,
 	}, splitSignerLines(build.Labels))
 
 	return appcontainer.SignerImageBuildArchInput{
 		Arch:              build.Arch,
 		HostArch:          runtime.GOARCH,
-		SourceSHA:         cmp.Or(build.Revision, cmd.String(flagReleaseSHA)),
-		Created:           cmd.String(flagCreated),
+		SourceSHA:         cmp.Or(build.Revision, opt.ReleaseSHA),
+		Created:           opt.Created,
 		ServerURL:         cienv.ServerURLOf(cmd),
 		Repository:        cienv.RepositoryOf(cmd),
 		ImageRepository:   build.ImageRepository,
@@ -350,11 +395,11 @@ func releaseImageBuildInput(cmd *cli.Command, build pipeline.ReleaseImageBuild) 
 		Target:            build.Target,
 		BuildArgs:         splitSignerLines(build.BuildArgs),
 		Labels:            labels,
-		MetadataDir:       filepath.Join(cmd.String(flagMetadataDir), build.Name+"-arch-"+build.Arch),
-		CacheRepo:         cmd.String("cache-repo"),
+		MetadataDir:       filepath.Join(opt.MetadataDir, build.Name+"-arch-"+build.Arch),
+		CacheRepo:         opt.CacheRepo,
 		BinaryPaths:       slices.Clone(build.BinaryPaths),
-		BinariesDir:       cmd.String("binaries-dir"),
-		RetryAttempts:     cmd.Int(commonflags.FlagRetryAttempts),
+		BinariesDir:       opt.BinariesDir,
+		RetryAttempts:     opt.RetryAttempts,
 		BuilderMaterialID: build.BuilderMaterialID,
 	}
 }
@@ -434,61 +479,98 @@ EXAMPLE:
 			}
 
 			return deps.FromCmd(ctx, cmd, func(dep *deps.Deps) error {
-				cacheDir, err := os.MkdirTemp("", "forge-ci-base-blobs-*")
-				if err != nil {
-					return fmt.Errorf("create base-layer cache directory: %w", err)
-				}
-				defer func() { _ = os.RemoveAll(cacheDir) }()
-
-				registry := ociregistry.NewAnonymous()
-				if !dryrun.Enabled(cmd) {
-					registry = ociregistry.WithAuthFile(cmd.String(flagAuthFile))
-				}
-
-				registry = registry.WithBaseLayerCache(cacheDir)
-
-				err = appcontainer.PublishReleaseImages(ctx, registry, dep.SummarySink, os.Stderr, appcontainer.PublishReleaseImagesInput{
-					SourceDateEpoch:     cienv.SourceDateEpoch(),
-					Plan:                plan,
+				return executeReleaseImagesPublish(ctx, cmd, dep, plan, nativePublishOptions{
 					LayoutSources:       sources,
 					OutputDir:           cmd.String(flagOutputDir),
+					ImageRepository:     cmd.String(flagImageRepository),
 					AuthFile:            cmd.String(flagAuthFile),
 					ReleaseTag:          cmd.String(flagTag),
 					ReleaseSHA:          cmd.String(flagReleaseSHA),
-					ServerURL:           cienv.ServerURLOf(cmd),
-					Repository:          cienv.RepositoryOf(cmd),
 					RetryAttempts:       cmd.Int(commonflags.FlagRetryAttempts),
-					Trivy:               scanner,
-					Syft:                syft.New(),
-					PrepublicationSBOMs: cmd.Bool("prepublication-sboms") || cmd.String("runtime-target") != "",
+					PrepublicationSBOMs: cmd.Bool("prepublication-sboms") || cmd.String(flagTarget) != "",
+					SplitLedgers:        cmd.Bool("split-ledgers"),
 					DigestOnly:          cmd.Bool("digest-only"),
 					DryRun:              dryrun.Enabled(cmd),
-					Gate:                thresholdGate(scanner, deps.Annotator(cmd)),
-				})
-				if err != nil {
-					return err
-				}
-
-				if dryrun.Enabled(cmd) || cmd.Bool("digest-only") {
-					return nil
-				}
-
-				return emitPublishedImageDigests(ctx, cmd, dep, plan)
+				}, scanner)
 			})
 		},
 	}
 }
 
-func emitPublishedImageDigests(ctx context.Context, cmd *cli.Command, dep *deps.Deps, plan pipeline.ReleaseImagesPlan) error {
-	if cmd.Bool("split-ledgers") {
-		if err := appcontainer.WriteImagePolicyLedgers(plan, cmd.String(flagOutputDir), cmd.String(flagImageRepository), cmd.String(flagTag)); err != nil {
+type nativePublishOptions struct {
+	LayoutSources       map[string]string
+	OutputDir           string
+	ImageRepository     string
+	AuthFile            string
+	ReleaseTag          string
+	ReleaseSHA          string
+	RetryAttempts       int
+	PrepublicationSBOMs bool
+	SplitLedgers        bool
+	DigestOnly          bool
+	DryRun              bool
+}
+
+func executeReleaseImagesPublish(
+	ctx context.Context,
+	cmd *cli.Command,
+	dep *deps.Deps,
+	plan pipeline.ReleaseImagesPlan,
+	opt nativePublishOptions,
+	scanner *trivy.Adapter,
+) error {
+	cacheDir, err := os.MkdirTemp("", "forge-ci-base-blobs-*")
+	if err != nil {
+		return fmt.Errorf("create base-layer cache directory: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(cacheDir) }()
+
+	registry := ociregistry.NewAnonymous()
+	if !opt.DryRun {
+		registry = ociregistry.WithAuthFile(opt.AuthFile)
+	}
+
+	registry = registry.WithBaseLayerCache(cacheDir)
+
+	err = appcontainer.PublishReleaseImages(ctx, registry, dep.SummarySink, os.Stderr, appcontainer.PublishReleaseImagesInput{
+		SourceDateEpoch:     cienv.SourceDateEpoch(),
+		Plan:                plan,
+		LayoutSources:       opt.LayoutSources,
+		OutputDir:           opt.OutputDir,
+		AuthFile:            opt.AuthFile,
+		ReleaseTag:          opt.ReleaseTag,
+		ReleaseSHA:          opt.ReleaseSHA,
+		ServerURL:           cienv.ServerURLOf(cmd),
+		Repository:          cienv.RepositoryOf(cmd),
+		RetryAttempts:       opt.RetryAttempts,
+		Trivy:               scanner,
+		Syft:                syft.New(),
+		PrepublicationSBOMs: opt.PrepublicationSBOMs,
+		DigestOnly:          opt.DigestOnly,
+		DryRun:              opt.DryRun,
+		Gate:                thresholdGate(scanner, deps.Annotator(cmd)),
+	})
+	if err != nil {
+		return err
+	}
+
+	if opt.DryRun || opt.DigestOnly {
+		return nil
+	}
+
+	return emitPublishedImageDigests(ctx, dep, plan, opt)
+}
+
+func emitPublishedImageDigests(ctx context.Context, dep *deps.Deps, plan pipeline.ReleaseImagesPlan, opt nativePublishOptions) error {
+	if opt.SplitLedgers {
+		if err := appcontainer.WriteImagePolicyLedgers(plan, opt.OutputDir, opt.ImageRepository, opt.ReleaseTag); err != nil {
 			return err
 		}
 	}
 
 	entries, _, err := appcontainer.LoadReleaseImagesLedger(appcontainer.ReleaseImagesLedgerInput{
-		DistDir: cmd.String(flagOutputDir), Ledger: filepath.Join(cmd.String(flagOutputDir), "release-images.json"),
-		ExpectedImageRepository: cmd.String(flagImageRepository), ReleaseTag: cmd.String(flagTag), NonEmpty: true,
+		DistDir: opt.OutputDir, Ledger: filepath.Join(opt.OutputDir, "release-images.json"),
+		ExpectedImageRepository: opt.ImageRepository, ReleaseTag: opt.ReleaseTag, NonEmpty: true,
 	})
 	if err != nil {
 		return err
@@ -513,7 +595,7 @@ func emitPublishedImageDigests(ctx context.Context, cmd *cli.Command, dep *deps.
 }
 
 func validateDigestOnlyFlags(cmd *cli.Command) error {
-	if cmd.Bool("digest-only") && (dryrun.Enabled(cmd) || cmd.Bool("split-ledgers") || cmd.Bool("prepublication-sboms") || cmd.String("runtime-target") != "") {
+	if cmd.Bool("digest-only") && (dryrun.Enabled(cmd) || cmd.Bool("split-ledgers") || cmd.Bool("prepublication-sboms") || cmd.String(flagTarget) != "") {
 		return fmt.Errorf("digest-only conflicts with dry-run or release ledger/evidence outputs: %w", errs.ErrUsage)
 	}
 
@@ -526,7 +608,7 @@ func releaseImagesJobFlags() []cli.Flag {
 
 	return slices.Concat([]cli.Flag{
 		&cli.StringFlag{Name: "recipe-sha", Usage: "independent workflow recipe commit expectation for an explicit custom-policy plan"},
-		&cli.StringFlag{Name: "runtime-target", Usage: "target in an explicit runtime-policy plan; still requires independent image-repository, tag (run tag) and release-sha expectations"},
+		&cli.StringFlag{Name: flagTarget, Usage: "target in an explicit runtime-policy plan; still requires independent image-repository, tag (run tag) and release-sha expectations"},
 	}, job, []cli.Flag{registryRetryAttemptsFlag()})
 }
 
@@ -556,14 +638,14 @@ func readReleaseImagesPlanFile(cmd *cli.Command) (pipeline.ReleaseImagesPlan, er
 
 	plan, err := pipeline.ReadImageBuildPlan(string(body), cmd.String(flagImageRepository), cmd.String(flagTag))
 	if recipe := cmd.String("recipe-sha"); recipe != "" {
-		if cmd.String("runtime-target") != "" {
-			return pipeline.ReleaseImagesPlan{}, fmt.Errorf("recipe-sha and runtime-target are exclusive: %w", errs.ErrUsage)
+		if cmd.String(flagTarget) != "" {
+			return pipeline.ReleaseImagesPlan{}, fmt.Errorf("recipe-sha and target are exclusive: %w", errs.ErrUsage)
 		}
 
 		plan, err = pipeline.ReadCustomImagesPlan(body, cmd.String(flagImageRepository), cmd.String(flagTag), cmd.String(flagReleaseSHA), recipe)
 	}
 
-	if target := cmd.String("runtime-target"); target != "" {
+	if target := cmd.String(flagTarget); target != "" {
 		plan, err = pipeline.ReadRuntimeImagesPlan(body, target, cmd.String(flagImageRepository), cmd.String(flagTag), cmd.String(flagReleaseSHA))
 	}
 

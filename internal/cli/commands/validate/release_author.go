@@ -13,7 +13,7 @@ import (
 
 func releaseAuthorCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "release-author",
+		Name:  "author",
 		Usage: "validate the release commit identity and, when required, the SSH host key pin without printing values",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "author-name", Sources: cli.EnvVars("COMMIT_AUTHOR_NAME"), Usage: "release commit author name"},

@@ -15,7 +15,7 @@ import (
 func TestInvoked_FindsTheLongestKnownPath(t *testing.T) {
 	t.Parallel()
 
-	known := map[string]bool{"build go run": true, "artifact download": true, "release publish": true, "platform checkout": true, "validate container-signature": true}
+	known := map[string]bool{"build go run": true, "artifact download": true, "release publish": true, "platform checkout": true, "validate signature container": true}
 
 	body := `
 run: forge-ci build go run --enforce application-tests="$X"
@@ -25,8 +25,8 @@ run: |
   "${FORGE_CI_BIN}" --log-level debug release publish --tag v1
   ./cli-prebuilt/forge-ci platform checkout
   # consumers verify with:
-  #   forge-ci validate container-signature ghcr.io/o/i@sha256:x
-# forge-ci validate container-signature in a YAML comment
+  #   forge-ci validate signature container ghcr.io/o/i@sha256:x
+# forge-ci validate signature container in a YAML comment
 uses:diggsweden/forge-ci/.github/workflows/release-orchestrator.yml@v1
 description: "forge-ci runtime image carrying Go"
 `

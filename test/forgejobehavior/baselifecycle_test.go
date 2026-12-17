@@ -38,7 +38,7 @@ case "$1 $2" in
     test -s "${SIGNER_WORKSPACE:?}/parent-authenticated"
     args=" $* "
     case "${args}" in *" --ledger ${SIGNER_WORKSPACE}/base-images.ledger.json "*) ;; *) exit 98 ;; esac
-    case "${args}" in *" --expected-repository registry.example/owner/base "*) ;; *) exit 98 ;; esac
+    case "${args}" in *" --image-repository registry.example/owner/base "*) ;; *) exit 98 ;; esac
     case "${args}" in *" --auth-file ${SIGNER_WORKSPACE}/registry-auth.json "*) ;; *) exit 98 ;; esac
     test "$(cat "${SIGNER_WORKSPACE}/base-images.ledger.json")" = '[{"flavor":"go"},{"flavor":"java"}]'
     test "$MODE" != cleanup-failure || exit 75

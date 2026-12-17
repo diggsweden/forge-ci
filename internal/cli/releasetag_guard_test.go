@@ -88,7 +88,7 @@ func TestPreparedReleaseCommands_RefuseAMissingTagDespiteRefName(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"validate", "release-tag", "--release-sha", strings.Repeat("a", 40)}, "release-sha and tag are required"},
+		{[]string{"validate", "release", "tag", "--release-sha", strings.Repeat("a", 40)}, "release-sha and tag are required"},
 		{[]string{"validate", "published", "--repository", "owner/app"}, `Required flag "tag" not set`},
 		{[]string{"release", "publish", "--repository", "owner/app"}, `Required flag "tag" not set`},
 		{[]string{"release", "sign-publish-context", "--release-sha", strings.Repeat("a", 40), "--env-file", envFile}, `Required flag "tag" not set`},

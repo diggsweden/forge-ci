@@ -32,7 +32,7 @@ func TestHostedFetchBindsRunAndVerifiesBlob(t *testing.T) {
 
 	commit, nonce := strings.Repeat("a", 40), strings.Repeat("b", 32)
 
-	for _, scenario := range []string{"verified", "pending", "wrong commit", "rerun", "wrong architecture", "wrong digest", "redirect", "wrong evidence", "wrong CPU", "unexpected path",
+	for _, scenario := range []string{"verified", "pending", "wrong commit", "wrong job commit", "rerun", "wrong architecture", "wrong digest", "redirect", "wrong evidence", "wrong CPU", "unexpected path",
 		"project verified", "project wrong plan", "project wrong binary", "project unexpected path"} {
 		t.Run(scenario, func(t *testing.T) {
 			receipt := HostedSmokeReceipt{Repository: "example-org/lender", RepositoryID: 9, Commit: commit, Target: "darwin/arm64", RequestID: nonce, RunID: 12, WorkflowID: 13}
@@ -89,12 +89,16 @@ func TestHostedFetchBindsRunAndVerifiesBlob(t *testing.T) {
 					value = map[string]any{"id": 12, "workflow_id": 13, "repository": map[string]any{"id": 9, "full_name": receipt.Repository}, "run_attempt": attempt, "head_sha": head,
 						"path": workflowPath, "event": "workflow_dispatch", "display_title": title, "status": state, "conclusion": "success"}
 				case path + "/runs/12/attempts/1/jobs":
-					label := "macos-15"
+					label, head := "macos-15", commit
 					if scenario == "wrong architecture" {
 						label = "macos-15-intel"
 					}
 
-					value = map[string]any{"total_count": 1, "jobs": []map[string]any{{"id": 14, "run_id": 12, "run_attempt": 1, "name": job,
+					if scenario == "wrong job commit" {
+						head = strings.Repeat("c", 40)
+					}
+
+					value = map[string]any{"total_count": 1, "jobs": []map[string]any{{"id": 14, "run_id": 12, "run_attempt": 1, "name": job, "head_sha": head,
 						"status": "completed", "conclusion": "success", "labels": []string{label}, "runner_group_name": "GitHub Actions"}}}
 				case path + "/runs/12/artifacts":
 					digest := fmt.Sprintf("%x", sha256.Sum256(body))

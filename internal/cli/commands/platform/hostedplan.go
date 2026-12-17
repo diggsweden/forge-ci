@@ -28,7 +28,7 @@ func hostedPlanCmd() *cli.Command {
 			&cli.StringFlag{Name: "toolchain-lock-sha256", Required: true, Usage: "SHA-256 of the reviewed toolchain lock"},
 			&cli.StringFlag{Name: "xcode-build", Required: true, Usage: "exact Xcode build ID expected on the runner"},
 			&cli.StringFlag{Name: "macos-minimum", Required: true, Usage: "macOS deployment target, major.minor"},
-			&cli.StringFlag{Name: "binary", Required: true, Usage: "output basename, or the Cargo binary target"},
+			&cli.StringFlag{Name: flagBinary, Required: true, Usage: "output basename, or the Cargo binary target"},
 			&cli.StringFlag{Name: "go-package", Usage: "Go main package; defaults to ."},
 			&cli.BoolFlag{Name: "cgo", Usage: "enable cgo for the Go recipe"},
 			&cli.StringFlag{Name: "expected-binary-sha256", Usage: "optional expected SHA-256 of an independently built unsigned binary"},
@@ -45,7 +45,7 @@ func hostedPlanCmd() *cli.Command {
 			receipt, err := build.PlanHostedMacOS(build.HostedMacOSRequest{
 				Recipe: cmd.String("recipe"), Target: cmd.String("target"), SourceCommit: cmd.String(flagCommit), BundleSHA256: cmd.String("bundle-sha256"),
 				ToolchainVersion: cmd.String("toolchain-version"), ToolchainLockSHA256: cmd.String("toolchain-lock-sha256"),
-				XcodeBuild: cmd.String("xcode-build"), MacOSMinimum: cmd.String("macos-minimum"), Binary: cmd.String("binary"),
+				XcodeBuild: cmd.String("xcode-build"), MacOSMinimum: cmd.String("macos-minimum"), Binary: cmd.String(flagBinary),
 				GoPackage: cmd.String("go-package"), CGO: cmd.Bool("cgo"), ExpectedSHA256: cmd.String("expected-binary-sha256"),
 			})
 			if err != nil {

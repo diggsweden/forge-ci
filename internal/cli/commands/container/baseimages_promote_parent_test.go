@@ -115,7 +115,7 @@ func TestBaseImagesPromote_ParentCLI(t *testing.T) {
 			inputs, err := json.Marshal(expected)
 			require.NoError(t, err)
 
-			args := []string{"container", "base-images", "promote", "--all-images-json", string(images), "--server-url", registry.URL, "--repository", baseSlug, "--expected-repository", repository, "--expected-workflow", baseWorkflow, "--cosign-public-key-path", "key.pub", "--cosign-public-key-sha256", fmt.Sprintf("%x", sha256.Sum256(key)), "--registry-username", "fixture"}
+			args := []string{"container", "base-images", "promote", "--all-images-json", string(images), "--server-url", registry.URL, "--repository", baseSlug, "--image-repository", repository, "--expected-workflow", baseWorkflow, "--cosign-public-key-path", "key.pub", "--cosign-public-key-sha256", fmt.Sprintf("%x", sha256.Sum256(key)), "--registry-username", "fixture"}
 			if mode != "no map" {
 				args = append(args, "--base-inputs-json", string(inputs))
 			}

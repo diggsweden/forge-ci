@@ -36,11 +36,6 @@ func EmitRuntimeImagesPlan(ctx context.Context, sink ci.OutputSink, policy, outp
 		return err
 	}
 
-	body, err = json.MarshalIndent(plan, "", "  ")
-	if err != nil {
-		return err
-	}
-
 	type buildRow struct {
 		Target     string `json:"target"`
 		Name       string `json:"name"`
@@ -57,11 +52,7 @@ func EmitRuntimeImagesPlan(ctx context.Context, sink ci.OutputSink, policy, outp
 		}
 	}
 
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-
-	if err := cliio.WriteFile(output, append(body, '\n'), 0o644); err != nil {
+	if err := writeRuntimePlan(ctx, plan, output); err != nil {
 		return err
 	}
 
@@ -88,30 +79,20 @@ func EmitRuntimeImagesPlan(ctx context.Context, sink ci.OutputSink, policy, outp
 // shared layout jobs. It retains the run-attempt candidate identity used by
 // smoke receipts and promotion; it does not grant publication authority.
 func WriteRuntimeNativePlan(ctx context.Context, in RuntimePublicationInput, output string) error {
-	admitted, err := loadRuntimePublicationPlan(ctx, in)
+	if output == "" {
+		return fmt.Errorf("runtime planning requires an output path: %w", errs.ErrUsage)
+	}
+
+	plan, err := loadRuntimePublicationPlan(ctx, in)
 	if err != nil {
 		return err
 	}
 
-	var archs []string
+	return writeRuntimePlan(ctx, plan, output)
+}
 
-	for _, build := range admitted.Builds {
-		found := false
-		for _, arch := range archs {
-			found = found || arch == build.Arch
-		}
-
-		if !found {
-			archs = append(archs, build.Arch)
-		}
-	}
-
-	plan, err := pipeline.PlanRuntimeImages(pipeline.RuntimeImagesInput{
-		Images: admitted.Images, Architectures: archs, Namespace: in.Namespace,
-		SourceSHA: in.SourceSHA, CheckedOutSHA: in.CheckedOutSHA, RunID: in.RunID,
-		Ref: in.Ref, PublicationBranch: in.PublicationBranch,
-	})
-	if err != nil {
+func writeRuntimePlan(ctx context.Context, plan pipeline.RuntimeImagesPlan, output string) error {
+	if err := ctx.Err(); err != nil || output == "" {
 		return err
 	}
 

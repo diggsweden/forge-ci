@@ -141,14 +141,14 @@ jobs:
           DRY_RUN: ${{ inputs['dry-run'] }}
           FORGE_CI_PACKAGE_API_TOKEN: ${{ github.token }}
         run: |
-          forge-ci container release-images promote --dist-dir evidence/dist --expected-image-repository "$IMAGE_REPOSITORY" \
+          forge-ci container release-images promote --dist-dir evidence/dist --image-repository "$IMAGE_REPOSITORY" \
             --tag "$RELEASE_TAG" --stage "$STAGE" --stage-repo "$STAGE_REPO" --registry-username "$REGISTRY_USER" \
             --stage-registry "$STAGE_REGISTRY" --state-dir promotion-state --dry-run="$DRY_RUN"
       - name: Roll back only this stage's journal after failure
         if: ${{ failure() && steps.promote.outcome == 'failure' && steps.canonical-bootstrap.outputs.verified == 'true' }}
         env: *promotion-env
         run: |
-          forge-ci container release-images rollback --dist-dir evidence/dist --expected-image-repository "$IMAGE_REPOSITORY" \
+          forge-ci container release-images rollback --dist-dir evidence/dist --image-repository "$IMAGE_REPOSITORY" \
             --tag "$RELEASE_TAG" --stage "$STAGE" --stage-repo "$STAGE_REPO" --registry-username "$REGISTRY_USER" \
             --stage-registry "$STAGE_REGISTRY" --state-dir promotion-state --dry-run="$DRY_RUN"
       - name: Retain promotion and recovery journal
@@ -163,7 +163,7 @@ jobs:
         if: ${{ env.RUNG_CLEANUP == 'true' && !inputs['dry-run'] }}
         env: *promotion-env
         run: |
-          forge-ci container release-images cleanup --dist-dir evidence/dist --expected-image-repository "$IMAGE_REPOSITORY" \
+          forge-ci container release-images cleanup --dist-dir evidence/dist --image-repository "$IMAGE_REPOSITORY" \
             --tag "$RELEASE_TAG" --registry-username "$REGISTRY_USER" --dry-run=false
       - name: Record this rung's result
         id: rung

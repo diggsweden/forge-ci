@@ -56,7 +56,7 @@ func TestBaseImagesSign_ExpectedRepositoryIsTheOneValidateDerives(t *testing.T) 
 		},
 		{
 			name: "named outright",
-			args: []string{"--server-url", "https://forge.example", "--repository", "Owner/App", "--expected-repository", "forge.example/owner/bases"},
+			args: []string{"--server-url", "https://forge.example", "--repository", "Owner/App", "--image-repository", "forge.example/owner/bases"},
 			want: "forge.example/owner/bases",
 		},
 	} {
@@ -199,7 +199,7 @@ func TestBaseImagesSign_RefusesBeforeAnyRegistryOrSigningEffect(t *testing.T) {
 				"--registry-username": "fixture", "--registry-password-file": env.Path("absent-password"),
 			}
 			if tc.located {
-				args["--registry"], args["--expected-repository"] = strings.TrimPrefix(registry.URL, "http://"), repository
+				args["--registry"], args["--image-repository"] = strings.TrimPrefix(registry.URL, "http://"), repository
 			}
 
 			maps.Copy(args, tc.args)

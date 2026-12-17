@@ -93,7 +93,7 @@ const (
 
 func expectedImageRepositoryFlag() cli.Flag {
 	return &cli.StringFlag{
-		Name:    flagExpectedImageRepository,
+		Name:    flagImageRepository,
 		Sources: cli.EnvVars("LEDGER_EXPECTED_IMAGE_REPOSITORY"),
 		Usage:   "optional exact image repository allowed for ledger refs/tags at the signer/publisher boundary",
 	}

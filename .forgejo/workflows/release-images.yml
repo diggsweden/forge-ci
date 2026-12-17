@@ -775,18 +775,22 @@ jobs:
       - name: Install Trivy
         run: |
           set -euo pipefail
-          export CI_TEMP_DIR="${RUNNER_TEMP:?}"
-          # shellcheck source=scripts/bootstrap/install-trivy.sh
-          source "${HELPERS_DIR:?}/scripts/bootstrap/install-trivy.sh"
-          install_trivy
+          if ! command -v trivy >/dev/null 2>&1; then
+            export CI_TEMP_DIR="${RUNNER_TEMP:?}"
+            # shellcheck source=scripts/bootstrap/install-trivy.sh
+            source "${HELPERS_DIR:?}/scripts/bootstrap/install-trivy.sh"
+            install_trivy
+          fi
 
       - name: Install Syft for platform inventories
         run: |
           set -euo pipefail
-          export CI_TEMP_DIR="${RUNNER_TEMP:?}"
-          # shellcheck source=scripts/bootstrap/install-syft.sh
-          source "${HELPERS_DIR:?}/scripts/bootstrap/install-syft.sh"
-          install_syft
+          if ! command -v syft >/dev/null 2>&1; then
+            export CI_TEMP_DIR="${RUNNER_TEMP:?}"
+            # shellcheck source=scripts/bootstrap/install-syft.sh
+            source "${HELPERS_DIR:?}/scripts/bootstrap/install-syft.sh"
+            install_syft
+          fi
 
       # The only step that holds the registry token. It runs nothing of the
       # caller's: the layouts are data, admitted against the plan and
@@ -826,6 +830,9 @@ jobs:
           out="${workspace}/image-artifacts/${IMAGE_ARTIFACT_NAMESPACE:?}"
           source "${HELPERS_DIR:?}/.forgejo/bin/trivy-db.sh"
           trivy_db_args db_args
+          # A restricted runner's UID may have no writable home. Keep the
+          # default scanner cache in the job; explicit staged DBs take precedence.
+          export XDG_CACHE_HOME="${XDG_CACHE_HOME:-${RUNNER_TEMP:?}/image-scan-cache}"
           cd "${workspace}/source"
           run_forge_ci container release-images publish \
             "${db_args[@]}" \

@@ -43,6 +43,26 @@ on:
         description: Reviewed digest-pinned image for trusted control/signing jobs.
         type: string
         required: true
+      publish-image:
+        description: Digest-pinned assembly image passing the strict signer toolchain check. Include Trivy for staged databases. Defaults to signer-image.
+        type: string
+        default: ''
+      trivy-db-repository:
+        description: Internal vulnerability DB OCI reference; set with trivy-java-db-repository.
+        type: string
+        default: ''
+      trivy-java-db-repository:
+        description: Internal Java DB OCI reference; set with trivy-db-repository.
+        type: string
+        default: ''
+      trivy-cache-dir:
+        description: Absolute path to staged databases in the scan job; set with trivy-db-max-age instead of mirror inputs.
+        type: string
+        default: ''
+      trivy-db-max-age:
+        description: Maximum age of both staged databases, such as 48h; set with trivy-cache-dir.
+        type: string
+        default: ''
       go-build-image:
         description: Digest-pinned Go toolchain matching the product go.mod.
         type: string
@@ -70,6 +90,10 @@ on:
         description: Optional subset of linux/amd64,linux/arm64; empty selects both.
         type: string
         default: ''
+      build-cache-repo:
+        description: Optional OCI repository for remote Buildah/Kaniko layer caching.
+        type: string
+        default: ''
       enforce-vulnerabilities:
         description: Enforcement setting; false lets the assembly report image vulnerability findings without failing. Every image is still scanned. Set it only in the administrator's entry point, since whoever writes this call can pass it; it is the administrator's only where that file is. See docs/admin-policy.md.
         type: boolean
@@ -91,6 +115,7 @@ jobs:
     outputs:
       helpers_repository: ${{ steps.validate.outputs.helpers_repository }}
       signer_image: ${{ steps.validate.outputs.signer_image }}
+      publish_image: ${{ steps.validate.outputs.publish_image }}
       go_build_image: ${{ steps.validate.outputs.go_build_image }}
       builder: ${{ steps.validate.outputs.builder }}
       builder_job_image: ${{ steps.validate.outputs.builder_job_image }}
@@ -102,6 +127,7 @@ jobs:
           HELPERS_REPOSITORY_INPUT: ${{ inputs['forge-ci-repository'] }}
           SERVER_URL: ${{ forgejo.server_url }}
           SIGNER_IMAGE_INPUT: ${{ inputs['signer-image'] }}
+          PUBLISH_IMAGE_INPUT: ${{ inputs['publish-image'] }}
           GO_BUILD_IMAGE_INPUT: ${{ inputs['go-build-image'] }}
           BUILDER_INPUT: ${{ vars.CI_IMAGE_BUILDER || 'buildah' }}
           BUILDER_JOB_IMAGE_INPUT: ${{ vars.CI_IMAGE_BUILDER_JOB_IMAGE }}
@@ -152,15 +178,19 @@ jobs:
             echo 'ERROR: kaniko requires CI_IMAGE_BUILDER_JOB_IMAGE pinned by digest' >&2
             exit 1
           fi
-          images=("$SIGNER_IMAGE_INPUT" "$GO_BUILD_IMAGE_INPUT")
+          publish_image=${PUBLISH_IMAGE_INPUT:-$SIGNER_IMAGE_INPUT}
+          images=("$SIGNER_IMAGE_INPUT" "$GO_BUILD_IMAGE_INPUT" "$publish_image")
           if [[ -n "$builder_job_image" ]]; then images+=("$builder_job_image"); fi
           for image in "${images[@]}"; do
             [[ "$image" =~ ^[a-z0-9]+([.-][a-z0-9]+)*(:[0-9]+)?/([a-z0-9]+(([._]|__|-+)[a-z0-9]+)*/)*[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?@sha256:[0-9a-f]{64}$ ]]
           done
           [[ "$PUBLIC_KEY_SHA256" =~ ^[0-9a-f]{64}$ ]]
           case "$TRANSPARENCY_LOG_INPUT" in none | public) ;; *) echo 'ERROR: transparency-log must be none or public' >&2; exit 1 ;; esac
-          printf 'helpers_repository=%s\n' "$repository" >>"${FORGEJO_OUTPUT:?}"
-          printf 'signer_image=%s\ngo_build_image=%s\nbuilder=%s\nbuilder_job_image=%s\ntransparency_log=%s\n' "$SIGNER_IMAGE_INPUT" "$GO_BUILD_IMAGE_INPUT" "$builder" "$builder_job_image" "$TRANSPARENCY_LOG_INPUT" >>"${FORGEJO_OUTPUT:?}"
+          {
+            printf 'helpers_repository=%s\n' "$repository"
+            printf 'signer_image=%s\npublish_image=%s\n' "$SIGNER_IMAGE_INPUT" "$publish_image"
+            printf 'go_build_image=%s\nbuilder=%s\nbuilder_job_image=%s\ntransparency_log=%s\n' "$GO_BUILD_IMAGE_INPUT" "$builder" "$builder_job_image" "$TRANSPARENCY_LOG_INPUT"
+          } >>"${FORGEJO_OUTPUT:?}"
   plan:
     needs: coordinates
     if: ${{ needs.coordinates.result == 'success' }}
@@ -247,7 +277,14 @@ jobs:
         run: |
           set -euo pipefail
           : "${REGISTRY_USER:?Set RELEASE_REGISTRY_USER for GHCR publication}"
-          bash "$RUNTIME_LAYER_ROOT/scripts/ci/runtime-images.sh" plan
+          forge-ci container runtime-images plan \
+            --roster containers/runtime/images.json \
+            --platform-matrix "$PLATFORM_MATRIX" \
+            --image-namespace "$RUNTIME_IMAGE_NAMESPACE" \
+            --source-sha "$SOURCE_SHA" \
+            --checked-out-sha "$(git rev-parse HEAD)" \
+            --run-id "$RUNTIME_RUN_ID" \
+            --publication-ref "$PUBLICATION_REF"
           printf 'run-id=%s\n' "$RUNTIME_RUN_ID" >>"$FORGEJO_OUTPUT"
   build-cli:
     needs: [coordinates, plan]
@@ -287,7 +324,7 @@ jobs:
           mkdir -p runtime-cli
           for arch in amd64 arm64; do
             bash scripts/ci/engine-binary.sh build "$arch" "$PWD/runtime-cli/forge-ci-$arch"
-            bash "$RUNTIME_LAYER_ROOT/scripts/ci/runtime-images.sh" stage-cli "$arch"
+            forge-ci container runtime-images stage-cli --arch "$arch"
           done
           forge-ci artifact upload --name runtime-cli --dir runtime-cli/ --retention-days 1 --if-no-files error
   request-runner:
@@ -383,16 +420,39 @@ jobs:
       - name: Stage this architecture's verified CLI
         env:
           ARCH: ${{ matrix.arch }}
-        run: bash "$RUNTIME_LAYER_ROOT/scripts/ci/runtime-images.sh" stage-cli "$ARCH"
+        run: forge-ci container runtime-images stage-cli --arch "$ARCH"
       - name: Prepare the selected native builder
-        env:
-          SETUP_BUILDAH_EXTRA_PACKAGES: jq
-        run: bash "$RUNTIME_LAYER_ROOT/.forgejo/bin/setup-image-builder.sh"
+        id: setup
+        run: bash "$RUNTIME_LAYER_ROOT/.forgejo/bin/setup-image-builder.sh" --require-layered-storage
       - name: Build the unsigned native layout
         env:
+          EXPECTED_CONF: ${{ steps.setup.outputs.storage-conf }}
+          EXPECTED_STORAGE_ROOT: ${{ steps.setup.outputs.storage-root }}
           TARGET: ${{ matrix.target }}
           ARCH: ${{ matrix.arch }}
-        run: bash "$RUNTIME_LAYER_ROOT/scripts/ci/runtime-images.sh" build "$TARGET" "$ARCH"
+          BUILD_CACHE_REPO: ${{ inputs['build-cache-repo'] }}
+        run: |
+          set -euo pipefail
+          # A lost runner environment update would restore the image's VFS default.
+          if [[ "$CI_IMAGE_BUILDER" != kaniko ]]; then
+            [[ -f "${CONTAINERS_STORAGE_CONF:?}" && "$CONTAINERS_STORAGE_CONF" == "${EXPECTED_CONF:?}" ]] ||
+              { echo 'Buildah storage config missing or changed since setup' >&2; exit 1; }
+            [[ "${XDG_RUNTIME_DIR:?}" == "${EXPECTED_STORAGE_ROOT:?}/run" ]] ||
+              { echo 'Buildah runtime directory changed since setup' >&2; exit 1; }
+            store=$(buildah info --format '{{.store.GraphDriverName}}:{{.store.GraphRoot}}:{{.store.RunRoot}}')
+            [[ "$store" == "overlay:$EXPECTED_STORAGE_ROOT/graph:$XDG_RUNTIME_DIR/containers" ]] ||
+              { echo 'Buildah overlay store changed since setup' >&2; exit 1; }
+          fi
+          forge-ci container runtime-images build \
+            --roster containers/runtime/images.json \
+            --platform-matrix "$PLATFORM_MATRIX" \
+            --image-namespace "$RUNTIME_IMAGE_NAMESPACE" \
+            --source-sha "$SOURCE_SHA" \
+            --checked-out-sha "$(git rev-parse HEAD)" \
+            --run-id "$RUNTIME_RUN_ID" \
+            --publication-ref "$PUBLICATION_REF" \
+            --target "$TARGET" \
+            --arch "$ARCH"
   collect:
     needs: [coordinates, plan, assemble]
     if: ${{ needs.coordinates.result == 'success' && needs.plan.result == 'success' && needs.assemble.result == 'success' }}
@@ -437,7 +497,16 @@ jobs:
         env:
           FORGEJO_TOKEN: ${{ forgejo.token }}
       - id: collect
-        run: bash "$RUNTIME_LAYER_ROOT/scripts/ci/runtime-images.sh" collect
+        run: |
+          set -euo pipefail
+          forge-ci container runtime-images collect \
+            --roster containers/runtime/images.json \
+            --platform-matrix "$PLATFORM_MATRIX" \
+            --image-namespace "$RUNTIME_IMAGE_NAMESPACE" \
+            --source-sha "$SOURCE_SHA" \
+            --checked-out-sha "$(git rev-parse HEAD)" \
+            --run-id "$RUNTIME_RUN_ID" \
+            --publication-ref "$PUBLICATION_REF"
       - name: Reclaim consumed runtime-cli handoff artifact
         env:
           FORGEJO_TOKEN: ${{ forgejo.token }}
@@ -551,7 +620,7 @@ jobs:
     needs: [coordinates, plan, build]
     if: ${{ needs.coordinates.result == 'success' && needs.plan.result == 'success' && needs.build.result == 'success' }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
-    container: ${{ needs.coordinates.outputs.signer_image }}
+    container: ${{ needs.coordinates.outputs.publish_image }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -603,13 +672,31 @@ jobs:
       - name: Scan layouts and publish candidates with native evidence
         env:
           TARGET: ${{ matrix.target }}
+          TRIVY_VULN_MIRROR: ${{ inputs['trivy-db-repository'] }}
+          TRIVY_JAVA_MIRROR: ${{ inputs['trivy-java-db-repository'] }}
+          TRIVY_STAGED_CACHE: ${{ inputs['trivy-cache-dir'] }}
+          TRIVY_STAGED_MAX_AGE: ${{ inputs['trivy-db-max-age'] }}
           RUNTIME_IMAGES_ADMIN_VULNERABILITIES: ${{ inputs['enforce-vulnerabilities'] }}
           FORGEJO_TOKEN: ${{ forgejo.token }}
         run: |
           set -euo pipefail
-          source "$RUNTIME_LAYER_ROOT/scripts/bootstrap/install-trivy.sh"
-          install_trivy
-          bash "$RUNTIME_LAYER_ROOT/scripts/ci/runtime-images.sh" assemble "$TARGET"
+          if ! command -v trivy >/dev/null 2>&1; then
+            source "$RUNTIME_LAYER_ROOT/scripts/bootstrap/install-trivy.sh"
+            install_trivy
+          fi
+          source "$RUNTIME_LAYER_ROOT/.forgejo/bin/trivy-db.sh"
+          trivy_db_args db_args
+          forge-ci --enforce "vulnerabilities=${RUNTIME_IMAGES_ADMIN_VULNERABILITIES:?}" \
+            container runtime-images publish \
+            --roster containers/runtime/images.json \
+            --platform-matrix "$PLATFORM_MATRIX" \
+            --image-namespace "$RUNTIME_IMAGE_NAMESPACE" \
+            --source-sha "$SOURCE_SHA" \
+            --checked-out-sha "$(git rev-parse HEAD)" \
+            --run-id "$RUNTIME_RUN_ID" \
+            --publication-ref "$PUBLICATION_REF" \
+            --target "$TARGET" \
+            --auth-file "${REGISTRY_AUTH_FILE:?}" "${db_args[@]}"
       - name: Remove registry credentials
         if: always()
         run: test -z "${REGISTRY_AUTH_FILE:-}" || rm -f -- "$REGISTRY_AUTH_FILE"
@@ -683,7 +770,7 @@ jobs:
           printf '%s\n' "$public_key" >cosign.pub
           [[ "${TRUSTED_KEY_SHA256:?}" =~ ^[a-f0-9]{64}$ ]]
           printf '%s\n' "$TRUSTED_KEY_SHA256" >cosign.pub.sha256
-          forge-ci validate signing-key --trusted-public-key cosign.pub --trusted-public-key-digest cosign.pub.sha256
+          forge-ci validate signing key --trusted-public-key cosign.pub --trusted-public-key-digest cosign.pub.sha256
       - name: Sign image and attest native SBOMs and source provenance
         working-directory: evidence
         env:
@@ -701,7 +788,7 @@ jobs:
         if: always()
         run: test -z "${REGISTRY_AUTH_FILE:-}" || rm -f -- "$REGISTRY_AUTH_FILE"
   publish:
-    name: "Publish: runtime image"
+    name: "Promote: runtime image"
     needs: [coordinates, plan, sign]
     if: ${{ needs.coordinates.result == 'success' && needs.plan.result == 'success' && needs.sign.result == 'success' }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
@@ -766,7 +853,7 @@ jobs:
           printf '%s\n' "$public_key" >cosign.pub
           archs=$(jq -r '.[]' <<<"$ARCHS_JSON")
           forge-ci container runtime-images promote --auth-file "$REGISTRY_AUTH_FILE" \
-            --image-plan runtime-plan.json --runtime-target "$TARGET" \
+            --image-plan runtime-plan.json --target "$TARGET" \
             --source-sha "$SOURCE_SHA" \
             --image-repository "$IMAGE_REPOSITORY" --tag "$CANDIDATE_TAG" \
             --name "runtime-$TARGET" --archs "$archs" \

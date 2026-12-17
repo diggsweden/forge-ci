@@ -341,14 +341,14 @@ func TestBinary_SARIFUploadDegradesWithAnExplanatoryNotice(t *testing.T) {
 
 	for _, forge := range []string{"gitlab", "forgejo", "local"} {
 		stdout, stderr, code := runBinary(t, bin, "--provider", forge, "--format", "text",
-			"security", "report", "upload-sarif", "--sarif-file", sarif, "--repository", "owner/repo")
+			"security", "upload-sarif", "--sarif-file", sarif, "--repository", "owner/repo")
 
 		// Outside a CI job the notice also says which flag and token select
 		// a forge; on a named forge it is the bare notice.
 		reason := ""
 		if forge == "local" {
 			reason = ": outside a CI job no forge is detected; pass --provider github with GH_TOKEN or GITHUB_TOKEN; " +
-				"--provider forgejo with FORGEJO_TOKEN or GITEA_TOKEN and FORGEJO_SERVER_URL; --provider gitlab with GITLAB_TOKEN and CI_SERVER_URL"
+				"--provider forgejo with FORGEJO_TOKEN or GITEA_TOKEN and --server-url; --provider gitlab with GITLAB_TOKEN and --server-url"
 		}
 
 		want := `Notice: SARIF upload skipped — SARIF upload to Code Scanning is not supported on platform "` + forge + `"` + reason + `: unsupported on this platform` + "\n"

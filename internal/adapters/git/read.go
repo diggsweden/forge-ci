@@ -69,6 +69,21 @@ func headCommitArgs() []string {
 	return []string{"--no-replace-objects", "-c", hooksDisabledConfig, "rev-parse", "--verify", "HEAD^{commit}"} //nolint:goconst // Keep the object-resolution policy visible in native argv.
 }
 
+// CommitTimestamp returns the RFC3339 committer timestamp of commitSHA.
+func (r *Repo) CommitTimestamp(ctx context.Context, commitSHA string) (string, error) {
+	out, err := r.Run(ctx, append(r.safeDirArgs(), "-c", hooksDisabledConfig, "show", "-s", "--format=%cI", commitSHA)...)
+	if err != nil {
+		return "", fmt.Errorf("read commit timestamp for %s: %w", commitSHA, err)
+	}
+
+	ts := strings.TrimSpace(out)
+	if ts == "" {
+		return "", fmt.Errorf("empty commit timestamp for %s: %w", commitSHA, errs.ErrValidation)
+	}
+
+	return ts, nil
+}
+
 // CommitParents reads the captured object's raw parents, ignoring replacement
 // refs and without traversal (so shallow boundaries do not hide its parent).
 func (r *Repo) CommitParents(ctx context.Context, commitSHA string) ([]string, error) {
@@ -481,7 +496,12 @@ func (r *Repo) RemoteTagExists(ctx context.Context, remote, tag string, cred run
 // configured GPG keyring or SSH allowed-signers file. Release preparation sets
 // that configuration before creating or reusing a final tag.
 func (r *Repo) VerifyConfiguredTagSignature(ctx context.Context, tag string) error {
-	_, err := r.Run(ctx, "-c", hooksDisabledConfig, "verify-tag", tag)
+	args := []string{"-c", hooksDisabledConfig}
+	if r.SSHVerifyProgram != "" {
+		args = append(args, "-c", "gpg.ssh.program="+r.SSHVerifyProgram)
+	}
+
+	_, err := r.Run(ctx, append(args, "verify-tag", tag)...)
 
 	return err
 }
@@ -1162,7 +1182,7 @@ func (r *Repo) TagMessage(ctx context.Context, tag string) (string, error) {
 // both spellings, so this adapter does too, and it normalises here rather than
 // asking every call site to remember: the failure mode is silent. The lookup
 // misses, resolution falls through to a peeling resolver, and an annotated tag
-// is reported as its commit — which is how `validate release-tag` came to
+// is reported as its commit — which is how `validate release tag` came to
 // refuse every annotated release tag as "not an annotated tag object".
 //
 // A revision expression ("v1.2.3^{commit}") keeps its suffix, so it is not

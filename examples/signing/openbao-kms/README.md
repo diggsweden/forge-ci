@@ -87,7 +87,7 @@ public transparency-log proof. See
 ## How to verify
 
 ```bash
-forge-ci validate artifact-signature \
+forge-ci validate signature artifact \
     --artifact my-lib-1.0.0.jar \
     --key .forge-ci/release-pubkey.pem
 ```
@@ -95,7 +95,7 @@ forge-ci validate artifact-signature \
 If you add a container, verify its image the same way:
 
 ```bash
-forge-ci validate container-signature \
+forge-ci validate signature container \
     ghcr.io/examplescope/myorg/my-lib@sha256:abc123... \
     --method kms \
     --key .forge-ci/release-pubkey.pem

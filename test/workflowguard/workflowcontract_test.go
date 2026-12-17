@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -16,14 +17,232 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/diggsweden/forge-ci/internal/domain/errs"
-	"github.com/diggsweden/forge-ci/internal/domain/git"
 	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
 	"github.com/diggsweden/forge-ci/internal/testutil/evidence"
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
 
 	"gopkg.in/yaml.v3"
 )
+
+func TestRuntimeBuildRequiresCompleteNativeRows(t *testing.T) {
+	t.Parallel()
+
+	var workflow struct {
+		Jobs map[string]struct {
+			Steps []struct {
+				Run string `yaml:"run"`
+			} `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
+	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/self-runtime-container.yml"), &workflow))
+
+	for _, mode := range []struct{ command, field, row string }{
+		{"forge-ci container build", "include", `{"arch":"amd64","target":"base","name":"runtime-base"}`},
+		{"forge-ci container release-images build", "publications", `{"plan":{"builds":[{"arch":"amd64"}]},"target":"base","repository":"registry.invalid/group/base","tag":"candidate"}`},
+	} {
+		var script string
+
+		for _, step := range workflow.Jobs["build"].Steps {
+			if strings.Contains(step.Run, mode.command) {
+				script = step.Run
+			}
+		}
+
+		require.NotEmpty(t, script)
+
+		valid := fmt.Sprintf(`{"%s":[%s]}`, mode.field, mode.row)
+		for name, input := range map[string]string{
+			"valid":        valid,
+			"wrong-arch":   strings.ReplaceAll(valid, "amd64", "arm64"),
+			"invalid-json": "{",
+			"partial":      fmt.Sprintf(`{"%s":[%s,%s]}`, mode.field, mode.row, strings.Replace(mode.row, `"base"`, `null`, 1)),
+		} {
+			t.Run(mode.field+"/"+name, func(t *testing.T) {
+				t.Parallel()
+
+				dir := t.TempDir()
+				require.NoError(t, os.Mkdir(filepath.Join(dir, "runtime-plan"), 0o700))
+				require.NoError(t, os.WriteFile(filepath.Join(dir, "runtime-plan", "runtime-plan.json"), []byte(input), 0o600))
+				// Stop at the first build. Even a valid first row must not run
+				// when a later row fails validation.
+				cmd := exec.CommandContext(t.Context(), testBash(t), "-c", `
+git() { echo 2026-01-02T03:04:05Z; }
+forge-ci() { echo build-started; exit 42; }
+`+script)
+				cmd.Dir = dir
+				cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "RUNTIME_ARCH=amd64", "GITHUB_SHA=fixture", "BUILD_MATRIX=" + input}
+				out, err := cmd.CombinedOutput()
+				require.Error(t, err)
+
+				if name == "valid" {
+					require.Contains(t, string(out), "build-started")
+				} else {
+					require.NotContains(t, string(out), "build-started")
+					require.Contains(t, string(out), "Missing or invalid")
+				}
+			})
+		}
+	}
+}
+
+func TestRuntimeReleaseUsesMatchingRequest(t *testing.T) {
+	t.Parallel()
+
+	var workflow struct {
+		Jobs map[string]struct {
+			Steps []canonicalConsumerStep `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
+	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/self-runtime-container.yml"), &workflow))
+
+	var promote string
+
+	for _, step := range workflow.Jobs["promote-release"].Steps {
+		if strings.HasPrefix(step.Uses, "actions/checkout@") {
+			require.Equal(t, 0, step.With["fetch-depth"])
+		}
+
+		if strings.Contains(step.Run, "container runtime-images promote-release") {
+			promote = step.Run
+		}
+	}
+
+	require.NotEmpty(t, promote)
+
+	// The same-commit release has no parent. The second release has one
+	// metadata commit. Both must pass the peeled request to the CLI.
+	const setup = `
+set -euo pipefail
+git init -q -b main
+git config user.name Fixture
+git config user.email fixture@example.invalid
+git commit -qm request --allow-empty
+git tag -am request release-request/v1.2.3
+request=$(git rev-parse HEAD)
+forge-ci() {
+  if [[ "$2" == validate ]]; then return 0; fi
+  printf '%s\n' "$*"
+  [[ " $* " == *" --source-sha $request --release-sha $GITHUB_SHA "* ]]
+}
+`
+
+	cmd := exec.CommandContext(t.Context(), testBash(t), "-c", setup+"\npromote() {\n"+promote+`
+}
+GITHUB_SHA=$request
+promote
+echo notes >CHANGELOG.md
+git add CHANGELOG.md
+git commit -qm notes
+GITHUB_SHA=$(git rev-parse HEAD)
+promote`)
+	cmd.Dir = t.TempDir()
+	cmd.Env = []string{
+		"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "GIT_CONFIG_NOSYSTEM=1", "DOCKER_CONFIG=fixture",
+		"GITHUB_REF_NAME=v1.2.3", "GITHUB_REPOSITORY_OWNER=fixture", "NAMESPACE=ghcr.io/fixture",
+		"TRANSPARENCY=none", "RUNTIME_PLATFORMS=linux/amd64",
+	}
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	require.Equal(t, 2, strings.Count(string(out), "container runtime-images promote-release"))
+}
+
+func TestRuntimePromotionReusesPlanProducerAttempt(t *testing.T) {
+	t.Parallel()
+
+	var workflow struct {
+		Jobs map[string]struct {
+			Env     map[string]string `yaml:"env"`
+			Outputs map[string]string `yaml:"outputs"`
+			Steps   []struct {
+				Run string `yaml:"run"`
+			} `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
+	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/self-runtime-container.yml"), &workflow))
+	require.Equal(t, "${{ github.run_attempt }}", workflow.Jobs["plan"].Outputs["producer-run-attempt"])
+	require.Equal(t, "${{ github.run_attempt }}", workflow.Jobs["plan"].Env["PLAN_RUN_ATTEMPT"])
+	require.Equal(t, "${{ needs.plan.outputs.producer-run-attempt }}", workflow.Jobs["publish"].Env["PLAN_RUN_ATTEMPT"])
+
+	var admission, promotion string
+
+	for _, step := range workflow.Jobs["publish"].Steps {
+		switch {
+		case strings.Contains(step.Run, "container runtime-images plan"), strings.Contains(step.Run, "container validate namespace"):
+			admission += step.Run + "\n"
+		case strings.Contains(step.Run, "container login"):
+			admission += "echo registry-login\n"
+		case strings.Contains(step.Run, "container runtime-images promote "):
+			promotion = step.Run
+		}
+	}
+
+	require.NotEmpty(t, promotion)
+
+	// Stand in for the CLI at the workflow boundary. Keep the run coordinate
+	// visible in the plan bytes and observe the actual attempt at promotion.
+	const fixture = `
+git() { echo "$GITHUB_SHA"; }
+function cli-prebuilt/forge-ci { forge-ci "$@"; }
+plan() {
+  printf '{"publications":[{"target":"base","repository":"example/base","tag":"%s","plan":{"images":[{"archs":"amd64"}]}}]}\n' "$1"
+}
+forge-ci() {
+  case "$3" in
+    plan)
+      while (($#)); do
+        case "$1" in
+          --run-id) run_id=$2 ;;
+          --output) output=$2 ;;
+        esac
+        shift
+      done
+      plan "$run_id" >"$output" ;;
+    namespace) : ;;
+    promote) echo "promoted by $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ;;
+    *) exit 1 ;;
+  esac
+}
+mkdir runtime-plan dist
+plan "$PINNED_ID" >runtime-plan/runtime-plan.json
+`
+
+	for _, tc := range []struct {
+		name, producer, pinned string
+		accept                 bool
+	}{
+		{"failed jobs only", "2", "123-2", true},
+		{"full rerun", "3", "123-3", true},
+		{"different run", "2", "456-2", false},
+		{"wrong attempt", "2", "123-3", false},
+		{"missing output", "", "123-3", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			cmd := exec.CommandContext(t.Context(), testBash(t), "-c", fixture+admission+promotion)
+			cmd.Dir = t.TempDir()
+			cmd.Env = []string{
+				"PATH=" + os.Getenv("PATH"), "RUNNER_TEMP=" + cmd.Dir, "DOCKER_CONFIG=" + cmd.Dir,
+				"GITHUB_RUN_ID=123", "GITHUB_RUN_ATTEMPT=3", "PLAN_RUN_ATTEMPT=" + tc.producer, "PINNED_ID=" + tc.pinned,
+				"GITHUB_SHA=fixture", "GITHUB_REF=refs/heads/main", "GITHUB_REPOSITORY=example/project",
+				"RUNTIME_PUBLICATION_BRANCH=main", "RUNTIME_CHANNEL=", "RUNTIME_WEEKLY=false", "TRANSPARENCY=public",
+				"NAMESPACE=example", "RUNTIME_IMAGE_NAMESPACE=example", "GITHUB_REPOSITORY_OWNER=example",
+				"RUNTIME_PLATFORMS=linux/amd64", "RUNTIME_TARGET=base",
+			}
+
+			out, err := cmd.CombinedOutput()
+			if tc.accept {
+				require.NoError(t, err, "%s", out)
+				require.Contains(t, string(out), "registry-login")
+				require.Contains(t, string(out), "promoted by 123-3")
+			} else {
+				require.Error(t, err)
+				require.NotContains(t, string(out), "registry-login")
+				require.NotContains(t, string(out), "promoted")
+			}
+		})
+	}
+}
 
 func TestWorkflowGuard_RuntimeArchitectureAndManifestPublicationShareBranchPolicy(t *testing.T) {
 	t.Parallel()
@@ -35,13 +254,8 @@ func TestWorkflowGuard_RuntimeArchitectureAndManifestPublicationShareBranchPolic
 	}
 	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/self-runtime-container.yml"), &workflow))
 
-	const policy = "(github.event_name == 'release' && github.ref_type == 'tag') || " +
-		"needs.image-coordinates.outputs.on-release-request == 'true' || " +
-		"(needs.image-coordinates.outputs.on-publication-branch == 'true' && " +
-		"(github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish)))"
-	for _, job := range []string{"publish-arch", "publish-merge"} {
-		require.Equal(t, policy, workflow.Jobs[job].If, job)
-	}
+	require.Equal(t, "${{ needs.image-coordinates.outputs.should-publish == 'true' }}", workflow.Jobs["publish"].If, "publish")
+	require.Equal(t, "${{ needs.image-coordinates.outputs.is-release-promote == 'true' }}", workflow.Jobs["promote-release"].If, "promote-release")
 }
 
 // Most guards in this package sweep `.github/workflows` for `.yml` only. A
@@ -299,8 +513,6 @@ func TestPinnedSuite_UsesStrictBlackboxContract(t *testing.T) {
 
 	const validatorInvocation = "run: ./scripts/validate-strict-profile-contract.sh"
 
-	var sharedPin string
-
 	for _, workflow := range []string{"self-pullrequest.yml", "self-release.yml"} {
 		body, err := os.ReadFile(filepath.Join(reporoot.Path(t), ".github", "workflows", workflow))
 		if err != nil {
@@ -309,121 +521,33 @@ func TestPinnedSuite_UsesStrictBlackboxContract(t *testing.T) {
 
 		text := string(body)
 
-		pin, err := suiteCheckoutPin(body)
-		require.NoError(t, err, "%s", workflow)
+		suiteDir := "working-directory: blackbox"
+		if workflow == "self-pullrequest.yml" {
+			suiteDir = "working-directory: ${{ runner.temp }}/grading/blackbox"
 
-		if sharedPin == "" {
-			sharedPin = pin
-		} else if pin != sharedPin {
-			t.Errorf("%s suite pin %s differs from %s", workflow, pin, sharedPin)
+			require.Contains(t, text, "GRADE_BASE: ${{ github.event.pull_request.base.sha }}")
+			require.Equal(t, 2, strings.Count(text, suiteDir))
 		}
 
 		for _, want := range []string{
-			"ref: " + pin,
+			suiteDir,
 			"name: Validate strict suite behavioral contract",
 			validatorInvocation,
 			"FORGE_CI_BLACKBOX_PROFILE: strict",
 			"run: mise exec -- go test -tags=blackbox -count=1 -timeout 45m ./tests/blackbox/...",
 		} {
 			if !strings.Contains(text, want) {
-				t.Errorf("%s pinned suite contract is missing %q", workflow, want)
+				t.Errorf("%s blackbox suite contract is missing %q", workflow, want)
 			}
 		}
 
-		if got := strings.Count(text, pin); got != 1 {
-			t.Errorf("%s immutable suite pin occurrences = %d, want checkout only", workflow, got)
-		}
-
-		checkoutAt := strings.Index(text, "ref: "+pin)
+		setupAt := strings.Index(text, "- name: Set up Go")
 		validationAt := strings.Index(text, validatorInvocation)
-		setupAt := -1
-
-		if checkoutAt >= 0 {
-			if relative := strings.Index(text[checkoutAt:], "- name: Set up Go"); relative >= 0 {
-				setupAt = checkoutAt + relative
-			}
-		}
-
 		runAt := strings.Index(text, "run: mise exec -- go test -tags=blackbox")
-		if checkoutAt < 0 || setupAt <= checkoutAt || validationAt <= setupAt || runAt <= validationAt {
-			t.Errorf("%s suite gate order checkout=%d setup=%d validation=%d run=%d", workflow, checkoutAt, setupAt, validationAt, runAt)
+
+		if setupAt < 0 || validationAt <= setupAt || runAt <= validationAt {
+			t.Errorf("%s suite gate order setup=%d validation=%d run=%d", workflow, setupAt, validationAt, runAt)
 		}
-	}
-}
-
-// The workflow owns the immutable pin; the guard checks its shape and agreement
-// across callers rather than keeping a third copy that every fork must edit.
-func suiteCheckoutPin(body []byte) (string, error) {
-	var workflow eventWorkflow
-	if err := yaml.Unmarshal(body, &workflow); err != nil {
-		return "", fmt.Errorf("parse suite workflow: %w", err)
-	}
-
-	var pin string
-
-	matches := 0
-
-	for _, job := range workflow.Jobs {
-		for _, step := range job.Steps {
-			if scalarChild(&step.With, "path") != "forge-ci-blackbox-tests" {
-				continue
-			}
-
-			if !strings.HasPrefix(step.Uses, "actions/checkout@") {
-				return "", fmt.Errorf("suite path must be populated by actions/checkout: %w", errs.ErrValidation)
-			}
-
-			pin = scalarChild(&step.With, "ref")
-			matches++
-		}
-	}
-
-	if matches != 1 {
-		return "", fmt.Errorf("expected exactly one suite checkout, found %d: %w", matches, errs.ErrValidation)
-	}
-
-	if !git.ValidCommitSHA(pin) {
-		return "", fmt.Errorf("suite checkout requires a full immutable pin: %q: %w", pin, errs.ErrValidation)
-	}
-
-	return pin, nil
-}
-
-func TestSuiteCheckoutPin_RejectsInvalidCheckouts(t *testing.T) {
-	t.Parallel()
-
-	pin := strings.Repeat("a", 40)
-	step := "      - uses: actions/checkout@" + strings.Repeat("b", 40) + "\n" +
-		"        with:\n          path: forge-ci-blackbox-tests\n          ref: " + pin + "\n"
-	workflow := "jobs:\n  integration:\n    steps:\n" + step
-
-	for _, scenario := range []struct {
-		name, body, want string
-	}{
-		{"SHA-1", workflow, pin},
-		{"SHA-256", strings.ReplaceAll(workflow, pin, strings.Repeat("c", 64)), strings.Repeat("c", 64)},
-		{"lookalike action", strings.ReplaceAll(workflow, "actions/checkout@", "fixture/actions/checkout@"), ""},
-		{"different action", strings.ReplaceAll(workflow, "actions/checkout@", "actions/upload-artifact@"), ""},
-		{"branch ref", strings.ReplaceAll(workflow, pin, "main"), ""},
-		{"expression ref", strings.ReplaceAll(workflow, pin, "${{ vars.SUITE_REF }}"), ""},
-		{"abbreviated ref", strings.ReplaceAll(workflow, pin, pin[:12]), ""},
-		{"missing ref", strings.ReplaceAll(workflow, "          ref: "+pin+"\n", ""), ""},
-		{"missing checkout", "jobs: {}\n", ""},
-		{"duplicate checkout", workflow + step, ""},
-		{"malformed YAML", "jobs: [", ""},
-	} {
-		t.Run(scenario.name, func(t *testing.T) {
-			t.Parallel()
-
-			got, err := suiteCheckoutPin([]byte(scenario.body))
-			if scenario.want == "" {
-				require.Error(t, err)
-				require.Empty(t, got)
-			} else {
-				require.NoError(t, err)
-				require.Equal(t, scenario.want, got)
-			}
-		})
 	}
 }
 
@@ -507,7 +631,7 @@ func TestReleaseGate_PreservesTheStrictIntegrationTier(t *testing.T) {
 	require.Contains(t, body, "::warning title=Strict integration not run::")
 	require.Contains(t, body, "::warning title=Black-box tests not run::")
 
-	for _, install := range []string{"if ! mise install; then", "if ! mise install go java rust || ! mise exec --no-deps go java rust -- mise install; then"} {
+	for _, install := range []string{"if ! mise install; then", "if ! mise install --locked go java rust || ! mise exec --no-deps go java rust -- mise install --locked; then"} {
 		_, after, found := strings.Cut(body, install)
 		require.Truef(t, found, "self-release.yml no longer names a failed %q", install)
 
@@ -746,9 +870,8 @@ func TestProductionReleaseCeremony_UsesRequestThenFinalTag(t *testing.T) {
 	require.NoError(t, pushTagsNode.Decode(&pushTags))
 	require.Equal(t, []string{"release-request/v*"}, pushTags, "only release-request/v* tags may trigger push builds")
 
-	for _, name := range []string{"publish-arch", "publish-merge"} {
-		require.Contains(t, runtime.Jobs[name].If, "github.event_name == 'release'", name)
-	}
+	require.Contains(t, runtime.Jobs["promote-release"].If, "is-release-promote == 'true'", "release: [published] must promote existing signed digests without rebuilding")
+	require.Contains(t, runtime.Jobs["build-cli"].If, "is-release-promote != 'true'", "release: [published] must skip full rebuild pipeline")
 
 	require.Contains(t, runtime.Jobs["image-coordinates"].If, "!endsWith(github.ref_name, '-pre')")
 

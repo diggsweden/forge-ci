@@ -15,6 +15,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/cli"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
+	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 	"github.com/diggsweden/forge-ci/internal/testutil/testfs"
 )
 
@@ -56,6 +57,17 @@ func runIsolationThroughRoot(t *testing.T, workflow string, extra ...string) err
 	argv := append([]string{"forge-ci", "validate", "isolation", "--workflows-dir", filepath.Dir(path)}, extra...)
 
 	return cli.ClassifyError(root.Run(context.Background(), argv))
+}
+
+func TestIsolationCmd_RequiresWorkflowsDir(t *testing.T) {
+	t.Parallel()
+
+	root := cli.New(cli.BuildInfo{Version: "x", Commit: "y", Date: "z"})
+
+	err := cli.ClassifyError(root.Run(context.Background(), []string{"forge-ci", "validate", "isolation", "--single-pin-subject", singlePinSubject}))
+	if !errors.Is(err, errs.ErrUsage) || !strings.Contains(err.Error(), `Required flag "workflows-dir" not set`) {
+		t.Fatalf("missing --workflows-dir: got %v, want ErrUsage with required flag message", err)
+	}
 }
 
 func TestIsolationCommaSeparatedSigningSecretsStill_RejectsEitherSecret(t *testing.T) {
@@ -476,6 +488,7 @@ func restrictedProfileStep(value string) string {
 // unedited, next to the installed self-release.yml, and prepare checks that
 // directory with the fork as the subject and its own tree as contract root.
 func TestIsolation_PassesAForkReleasingItself(t *testing.T) {
+	testenv.New(t)
 	repo := reporoot.Path(t)
 	fsys := testfs.NewReal(t)
 

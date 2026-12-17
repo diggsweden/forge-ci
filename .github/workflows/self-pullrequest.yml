@@ -121,16 +121,9 @@ jobs:
         run: bash scripts/ci/engine-binary.sh check
   integration-testsuite:
     if: github.event_name == 'pull_request'
-    # Gate every engine change on the external black-box suite
-    # (diggsweden/forge-ci-blackbox-tests): real toolchains, real git/gpg/ssh,
-    # externally-observable behaviour. Without this edge the suite only ran
-    # on its own pushes plus a daily drift schedule — an engine commit could
-    # land green here and break the suite a day later.
-    #
-    # The suite is pinned by commit and bumped deliberately (same follow
-    # philosophy as consumers pinning this repo); its own CI keeps floating
-    # against this repo's default branch for drift detection, so the two
-    # directions stay deliberately asymmetric — no circular pin.
+    # Gate every engine change on the nested black-box suite (`blackbox/`):
+    # real toolchains, real git/gpg/ssh, externally-observable behaviour,
+    # separate module; test/archguard checks the engine import boundary.
     name: Integration testsuite (black-box)
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -139,32 +132,40 @@ jobs:
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          path: forge-ci
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: Checkout external testsuite (pinned)
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-        with:
-          repository: ${{ vars.FORGE_CI_TESTSUITE_REPOSITORY || 'diggsweden/forge-ci-blackbox-tests' }}
-          ref: 8215b97a0eeb21f27ea0dfc62bbf50cdba268c11
-          path: forge-ci-blackbox-tests
-          persist-credentials: false
+      - name: Materialize the base revision's grader
+        env:
+          GRADE_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          grade="${RUNNER_TEMP:?}/grading"
+          mkdir "$grade" "$grade/blackbox"
+          [[ "$GRADE_BASE" =~ ^[0-9a-f]{40}$ ]]
+          tree=$(git rev-parse --verify "${GRADE_BASE}:blackbox" 2>/dev/null) || {
+            # Only the pre-monorepo base may use the frozen import.
+            test "$GRADE_BASE" = 2e8d94e287335b5cb6c506fd1cdb504dc21ea4f0
+            tree=1cfe9f68bd6bb6e2385cbbe1e887ae7cdc0ba539
+            # The frozen import omitted its tool manifest and lockfile.
+            git cat-file blob 1c419a6a57225b927c3f338537c1c727d938e590 >"$grade/blackbox/.mise.toml"
+            git cat-file blob 238244a27640bbaa8403ddeb6101accc07aa1f5e >"$grade/blackbox/mise.lock"
+          }
+          git archive "$GRADE_BASE" scripts/bootstrap | tar -x -C "$grade"
+          git archive "$tree" | tar -x -C "$grade/blackbox"
       - name: Set up Go
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
         with:
-          go-version-file: forge-ci/go.mod
+          go-version-file: go.mod
           check-latest: true
-          # The checkouts sit in subdirectories, so the cache key needs
-          # their paths; setup-go looks for go.sum at the workspace root.
           cache-dependency-path: |
-            forge-ci/go.sum
-            forge-ci-blackbox-tests/go.sum
+            go.sum
+            blackbox/go.sum
       - name: Validate strict suite behavioral contract
-        working-directory: forge-ci-blackbox-tests
+        working-directory: ${{ runner.temp }}/grading/blackbox
         run: ./scripts/validate-strict-profile-contract.sh
 
       - name: Build exact PR candidate
-        working-directory: forge-ci
         env:
           EXPECTED_SOURCE_SHA: ${{ github.sha }}
         run: |
@@ -181,23 +182,18 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq buildah
-      - name: Install the suite's pinned tools
-        # The suite's .mise.toml is the one source of its tool versions, and
-        # this is its `just install-dev-tools`: Go, Java and Rust first, then
-        # the rest with those active, so the Cargo and Go tool installs need
-        # no global rustup default. The suite then runs under mise exec.
-        working-directory: forge-ci-blackbox-tests
+      - name: Install pinned tools
+        working-directory: ${{ runner.temp }}/grading
         env:
-          # mise resolves releases and verifies attestations through the
-          # GitHub API; anonymous requests share the runner's small quota.
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          source ../forge-ci/scripts/bootstrap/install-mise.sh
+          source scripts/bootstrap/install-mise.sh
           install_mise
+          cd blackbox
           mise trust .mise.toml
-          mise install go java rust
-          mise exec --no-deps go java rust -- mise install
+          mise install --locked go java rust
+          mise exec --no-deps go java rust -- mise install --locked
 
       - name: Run the black-box suite against this checkout
         env:
@@ -205,7 +201,7 @@ jobs:
           FORGE_CI_TEST_BINARY: ${{ runner.temp }}/forge-ci-candidate
           FORGE_CI_TEST_SWAP_BINARY: ${{ runner.temp }}/forge-ci-candidate-swapfixture
         run: mise exec -- go test -tags=blackbox -count=1 -timeout 45m ./tests/blackbox/...
-        working-directory: forge-ci-blackbox-tests
+        working-directory: ${{ runner.temp }}/grading/blackbox
 
   go:
     name: Go (build, test, lint)
@@ -239,6 +235,9 @@ jobs:
         run: just build
       - name: Run unit tests
         run: just test-unit -timeout 15m
+      - name: Check proposed black-box suite changes
+        working-directory: blackbox
+        run: ./scripts/validate-strict-profile-contract.sh
       - name: Run CLI smoke tests
         run: just test-smoke
       - name: Replay fuzz seed corpora
@@ -247,3 +246,13 @@ jobs:
         run: go vet ./...
       - name: Check the built binary
         run: ./bin/forge-ci --version
+      - name: Set up the E2E module's Go toolchain
+        uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version-file: e2e/go.mod
+          cache-dependency-path: e2e/go.sum
+      - name: Test the E2E harness offline and compile both live suites
+        working-directory: e2e
+        env:
+          FORGE_CI_TEST_BINARY: ${{ github.workspace }}/bin/forge-ci
+        run: just test check-live-build

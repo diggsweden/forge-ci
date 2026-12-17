@@ -208,8 +208,19 @@ func TestSnapshotNativeBuild_DoesNotReceivePublicationCredentials(t *testing.T) 
 	program := `set -euo pipefail
 source "$1"
 snapshot_engine() {
+  if [ "$1 $2" = "container setup-image-builder" ]; then
+    [[ "${@: -2:1}" == --env-file ]] || return 1
+    printf '%s' "${!#}" >env-path
+    mkdir 'job tmp'
+    touch 'storage $(false).conf'
+    printf 'CONTAINERS_STORAGE_CONF=%s/storage $(false).conf\nTMPDIR=%s/job tmp\n' "$PWD" "$PWD" >"${!#}"
+    return
+  fi
   if [ "$1 $2 $3" = "container snapshot-images build" ]; then
     test -z "${FORGEJO_TOKEN:-}${GITHUB_TOKEN:-}${CI_JOB_TOKEN:-}${CI_REGISTRY_PASSWORD:-}${REGISTRY_TOKEN:-}${REGISTRY_PASSWORD:-}${SNAPSHOT_REGISTRY_PASSWORD:-}"
+    test ! -e "$(<../env-path)"
+    test "$(printenv CONTAINERS_STORAGE_CONF)" = "${PWD%/*}/storage \$(false).conf"
+    test "$(printenv TMPDIR)" = "${PWD%/*}/job tmp"
     printf 'native-build\n'
   fi
 }
@@ -218,11 +229,39 @@ snapshot_build api amd64
 	cmd := exec.CommandContext(t.Context(), testBash(t), "--noprofile", "--norc", "-c", program, "snapshot", filepath.Join(reporoot.Path(t), ".forgejo/bin/snapshot-images.sh"))
 	cmd.Dir = dir
 
-	cmd.Env = snapshotTestEnvironment(t, "FORGEJO_TOKEN=private", "CI_JOB_TOKEN=private", "SNAPSHOT_REGISTRY_PASSWORD=private")
+	cmd.Env = snapshotTestEnvironment(t, "SNAPSHOT_HELPERS="+reporoot.Path(t), "CI_IMAGE_BUILDER=buildah",
+		"FORGEJO_TOKEN=private", "CI_JOB_TOKEN=private", "SNAPSHOT_REGISTRY_PASSWORD=private")
 
 	output, err := cmd.CombinedOutput()
 	if err != nil || strings.TrimSpace(string(output)) != "native-build" {
 		t.Fatalf("credential reached build: %v\n%s", err, output)
+	}
+}
+
+func TestSnapshotNativeBuild_RejectsIncompleteSetupBeforeBuild(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	program := `set -euo pipefail
+source "$1"
+mkdir snapshot-source
+touch inherited.conf
+export CONTAINERS_STORAGE_CONF="$PWD/inherited.conf" TMPDIR="$PWD"
+snapshot_engine() {
+  if [ "$2" = setup-image-builder ]; then
+    printf 'TMPDIR=%s\n' "$PWD" >"${!#}"
+  else
+    echo unexpected-build
+  fi
+}
+snapshot_build api amd64`
+	cmd := exec.CommandContext(t.Context(), testBash(t), "--noprofile", "--norc", "-c", program, "snapshot", filepath.Join(reporoot.Path(t), ".forgejo/bin/snapshot-images.sh"))
+	cmd.Dir = dir
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "SNAPSHOT_HELPERS=" + reporoot.Path(t)}
+
+	output, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(output), "did not provide") || strings.Contains(string(output), "unexpected-build") {
+		t.Fatalf("incomplete setup: %v\n%s", err, output)
 	}
 }
 

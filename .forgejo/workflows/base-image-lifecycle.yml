@@ -92,6 +92,10 @@ on:
         description: Enforcement setting; false lets publication report image vulnerability findings without failing. Every image is still scanned. Set it only in the administrator's entry point, since whoever writes this call can pass it; it is the administrator's only where that file is. See docs/admin-policy.md.
         type: boolean
         default: false
+      publish-image:
+        description: Optional digest-pinned job image with Git, jq, Trivy, Syft and the registry CA for unsigned publication. Defaults to the runner environment.
+        type: string
+        default: ''
       trivy-db-repository:
         description: Internal vulnerability DB OCI reference; set with trivy-java-db-repository.
         type: string
@@ -181,6 +185,7 @@ jobs:
       transparency_log: ${{ steps.validate.outputs.transparency_log }}
       builder: ${{ steps.validate.outputs.builder }}
       builder_job_image: ${{ steps.validate.outputs.builder_job_image }}
+      publish_image: ${{ steps.validate.outputs.publish_image }}
     steps:
       - name: Validate trust coordinates
         if: ${{ inputs['stage-required'] }}
@@ -193,6 +198,7 @@ jobs:
           # The image builder is the calling organization's, read the same way.
           BUILDER_INPUT: ${{ vars.CI_IMAGE_BUILDER }}
           BUILDER_JOB_IMAGE_INPUT: ${{ vars.CI_IMAGE_BUILDER_JOB_IMAGE }}
+          PUBLISH_IMAGE_INPUT: ${{ inputs['publish-image'] }}
           SIGNER_IMAGE_INPUT: ${{ inputs['signer-image'] }}
           TRANSPARENCY_LOG_INPUT: ${{ inputs['transparency-log'] }}
           FLAVORS_INPUT: ${{ inputs.flavors }}
@@ -263,16 +269,22 @@ jobs:
               exit 1
               ;;
           esac
-          if [[ -n "${builder_job_image}" && ! "${builder_job_image}" =~ ^[a-z0-9]+([.-][a-z0-9]+)*(:[0-9]+)?/([a-z0-9]+(([._]|__|-+)[a-z0-9]+)*/)*[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?@sha256:[0-9a-f]{64}$ ]]; then
-            echo "ERROR: CI_IMAGE_BUILDER_JOB_IMAGE must be pinned by digest (<repository>@sha256:<64 hex>); got '${builder_job_image}'" >&2
-            exit 1
-          fi
+          pinned_image='^[a-z0-9]+([.-][a-z0-9]+)*(:[0-9]+)?/([a-z0-9]+(([._]|__|-+)[a-z0-9]+)*/)*[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?@sha256:[0-9a-f]{64}$'
+          publish_image=${PUBLISH_IMAGE_INPUT:-}
+          for setting in CI_IMAGE_BUILDER_JOB_IMAGE publish-image; do
+            image=${builder_job_image}
+            if [ "${setting}" = publish-image ]; then image=${publish_image}; fi
+            if [[ -n "${image}" && ! "${image}" =~ ${pinned_image} ]]; then
+              echo "ERROR: ${setting} must be pinned by digest (<repository>@sha256:<64 hex>)" >&2
+              exit 1
+            fi
+          done
           signer_image=${SIGNER_IMAGE_INPUT}
           if [ -z "${signer_image}" ]; then
             echo "ERROR: signer-image is required: build containers/signer/Containerfile of the forge-ci repository and pass the image by digest" >&2
             exit 1
           fi
-          if [[ ! "${signer_image}" =~ ^[a-z0-9]+([.-][a-z0-9]+)*(:[0-9]+)?/([a-z0-9]+(([._]|__|-+)[a-z0-9]+)*/)*[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?@sha256:[0-9a-f]{64}$ ]]; then
+          if [[ ! "${signer_image}" =~ ${pinned_image} ]]; then
             echo "ERROR: signer-image must be a complete OCI repository coordinate pinned by sha256 digest: <registry>/<repository>[:<tag>]@sha256:<64 hex>" >&2
             exit 1
           fi
@@ -291,6 +303,7 @@ jobs:
             printf 'signer_image=%s\n' "${signer_image}"
             printf 'builder=%s\n' "${builder}"
             printf 'builder_job_image=%s\n' "${builder_job_image}"
+            if [ -n "${publish_image}" ]; then printf 'publish_image=%s\n' "${publish_image}"; fi
             printf 'transparency_log=%s\n' "${transparency_log}"
           } >>"${FORGEJO_OUTPUT}"
 
@@ -564,6 +577,7 @@ jobs:
 
   publish:
     name: "Publish: unsigned base candidate"
+    container: ${{ format('{0}', needs.coordinates.outputs.publish_image) }}
     needs: [coordinates, plan, build]
     if: ${{ inputs['stage-required'] && !cancelled() && needs.coordinates.result == 'success' && needs.plan.result == 'success' && needs.build.result == 'success' }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
@@ -673,10 +687,12 @@ jobs:
           set -euo pipefail
           if [ "${STAGE_REQUIRED:?}" = false ]; then exit 0; fi
           test "${STAGE_REQUIRED}" = true
-          export CI_TEMP_DIR="${RUNNER_TEMP:?}"
-          # shellcheck source=scripts/bootstrap/install-trivy.sh
-          source "${HELPERS_DIR:?}/scripts/bootstrap/install-trivy.sh"
-          install_trivy
+          if ! command -v trivy >/dev/null 2>&1; then
+            export CI_TEMP_DIR="${RUNNER_TEMP:?}"
+            # shellcheck source=scripts/bootstrap/install-trivy.sh
+            source "${HELPERS_DIR:?}/scripts/bootstrap/install-trivy.sh"
+            install_trivy
+          fi
 
       - name: Install Syft for platform inventories
         if: ${{ inputs['stage-required'] }}
@@ -684,10 +700,12 @@ jobs:
           set -euo pipefail
           if [ "${STAGE_REQUIRED:?}" = false ]; then exit 0; fi
           test "${STAGE_REQUIRED}" = true
-          export CI_TEMP_DIR="${RUNNER_TEMP:?}"
-          # shellcheck source=scripts/bootstrap/install-syft.sh
-          source "${HELPERS_DIR:?}/scripts/bootstrap/install-syft.sh"
-          install_syft
+          if ! command -v syft >/dev/null 2>&1; then
+            export CI_TEMP_DIR="${RUNNER_TEMP:?}"
+            # shellcheck source=scripts/bootstrap/install-syft.sh
+            source "${HELPERS_DIR:?}/scripts/bootstrap/install-syft.sh"
+            install_syft
+          fi
 
       # The only step that holds the registry token. It runs nothing of the
       # caller's: the layouts are data, admitted against the plan before the
@@ -884,7 +902,7 @@ jobs:
           trusted_public_key=$(printf '%s' "${TRUSTED_KEY_INPUT}")
           printf '%s\n' "${trusted_public_key}" >"${trusted_key}"
           printf '%s\n' "${TRUSTED_KEY_SHA256_INPUT}" >"${trusted_key}.sha256"
-          run_forge_ci validate signing-key \
+          run_forge_ci validate signing key \
             --trusted-public-key "${trusted_key}" \
             --trusted-public-key-digest "${trusted_key}.sha256"
       - name: Sign and attest images
@@ -931,7 +949,7 @@ jobs:
             run_forge_ci container base-images sign \
             --ledger base-images.ledger.json \
             --repository-suffix "${REPOSITORY_SUFFIX:-}" \
-            --expected-repository "${BASE_IMAGE_REPOSITORY}" \
+            --image-repository "${BASE_IMAGE_REPOSITORY}" \
             --workflow "${CALLER_WORKFLOW:?}" \
             --source-sha "${SOURCE_SHA}" \
             --started-on "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
@@ -1110,7 +1128,7 @@ jobs:
           printf '%s' "${registry_token}" | FORGE_CI_PACKAGE_API_TOKEN="${registry_token}" \
             FORGE_CI_PROVIDER=forgejo run_forge_ci container base-images promote \
             --ledger "${SIGNER_WORKSPACE}/base-images.ledger.json" \
-            --expected-repository "${BASE_IMAGE_REPOSITORY}" \
+            --image-repository "${BASE_IMAGE_REPOSITORY}" \
             --registry-username "${registry_user}" \
             --registry-password-file -
 
@@ -1298,7 +1316,7 @@ jobs:
           printf '%s' "${LEDGER_JSON}" >"${ledger_file}"
           FORGEJO_TOKEN="${registry_token}" FORGE_CI_PROVIDER=forgejo run_forge_ci container base-images cleanup \
             --repository-suffix "${REPOSITORY_SUFFIX:-}" \
-            --expected-repository "${EXPECTED_REPOSITORY}" --ledger "${ledger_file}" \
+            --image-repository "${EXPECTED_REPOSITORY}" --ledger "${ledger_file}" \
             --base-inputs-json "${BASE_INPUTS_JSON}" --auth-file "${auth_file}" --dry-run=false
           unset registry_token
 

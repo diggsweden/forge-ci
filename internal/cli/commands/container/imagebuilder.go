@@ -27,15 +27,16 @@ import (
 // CI_IMAGE_BUILDER_JOB_IMAGE names. A new builder is an adapter and one more
 // case in newImageBuilder.
 const (
-	flagImageBuilder     = "image-builder"
-	flagKanikoExecutor   = "kaniko-executor"
-	imageBuilderBuildah  = "buildah"
-	imageBuilderKaniko   = "kaniko"
-	envImageBuilder      = "CI_IMAGE_BUILDER"
-	envKanikoExecutor    = "KANIKO_EXECUTOR"
-	imageBuilderUsage    = "image builder type: buildah (default; rootless, needs user namespaces) or kaniko (for a pool that denies them; runs as root in the job image CI_IMAGE_BUILDER_JOB_IMAGE names, builds to a layout, exports a stage's files in local mode, no load mode, no build secrets)."
-	kanikoExecutorUsage  = "path of the kaniko executor (default " + kaniko.DefaultExecutor + ")"
-	imageBuilderEnvUsage = " Set " + envImageBuilder + " on the repository to select it."
+	flagImageBuilder       = "image-builder"
+	flagKanikoExecutor     = "kaniko-executor"
+	flagKanikoBootstrapDir = "kaniko-bootstrap-runtime-dir"
+	imageBuilderBuildah    = "buildah"
+	imageBuilderKaniko     = "kaniko"
+	envImageBuilder        = "CI_IMAGE_BUILDER"
+	envKanikoExecutor      = "KANIKO_EXECUTOR"
+	imageBuilderUsage      = "image builder type: buildah (default; rootless, needs user namespaces) or kaniko (for a pool that denies them; runs as root in the job image CI_IMAGE_BUILDER_JOB_IMAGE names, builds to a layout, exports a stage's files in local mode, no load mode, no build secrets)."
+	kanikoExecutorUsage    = "path of the kaniko executor (default " + kaniko.DefaultExecutor + ")"
+	imageBuilderEnvUsage   = " Set " + envImageBuilder + " on the repository to select it."
 )
 
 // imageBuilder is the build surface both adapters share: the single-image
@@ -98,7 +99,7 @@ func imageBuilderFlags() []cli.Flag {
 	return []cli.Flag{
 		&cli.StringFlag{Name: flagImageBuilder, Value: imageBuilderBuildah, Sources: cli.EnvVars(envImageBuilder), Usage: imageBuilderUsage + imageBuilderEnvUsage},
 		&cli.StringFlag{Name: flagKanikoExecutor, Sources: cli.EnvVars(envKanikoExecutor), Usage: kanikoExecutorUsage},
-		&cli.StringFlag{Name: "kaniko-bootstrap-runtime-dir", Usage: "explicit absolute kaniko-bootstrap tool directory, disjoint from context/layout; requires its executor and verified forge-ci; not read from ambient KANIKO_DIR"},
+		&cli.StringFlag{Name: flagKanikoBootstrapDir, Usage: "explicit absolute kaniko-bootstrap tool directory, disjoint from context/layout; requires its executor and verified forge-ci; not read from ambient KANIKO_DIR"},
 	}
 }
 
@@ -109,7 +110,7 @@ func imageBuilderFromCmd(cmd *cli.Command) (imageBuilder, error) {
 		return nil, err
 	}
 
-	if dir := cmd.String("kaniko-bootstrap-runtime-dir"); dir != "" {
+	if dir := cmd.String(flagKanikoBootstrapDir); dir != "" {
 		adapter, ok := builder.(*kaniko.Adapter)
 		if !ok {
 			return nil, fmt.Errorf("kaniko-bootstrap-runtime-dir requires kaniko: %w", errs.ErrUsage)

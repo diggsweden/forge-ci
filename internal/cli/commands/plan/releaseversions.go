@@ -32,7 +32,7 @@ func releaseVersionsCmd() *cli.Command {
 		Name:  "release-versions",
 		Usage: "plan a release's version bump and its per-family version jobs from artifacts.yml",
 		Description: `Plans the release's version bump from the declaration, as
-   'plan gitlab-release-pipeline' does, and writes what the release's version
+   'plan gitlab release' does, and writes what the release's version
    jobs read:
 
    --matrix-output        the version jobs as one-line JSON for strategy.matrix:
@@ -43,7 +43,7 @@ func releaseVersionsCmd() *cli.Command {
    --families-output      the same families' names, one a line, for the job
                           that joins their patches.
    --prepare-plan-output  the prepare-stage plan JSON, for 'version bump-plan'
-                          and 'validate release-tag --prepare-plan-file'.
+                          and 'validate release tag --prepare-plan-file'.
 
    Without --file and without .forge-ci/artifacts.yml the release has no
    planned bump; a file named by --file must exist. With --matrix-output, a

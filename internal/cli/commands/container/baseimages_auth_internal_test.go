@@ -129,7 +129,7 @@ cat %q
 	bins.OnPath()
 
 	args := []string{"base-images", "validate",
-		"--expected-repository", repo, "--expected-source", "https://source.example/owner/app", "--expected-workflow", "base.yml",
+		"--image-repository", repo, "--expected-source", "https://source.example/owner/app", "--expected-workflow", "base.yml",
 		"--base-input-id", input, "--flavors-file", "flavors", "--cosign-public-key-path", "key.pub",
 		"--cosign-public-key-sha256", fmt.Sprintf("%x", sha256.Sum256(key)), "--auth-file", authFile}
 	if strings.HasPrefix(mode, "parent-") {
@@ -299,7 +299,7 @@ func TestBaseValidation_UsesExplicitAuthForRegistryAndCosign(t *testing.T) {
 	mockbinary.WriteExecutable(t, filepath.Join(bin, "cosign"), []byte(script))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	args := []string{"validate", "--expected-repository", repository, "--expected-source", "https://source.example/owner/app", "--expected-workflow", "base.yml", "--base-input-id", input, "--flavors-file", "flavors", "--cosign-public-key-path", "key.pub", "--cosign-public-key-sha256", fmt.Sprintf("%x", sha256.Sum256(key))}
+	args := []string{"validate", "--image-repository", repository, "--expected-source", "https://source.example/owner/app", "--expected-workflow", "base.yml", "--base-input-id", input, "--flavors-file", "flavors", "--cosign-public-key-path", "key.pub", "--cosign-public-key-sha256", fmt.Sprintf("%x", sha256.Sum256(key))}
 	// Ambient credentials do not turn the anonymous discovery route private.
 	require.NoError(t, baseImagesVerifyCmd().Run(t.Context(), args))
 	require.NoFileExists(t, marker)

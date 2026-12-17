@@ -129,13 +129,7 @@ func TestReleaseJobNamesUseTheStageVocabulary(t *testing.T) {
 		nested, err := filepath.Glob(filepath.Join(root, "examples", "*", "forgejo", "*", "release-workflow.yml"))
 		require.NoError(t, err)
 
-		// The live fixtures are the consumers the lab releases.
-		fixtures, err := filepath.Glob(filepath.Join(root, "test", "live", "fixtures", "consumers", "*", "consumer", ".forgejo", "workflows", "release-workflow.yml"))
-		require.NoError(t, err)
-		require.NotEmpty(t, fixtures)
-
 		callers = append(callers, nested...)
-		callers = append(callers, fixtures...)
 		require.NotEmpty(t, callers)
 
 		for _, caller := range callers {

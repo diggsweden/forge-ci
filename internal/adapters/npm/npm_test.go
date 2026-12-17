@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -157,5 +159,118 @@ func TestAdapter_InstallThatReachedNoRegistryIsAnUnavailableDependency(t *testin
 		if err == nil || !errors.Is(err, scenario.want) || errs.ExitCodeFromError(err) != errs.ExitCodeFromError(scenario.want) {
 			t.Errorf("npm %s after %q: err = %v, want %v", scenario.action, scenario.said, err, scenario.want)
 		}
+	}
+}
+
+func TestAdapter_ProvidesWritableHomeAndCacheWhenReadOnly(t *testing.T) {
+	t.Parallel()
+
+	roHome := filepath.Join(t.TempDir(), "ro-home")
+	if err := os.Mkdir(roHome, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	rcPath := filepath.Join(roHome, ".npmrc")
+	if err := os.WriteFile(rcPath, []byte("registry=https://example.invalid\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Chmod(roHome, 0o500); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = os.Chmod(roHome, 0o700) })
+
+	m := mockbinary.New(t)
+	m.Add("npm", `printf 'HOME=%s\nCACHE=%s\nUSERCONFIG=%s\nNOTIFIER=%s\n' "$HOME" "$npm_config_cache" "$npm_config_userconfig" "$npm_config_update_notifier"; mkdir -p "$npm_config_cache" && touch "$HOME/ok"`)
+	a := &npm.Adapter{
+		Bin: m.Path("npm"),
+		Env: []string{"PATH=" + os.Getenv("PATH"), "HOME=" + roHome},
+	}
+
+	var stdout, stderr bytes.Buffer
+	if err := a.RunInherit(context.Background(), "", &stdout, &stderr, "publish"); err != nil {
+		t.Fatalf("RunInherit failed: %v (stderr=%q)", err, stderr.String())
+	}
+
+	var gotHome, gotCache, gotUserConfig, gotNotifier string
+
+	for line := range strings.SplitSeq(strings.TrimSpace(stdout.String()), "\n") {
+		if v, ok := strings.CutPrefix(line, "HOME="); ok {
+			gotHome = v
+		} else if v, ok := strings.CutPrefix(line, "CACHE="); ok {
+			gotCache = v
+		} else if v, ok := strings.CutPrefix(line, "USERCONFIG="); ok {
+			gotUserConfig = v
+		} else if v, ok := strings.CutPrefix(line, "NOTIFIER="); ok {
+			gotNotifier = v
+		}
+	}
+
+	if gotHome == "" || gotHome == roHome {
+		t.Errorf("HOME = %q, want writable temp dir different from %q", gotHome, roHome)
+	}
+
+	if gotCache == "" || !strings.HasPrefix(gotCache, gotHome+string(os.PathSeparator)) {
+		t.Errorf("npm_config_cache = %q, want subdirectory under %q", gotCache, gotHome)
+	}
+
+	if gotUserConfig != rcPath {
+		t.Errorf("npm_config_userconfig = %q, want %q", gotUserConfig, rcPath)
+	}
+
+	if gotNotifier != "false" {
+		t.Errorf("npm_config_update_notifier = %q, want false", gotNotifier)
+	}
+
+	if _, err := os.Stat(gotHome); !os.IsNotExist(err) {
+		t.Errorf("temp home %q was not cleaned up: %v", gotHome, err)
+	}
+}
+
+func TestAdapter_PreservesWritableHomeWithoutOverridingCache(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+
+	m := mockbinary.New(t)
+	m.Add("npm", `printf 'HOME=%s\nCACHE=%s\n' "$HOME" "${npm_config_cache:-}"`)
+	a := &npm.Adapter{
+		Bin: m.Path("npm"),
+		Env: []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home},
+	}
+
+	stdout, _, err := a.Run(context.Background(), "", "view", "pkg")
+	if err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+
+	want := "HOME=" + home + "\nCACHE=\n"
+	if stdout != want {
+		t.Errorf("stdout = %q, want %q", stdout, want)
+	}
+}
+
+func TestAdapter_PreservesExplicitCacheAndWritableHome(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	cache := filepath.Join(t.TempDir(), "custom-cache")
+
+	m := mockbinary.New(t)
+	m.Add("npm", `printf 'HOME=%s\nCACHE=%s\n' "$HOME" "$npm_config_cache"`)
+	a := &npm.Adapter{
+		Bin: m.Path("npm"),
+		Env: []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home, "npm_config_cache=" + cache},
+	}
+
+	stdout, _, err := a.Run(context.Background(), "", "view", "pkg")
+	if err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+
+	want := "HOME=" + home + "\nCACHE=" + cache + "\n"
+	if stdout != want {
+		t.Errorf("stdout = %q, want %q", stdout, want)
 	}
 }

@@ -343,12 +343,12 @@ spec:
       COMMIT_AUTHOR_NAME='$[[ inputs.bot-name ]]' \
         COMMIT_AUTHOR_EMAIL='$[[ inputs.bot-email ]]' \
         RELEASE_GIT_HOST_KEY_FINGERPRINT='$[[ inputs.release-git-host-key-fingerprint ]]' \
-        "${engine}" validate release-author --require-ssh-host-pin
+        "${engine}" validate release author --require-ssh-host-pin
       consumer_format=sha1
       if [ "${#CI_COMMIT_SHA}" -eq 64 ]; then consumer_format=sha256; fi
       "${engine}" platform checkout --workspace "${work}/consumer" \
         --ref "${CI_COMMIT_SHA:?}" --object-format "${consumer_format}"
-      plan=(plan gitlab-release-pipeline --runtime-image-java '$[[ inputs.runtime-image-java ]]' --runtime-image-node '$[[ inputs.runtime-image-node ]]'
+      plan=(plan gitlab release --runtime-image-java '$[[ inputs.runtime-image-java ]]' --runtime-image-node '$[[ inputs.runtime-image-node ]]'
         --runtime-image-go '$[[ inputs.runtime-image-go ]]' --runtime-image-rust '$[[ inputs.runtime-image-rust ]]'
         --runtime-image-android '$[[ inputs.runtime-image-android ]]' --output "${CI_PROJECT_DIR:?}/_release-plan/release-families.yml")
       if [ -n '$[[ inputs.artifacts-config ]]' ]; then plan+=(--file '$[[ inputs.artifacts-config ]]'); fi

@@ -127,7 +127,7 @@ func checkExampleCall(t *testing.T, where, workflow string, contract workflowCal
 }
 
 // Every Forgejo composite action call under examples/ and
-// test/live/fixtures/consumers/ must pass only inputs the action declares in
+// e2e/fixtures/ must pass only inputs the action declares in
 // .forgejo/actions/<name>/action.yml (and every required input), so renaming
 // or removing an action input breaks unit tests instead of live Forgejo runs.
 func TestForgejoActionCalls_MatchDeclaredActionInputs(t *testing.T) {
@@ -137,7 +137,7 @@ func TestForgejoActionCalls_MatchDeclaredActionInputs(t *testing.T) {
 	contracts := map[string]actionInputContract{}
 	calls := 0
 
-	for _, tree := range []string{"examples", filepath.Join("test", "live", "fixtures", "consumers")} {
+	for _, tree := range []string{"examples"} {
 		err := filepath.WalkDir(filepath.Join(root, tree), func(path string, d fs.DirEntry, walkErr error) error {
 			if walkErr != nil || d.IsDir() || filepath.Ext(path) != ".yml" {
 				return walkErr

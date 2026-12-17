@@ -118,7 +118,7 @@ func ImportReleaseImages(ctx context.Context, registry Registry, entries []Entry
 // the served bytes. The release and base planners keep their own admission rules.
 func copyImportedImages(ctx context.Context, registry Registry, entries, imported []Entry) ([]Entry, error) {
 	for index, entry := range imported {
-		ready, err := immutableFinalAlreadyServesDigest(ctx, registry, entry.CandidateTag, entry.Digest)
+		ready, err := CheckImmutableTag(ctx, registry, entry.CandidateTag, entry.Digest)
 		if err != nil {
 			return nil, err
 		}

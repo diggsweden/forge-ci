@@ -120,16 +120,98 @@ func TestRuntimePromotion_VerifiesAllEvidenceBeforeFreshnessAndCopy(t *testing.T
 	require.Equal(t, manifestTestDigest(image.raw), registry.tags[final])
 }
 
+func TestRuntimePromotion_ExplicitEventAuthority(t *testing.T) {
+	const branch = "refs/heads/main"
+
+	for _, tc := range []struct {
+		name, alias, ref, release string
+		weekly                    bool
+		tags                      []string
+	}{
+		{"weekly channel", "github", branch, "", true, []string{"weekly", "preview", "preview-20261126-120000", "main"}},
+		{"request", "github", "refs/tags/release-request/v1.2.3", "", false, []string{"sha-aaaaaaa"}},
+		{"release", "github", "refs/tags/v1.2.3", "v1.2.3", false, []string{"v1.2.3", "v1.2", "v1"}},
+		{"gitlab branch", "gitlab", branch, "", false, []string{"sha-" + strings.Repeat("a", 64)}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sign, image := runtimeSigningFixture(t)
+			in := runtimePromotionFixture(t, sign, "main")
+
+			in.AliasPolicy, in.PublicationRef, in.ReleaseTag, in.Weekly = tc.alias, tc.ref, tc.release, tc.weekly
+			if tc.weekly {
+				in.Channel, in.BuildStamp = "preview", "20261126-120000"
+			}
+
+			plan, err := pipeline.PlanRuntimeImages(pipeline.RuntimeImagesInput{
+				Images:        []domaincontainer.RuntimeImage{{Target: in.Target, Name: "widget", Archs: in.Manifest.Archs}},
+				Architectures: in.Manifest.Archs, Namespace: "registry.example/acme", RunID: "123-1",
+				SourceSHA: in.Manifest.SourceSHA, CheckedOutSHA: in.Manifest.SourceSHA,
+				AliasPolicy: tc.alias, Ref: tc.ref, ReleaseTag: tc.release, Weekly: tc.weekly,
+				Channel: in.Channel, BuildStamp: in.BuildStamp,
+			})
+			require.NoError(t, err)
+			body, err := json.Marshal(plan)
+			require.NoError(t, err)
+			require.NoError(t, os.WriteFile(in.PlanPath, body, 0o600))
+
+			registry := &runtimePromotionRegistry{fakeSignerImageTool: image, tags: map[string]string{}}
+			verifier := &fakeReleaseImageVerifier{}
+			head := strings.Repeat("b", 64)
+			source := runtimeBranchReader(func(_ context.Context, server, repo, name string) (string, error) {
+				require.Equal(t, branch, tc.ref, "tag events must not consult the branch")
+				require.Equal(t, in.Manifest.ServerURL, server)
+				require.Equal(t, in.Manifest.Repository, repo)
+				require.Equal(t, "main", name)
+				require.Empty(t, registry.copies)
+
+				return head, nil
+			})
+
+			if tc.ref == branch {
+				_, err = appcontainer.PromoteRuntimePublication(t.Context(), registry, verifier, source, io.Discard, in)
+				require.ErrorContains(t, err, "stale runtime publication")
+				require.Empty(t, registry.copies)
+
+				head = in.Manifest.SourceSHA
+			} else {
+				// The same valid tag plan cannot stand in for a branch event.
+				caller := in
+				caller.PublicationRef, caller.ReleaseTag = branch, ""
+				_, err = appcontainer.PromoteRuntimePublication(t.Context(), registry, verifier, source, io.Discard, caller)
+				require.ErrorIs(t, err, errs.ErrValidation)
+				require.Empty(t, verifier.requests)
+				require.Empty(t, registry.copies)
+			}
+
+			_, err = appcontainer.PromoteRuntimePublication(t.Context(), registry, verifier, source, io.Discard, in)
+			require.NoError(t, err)
+			require.Len(t, registry.copies, len(tc.tags))
+
+			for _, tag := range tc.tags {
+				require.Equal(t, manifestTestDigest(image.raw), registry.tags[in.Manifest.ImageRepository+":"+tag])
+			}
+		})
+	}
+}
+
 func TestRuntimePromotion_RefusesUnsafePublicationAndNeverRetriesCopies(t *testing.T) {
 	want := errors.New("publication transport failed")
 
-	for _, failure := range []string{"stale main", "source unavailable", "signature", "attestation", "changed index", "copy failure", "changed destination", "changed served bytes"} {
+	for _, failure := range []string{"stale main", "source unavailable", "wrong source", "wrong revision", "signature", "attestation", "changed index", "copy failure", "changed destination", "changed served bytes"} {
 		t.Run(failure, func(t *testing.T) {
 			in, image := runtimeSigningFixture(t)
 			registry := &runtimePromotionRegistry{fakeSignerImageTool: image, tags: map[string]string{}}
 			verifier := &fakeReleaseImageVerifier{}
 
 			switch failure {
+			case "wrong source":
+				for _, labels := range image.labels {
+					labels["org.opencontainers.image.source"] = "https://forge.example/acme/other"
+				}
+			case "wrong revision":
+				for _, labels := range image.labels {
+					labels["org.opencontainers.image.revision"] = strings.Repeat("b", 64)
+				}
 			case "signature":
 				verifier.verifyErr = want
 			case "attestation":

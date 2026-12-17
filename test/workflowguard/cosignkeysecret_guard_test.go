@@ -30,7 +30,7 @@ var gatedKeySecret = regexp.MustCompile(`^\$\{\{ [^|]*(\.sign\.uses_key_secret|i
 
 // bindsKeySecret matches the binding command with no key argument: it then
 // binds the engine's default, env://COSIGN_KEY, the variable the step sets.
-var bindsKeySecret = regexp.MustCompile(`forge-ci validate signing-key(\s|\\)+--trusted-public-key`)
+var bindsKeySecret = regexp.MustCompile(`forge-ci validate signing key(\s|\\)+--trusted-public-key`)
 
 // keySecretStep and keySecretJob are the parts of a workflow the guard reads.
 type keySecretStep struct {

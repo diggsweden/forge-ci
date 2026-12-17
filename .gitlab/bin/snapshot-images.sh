@@ -81,7 +81,7 @@ snapshot_gitlab_generate() {
   local -a db_args
   source "${SNAPSHOT_HELPERS:?}/.forgejo/bin/trivy-db.sh"
   trivy_db_args db_args
-  snapshot_engine plan gitlab-snapshot-pipeline --image-plan "$1" --output "$2" \
+  snapshot_engine plan gitlab snapshot --image-plan "$1" --output "$2" \
     "${db_args[@]}" \
     --project "${SNAPSHOT_LAYER_PROJECT:?}" --forge-ci-sha "${SNAPSHOT_FORGE_CI_SHA:?}" \
     --registry "${RC_REGISTRY?}" --pipeline-id "${CI_PIPELINE_ID:?}" \

@@ -48,7 +48,7 @@ repository that calls them, so the repository claim says whose release it is.
 Artefacts (a downloaded `.sigstore.json` and the matching file):
 
 ```bash
-forge-ci validate artifact-signature \
+forge-ci validate signature artifact \
     --artifact my-cli-linux-amd64 \
     --cert-identity-regexp '^https://github\.com/diggsweden/forge-ci/\.github/workflows/' \
     --cert-oidc-issuer https://token.actions.githubusercontent.com \
@@ -58,7 +58,7 @@ forge-ci validate artifact-signature \
 Container image:
 
 ```bash
-forge-ci validate container-signature \
+forge-ci validate signature container \
     ghcr.io/examplescope/myorg/my-cli@sha256:abc123... \
     --method sigstore \
     --cert-identity-regexp '^https://github\.com/diggsweden/forge-ci/\.github/workflows/' \

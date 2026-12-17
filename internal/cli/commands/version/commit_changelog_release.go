@@ -105,6 +105,10 @@ func commitChangelogReleaseCmd() *cli.Command {
 				}
 				defer cleanup()
 
+				// Exact retries verify the existing tag before writing any git
+				// config. An unlisted runner UID needs the wrapper there too.
+				repo.SSHVerifyProgram = ssh.SigningProgram
+
 				// A preview reads the remote over the same pinned route as the
 				// release, and leaves the message files for the real run.
 				if !in.DryRun {

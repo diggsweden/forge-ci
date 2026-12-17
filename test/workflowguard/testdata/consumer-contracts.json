@@ -901,6 +901,11 @@
         "type": "string",
         "default": ""
       },
+      "publish-image": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
       "registry-username": {
         "required": false,
         "type": "string",
@@ -1109,6 +1114,11 @@
         "type": "string",
         "default": ".forge-ci/allowed_signers"
       },
+      "release-token-source": {
+        "required": false,
+        "type": "string",
+        "default": "secret"
+      },
       "runs-on": {
         "required": true,
         "type": "string"
@@ -1277,6 +1287,11 @@
   },
   ".forgejo/workflows/runtime-images.yml": {
     "inputs": {
+      "build-cache-repo": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
       "build-runs-on-linux-amd64": {
         "required": false,
         "type": "string",
@@ -1321,6 +1336,11 @@
         "type": "string",
         "default": "main"
       },
+      "publish-image": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
       "registry-username": {
         "required": true,
         "type": "string"
@@ -1351,6 +1371,26 @@
         "required": false,
         "type": "string",
         "default": "none"
+      },
+      "trivy-cache-dir": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-db-max-age": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-db-repository": {
+        "required": false,
+        "type": "string",
+        "default": ""
+      },
+      "trivy-java-db-repository": {
+        "required": false,
+        "type": "string",
+        "default": ""
       }
     },
     "secrets": [],
@@ -1454,6 +1494,11 @@
       "release-tag": {
         "required": true,
         "type": "string"
+      },
+      "release-token-source": {
+        "required": false,
+        "type": "string",
+        "default": "secret"
       },
       "runs-on": {
         "required": true,

@@ -13,11 +13,11 @@ import (
 	appvalidate "github.com/diggsweden/forge-ci/internal/app/validate"
 )
 
-// signingKeyCmd wires `forge-ci validate signing-key`. The signer side of
+// signingKeyCmd wires `forge-ci validate signing key`. The signer side of
 // the trust anchor: before a job signs anything, assert that the private key it
 // was handed derives the public key consumers already trust.
 //
-// Distinct from `validate artifact-signature` and `validate container-
+// Distinct from `validate signature artifact` and `validate container-
 // signature`, which check something already signed. This checks the key itself,
 // before the first signature exists.
 //
@@ -26,10 +26,10 @@ import (
 // environment plus that variable and COSIGN_PASSWORD.
 func signingKeyCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "signing-key",
+		Name:  "key",
 		Usage: "verify a cosign signing key derives the trusted public key, before it is used to sign",
 		Description: `EXAMPLE:
-   forge-ci validate signing-key \
+   forge-ci validate signing key \
      --trusted-public-key keys/cosign.pub --trusted-public-key-digest keys/cosign.pub.sha256`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{

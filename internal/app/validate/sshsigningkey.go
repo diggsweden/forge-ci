@@ -44,7 +44,7 @@ const defaultSSHSigningKeyEnv = "SSH_SIGNING_KEY"
 // on ServerURL.
 func SSHSigningKey(ctx context.Context, fetcher ForgeKeysFetcher, out io.Writer, in SSHSigningKeyInput) (string, error) {
 	if fetcher == nil {
-		return "", fmt.Errorf("validate ssh-signing-key: keys fetcher is required: %w", errs.ErrUsage)
+		return "", fmt.Errorf("validate signing ssh-key: keys fetcher is required: %w", errs.ErrUsage)
 	}
 
 	secretName := in.SecretName
@@ -53,12 +53,12 @@ func SSHSigningKey(ctx context.Context, fetcher ForgeKeysFetcher, out io.Writer,
 	}
 
 	if !validForgeUsername.MatchString(in.Username) {
-		return "", fmt.Errorf("validate ssh-signing-key: invalid forge username %q: %w", in.Username, errs.ErrUsage)
+		return "", fmt.Errorf("validate signing ssh-key: invalid forge username %q: %w", in.Username, errs.ErrUsage)
 	}
 
 	origin, err := canonicalHTTPSOrigin(in.ServerURL)
 	if err != nil {
-		return "", fmt.Errorf("validate ssh-signing-key: %w", err)
+		return "", fmt.Errorf("validate signing ssh-key: %w", err)
 	}
 
 	if strings.TrimSpace(in.PrivateKey) == "" {
@@ -76,15 +76,15 @@ func SSHSigningKey(ctx context.Context, fetcher ForgeKeysFetcher, out io.Writer,
 
 	body, err := fetcher.FetchUserSSHKeys(ctx, origin, in.Username)
 	if err != nil {
-		return "", fmt.Errorf("validate ssh-signing-key: fetch keys for %s from %s: %w", in.Username, origin, err)
+		return "", fmt.Errorf("validate signing ssh-key: fetch keys for %s from %s: %w", in.Username, origin, err)
 	}
 
 	if len(bytes.TrimSpace(body)) == 0 {
-		return "", fmt.Errorf("validate ssh-signing-key: no SSH keys registered on %s for %s: %w", origin, in.Username, errs.ErrValidation)
+		return "", fmt.Errorf("validate signing ssh-key: no SSH keys registered on %s for %s: %w", origin, in.Username, errs.ErrValidation)
 	}
 
 	if !authorizedKeysMatchFingerprint(body, fp) {
-		return "", fmt.Errorf("validate ssh-signing-key: local key fingerprint %s does not match any key registered on %s for %s: %w", fp, origin, in.Username, errs.ErrValidation)
+		return "", fmt.Errorf("validate signing ssh-key: local key fingerprint %s does not match any key registered on %s for %s: %w", fp, origin, in.Username, errs.ErrValidation)
 	}
 
 	if out != nil {
@@ -114,27 +114,27 @@ func authorizedKeysMatchFingerprint(body []byte, fp string) bool {
 func deriveOpenSSHFingerprint(raw, secretName string) (string, error) {
 	block, _ := pem.Decode([]byte(raw))
 	if block == nil {
-		return "", fmt.Errorf("validate ssh-signing-key: %s must use an OpenSSH private-key envelope: %w", secretName, errs.ErrMalformedInput)
+		return "", fmt.Errorf("validate signing ssh-key: %s must use an OpenSSH private-key envelope: %w", secretName, errs.ErrMalformedInput)
 	}
 
 	if block.Type == "ENCRYPTED PRIVATE KEY" ||
 		strings.Contains(block.Headers["Proc-Type"], "ENCRYPTED") ||
 		block.Headers["DEK-Info"] != "" {
-		return "", fmt.Errorf("validate ssh-signing-key: %s requires a passphrase; supply an unencrypted OpenSSH key for headless signing: %w", secretName, errs.ErrValidation)
+		return "", fmt.Errorf("validate signing ssh-key: %s requires a passphrase; supply an unencrypted OpenSSH key for headless signing: %w", secretName, errs.ErrValidation)
 	}
 
 	if block.Type != "OPENSSH PRIVATE KEY" {
-		return "", fmt.Errorf("validate ssh-signing-key: %s must use an OpenSSH private-key envelope: %w", secretName, errs.ErrMalformedInput)
+		return "", fmt.Errorf("validate signing ssh-key: %s must use an OpenSSH private-key envelope: %w", secretName, errs.ErrMalformedInput)
 	}
 
 	signer, err := ssh.ParsePrivateKey([]byte(raw))
 	if err != nil {
 		if _, ok := errors.AsType[*ssh.PassphraseMissingError](err); ok {
-			return "", fmt.Errorf("validate ssh-signing-key: %s requires a passphrase; supply an unencrypted OpenSSH key for headless signing: %w", secretName, errs.ErrValidation)
+			return "", fmt.Errorf("validate signing ssh-key: %s requires a passphrase; supply an unencrypted OpenSSH key for headless signing: %w", secretName, errs.ErrValidation)
 		}
 
 		// Deliberately omit raw parser detail so no key material leaks.
-		return "", fmt.Errorf("validate ssh-signing-key: %s could not be parsed as a valid OpenSSH private key: %w", secretName, errs.ErrMalformedInput)
+		return "", fmt.Errorf("validate signing ssh-key: %s could not be parsed as a valid OpenSSH private key: %w", secretName, errs.ErrMalformedInput)
 	}
 
 	return ssh.FingerprintSHA256(signer.PublicKey()), nil

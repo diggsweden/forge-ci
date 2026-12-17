@@ -107,6 +107,26 @@ func (a *Adapter) WithTagScopedDeletion() *Adapter {
 	return &copied
 }
 
+// WithImportCredentials confines a same-registry copy to two repositories.
+// The publication login must never be used to read the producer's image.
+func WithImportCredentials(source, destination, username, password, authOrigin, authFile string) (*Adapter, error) {
+	a, err := WithRepositoryPullCredentials(source, username, password, authOrigin)
+	if err != nil {
+		return nil, err
+	}
+
+	dest, err := name.NewRepository(destination, name.StrictValidation)
+	if err != nil || dest.Name() == source || !strings.HasPrefix(source, dest.RegistryStr()+"/") ||
+		username == "" || password == "" || authFile == "" {
+		return nil, fmt.Errorf("import needs separate credentials and distinct repositories on one registry: %w", errs.ErrInvalidConfig)
+	}
+
+	a.pullAuth.destination = dest.Name()
+	a.pullAuth.writer = authFileKeychain{path: authFile}
+
+	return a, nil
+}
+
 // WithRepositoryPullCredentials uses only the supplied credential, and only
 // for the exact parent repository. All requests require verified HTTPS;
 // credentials may reach only the registry and an explicitly trusted token
@@ -1011,12 +1031,18 @@ func (a *Adapter) keychain() authn.Keychain {
 }
 
 type repositoryPullAuth struct {
-	repository string
-	auth       authn.Authenticator
-	trusted    []string
+	repository  string
+	auth        authn.Authenticator
+	trusted     []string
+	destination string
+	writer      authFileKeychain
 }
 
 func (k *repositoryPullAuth) Resolve(target authn.Resource) (authn.Authenticator, error) {
+	if k.destination != "" && target.String() == k.destination {
+		return k.writer.Resolve(target)
+	}
+
 	if target.String() != k.repository {
 		return nil, fmt.Errorf("registry input does not match the configured parent repository: %w", errs.ErrInvalidConfig)
 	}

@@ -107,7 +107,7 @@ func TestForgejoBehavior_PublishRelease(t *testing.T) {
 
 	publish := workflowStep(t, "sign-and-publish-release.yml", "publish", "Publish release assets and signatures")
 	if want := map[string]string{
-		"PUBLISH_RELEASE_TOKEN_INPUT": "${{ secrets.RELEASE_TOKEN }}",
+		"PUBLISH_RELEASE_TOKEN_INPUT": "${{ inputs['release-token-source'] == 'secret' && secrets.RELEASE_TOKEN || inputs['release-token-source'] == 'job' && forgejo.token || '' }}",
 		"RELEASE_DRAFT":               "${{ inputs['release-draft'] }}",
 	}; !maps.Equal(publish.Env, want) {
 		t.Fatalf("publish step env = %q, want %q", publish.Env, want)
@@ -206,7 +206,7 @@ func TestForgejoBehavior_ReadPublishedReleaseBack(t *testing.T) {
 
 	readback := workflowStep(t, "sign-and-publish-release.yml", "publish", "Read the published release back")
 	if want := map[string]string{
-		"READBACK_TOKEN_INPUT": "${{ inputs['release-draft'] != 'false' && secrets.RELEASE_TOKEN || forgejo.token }}",
+		"READBACK_TOKEN_INPUT": "${{ inputs['release-draft'] != 'false' && inputs['release-token-source'] == 'secret' && secrets.RELEASE_TOKEN || forgejo.token }}",
 		"RELEASE_DRAFT":        "${{ inputs['release-draft'] }}",
 	}; !maps.Equal(readback.Env, want) {
 		t.Fatalf("readback step env = %q, want %q", readback.Env, want)

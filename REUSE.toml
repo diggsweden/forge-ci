@@ -36,12 +36,12 @@ SPDX-License-Identifier = "CC0-1.0"
 path = [
   ".forge-ci/allowed_signers",
   ".gitignore",
-  "e2e/go.mod",
-  "e2e/go.sum",
   "blackbox/go.mod",
   "blackbox/go.sum",
   "blackbox/mise.lock",
   "containers/runtime/images.json",
+  "e2e/go.mod",
+  "e2e/go.sum",
   "examples/monorepo/Containerfile.multi-artifact",
   "examples/signing/sigstore-keyless/.forge-ci/allowed_signers.example",
   "go.mod",
@@ -75,69 +75,22 @@ SPDX-FileCopyrightText = "2026 Digg - Agency for Digital Government"
 SPDX-License-Identifier = "CC0-1.0"
 
 # Fixtures and test data, CC0-1.0: closest, as fuzz seeds, golden JSON, sample
-# inputs and consumer projects keep their bytes exact or have no comment
-# syntax. The in-runner probe shell bodies are embedded by test/live/internal/livetest
-# (go:embed), where a header would corrupt the generated probes.
+# inputs and testdata fixtures keep their bytes exact or have no comment syntax.
 [[annotations]]
 path = [
-  "examples/base-images/images/base/base.txt",
-  "e2e/fixtures/**",
   "blackbox/fixtures/**",
+  "e2e/fixtures/**",
+  "examples/base-images/images/base/base.txt",
   "examples/base-images/images/debug/debug.txt",
   "examples/base-images/images/tools/tools.txt",
   "examples/container-snapshot/hello.txt",
+  "internal/app/container/testdata/hello-cargo-workspace/**",
+  "internal/app/release/testdata/hello-meta/**",
   "internal/domain/build/testdata/**",
   "internal/domain/pipeline/testdata/**",
   "internal/domain/provenance/testdata/**",
-  "test/live/internal/livetest/probes/**",
-  "test/live/internal/livetest/testdata/**",
-  "test/live/fixtures/development/rust-development/consumer/**",
   "test/workflowguard/testdata/**",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Digg - Agency for Digital Government"
 SPDX-License-Identifier = "CC0-1.0"
-
-# Demo consumer projects, CC0-1.0: override, as `just demo` publishes each
-# whole project as it is and the Maven recipe overlay copies exactly this
-# metadata into consumers (test/live/internal/livetest/mavenrecipelicenses.go).
-[[annotations]]
-path = "test/live/fixtures/consumers/**"
-precedence = "override"
-SPDX-FileCopyrightText = "2026 Digg - Agency for Digital Government"
-SPDX-License-Identifier = "CC0-1.0"
-
-# Demo source code, EUPL-1.2 OR GPL-3.0-or-later: code is never CC0. Override,
-# because the demos override above would otherwise hide the files' own headers,
-# which state the same terms.
-[[annotations]]
-path = [
-  "test/live/fixtures/consumers/**/*.go",
-  "test/live/fixtures/consumers/**/*.java",
-  "test/live/fixtures/consumers/**/*.kt",
-  "test/live/fixtures/consumers/**/*.rs",
-]
-precedence = "override"
-SPDX-FileCopyrightText = "2026 Digg - Agency for Digital Government"
-SPDX-License-Identifier = "EUPL-1.2 OR GPL-3.0-or-later"
-
-# Vendored Gradle wrapper, Apache-2.0: override, as third-party material
-# keeps its own terms.
-[[annotations]]
-path = [
-  "test/live/fixtures/consumers/hello-android/consumer/gradle/wrapper/gradle-wrapper.jar",
-  "test/live/fixtures/consumers/hello-android/consumer/gradlew",
-  "test/live/fixtures/consumers/hello-android/consumer/gradlew.bat",
-  "test/live/fixtures/consumers/hello-android-library/consumer/gradle/wrapper/gradle-wrapper.jar",
-  "test/live/fixtures/consumers/hello-android-library/consumer/gradlew",
-  "test/live/fixtures/consumers/hello-android-library/consumer/gradlew.bat",
-  "test/live/fixtures/consumers/hello-gradle/consumer/gradle/wrapper/gradle-wrapper.jar",
-  "test/live/fixtures/consumers/hello-gradle/consumer/gradlew",
-  "test/live/fixtures/consumers/hello-gradle/consumer/gradlew.bat",
-  "test/live/fixtures/consumers/hello-gradle-service/consumer/gradle/wrapper/gradle-wrapper.jar",
-  "test/live/fixtures/consumers/hello-gradle-service/consumer/gradlew",
-  "test/live/fixtures/consumers/hello-gradle-service/consumer/gradlew.bat",
-]
-precedence = "override"
-SPDX-FileCopyrightText = "2015 the original authors; Gradle, Inc."
-SPDX-License-Identifier = "Apache-2.0"

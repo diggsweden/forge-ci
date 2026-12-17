@@ -25,8 +25,8 @@ func TestForgejoBehavior_BaseRepositoryWorkflowOverrides(t *testing.T) {
 	for _, tc := range []struct {
 		name, workflow, job, step, flag, envExpr string
 	}{
-		{"base-image-lifecycle-sign", "base-image-lifecycle", "sign", "Sign and attest images", "--expected-repository", "${{ inputs['image-repository'] }}"},
-		{"base-image-lifecycle-promote", "base-image-lifecycle", "promote", "Verify signatures and promote base tags", "--expected-repository", "${{ inputs['image-repository'] }}"},
+		{"base-image-lifecycle-sign", "base-image-lifecycle", "sign", "Sign and attest images", "--image-repository", "${{ inputs['image-repository'] }}"},
+		{"base-image-lifecycle-promote", "base-image-lifecycle", "promote", "Verify signatures and promote base tags", "--image-repository", "${{ inputs['image-repository'] }}"},
 		{"sign-and-publish-release", "sign-and-publish-release", "sign", "Sign and attest container images", "--expected-base-repository", "${{ inputs.base-repository }}"},
 	} {
 		for _, repository := range []string{"", "forgejo.invalid/owner/persistent-bases"} {

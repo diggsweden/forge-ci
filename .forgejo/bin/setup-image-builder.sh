@@ -17,4 +17,5 @@ run_forge_ci container setup-image-builder \
   --job-image "${CI_IMAGE_BUILDER_JOB_IMAGE:-}" \
   --engine-repository "$engine_repository" \
   --install-packages=true --probe-build=true --print-store=false --summary=false \
-  --extra-packages "${SETUP_BUILDAH_EXTRA_PACKAGES:-}"
+  --extra-packages "${SETUP_BUILDAH_EXTRA_PACKAGES:-}" \
+  "$@"

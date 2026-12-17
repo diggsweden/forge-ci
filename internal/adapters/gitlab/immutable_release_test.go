@@ -112,6 +112,17 @@ func TestNumberedPrereleasePublishesCompleteSetAndRetries_ReadOnly(t *testing.T)
 		t.Fatal(err)
 	}
 
+	renamed := spec
+
+	renamed.Assets = []string{filepath.Join(dir, "replacement.tgz")}
+	if err := os.WriteFile(renamed.Assets[0], []byte("artifact"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := gitlabProvider.PublishRelease(t.Context(), "owner/repo", renamed); !errors.Is(err, errs.ErrValidation) || !strings.Contains(err.Error(), "published asset replacement.tgz is missing") {
+		t.Fatalf("expected refusal naming the missing asset: %v", err)
+	}
+
 	if err := os.WriteFile(asset, []byte("changed"), 0o600); err != nil {
 		t.Fatal(err)
 	}

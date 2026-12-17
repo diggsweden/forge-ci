@@ -54,7 +54,7 @@ func TestForgejoGuard_ForgejoAuthorization(t *testing.T) {
 	root := reporoot.Path(t)
 	// Discover standalone examples as well as release kits and live callers.
 	// GitHub workflows in the same trees retain their native permission model.
-	for _, tree := range []string{".forgejo/workflows", "examples", "test/live/fixtures/consumers"} {
+	for _, tree := range []string{".forgejo/workflows", "examples"} {
 		checked := 0
 
 		err := filepath.WalkDir(filepath.Join(root, tree), func(path string, entry fs.DirEntry, err error) error {

@@ -18,13 +18,19 @@ import (
 
 func TestRustDevelopmentUsesSharedNativePlan(t *testing.T) {
 	root := t.TempDir()
-	source := filepath.Join(reporoot.Path(t), "test/live/fixtures/development/rust-development/consumer")
+
+	const fixture = "e2e/fixtures/rust-development"
+
+	source := filepath.Join(reporoot.Path(t), fixture)
 	binary, err := os.Executable()
 	require.NoError(t, err)
 	cmd := exec.CommandContext(t.Context(), binary, "-test.run=^TestCI_ReleaseOwnerCLI$", "--", "container", "release-images", "plan", "--file", filepath.Join(source, ".forge-ci/development-images.yml"), "--image-repository", "registry.example/acme/dev", "--registry-username", "acme", "--tag", "v0.1.0-dev.aaaaaaaaaaaa", "--output", filepath.Join(root, "plan.json"))
 	cmd.Dir = source
 
-	cmd.Env = append(os.Environ(), "RELEASE_OWNER_HELPER=1", "RELEASE_PLATFORMS=", "FORGEJO_SERVER=https://forge.example", "FORGEJO_REPO=acme/dev")
+	cmd.Env = []string{
+		"PATH=" + os.Getenv("PATH"), "HOME=" + root, "RELEASE_OWNER_HELPER=1",
+		"FORGEJO_SERVER=https://forge.example", "FORGEJO_REPO=acme/dev",
+	}
 	body, err := cmd.CombinedOutput()
 	require.NoError(t, err, "%s", body)
 	body, err = os.ReadFile(filepath.Join(root, "plan.json"))
@@ -43,7 +49,7 @@ func TestRustDevelopmentUsesSharedNativePlan(t *testing.T) {
 	}
 
 	require.ElementsMatch(t, []string{"/worker", "/usr/local/bin/key-tool", "/api-service", "/usr/local/bin/load-generator"}, paths)
-	script := string(reporoot.ReadFile(t, "test/live/fixtures/development/rust-development/consumer/ci/produce.sh"))
+	script := string(reporoot.ReadFile(t, fixture+"/ci/produce.sh"))
 	require.Less(t, strings.Index(script, "release-images build"), strings.Index(script, "container login"))
 	require.Contains(t, script, `--layout-source amd64=.git/development-layouts`)
 	require.Contains(t, script, `--digest-only`)

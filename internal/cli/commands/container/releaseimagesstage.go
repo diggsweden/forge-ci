@@ -37,8 +37,8 @@ func releaseImagesStageFlags() []cli.Flag {
 	return []cli.Flag{
 		&cli.StringFlag{Name: "stage-registry", Usage: "optional expected destination registry hostname; must match the stage repository"},
 		&cli.StringFlag{Name: flagStageRepo, Usage: stageRepoUsage + "; for a named stage only, defaulting to $" + stageRepoEnv},
-		&cli.StringFlag{Name: flagStageRegistryUsername, Usage: "user the destination registry's token logs in as, when a named stage's --stage-repo is on another registry; defaults to $" + stageRegistryUserEnv},
-		&cli.StringFlag{Name: flagStageRegistryPasswordFile, Usage: "file holding the destination registry's token (\"-\" reads stdin) when a named stage's --stage-repo is on another registry; defaults to $" + stageRegistryPasswordEnv},
+		&cli.StringFlag{Name: flagStageRegistryUsername, Usage: "destination user for a named stage; defaults to $" + stageRegistryUserEnv + " on another registry. On the same registry give both stage credential flags for separate project logins"},
+		&cli.StringFlag{Name: flagStageRegistryPasswordFile, Usage: "file holding the named stage's destination token (\"-\" reads stdin); defaults to $" + stageRegistryPasswordEnv + " on another registry"},
 	}
 }
 
@@ -57,48 +57,50 @@ type releaseImagesStage struct {
 }
 
 func releaseImagesStageFromCmd(cmd *cli.Command, common releaseImagesCommon) (releaseImagesStage, error) {
-	name := cmd.String(flagStage)
-	if name == "" {
+	if err := common.singleStdin(cmd); err != nil {
+		return releaseImagesStage{}, err
+	}
+
+	target := imageledger.Stage{Name: cmd.String(flagStage), TargetRepo: strings.TrimSpace(cmd.String(flagStageRepo))}
+	if target.Name == "" {
 		return releaseImagesStage{}, fmt.Errorf("release images: --stage must be a nonempty ASCII alphanumeric token: %w", errs.ErrUsage)
 	}
 
-	if err := (imageledger.Stage{Name: name}).Validate(); err != nil {
-		return releaseImagesStage{}, err
-	}
-
 	// The release reads no stage variable; a named stage defaults to them.
-	targetRepo := strings.TrimSpace(cmd.String(flagStageRepo))
-	if name != imageledger.ReleaseStageName && targetRepo == "" {
-		targetRepo = strings.TrimSpace(os.Getenv(stageRepoEnv))
+	if !target.IsRelease() && target.TargetRepo == "" {
+		target.TargetRepo = strings.TrimSpace(os.Getenv(stageRepoEnv))
 	}
 
-	stage := imageledger.Stage{Name: name, TargetRepo: targetRepo}
-	if err := stage.Validate(); err != nil {
+	if err := target.Validate(); err != nil {
 		return releaseImagesStage{}, err
 	}
 
-	username := strings.TrimSpace(cmd.String(flagStageRegistryUsername))
-	passwordFile := cmd.String(flagStageRegistryPasswordFile)
+	stage := releaseImagesStage{
+		Stage:        target,
+		Username:     strings.TrimSpace(cmd.String(flagStageRegistryUsername)),
+		PasswordFile: cmd.String(flagStageRegistryPasswordFile),
+	}
+	if !stage.IsRelease() {
+		return resolveNamedStage(cmd, common, stage)
+	}
 
 	// The ledger, provenance and release notes name the build repository, so
 	// the release's final and moving tags stay there. Only the flags are
 	// refused: a workflow may set the stage registry's variables once for its
 	// named-stage jobs, and the release never reads them.
-	if stage.IsRelease() {
-		if stage.TargetRepo != "" || username != "" || passwordFile != "" || cmd.String("stage-registry") != "" {
-			return releaseImagesStage{}, fmt.Errorf("release images: the release stage stays in the build repository: --stage-repo, --%s and --%s are for a named stage; use an alphanumeric stage such as production for another destination: %w", flagStageRegistryUsername, flagStageRegistryPasswordFile, errs.ErrUsage)
-		}
-
-		return releaseImagesStage{Stage: stage, Repository: common.ExpectedImageRepository}, nil
+	if stage.TargetRepo != "" || stage.Username != "" || stage.PasswordFile != "" || cmd.String("stage-registry") != "" {
+		return releaseImagesStage{}, fmt.Errorf("release images: the release stage stays in the build repository: --stage-repo, --%s and --%s are for a named stage; use an alphanumeric stage such as production for another destination: %w", flagStageRegistryUsername, flagStageRegistryPasswordFile, errs.ErrUsage)
 	}
 
-	if username == "" {
-		username = strings.TrimSpace(os.Getenv(stageRegistryUserEnv))
-	}
+	stage.Repository = common.ExpectedImageRepository
 
-	repository := stage.DestinationRepository(common.ExpectedImageRepository)
+	return stage, nil
+}
 
-	host, err := appcontainer.RegistryHost(repository)
+func resolveNamedStage(cmd *cli.Command, common releaseImagesCommon, stage releaseImagesStage) (releaseImagesStage, error) {
+	stage.Repository = stage.DestinationRepository(common.ExpectedImageRepository)
+
+	host, err := appcontainer.RegistryHost(stage.Repository)
 	if err != nil {
 		return releaseImagesStage{}, err
 	}
@@ -107,20 +109,57 @@ func releaseImagesStageFromCmd(cmd *cli.Command, common releaseImagesCommon) (re
 		return releaseImagesStage{}, fmt.Errorf("stage registry %q differs from destination %q: %w", expected, host, errs.ErrValidation)
 	}
 
-	return releaseImagesStage{
-		Stage:         stage,
-		Repository:    repository,
-		Host:          host,
-		OtherRegistry: !strings.EqualFold(host, common.Registry),
-		Username:      username,
-		PasswordFile:  passwordFile,
-	}, nil
+	stage.Host = host
+	stage.OtherRegistry = !strings.EqualFold(host, common.Registry)
+
+	if stage.OtherRegistry && stage.Username == "" {
+		stage.Username = strings.TrimSpace(os.Getenv(stageRegistryUserEnv))
+	}
+
+	explicit := cmd.IsSet(flagStageRegistryUsername) || cmd.IsSet(flagStageRegistryPasswordFile)
+	if !stage.OtherRegistry && explicit && (stage.TargetRepo == "" || stage.Username == "" || stage.PasswordFile == "") {
+		return releaseImagesStage{}, fmt.Errorf("separate same-registry credentials require --stage-repo, --%s and --%s: %w", flagStageRegistryUsername, flagStageRegistryPasswordFile, errs.ErrUsage)
+	}
+
+	return stage, nil
 }
 
-// login adds the destination registry to the Docker config when the stage is
-// on another registry; on the release images' registry their login serves.
+// Docker config keys logins by host. For two grants on one host, keep only
+// the stage writer there and bind the reader to the exact source repository.
+func (s releaseImagesStage) registry(common releaseImagesCommon, authFile string) (*ociregistry.Adapter, error) {
+	if !s.OtherRegistry && s.Username != "" {
+		user, err := common.loginUser()
+		if err != nil {
+			return nil, err
+		}
+
+		password, err := regflags.LoginPassword(user, common.RegistryPasswordFile)
+		if err != nil {
+			return nil, err
+		}
+
+		origin := common.ServerURL
+		if common.Foreign {
+			origin = ""
+		}
+
+		reg, err := ociregistry.WithImportCredentials(common.ExpectedImageRepository, s.Repository, user, password, origin, authFile)
+		if err != nil {
+			return nil, err
+		}
+
+		return reg, s.login(authFile)
+	}
+
+	if err := common.login(authFile); err != nil {
+		return nil, err
+	}
+
+	return ociregistry.WithAuthFile(authFile), s.login(authFile)
+}
+
 func (s releaseImagesStage) login(authFile string) error {
-	if !s.OtherRegistry {
+	if !s.OtherRegistry && s.Username == "" {
 		return nil
 	}
 
@@ -149,7 +188,7 @@ func (s releaseImagesStage) login(authFile string) error {
 // images' own deleter on their registry, and through the destination
 // registry's on another one.
 func (s releaseImagesStage) tagDeleter(cmd *cli.Command, common releaseImagesCommon, authFile string) (imageledger.TagDeleter, error) {
-	if s.OtherRegistry {
+	if s.OtherRegistry || (common.Foreign && s.Username != "") {
 		oci := ociregistry.WithAuthFile(authFile)
 		if cmd.Bool(flagTagScopedDeletion) {
 			oci = oci.WithTagScopedDeletion()

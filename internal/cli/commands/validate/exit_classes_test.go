@@ -39,10 +39,10 @@ func TestValidateCommands_EachRefusalHasItsExitClassAndNoEffects(t *testing.T) {
 		exit  errs.ExitCodeType
 		cause string
 	}{
-		{name: "malformed SSH allowlist", argv: []string{"validate", "allowed-signers", "--path", fsys.Path("bad-signers")}, exit: errs.ExitCodeDataErr, cause: "bad-signers:1"},
-		{name: "malformed GPG allowlist", argv: []string{"validate", "gpg-keys", "--path", fsys.Path("bad-keys.asc")}, exit: errs.ExitCodeDataErr, cause: "block 1"},
-		{name: "missing SSH allowlist", argv: []string{"validate", "allowed-signers", "--path", fsys.Path("absent-signers")}, exit: errs.ExitCodeNoInput, cause: "absent-signers"},
-		{name: "missing GPG allowlist", argv: []string{"validate", "gpg-keys", "--path", fsys.Path("absent-keys.asc")}, exit: errs.ExitCodeNoInput, cause: "absent-keys.asc"},
+		{name: "malformed SSH allowlist", argv: []string{"validate", "signing", "allowed-signers", "--path", fsys.Path("bad-signers")}, exit: errs.ExitCodeDataErr, cause: "bad-signers:1"},
+		{name: "malformed GPG allowlist", argv: []string{"validate", "signing", "gpg-keys", "--path", fsys.Path("bad-keys.asc")}, exit: errs.ExitCodeDataErr, cause: "block 1"},
+		{name: "missing SSH allowlist", argv: []string{"validate", "signing", "allowed-signers", "--path", fsys.Path("absent-signers")}, exit: errs.ExitCodeNoInput, cause: "absent-signers"},
+		{name: "missing GPG allowlist", argv: []string{"validate", "signing", "gpg-keys", "--path", fsys.Path("absent-keys.asc")}, exit: errs.ExitCodeNoInput, cause: "absent-keys.asc"},
 		{name: "tag release-guard", argv: []string{"validate", "tag", "release-guard", "--tag", "not-a-tag"}, exit: errs.ExitCodeValidation, cause: `(got "not-a-tag")`},
 		{name: "expression default", argv: []string{"validate", "workflow-defaults", "--root", fsys.Path("expression")}, exit: errs.ExitCodeValidation, cause: "workflow input defaults validation failed"},
 		{name: "malformed workflow", argv: []string{"validate", "job-graph", "--root", fsys.Path("malformed")}, exit: errs.ExitCodeDataErr, cause: "broken.yml: parse workflow yaml"},

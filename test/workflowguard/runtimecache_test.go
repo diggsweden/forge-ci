@@ -27,33 +27,32 @@ func TestSelfRuntimeCache_IsRepositoryScoped(t *testing.T) {
 	}
 	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/self-runtime-container.yml"), &workflow))
 
-	for _, id := range []string{"verify", "publish-arch"} {
-		job, ok := workflow.Jobs[id]
-		require.True(t, ok)
+	job, ok := workflow.Jobs["build"]
+	require.True(t, ok, "single build job must exist")
+	require.NotContains(t, workflow.Jobs, "verify", "verify must stay collapsed into build (1x build)")
+	require.NotContains(t, workflow.Jobs, "publish-arch", "publish-arch must stay collapsed into build (1x build)")
 
-		caches, logins := 0, 0
+	caches, logins := 0, 0
 
-		for _, step := range job.Steps {
-			if cache, ok := step.Env["BUILD_CACHE_REPO"]; ok {
-				caches++
+	for _, step := range job.Steps {
+		if cache, ok := step.Env["BUILD_CACHE_REPO"]; ok {
+			caches++
 
-				if id == "verify" {
-					require.Equal(t, "${{ github.event_name != 'pull_request' && needs.image-coordinates.outputs.build-cache-repo || '' }}", cache)
-				} else {
-					require.Equal(t, "${{ needs.image-coordinates.outputs.build-cache-repo }}", cache)
-				}
-			}
-
-			if password, ok := step.Env["REGISTRY_PASSWORD"]; ok {
-				logins++
-
-				require.Equal(t, "${{ secrets.GITHUB_TOKEN }}", password)
-			}
+			require.Contains(t, []string{
+				"${{ github.event_name != 'pull_request' && needs.image-coordinates.outputs.build-cache-repo || '' }}",
+				"${{ needs.image-coordinates.outputs.build-cache-repo }}",
+			}, cache)
 		}
 
-		require.Equal(t, 1, caches, id)
-		require.Equal(t, 1, logins, id)
+		if password, ok := step.Env["REGISTRY_PASSWORD"]; ok {
+			logins++
+
+			require.Equal(t, "${{ secrets.GITHUB_TOKEN }}", password)
+		}
 	}
+
+	require.Equal(t, 2, caches, "build has publish-mode and verify-only-mode cache bindings")
+	require.Equal(t, 1, logins, "build")
 
 	// A fresh installation has no remote cache dependency. Only an explicit
 	// administrator-selected repository is passed to anonymous admission.
@@ -61,6 +60,5 @@ func TestSelfRuntimeCache_IsRepositoryScoped(t *testing.T) {
 	require.Contains(t, body, `REQUESTED_CACHE_REPO: ${{ vars.FORGE_CI_RUNTIME_BUILD_CACHE_REPO }}`)
 	require.Contains(t, body, `printf 'build-cache-repo=%s\n' "$REQUESTED_CACHE_REPO"`)
 	require.NotContains(t, body, `build-cache-repo=ghcr.io/`)
-	require.Equal(t, "read", workflow.Jobs["verify"].Permissions["packages"])
-	require.Equal(t, "read", workflow.Jobs["publish-arch"].Permissions["packages"])
+	require.Equal(t, "read", workflow.Jobs["build"].Permissions["packages"])
 }

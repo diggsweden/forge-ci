@@ -19,7 +19,7 @@ import (
 
 	domainartifact "github.com/diggsweden/forge-ci/internal/domain/artifact"
 
-	gogithub "github.com/google/go-github/v76/github"
+	gogithub "github.com/google/go-github/v91/github"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/httpretry"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
@@ -88,14 +88,14 @@ func (p *Provider) PublishSelfRuntimeCLI(ctx context.Context, policy domainrelea
 	// Metadata is updated before the asset commit. During payload replacement
 	// consumers may see a mixed set, but the old checksum (or no checksum while
 	// it is directly replaced) makes verification fail closed.
-	req := releaseRequest(spec, body)
+	req := updateReleaseRequest(spec, body)
 	req.TargetCommitish = new(targetSHA)
 
 	if freshErr := fresh(); freshErr != nil {
 		return freshErr
 	}
 
-	if _, _, editErr := client.Repositories.EditRelease(ctx, owner, repo, releaseID, req); editErr != nil {
+	if _, _, editErr := client.Repositories.UpdateRelease(ctx, owner, repo, releaseID, req); editErr != nil {
 		return fmt.Errorf("publish self-runtime release %q: %w", spec.Tag, classifyGitHubError(editErr))
 	}
 

@@ -148,7 +148,7 @@ func promoteEntry(ctx context.Context, reg Registry, sigCopier SignatureCopier, 
 		if dest.Immutable {
 			// Recheck immutability immediately before copying, even after batch
 			// preflight: a different digest is a refusal, never an overwrite.
-			ready, err := immutableFinalAlreadyServesDigest(ctx, reg, dest.Ref, entry.Digest)
+			ready, err := CheckImmutableTag(ctx, reg, dest.Ref, entry.Digest)
 			if err != nil {
 				return copied, err
 			}
@@ -183,7 +183,7 @@ func preflightImmutableDestinations(ctx context.Context, reg DigestResolver, ent
 				continue
 			}
 
-			if _, err := immutableFinalAlreadyServesDigest(ctx, reg, dest.Ref, entry.Digest); err != nil {
+			if _, err := CheckImmutableTag(ctx, reg, dest.Ref, entry.Digest); err != nil {
 				return fmt.Errorf("imageledger: entry %d: %w", idx, err)
 			}
 		}
@@ -220,7 +220,9 @@ func promotionSource(ctx context.Context, reg DigestResolver, entry Entry) (stri
 	return entry.Ref, nil
 }
 
-func immutableFinalAlreadyServesDigest(ctx context.Context, reg DigestResolver, ref, want string) (bool, error) {
+// CheckImmutableTag returns true for an identical publication, false for
+// an absent tag, and an error for a conflict or an inconclusive lookup.
+func CheckImmutableTag(ctx context.Context, reg DigestResolver, ref, want string) (bool, error) {
 	got, present, err := resolveDigestIfPresent(ctx, reg, ref)
 	if err != nil {
 		return false, fmt.Errorf("check immutable final tag: %w", err)

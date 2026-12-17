@@ -14,7 +14,8 @@ defaults:
 jobs:
   go:
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
-    timeout-minutes: 30
+    # Cold module and race builds share the two-core budget with vet.
+    timeout-minutes: 40
     # Source bootstrap needs Node for checkout, not a released forge-ci.
     # Use an approved non-root image; a Kubernetes pod profile sets the
     # effective UID itself. Neither case needs Docker user options.
@@ -79,17 +80,42 @@ jobs:
         run: go vet ./...
       - name: Check the built binary
         run: ./bin/forge-ci --version
+  lint:
+    # Opt-in lint gate matching GitHub's Self Pull Request lint job and
+    # GitLab's .gitlab-ci.yml lint job. Runs on pull requests when the
+    # administrator sets FORGE_CI_LINT_IMAGE to a digest-pinned non-root
+    # nanolinter image.
+    if: forgejo.event_name == 'pull_request' && vars.FORGE_CI_LINT_IMAGE != ''
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
+    timeout-minutes: 30
+    container:
+      image: ${{ vars.FORGE_CI_LINT_IMAGE }}
+    steps:
+      - name: Require a digest-pinned non-root lint image
+        env:
+          LINT_IMAGE: ${{ vars.FORGE_CI_LINT_IMAGE }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$LINT_IMAGE" =~ ^[a-z0-9]+([.-][a-z0-9]+)*(:[0-9]+)?/([a-z0-9]+(([._]|__|-+)[a-z0-9]+)*/)*[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?@sha256:[0-9a-f]{64}$ ]]; then
+            echo 'Set FORGE_CI_LINT_IMAGE to an approved digest-pinned non-root nanolinter image.' >&2
+            exit 1
+          fi
+          if [[ "$(id -u)" == 0 ]]; then
+            echo 'Self-build lint requires a non-root job user.' >&2
+            exit 1
+          fi
+      - name: Checkout full history for commit and secret checks
+        uses: https://code.forgejo.org/actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run nanolinter verify
+        run: nanolinter verify
   blackbox:
-    # The external black-box suite, as on GitHub: pull requests only, and only
-    # where an administrator names the suite. FORGE_CI_TESTSUITE_REPOSITORY is
-    # its owner/name on this forge, FORGE_CI_TESTSUITE_SHA the reviewed commit,
-    # FORGE_CI_TESTSUITE_IMAGE a digest-pinned image with mise, Git, GnuPG and
-    # working Buildah. The job is given no release credentials, and without
-    # the image it does not run: the change's code never runs on the bare
-    # runner.
-    # The suite runs Buildah, so it runs on the runners that permit a nested
-    # container engine when the installation names them, as image builds do.
-    if: forgejo.event_name == 'pull_request' && vars.FORGE_CI_TESTSUITE_REPOSITORY != '' && vars.FORGE_CI_TESTSUITE_IMAGE != '' && vars.CI_RUNNER_LABEL_CONTAINER != ''
+    # Nested black-box module (blackbox/): pull requests only, when an
+    # administrator configures a digest-pinned FORGE_CI_TESTSUITE_IMAGE and a
+    # Buildah-capable runner label. The job receives no release credentials.
+    if: forgejo.event_name == 'pull_request' && vars.FORGE_CI_TESTSUITE_IMAGE != '' && vars.CI_RUNNER_LABEL_CONTAINER != ''
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL_CONTAINER) }}
     timeout-minutes: 80
     container:
@@ -98,37 +124,38 @@ jobs:
       - name: Checkout the engine candidate
         uses: https://code.forgejo.org/actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Fetch the pinned suite
-        env:
-          SERVER_URL: ${{ forgejo.server_url }}
-          SUITE_REPOSITORY: ${{ vars.FORGE_CI_TESTSUITE_REPOSITORY }}
-          SUITE_SHA: ${{ vars.FORGE_CI_TESTSUITE_SHA }}
-        run: |
-          set -euo pipefail
-          if [[ ! "$SUITE_REPOSITORY" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*/[A-Za-z0-9_][A-Za-z0-9._-]*$ ]]; then
-            echo 'FORGE_CI_TESTSUITE_REPOSITORY must be the owner/name of the suite on this forge.' >&2
-            exit 2
-          fi
-          if [[ ! "$SUITE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo 'Set FORGE_CI_TESTSUITE_SHA to the full commit SHA of the reviewed suite.' >&2
-            exit 2
-          fi
-          suite="${RUNNER_TEMP:?}/forge-ci-blackbox-tests"
-          git init --quiet "$suite"
-          git -C "$suite" fetch --quiet --depth=1 "${SERVER_URL%/}/${SUITE_REPOSITORY}.git" "$SUITE_SHA"
-          git -C "$suite" checkout --quiet --detach "$SUITE_SHA"
       - name: Run the strict black-box suite
         timeout-minutes: 65
         env:
           FORGE_CI_TEST_SOURCE: ${{ forgejo.workspace }}
+          GRADE_BASE: ${{ forgejo.event.pull_request.base.sha }}
           FORGE_CI_BLACKBOX_PROFILE: strict
           TMPDIR: ${{ runner.temp }}
           GOTOOLCHAIN: auto
         run: |
           set -euo pipefail
-          cd "${RUNNER_TEMP:?}/forge-ci-blackbox-tests"
-          mise trust
+          grade=$(mktemp -d)
+          trap 'rm -rf "$grade"' EXIT
+          mkdir "$grade/blackbox"
+          # A 40-digit ID can resolve as an abbreviation in a SHA-256 checkout.
+          case "$(git rev-parse --show-object-format)" in
+            sha1)   [[ "$GRADE_BASE" =~ ^[0-9a-f]{40}$ ]] ;;
+            sha256) [[ "$GRADE_BASE" =~ ^[0-9a-f]{64}$ ]] ;;
+            *) exit 1 ;;
+          esac
+          tree=$(git rev-parse --verify "${GRADE_BASE}:blackbox" 2>/dev/null) || {
+            # Only the pre-monorepo base may use the frozen import.
+            test "$GRADE_BASE" = 2e8d94e287335b5cb6c506fd1cdb504dc21ea4f0
+            tree=1cfe9f68bd6bb6e2385cbbe1e887ae7cdc0ba539
+            # The frozen import omitted its tool manifest and lockfile.
+            git cat-file blob 1c419a6a57225b927c3f338537c1c727d938e590 >"$grade/blackbox/.mise.toml"
+            git cat-file blob 238244a27640bbaa8403ddeb6101accc07aa1f5e >"$grade/blackbox/mise.lock"
+          }
+          git archive "$tree" | tar -x -C "$grade/blackbox"
+          cd "$grade/blackbox"
+          mise trust .mise.toml
           mise install --locked go java rust
           mise exec --no-deps go java rust -- mise install --locked
           mise exec -- ./scripts/validate-strict-profile-contract.sh

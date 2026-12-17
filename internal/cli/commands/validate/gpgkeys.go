@@ -13,7 +13,7 @@ import (
 	appvalidate "github.com/diggsweden/forge-ci/internal/app/validate"
 )
 
-// gpgKeysCmd wires `forge-ci validate gpg-keys`. Structural format check
+// gpgKeysCmd wires `forge-ci validate signing gpg-keys`. Structural format check
 // on the armored GPG public-key bundle — catches truncated or
 // marker-less files before they reach CI tag-verification.
 func gpgKeysCmd() *cli.Command {
@@ -29,8 +29,8 @@ Exits non-zero with errors if the file is malformed. Useful as
 a pre-commit hook or CI pre-flight gate.
 
 EXAMPLE:
-   forge-ci validate gpg-keys
-   forge-ci validate gpg-keys --path .forge-ci/allowed_gpg_keys.asc`,
+   forge-ci validate signing gpg-keys
+   forge-ci validate signing gpg-keys --path .forge-ci/allowed_gpg_keys.asc`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:  flagPath,

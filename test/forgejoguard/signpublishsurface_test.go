@@ -51,6 +51,7 @@ func signPublishInputs() map[string]inputContract {
 		"registry-username":            {value: ""},
 		"release-draft":                {value: "false"},
 		"release-policy":               {value: "stable"},
+		"release-token-source":         {value: "secret"},
 		"enforce-swap-protection":      {value: "false"},
 		"registry-tag-scoped-deletion": {value: "false"},
 		"sign-distro-packages":         {value: "true"},
@@ -195,7 +196,7 @@ var actingCommand = regexp.MustCompile(
 func TestReleaseTag_IsVerifiedInEveryActingJob(t *testing.T) {
 	t.Parallel()
 
-	const verify = "run_forge_ci validate release-tag"
+	const verify = "run_forge_ci validate release tag"
 
 	parsed := loadWorkflow(t, signPublishWorkflow)
 	for _, name := range tagVerifyingJobs() {
@@ -228,7 +229,7 @@ func TestReleaseTag_IsVerifiedInEveryActingJob(t *testing.T) {
 		case acted < 0:
 			t.Errorf("job %s has no acting step, so the order check proves nothing", name)
 		case verified < 0:
-			t.Errorf("job %s does not run `validate release-tag`", name)
+			t.Errorf("job %s does not run `validate release tag`", name)
 		case verified > acted:
 			t.Errorf("job %s acts on the release in step %d, before it verifies the tag in step %d", name, acted+1, verified+1)
 		}
@@ -289,7 +290,7 @@ func credentialWiring() map[string]string {
 		"REGISTRY_TOKEN":              "secrets.RELEASE_REGISTRY_TOKEN",
 		"REGISTRY_USER":               "inputs['registry-username'] || vars.RELEASE_REGISTRY_USER",
 		"FORGE_CI_PACKAGE_API_TOKEN":  "secrets.RELEASE_REGISTRY_TOKEN",
-		"PUBLISH_RELEASE_TOKEN_INPUT": "secrets.RELEASE_TOKEN",
+		"PUBLISH_RELEASE_TOKEN_INPUT": releaseAPISelection,
 		"PACKAGE_TOKEN_INPUT":         "secrets.RELEASE_REGISTRY_TOKEN",
 	}
 }

@@ -16,6 +16,9 @@ func TestEveryCommand_RestrictsTheInheritedEnvironment(t *testing.T) {
 	t.Setenv("COSIGN_REPOSITORY", "untrusted")
 	t.Setenv("GPG_PRIVATE_KEY", "unrelated")
 	t.Setenv("CONTAINERS_STORAGE_CONF", "/runner/storage.conf")
+	t.Setenv("XDG_RUNTIME_DIR", "/runner/store/run")
+	t.Setenv("REGISTRY_AUTH_FILE", "/runner/login/auth.json")
+	t.Setenv("DOCKER_CONFIG", "/runner/docker")
 	t.Setenv("BUILDAH_ISOLATION", "chroot")
 	t.Setenv("HTTPS_PROXY", "http://proxy.example")
 	bins := mockbinary.New(t)
@@ -24,6 +27,12 @@ func TestEveryCommand_RestrictsTheInheritedEnvironment(t *testing.T) {
 [ "${CONTAINERS_STORAGE_CONF-}" = /runner/storage.conf ] || exit 32
 [ "${BUILDAH_ISOLATION-}" = chroot ] || exit 33
 [ "${HTTPS_PROXY-}" = http://proxy.example ] || exit 34
+[ "$XDG_RUNTIME_DIR" = /runner/store/run ] || exit 35
+[ "$DOCKER_CONFIG" = /runner/docker ] || exit 36
+case "$*" in
+  pull|"inspect image") [ "$REGISTRY_AUTH_FILE" = /runner/auth ] || exit 37 ;;
+  *) [ "$REGISTRY_AUTH_FILE" = /runner/login/auth.json ] || exit 38 ;;
+esac
 `)
 	adapter := &Adapter{Bin: bins.Path("buildah")}
 
@@ -41,7 +50,7 @@ func TestEveryCommand_RestrictsTheInheritedEnvironment(t *testing.T) {
 			case "output":
 				_, err = adapter.outputBytesWithEnv(t.Context(), nil, "inspect")
 			case "output-auth":
-				_, err = adapter.outputBytesWithEnv(t.Context(), []string{"REGISTRY_AUTH_FILE=/runner/auth"}, "inspect")
+				_, err = adapter.outputBytesWithEnv(t.Context(), []string{"REGISTRY_AUTH_FILE=/runner/auth"}, "inspect", "image")
 			}
 
 			if err != nil {

@@ -38,11 +38,30 @@ func TestSnapshotImage_SnapshotMavenBuildCommand(t *testing.T) {
 	command := &cli.Command{Name: "forge-ci", Commands: []*cli.Command{buildcmd.New()}}
 	ctx := t.Context()
 
-	if slices.Contains(os.Args[:separator], "--snapshot-maven-cancel") {
+	if cancelIdx := slices.Index(os.Args[:separator], "--snapshot-maven-cancel"); cancelIdx >= 0 {
 		var cancel context.CancelFunc
 
-		ctx, cancel = context.WithTimeout(ctx, 250*time.Millisecond)
+		ctx, cancel = context.WithCancel(ctx)
 		defer cancel()
+
+		// Cancel during discovery, not during CLI startup on a loaded runner.
+		go func() {
+			tick := time.NewTicker(10 * time.Millisecond)
+			defer tick.Stop()
+
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-tick.C:
+					if _, err := os.Stat(os.Args[cancelIdx+1]); err == nil {
+						cancel()
+
+						return
+					}
+				}
+			}
+		}()
 	}
 
 	require.NoError(t, command.Run(ctx, append([]string{"forge-ci"}, os.Args[separator+1:]...)))
@@ -171,7 +190,7 @@ printf 'synthetic jar' > target/service.jar
 			runner := &artifactRunner{run: func(request appsnapshot.ArtifactBuildRequest) error {
 				args := []string{"-test.run=^TestSnapshotImage_SnapshotMavenBuildCommand$", "--"}
 				if scenario == "cancel discovery" {
-					args = append(args, "--snapshot-maven-cancel")
+					args = append(args, "--snapshot-maven-cancel", filepath.Join(root, "probe-started"))
 				}
 
 				args = append(args, "--snapshot-maven-command")
@@ -221,7 +240,7 @@ printf 'synthetic jar' > target/service.jar
 
 				if scenario == "cancel discovery" {
 					require.FileExists(t, "probe-started")
-					require.ErrorContains(t, err, "context deadline exceeded")
+					require.ErrorContains(t, err, context.Canceled.Error())
 				}
 			default:
 				require.ErrorContains(t, err, "image runtime selectors lost")

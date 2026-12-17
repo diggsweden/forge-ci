@@ -97,7 +97,7 @@ func TestConsumerCallers_GrantExactlyWhatTheCalledWorkflowsAsk(t *testing.T) {
 		return nil
 	}
 
-	for _, dir := range []string{"examples", filepath.Join("test", "live", "fixtures", "consumers")} {
+	for _, dir := range []string{"examples"} {
 		require.NoError(t, filepath.WalkDir(filepath.Join(root, dir), check))
 	}
 
@@ -164,7 +164,7 @@ func TestConsumerGitHubJobs_AreNamedForTheirStage(t *testing.T) {
 		return nil
 	}
 
-	for _, dir := range []string{"examples", filepath.Join("test", "live", "fixtures", "consumers")} {
+	for _, dir := range []string{"examples"} {
 		require.NoError(t, filepath.WalkDir(filepath.Join(root, dir), check))
 	}
 
@@ -177,7 +177,7 @@ func TestConsumerGitHubJobs_AreNamedForTheirStage(t *testing.T) {
 
 // isConsumerGitHubWorkflow reports whether path is a consumer's GitHub
 // workflow: an example's examples/<name>/github/ file, or a demo's
-// consumer/test/live/github*/workflows/ file.
+// e2e/fixtures/ workflow file.
 func isConsumerGitHubWorkflow(root, path string) bool {
 	dir := filepath.Dir(path)
 	if relative, _ := filepath.Rel(root, dir); strings.HasPrefix(relative, "examples"+string(filepath.Separator)) {

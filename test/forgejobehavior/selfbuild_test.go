@@ -6,15 +6,11 @@
 package forgejobehavior
 
 import (
-	"maps"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/diggsweden/forge-ci/internal/testutil/mockbinary"
 	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
 )
 
@@ -160,64 +156,14 @@ func TestForgejoSelfBuild_BootstrapsWithoutPublishedEngine(t *testing.T) {
 	}
 }
 
-// The suite coordinates are administrator variables, but they reach git. A
-// value that is not an owner/name on this forge, or not a full commit, stops
-// the job before anything is fetched.
-func TestForgejoBlackboxFetch_RejectsUnreviewedCoordinates(t *testing.T) {
+func TestForgejoBlackbox_DoesNotFetchAnExternalSuite(t *testing.T) {
 	t.Parallel()
 
-	fetch := workflowStep(t, "self-pullrequest.yml", "blackbox", "Fetch the pinned suite")
-	if !maps.Equal(fetch.Env, map[string]string{
-		"SERVER_URL":       "${{ forgejo.server_url }}",
-		"SUITE_REPOSITORY": "${{ vars.FORGE_CI_TESTSUITE_REPOSITORY }}",
-		"SUITE_SHA":        "${{ vars.FORGE_CI_TESTSUITE_SHA }}",
-	}) || strings.Contains(fetch.Run, "${{") {
-		t.Fatalf("the fetch script must read its coordinates from its environment only: %q", fetch.Env)
-	}
-
-	sha := strings.Repeat("a", 40)
-	for name, testCase := range map[string]struct {
-		repository, sha string
-		fetched         bool
-	}{
-		"reviewed coordinates": {"acme/forge-ci-blackbox-tests", sha, true},
-		"another host":         {"https://other.example/acme/suite", sha, false},
-		"transport helper":     {"ext::sh -c id", sha, false},
-		"parent directory":     {"../suite", sha, false},
-		"nested path":          {"acme/team/suite", sha, false},
-		"no repository":        {"", sha, false},
-		"branch name":          {"acme/suite", "main", false},
-		"short commit":         {"acme/suite", sha[:12], false},
-		"no commit":            {"acme/suite", "", false},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			dir := t.TempDir()
-
-			record := filepath.Join(dir, "git.log")
-			mockbinary.WriteExecutable(t, filepath.Join(dir, "git"), []byte("#!/bin/sh\nprintf '%s\\n' \"$*\" >>\"$GIT_RECORD\"\n"))
-
-			cmd := exec.CommandContext(t.Context(), "bash", "-c", fetch.Run)
-			cmd.Env = []string{
-				"PATH=" + dir + ":/usr/bin:/bin", "RUNNER_TEMP=" + dir, "GIT_RECORD=" + record,
-				"SERVER_URL=https://forge.example/", "SUITE_REPOSITORY=" + testCase.repository, "SUITE_SHA=" + testCase.sha,
-			}
-			output, err := cmd.CombinedOutput()
-			calls, _ := os.ReadFile(record)
-
-			if !testCase.fetched {
-				if err == nil || len(calls) != 0 {
-					t.Fatalf("accepted %q at %q: err=%v git=%q output=%q", testCase.repository, testCase.sha, err, calls, output)
-				}
-
-				return
-			}
-
-			if err != nil || !strings.Contains(string(calls), "fetch --quiet --depth=1 https://forge.example/"+testCase.repository+".git "+testCase.sha) {
-				t.Fatalf("reviewed coordinates were not fetched from this forge: err=%v git=%q output=%q", err, calls, output)
-			}
-		})
+	body := string(reporoot.ReadFile(t, ".forgejo/workflows/self-pullrequest.yml"))
+	for _, forbidden := range []string{"FORGE_CI_TESTSUITE_REPOSITORY", "FORGE_CI_TESTSUITE_SHA", "Fetch the pinned suite"} {
+		if strings.Contains(body, forbidden) {
+			t.Fatalf("in-tree blackbox workflow must not reference %q", forbidden)
+		}
 	}
 }
 
@@ -244,30 +190,6 @@ func TestSelfBuildDispatch_DoesNotLaunchTheFullGitHubGate(t *testing.T) {
 			}
 		} else if job.If != "github.event_name == 'pull_request'" {
 			t.Fatalf("dispatch could launch the full %s job: %q", name, job.If)
-		}
-	}
-}
-
-func TestSelfBuildTrial_UsesTheExistingRepositoryReadinessBarriers(t *testing.T) {
-	t.Parallel()
-
-	body := string(reporoot.ReadFile(t, "test/live/internal/livetest/selfbuild_live_test.go"))
-	if !strings.Contains(body, `trial.waitWorkflows(repo, filepath.Join(root, ".github", "workflows"), file)`) {
-		t.Fatal("self-build indexing must wait for its dispatched workflow, not the unrelated reusable catalog")
-	}
-
-	for _, calls := range [][]string{
-		{"NewBareScratchRepo(", "head := consumer.PushSnapshot(", "EnableActions(", "SetRepoVariable(", "DispatchConsumerWorkflow("},
-		{"trial.NewConsumerRepository(", "trial.gitRemote(", "trial.waitWorkflows(", "trial.api.Actions.CreateWorkflowDispatchEventByFileName("},
-	} {
-		rest := body
-		for _, call := range calls {
-			at := strings.Index(rest, call)
-			if at < 0 {
-				t.Fatalf("self-build setup must retain readiness order %q; missing %q", calls, call)
-			}
-
-			rest = rest[at+len(call):]
 		}
 	}
 }

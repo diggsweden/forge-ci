@@ -32,7 +32,7 @@ func TestDistroPackages_AreRefusedByTheGitLabPlanAndAdmittedByForgejos(t *testin
 	require.NoError(t, os.WriteFile(declaration, []byte(distroPackagesDeclaration), 0o600))
 
 	err := plancmd.New().Run(t.Context(), []string{
-		"plan", "gitlab-release-pipeline", "--file", declaration,
+		"plan", "gitlab", "release", "--file", declaration,
 		"--runtime-image-go", "registry.example/go@sha256:" + strings.Repeat("1", 64),
 		"--output", jobs,
 	})

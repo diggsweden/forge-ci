@@ -31,7 +31,7 @@ func releasePlans(declaration, dir string) map[string][]string {
 			"--runtime-image-java", image("java"), "--runtime-image-node", image("node"), "--runtime-image-rust", image("rust"),
 		},
 		"gitlab": {
-			"plan", "gitlab-release-pipeline", "--file", declaration, "--output", filepath.Join(dir, "gitlab.yml"),
+			"plan", "gitlab", "release", "--file", declaration, "--output", filepath.Join(dir, "gitlab.yml"),
 			"--runtime-image-java", image("java"), "--runtime-image-node", image("node"), "--runtime-image-go", image("go"),
 			"--runtime-image-rust", image("rust"), "--runtime-image-android", image("android"),
 		},
@@ -88,56 +88,38 @@ func TestReleasePlans_WarnAboutSigningTheReleaseDoesNotUse(t *testing.T) { //nol
 
 		// The re-checks of the same declaration later in the run do not repeat
 		// the warning.
-		for _, verb := range []string{"release-versions", "gitlab-release-pipeline"} {
+		for _, argv := range [][]string{{"plan", "release-versions"}, {"plan", "gitlab", "release"}} {
 			require.NoError(t, os.WriteFile(env.SummaryPath, nil, 0o600))
-			require.NoError(t, plancmd.New().Run(t.Context(), []string{
-				"plan", verb, "--file", declaration, "--prepare-plan-output", filepath.Join(dir, "prepare.json"),
-			}), "%s re-check of %s", verb, tc.name)
-			require.NotContains(t, env.Summary(), "Release signing", "%s re-check of %s", verb, tc.name)
+			require.NoError(t, plancmd.New().Run(t.Context(), append(argv,
+				"--file", declaration, "--prepare-plan-output", filepath.Join(dir, "prepare.json"),
+			)), "%v re-check of %s", argv, tc.name)
+			require.NotContains(t, env.Summary(), "Release signing", "%v re-check of %s", argv, tc.name)
 		}
 	}
 }
 
-// Every demo declaration plans through the Forgejo and the GitLab release:
-// the demos share one artifacts.yml between the forges, so a release plan that
-// refused one would stop that demo's release on the forge.
+// Every example declaration plans through the Forgejo and the GitLab release:
+// the examples share one artifacts.yml between the forges, so a release plan
+// that refused one would stop that example's release on the forge.
 func TestReleasePlans_PlanEveryDemoDeclaration(t *testing.T) { //nolint:paralleltest // the step summary is the environment's.
 	ghaenv.Setup(t)
 
-	consumers := filepath.Join(reporoot.Path(t), "test", "live", "fixtures", "consumers")
+	examplesDir := filepath.Join(reporoot.Path(t), "examples")
+	matches, err := filepath.Glob(filepath.Join(examplesDir, "*", "artifacts.yml"))
+	require.NoError(t, err)
+	require.NotEmpty(t, matches)
 
-	// Each demo's declaration, which every forge's lane releases with, and the
-	// overlays only a Forgejo lane releases with.
-	forges := map[string][]string{}
-
-	for pattern, served := range map[string][]string{
-		filepath.Join(consumers, "*", "consumer", ".forge-ci", "artifacts.yml"):                              {"forgejo", "gitlab"},
-		filepath.Join(consumers, "*", "consumer", "test", "live", "forgejo-*", ".forge-ci", "artifacts.yml"): {"forgejo"},
-	} {
-		matches, err := filepath.Glob(pattern)
-		require.NoError(t, err)
-		require.NotEmpty(t, matches, pattern)
-
-		for _, match := range matches {
-			forges[match] = served
-		}
-	}
-
-	for declaration, served := range forges {
-		demo, err := filepath.Rel(consumers, declaration)
+	for _, declaration := range matches {
+		demo, err := filepath.Rel(examplesDir, declaration)
 		require.NoError(t, err)
 
 		dir := t.TempDir()
-
-		// GitLab's job list also refuses publishing it has no registry for, a
-		// rule of its own, so GitLab plans the release as every release job
-		// does, which is also where a refused declaration would stop it.
 		plans := map[string][]string{
 			"forgejo": releasePlans(declaration, dir)["forgejo"],
-			"gitlab":  {"plan", "gitlab-release-pipeline", "--file", declaration, "--prepare-plan-output", filepath.Join(dir, "gitlab.json")},
+			"gitlab":  {"plan", "gitlab", "release", "--file", declaration, "--prepare-plan-output", filepath.Join(dir, "gitlab.json")},
 		}
 
-		for _, forge := range served {
+		for _, forge := range []string{"forgejo", "gitlab"} {
 			args := plans[forge]
 			err := plancmd.New().Run(t.Context(), args)
 			require.NoError(t, err, "%s on %s: %s", demo, forge, strings.Join(args, " "))

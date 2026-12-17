@@ -46,6 +46,60 @@ func TestExecAdapters_ClassifyStartFailures(t *testing.T) {
 	t.Logf("checked %d process call sites recursively", checked)
 }
 
+// TestNoRawExecOutsideAdapters ensures CLI, application, and domain packages
+// delegate subprocess execution to adapters/safeexec rather than calling
+// os/exec.Command or os/exec.CommandContext directly.
+func TestNoRawExecOutsideAdapters(t *testing.T) {
+	t.Parallel()
+
+	root := reporoot.Path(t)
+	fset := token.NewFileSet()
+
+	var offenders []string
+
+	for _, rel := range []string{"internal/cli", "internal/app", "internal/domain"} {
+		dir := filepath.Join(root, rel)
+
+		err := filepath.WalkDir(dir, func(p string, entry fs.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
+			}
+
+			if !isProductGoFile(entry, p) {
+				return nil
+			}
+
+			file, parseErr := parser.ParseFile(fset, p, nil, 0)
+			if parseErr != nil {
+				return parseErr
+			}
+
+			ast.Inspect(file, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+
+				if target := execImported(file, call.Fun); target == "os/exec.Command" || target == "os/exec.CommandContext" {
+					pos := fset.Position(call.Pos())
+					offenders = append(offenders, fmt.Sprintf("%s:%d: %s", pos.Filename, pos.Line, target))
+				}
+
+				return true
+			})
+
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if len(offenders) > 0 {
+		t.Fatalf("raw os/exec command calls outside internal/adapters:\n%s\nDelegate subprocesses through an adapter using internal/safeexec.", strings.Join(offenders, "\n"))
+	}
+}
+
 func execAdapterUsage(tree fs.FS) (int, []string, error) {
 	fset := token.NewFileSet()
 	packages := map[string][]*ast.File{}

@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+#
+# Runtime promotion only. Use this caller for the protected final vX.Y.Z tag
+# after publishing signed images for its parent commit. Match the namespace,
+# platforms and public key to the publisher in self-runtime-images.example.yml.
+# Release preparation and CI/CD Catalog publication are separate pipelines.
+stages:
+  - plan
+  - build
+  - publish
+  - sign
+  - promote
+
+include:
+  - local: /.gitlab/runtime-images.yml
+    inputs:
+      server-url: https://gitlab.example.com
+      registry: registry.example.com
+      image-namespace: registry.example.com/group/forge-ci
+      publication-branch: main
+      mode: promote-release
+      release-platforms: linux/amd64
+      job-image: registry.example.com/group/forge-ci-runtime@sha256:PIN_JOB_IMAGE_DIGEST
+      build-image: registry.example.com/group/buildah-job@sha256:PIN_BUILD_IMAGE_DIGEST
+      signer-image: registry.example.com/group/forge-ci-signer@sha256:PIN_SIGNER_IMAGE_DIGEST
+      signing-method: kms
+      cosign-public-key-sha256: PIN_COSIGN_PUBLIC_KEY_SHA256
+      build-runner-tags-linux-amd64: [build-amd64]
+      build-runner-tags-linux-arm64: []
+      stage-promote: promote

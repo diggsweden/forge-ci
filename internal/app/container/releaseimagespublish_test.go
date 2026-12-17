@@ -40,6 +40,7 @@ import (
 	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
 	domainrelease "github.com/diggsweden/forge-ci/internal/domain/release"
 	domainsbom "github.com/diggsweden/forge-ci/internal/domain/sbom"
+	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 )
 
 type releaseImagesPublishFixture struct {
@@ -660,6 +661,8 @@ func collectNativeImageEvidence(t *testing.T, images string) ([]byte, error) {
 // up in the release's one SBOM bundle, beside the build's SBOM when it has
 // one, and none is a release file of its own.
 func TestNativeImageSBOMs_JoinTheSBOMBundleJourney(t *testing.T) {
+	testenv.New(t)
+
 	for _, defect := range []string{"", "no build SBOM", "missing index", "changed index", "missing platform", "changed platform", "extra publisher SBOM", "missing pin", "unregistered platform", "bundle not the checksummed one", "signature already written"} {
 		t.Run(defect, func(t *testing.T) {
 			fixture := newReleaseImagesPublishFixture(t)

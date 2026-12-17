@@ -440,7 +440,7 @@ func TestGitLabBehavior_BasePromotionSignsOnlyAStageNotYetPromoted(t *testing.T)
 	}
 }
 
-// "Check: release plan" calls plan gitlab-release-pipeline with flags that
+// "Check: release plan" calls plan gitlab release with flags that
 // command defines and no other: a flag the engine dropped would fail every
 // release at its first job, whatever the builder.
 func TestReleasePlan_PassesOnlyTheFlagsOfItsCommand(t *testing.T) {
@@ -457,7 +457,7 @@ func TestReleasePlan_PassesOnlyTheFlagsOfItsCommand(t *testing.T) {
 	}
 	script := fmt.Sprint(gitlabrender.Jobs(t, "templates/release.yml", given)["Check: release plan"]["script"])
 	verified := strings.Index(script, "SIGNER_STRICT=1 verify_forge_ci")
-	author := strings.Index(script, `"${engine}" validate release-author --require-ssh-host-pin`)
+	author := strings.Index(script, `"${engine}" validate release author --require-ssh-host-pin`)
 
 	checkout := strings.Index(script, `"${engine}" platform checkout`)
 	if verified < 0 || author <= verified || checkout <= author {
@@ -466,7 +466,7 @@ func TestReleasePlan_PassesOnlyTheFlagsOfItsCommand(t *testing.T) {
 
 	defined := map[string]bool{}
 
-	command := enginecli.New(enginecli.BuildInfo{}).Command("plan").Command("gitlab-release-pipeline")
+	command := enginecli.New(enginecli.BuildInfo{}).Command("plan").Command("gitlab").Command("release")
 	for _, flag := range command.Flags {
 		for _, name := range flag.Names() {
 			defined["--"+name] = true
@@ -486,7 +486,7 @@ func TestReleasePlan_PassesOnlyTheFlagsOfItsCommand(t *testing.T) {
 		for field := range strings.FieldsSeq(array) {
 			name, _, _ := strings.Cut(field, "=")
 			if strings.HasPrefix(name, "--") && !defined[name] {
-				t.Errorf("the release plan passes %s, which plan gitlab-release-pipeline does not define", name)
+				t.Errorf("the release plan passes %s, which plan gitlab release does not define", name)
 			}
 		}
 	}

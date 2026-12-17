@@ -23,7 +23,8 @@ self-build:
   # It runs as its own user, or the one the pool assigns; the script refuses root.
   image:
     name: $FORGE_CI_SELF_BUILD_IMAGE
-  timeout: 30m
+  # A cold runner builds both engine targets before compiling the race suite.
+  timeout: 40m
   variables:
     GIT_SUBMODULE_STRATEGY: none
     GOTOOLCHAIN: local
@@ -51,6 +52,71 @@ self-build:
     - just test-fuzz
     - go vet ./...
     - ./bin/forge-ci --version
+
+# Opt-in lint gate matching GitHub and Forgejo self-pullrequest.yml.
+# Runs on merge requests when the administrator pins FORGE_CI_LINT_IMAGE.
+self-lint:
+  stage: test
+  image:
+    name: $FORGE_CI_LINT_IMAGE
+  timeout: 30m
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+    GIT_DEPTH: '0'
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $FORGE_CI_LINT_IMAGE'
+  script:
+    - |
+      if [ "$(id -u)" -eq 0 ]; then
+        echo 'FORGE_CI_LINT_IMAGE runs as root. Name a digest-pinned non-root nanolinter image.' >&2
+        exit 1
+      fi
+    - nanolinter verify
+
+# Opt-in strict black-box suite (nested blackbox/ module) matching GitHub and
+# Forgejo self-pullrequest.yml. Runs on merge requests when an administrator
+# configures FORGE_CI_TESTSUITE_IMAGE.
+self-blackbox:
+  stage: test
+  image:
+    name: $FORGE_CI_TESTSUITE_IMAGE
+  timeout: 80m
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+    FORGE_CI_BLACKBOX_PROFILE: strict
+    GIT_DEPTH: '0'
+    GOTOOLCHAIN: auto
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $FORGE_CI_TESTSUITE_IMAGE'
+  script:
+    - |
+      set -euo pipefail
+      export FORGE_CI_TEST_SOURCE="$CI_PROJECT_DIR"
+      grade=$(mktemp -d)
+      trap 'rm -rf "$grade"' EXIT
+      mkdir "$grade/blackbox"
+      GRADE_BASE=${CI_MERGE_REQUEST_TARGET_BRANCH_SHA:-${CI_MERGE_REQUEST_DIFF_BASE_SHA:?}}
+      # A 40-digit ID can resolve as an abbreviation in a SHA-256 checkout.
+      case "$(git rev-parse --show-object-format)" in
+        sha1)   [[ "$GRADE_BASE" =~ ^[0-9a-f]{40}$ ]] ;;
+        sha256) [[ "$GRADE_BASE" =~ ^[0-9a-f]{64}$ ]] ;;
+        *) exit 1 ;;
+      esac
+      tree=$(git rev-parse --verify "${GRADE_BASE}:blackbox" 2>/dev/null) || {
+        # Only the pre-monorepo base may use the frozen import.
+        test "$GRADE_BASE" = 2e8d94e287335b5cb6c506fd1cdb504dc21ea4f0
+        tree=1cfe9f68bd6bb6e2385cbbe1e887ae7cdc0ba539
+        # The frozen import omitted its tool manifest and lockfile.
+        git cat-file blob 1c419a6a57225b927c3f338537c1c727d938e590 >"$grade/blackbox/.mise.toml"
+        git cat-file blob 238244a27640bbaa8403ddeb6101accc07aa1f5e >"$grade/blackbox/mise.lock"
+      }
+      git archive "$tree" | tar -x -C "$grade/blackbox"
+      cd "$grade/blackbox"
+      mise trust .mise.toml
+      mise install --locked go java rust
+      mise exec --no-deps go java rust -- mise install --locked
+      mise exec -- ./scripts/validate-strict-profile-contract.sh
+      mise exec -- go test -tags=blackbox -count=1 -timeout 35m ./tests/blackbox/...
 
 # Publish to the CI/CD Catalog when a semver tag is pushed.
 create-release:

@@ -112,7 +112,7 @@ rc_checkout() {
 rc_request_checkout() {
   rc_checkout "${RELEASE_REQUEST_SHA}"
   printf '%s\n' "${RC_REQUEST_ALLOWED_SIGNERS:?}" >"${RC_WORK}/release-request-allowed-signers"
-  rc_engine validate release-request --release-request "${CI_COMMIT_TAG}" --tag "${RELEASE_TAG}" \
+  rc_engine validate release request --release-request "${CI_COMMIT_TAG}" --tag "${RELEASE_TAG}" \
     --expected-commit "${RELEASE_REQUEST_SHA}" --allowed-signers-file "${RC_WORK}/release-request-allowed-signers"
   rc_engine validate tag commit --tag "${CI_COMMIT_TAG}" --branch "${RC_RELEASE_BRANCH}" --require-head
 }
@@ -124,7 +124,7 @@ rc_request_checkout() {
 rc_release_plan() {
   local -a file=()
   if [ -n "${RC_ARTIFACTS_CONFIG?}" ]; then file=(--file "${RC_ARTIFACTS_CONFIG}"); fi
-  rc_engine plan gitlab-release-pipeline "${file[@]}" \
+  rc_engine plan gitlab release "${file[@]}" \
     --base-stages "${RC_BASE_STAGES?}" "$@"
 }
 
@@ -136,7 +136,7 @@ rc_release_checkout() {
   # plan's version bump: each planned project's changelog copy and version
   # files, native ones a verified version substitution. Nothing else is built.
   rc_release_plan --prepare-plan-output "${RC_WORK:?}/prepare-plan.json"
-  rc_engine validate release-tag --release-sha "${RELEASE_SHA}" --tag "${RELEASE_TAG}" \
+  rc_engine validate release tag --release-sha "${RELEASE_SHA}" --tag "${RELEASE_TAG}" \
     --expected-parent "${RELEASE_REQUEST_SHA}" --changelog-only --prepare-plan-file "${RC_WORK}/prepare-plan.json" \
     --repo-url "${RC_SERVER_URL}/${CI_PROJECT_PATH}.git"
 }
@@ -166,22 +166,34 @@ rc_cleanup_work() {
 # nothing is installed at run time. kaniko's image is admitted as the
 # snapshot builds admit it: by the kaniko job image's title and the engine
 # project it was built from.
-rc_image_builder() (
+rc_image_builder() {
+  local builder=${CI_IMAGE_BUILDER:-buildah}
+  if [ "$builder" = buildah ]; then
+    # shellcheck source=.engine/bin/lib-buildah-env.sh
+    source "${RC_HELPERS_DIR:?}/.engine/bin/lib-buildah-env.sh" || return
+    forge_ci_setup_buildah rc_setup_builder "$builder"
+  else
+    rc_setup_builder "$builder"
+  fi
+}
+
+rc_setup_builder() (
   local -a auth_args=()
-  local auth_dir=''
+  local builder=$1 auth_dir=''
+  shift
   trap 'if [ -n "$auth_dir" ]; then rm -rf -- "$auth_dir"; fi' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM HUP
   # The job token reads what the runner pulled the job's image with.
-  if [ "${CI_IMAGE_BUILDER:-buildah}" = kaniko ] && [ -n "${RC_REGISTRY:-}" ]; then
+  if [ "$builder" = kaniko ] && [ -n "${RC_REGISTRY:-}" ]; then
     auth_dir=$(mktemp -d "${RC_WORK:?}/builder-auth.XXXXXX") || return
     auth_args=(--auth-file "${auth_dir}/auth.json")
     printf '%s' "${CI_JOB_TOKEN:?}" | rc_engine container login --registry "${RC_REGISTRY}" \
       --registry-username gitlab-ci-token --registry-password-file - "${auth_args[@]}" || return
   fi
-  rc_engine container setup-image-builder --image-builder "${CI_IMAGE_BUILDER:-buildah}" \
+  rc_engine container setup-image-builder --image-builder "$builder" \
     --job-image "${CI_IMAGE_BUILDER_JOB_IMAGE:-}" --engine-repository "${FORGE_CI_REPOSITORY_URL:?}" \
-    --require-job-image --install-packages=false --probe-build=true --print-store=false --summary=false "${auth_args[@]}"
+    --require-job-image --install-packages=false --probe-build=true --print-store=false --summary=false "${auth_args[@]}" "$@"
 )
 
 rc_render_changelog() {
@@ -895,7 +907,7 @@ rc_signing_preflight() {
   export COSIGN_KEY="${RELEASE_COSIGN_PRIVATE_KEY:?}" COSIGN_PASSWORD="${RELEASE_COSIGN_PASSPHRASE:?}"
   # --key stays explicit here: GitLab hands project variables to the job, and
   # a $SIGN_KEY one would otherwise replace the default key being bound.
-  rc_engine validate signing-key --key env://COSIGN_KEY --trusted-public-key "${RC_WORK}/trusted.pub" \
+  rc_engine validate signing key --key env://COSIGN_KEY --trusted-public-key "${RC_WORK}/trusted.pub" \
     --trusted-public-key-digest "${RC_WORK}/cosign.pub.sha256"
   local gpg_required=''
   if [ "${distro_packages}" = true ]; then
@@ -989,10 +1001,12 @@ rc_sign_release() {
   rc_require_absent "${DIST_DIR}/release-images-publication.json"
   if [ -f "${DIST_DIR}/release-images.json" ]; then
     rc_publication_scope
-    REGISTRY_USER="${RELEASE_REGISTRY_USER:?}" REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" \
+    # Read staging as this job; only the publication identity writes the copy.
+    printf '%s' "${CI_JOB_TOKEN:?}" | REGISTRY_USER="${RELEASE_REGISTRY_USER:?}" REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" \
       rc_engine container release-images import --dist-dir "${DIST_DIR}" --ledger "${DIST_DIR}/release-images.json" \
+      --source-registry-username gitlab-ci-token --source-registry-password-file - --source-registry-auth-origin "${RC_SERVER_URL:?}" \
       --tag "${RELEASE_TAG}" --registry "${RC_REGISTRY}" \
-      --expected-image-repository "${RC_REGISTRY_IMAGE}" --destination-repository "${RC_PUBLICATION_IMAGE_REPOSITORY:?}" \
+      --image-repository "${RC_REGISTRY_IMAGE}" --destination-repository "${RC_PUBLICATION_IMAGE_REPOSITORY:?}" \
       --output "${DIST_DIR}/release-images-publication.json"
   fi
   if [ "${RC_SIGN_DISTRO_PACKAGES}" = true ]; then
@@ -1014,7 +1028,7 @@ rc_sign_release() {
     REGISTRY_USER="${RELEASE_REGISTRY_USER:?}" REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" \
       rc_engine container release-images sign --ledger "${DIST_DIR}/release-images-publication.json" --method kms --key env://COSIGN_KEY \
       --registry "${RC_REGISTRY}" \
-      --expected-image-repository "${RC_PUBLICATION_IMAGE_REPOSITORY}" --expected-base-repository "${base_repository}"
+      --image-repository "${RC_PUBLICATION_IMAGE_REPOSITORY}" --expected-base-repository "${base_repository}"
   fi
   rc_engine release sign --method kms --key env://COSIGN_KEY --no-checksums-file \
     --manifest "${RELEASE_FILES_MANIFEST}" --dist-dir "${DIST_DIR}" --manifest-section evidence
@@ -1034,7 +1048,7 @@ rc_promote_release() {
   REGISTRY_USER="${RELEASE_REGISTRY_USER:?}" REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" \
     rc_engine container release-images promote --ledger "${DIST_DIR}/release-images-publication.json" \
     --registry "${RC_REGISTRY}" \
-    --expected-image-repository "${RC_PUBLICATION_IMAGE_REPOSITORY}" --journal "${CI_PROJECT_DIR}/_release-promote/image-promotions.jsonl"
+    --image-repository "${RC_PUBLICATION_IMAGE_REPOSITORY}" --journal "${CI_PROJECT_DIR}/_release-promote/image-promotions.jsonl"
 }
 
 # rc_publication_scope returns explicitly, not through errexit, which a
@@ -1201,7 +1215,7 @@ rc_base_parent() {
   rc_engine container base-images validate-promoted --auth-file "${auth}" \
     --promoted-json "[{\"flavor\":\"${parent}\",\"ref\":\"${rc_parent_ref}\"}]" \
     --base-inputs-json "[{\"flavor\":\"${parent}\",\"base_input_id\":\"${rc_parent_id}\"}]" \
-    --expected-repository "${rc_base_repository}" \
+    --image-repository "${rc_base_repository}" \
     --expected-source "${RC_SERVER_URL}/${CI_PROJECT_PATH}" --expected-workflow gitlab/release.yml \
     --cosign-public-key-path trusted.pub \
     --cosign-public-key-sha256 "${RC_PUBLIC_KEY_SHA256:?}" >parent-verified.json || return
@@ -1323,7 +1337,7 @@ rc_base_verified() {
   rc_base_login "${auth}" || return
   CI_OUTPUT="${outputs}" rc_engine container base-images validate --auth-file "${auth}" \
     --flavors-file base-flavors --base-inputs-json "$1" \
-    --expected-repository "${rc_base_repository:?}" \
+    --image-repository "${rc_base_repository:?}" \
     --expected-source "${RC_SERVER_URL}/${CI_PROJECT_PATH}" --expected-workflow gitlab/release.yml \
     --cosign-public-key-path trusted.pub \
     --cosign-public-key-sha256 "${RC_PUBLIC_KEY_SHA256:?}" || return
@@ -1363,7 +1377,7 @@ rc_base_promote() {
   # flavor's input ID and a child's parent_base, required in each signed
   # statement.
   inputs=$(rc_engine container base-images declared-inputs --ledger "${ledger}" \
-    --expected-repository "${rc_base_repository}") || return
+    --image-repository "${rc_base_repository}") || return
   IFS=+ read -r -a flavors <<<"${stage}"
   printf '%s\n' "${flavors[@]}" >base-flavors
   rc_base_verified "${inputs}" || return
@@ -1374,7 +1388,7 @@ rc_base_promote() {
       REGISTRY_USER="${RELEASE_REGISTRY_USER:?}" REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" \
         COSIGN_KEY="${RELEASE_COSIGN_PRIVATE_KEY:?}" COSIGN_PASSWORD="${RELEASE_COSIGN_PASSPHRASE:?}" \
         rc_engine container base-images sign --ledger "${ledger}" --evidence-root verified-payload \
-        --expected-repository "${rc_base_repository}" \
+        --image-repository "${rc_base_repository}" \
         --registry "${RC_REGISTRY}" \
         --workflow gitlab/release.yml --source-sha "${RELEASE_SHA}" --started-on "${started}" \
         --sbom-path-pattern '^premade-sboms/base-sbom-[A-Za-z0-9._-]+[.]cyclonedx[.]json$' \
@@ -1384,7 +1398,7 @@ rc_base_promote() {
     fi
     if ! REGISTRY_USER="${RELEASE_REGISTRY_USER:?}" REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" \
       rc_engine container base-images promote --ledger "${ledger}" --base-inputs-json "${inputs}" \
-      --expected-repository "${rc_base_repository}" \
+      --image-repository "${rc_base_repository}" \
       --registry "${RC_REGISTRY}" \
       --expected-source "${RC_SERVER_URL}/${CI_PROJECT_PATH}" --expected-workflow gitlab/release.yml \
       --cosign-public-key-path trusted.pub \
@@ -1466,7 +1480,7 @@ rc_cleanup_release() {
   GITLAB_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" REGISTRY_USER="${RELEASE_REGISTRY_USER:?}" REGISTRY_TOKEN="${RELEASE_REGISTRY_TOKEN:?}" \
     rc_engine container release-images cleanup --ledger "${DIST_DIR}/release-images-publication.json" \
     --repository "${RC_PUBLICATION_PROJECT}" --registry "${RC_REGISTRY}" \
-    --expected-image-repository "${RC_PUBLICATION_IMAGE_REPOSITORY}" --dry-run=false
+    --image-repository "${RC_PUBLICATION_IMAGE_REPOSITORY}" --dry-run=false
 }
 
 # rc_release_failure_summary reports a release whose pipeline failed, from

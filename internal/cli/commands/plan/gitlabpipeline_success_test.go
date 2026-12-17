@@ -77,7 +77,7 @@ func TestGitlabBuildPipelineCmd_WritesTheGeneratedPipeline(t *testing.T) {
 	}
 
 	if runErr := plancmd.New().Run(context.Background(), []string{
-		"plan", "gitlab-build-pipeline",
+		"plan", "gitlab", "build",
 		"--component-base", "catalog.example/components",
 		"--component-ref", "1.0.0",
 		"--version", "2.3.4",

@@ -9,17 +9,80 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/diggsweden/forge-ci/internal/app/baseimages"
+	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
+	"github.com/diggsweden/forge-ci/internal/testutil/reporoot"
 )
 
 const (
 	baseStageParent = `{"ref":"registry.example/owner/base@sha256:` + "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" + `","input_id":"` + "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" + `"}`
 	baseStageRef    = "registry.example/owner/base@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 )
+
+func TestBaseImagesExample_PromotionAndCleanupInputs(t *testing.T) {
+	t.Parallel()
+
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("jq is not installed")
+	}
+
+	const example = "examples/base-images/"
+
+	parent := &baseimages.BaseImageParent{Ref: baseStageRef, InputID: strings.Repeat("b", 64)}
+	for _, tc := range []struct {
+		job, step string
+		flavors   []string
+		parent    *baseimages.BaseImageParent
+	}{
+		{"base-plan", "Plan the base", []string{"base"}, nil},
+		{"flavors-plan", "Plan the flavors", []string{"tools", "debug"}, parent},
+	} {
+		t.Run(tc.job, func(t *testing.T) {
+			t.Parallel()
+			box := newSandbox(t, tc.job)
+			box.write("base-plan.sh", string(reporoot.ReadFile(t, example+"base-plan.sh")), 0o600)
+
+			for _, flavor := range tc.flavors {
+				box.write("images/"+flavor+"/Containerfile", "FROM scratch\n", 0o600)
+			}
+
+			run := jobStep(t, example+"forgejo/release-workflow.yml", tc.job, tc.step).Run
+
+			got := box.run(run, "BASE_IMAGE_REPOSITORY=registry.example/owner/base", "PARENT_REF="+parent.Ref, "PARENT_INPUT_ID="+parent.InputID)
+			if got.status != 0 {
+				t.Fatalf("plan failed: %s", got.stderr)
+			}
+
+			raw, expected, ok := strings.Cut(strings.TrimSpace(box.output()), "\nexpected-inputs-json=")
+
+			var (
+				plan   pipeline.ReleaseImagesPlan
+				inputs []baseimages.BaseInput
+			)
+			if !ok || json.Unmarshal([]byte(strings.TrimPrefix(raw, "plan=")), &plan) != nil ||
+				json.Unmarshal([]byte(expected), &inputs) != nil || len(inputs) != len(tc.flavors) || len(plan.Images) != len(inputs) {
+				t.Fatalf("unexpected stage outputs: %s", box.output())
+			}
+
+			for i, in := range inputs {
+				image := plan.Images[i]
+
+				want := baseimages.BaseInput{Flavor: tc.flavors[i], BaseInputID: image.BaseInputID, ContentID: image.BaseInputID, ParentBase: tc.parent}
+				if !reflect.DeepEqual(in, want) || len(in.BaseInputID) != 64 ||
+					image.FinalTagName != in.BaseInputID+"-"+in.Flavor || image.CandidateTag != "staging-"+in.ContentID+"-"+in.Flavor {
+					t.Fatalf("expectation %+v does not match the stage plan: %s", in, raw)
+				}
+			}
+		})
+	}
+}
 
 // The plan step names the stage by the parent input alone: a root runs the
 // base-images plan verb with no parent flag, a child the same verb with the

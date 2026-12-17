@@ -4,6 +4,7 @@
 package validate_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/diggsweden/forge-ci/internal/domain/validate"
@@ -220,6 +221,55 @@ func TestCheckJobGraph_FromJSONOfSkippableProducerInWith(t *testing.T) {
 `
 			if n := countJobGraphOn(t, body, tc.forgejo); n != tc.want {
 				t.Errorf("violations = %d, want %d", n, tc.want)
+			}
+		})
+	}
+}
+
+func TestCheckJobGraph_GuardAnnotationSyntax(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name        string
+		annotation  string
+		wantCount   int
+		wantMessage string
+	}{
+		{name: "single quoted reason", annotation: `# job-graph-guard: allow reason='provably safe'`, wantCount: 0},
+		{name: "extra whitespace", annotation: `# job-graph-guard:   allow   reason = "spaced"`, wantCount: 0},
+		{name: "empty reason", annotation: `# job-graph-guard: allow reason=""`, wantCount: 2, wantMessage: "with no reason"},
+		{name: "whitespace only reason", annotation: `# job-graph-guard: allow reason="  "`, wantCount: 2, wantMessage: "with no reason"},
+		{name: "missing colon", annotation: `# job-graph-guard allow reason="x"`, wantCount: 1, wantMessage: "is skippable (a non-always() if)"},
+		{name: "wrong case", annotation: `# JOB-GRAPH-GUARD: allow reason="x"`, wantCount: 1, wantMessage: "is skippable (a non-always() if)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			body := `jobs:
+  producer:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    outputs:
+      images: ${{ steps.c.outputs.images }}
+    steps: []
+  consumer:
+    needs: [producer]
+    ` + tc.annotation + `
+    if: ${{ needs.producer.outputs.images != '[]' }}
+    uses: ./.github/workflows/sign.yml
+`
+
+			v, err := validate.CheckJobGraph([]byte(body), false)
+			if err != nil {
+				t.Fatalf("CheckJobGraph: %v", err)
+			}
+
+			if len(v) != tc.wantCount {
+				t.Fatalf("violations = %d, want %d (%v)", len(v), tc.wantCount, v)
+			}
+
+			if tc.wantMessage != "" && !strings.Contains(v[0].Msg, tc.wantMessage) {
+				t.Fatalf("violation %q missing %q", v[0].Msg, tc.wantMessage)
 			}
 		})
 	}

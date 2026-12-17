@@ -27,7 +27,7 @@ const (
 
 func sshSigningKeyCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "ssh-signing-key",
+		Name:  "ssh-key",
 		Usage: "verify an unencrypted OpenSSH signing key matches a key registered for a bot user on the forge",
 		Description: `Parses the OpenSSH private key in memory (never writing key material to disk)
 and verifies its SHA-256 fingerprint matches a public key served at
@@ -35,7 +35,7 @@ and verifies its SHA-256 fingerprint matches a public key served at
 
 EXAMPLE:
    SSH_SIGNING_KEY="$RELEASE_SSH_SIGNING_KEY" \
-   forge-ci validate ssh-signing-key --username release-bot --server-url https://codefloe.com`,
+   forge-ci validate signing ssh-key --username release-bot --server-url https://codefloe.com`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:     "username",

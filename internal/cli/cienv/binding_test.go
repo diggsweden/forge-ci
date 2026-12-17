@@ -14,6 +14,7 @@ import (
 
 	"github.com/diggsweden/forge-ci/internal/cli/cienv"
 	"github.com/diggsweden/forge-ci/internal/runcontext"
+	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 	"github.com/urfave/cli/v3"
 )
 
@@ -81,6 +82,8 @@ func TestAccessors_BindTheirOwnersCompleteOrderedChain(t *testing.T) {
 // resolved the right thing", and the precedence assertion catches an accessor
 // that reads its chain in the wrong order.
 func TestAccessors_ResolveTheirOwnKeysInPrecedenceOrder(t *testing.T) {
+	testenv.New(t)
+
 	for _, binding := range accessorBindings() {
 		t.Run(binding.name, func(t *testing.T) {
 			keys := binding.owner.Keys()

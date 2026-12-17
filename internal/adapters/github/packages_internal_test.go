@@ -8,11 +8,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+
+	gogithub "github.com/google/go-github/v91/github"
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
@@ -60,7 +61,13 @@ func (s *packageServer) start(t *testing.T, versionsPath, body string) *Packages
 	}
 
 	// Only this package's inert fixture replaces the fixed production authority.
-	packages.client.BaseURL, err = url.Parse(server.URL + "/")
+	baseURL := server.URL + "/"
+
+	packages.client, err = gogithub.NewClient(
+		gogithub.WithHTTPClient(server.Client()),
+		gogithub.WithAuthToken("token"),
+		gogithub.WithURLs(&baseURL, &baseURL),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}

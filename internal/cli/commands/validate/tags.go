@@ -99,7 +99,7 @@ func tagCommitCmd() *cli.Command {
 
 func tagSignatureCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "signature",
+		Name:  nameSignature,
 		Usage: "verify a tag is annotated and cryptographically signed (GPG or SSH)",
 		Description: `EXAMPLE:
    forge-ci validate tag signature --tag v1.2.3 --repository org/app --require-allowlisted-signer`,

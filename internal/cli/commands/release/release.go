@@ -48,6 +48,14 @@ func New() *cli.Command {
 // `forge-ci validate` registers beside its other checks: validate assembly,
 // dist, published, release-request and release-tag. Their implementation stays here,
 // beside the release verbs whose artifacts they check.
+// ValidateCommands returns the trust-boundary verification commands mounted
+// directly under `forge-ci validate`.
 func ValidateCommands() []*cli.Command {
-	return []*cli.Command{validateAssemblyCmd(), verifyDistCmd(), validatePublishedCmd(), verifyRequestCmd(), verifyTagCmd()}
+	return []*cli.Command{validateAssemblyCmd(), verifyDistCmd(), validatePublishedCmd()}
+}
+
+// ValidateReleaseCommands returns the release-specific verification commands
+// mounted under `forge-ci validate release`.
+func ValidateReleaseCommands() []*cli.Command {
+	return []*cli.Command{verifyRequestCmd(), verifyTagCmd()}
 }

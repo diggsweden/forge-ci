@@ -22,7 +22,9 @@ import (
 )
 
 const (
-	probeImage = "localhost/forge-ci-storage-probe:latest"
+	probeImage    = "localhost/forge-ci-storage-probe:latest"
+	overlayDriver = "overlay"
+	vfsDriver     = "vfs"
 
 	// Command/package names of the runtime dependencies installed by setup.
 	buildahBinary       = "buildah"
@@ -51,14 +53,15 @@ type PackageInstaller interface {
 
 // SetupBuildahInput drives the Buildah half of `container setup-image-builder`.
 type SetupBuildahInput struct {
-	ExtraPackages   string
-	InstallPackages bool
-	ProbeBuild      bool
-	PrintStore      bool
-	WriteSummary    bool
-	StorageConf     string
-	RunnerTemp      string
-	EnvFile         string
+	ExtraPackages         string
+	InstallPackages       bool
+	ProbeBuild            bool
+	RequireLayeredStorage bool
+	PrintStore            bool
+	WriteSummary          bool
+	StorageConf           string
+	RunnerTemp            string
+	EnvFile               string
 }
 
 // SetupBuildahResult is the selected storage configuration.
@@ -71,8 +74,9 @@ type SetupBuildahResult struct {
 
 // SetupBuildah installs missing Buildah runtime packages when requested and
 // configures job-local container storage. It prefers overlay/fuse-overlayfs only
-// after buildah info and an optional layered build probe succeed, then falls back
-// to vfs. The selected storage paths are emitted for later CI steps through the
+// after buildah info and an optional layered build probe succeed. Requiring
+// layered storage replaces the vfs fallback with another probed overlay setup.
+// The selected storage paths are emitted for later CI steps through the
 // runner env file and the OutputSink.
 func SetupBuildah(
 	ctx context.Context,
@@ -83,6 +87,10 @@ func SetupBuildah(
 	out io.Writer,
 	in SetupBuildahInput,
 ) (*SetupBuildahResult, error) {
+	if in.RequireLayeredStorage && !in.ProbeBuild {
+		return nil, fmt.Errorf("--require-layered-storage requires --probe-build=true for Buildah: %w", errs.ErrUsage)
+	}
+
 	if tool == nil {
 		return nil, fmt.Errorf("buildah setup tool is required: %w", errs.ErrUsage)
 	}
@@ -116,7 +124,7 @@ func SetupBuildah(
 		return nil, fmt.Errorf("buildah is not installed: %w", errs.ErrPrerequisite)
 	}
 
-	driver, err := configureBuildahStorage(ctx, tool, out, paths, in.ProbeBuild)
+	driver, err := configureBuildahStorage(ctx, tool, out, paths, in)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +138,11 @@ func SetupBuildah(
 		TmpDir:      paths.TmpDir,
 	}
 
-	if err := emitBuildahSetup(ctx, sink, summary, out, result, in.EnvFile, in.WriteSummary); err != nil {
+	if err := appendBuildahEnvFile(in.EnvFile, buildahStorageEnv(paths)); err != nil {
+		return nil, err
+	}
+
+	if err := emitBuildahSetup(ctx, sink, summary, out, result, in.WriteSummary); err != nil {
 		return nil, err
 	}
 
@@ -147,6 +159,17 @@ type buildahSetupPaths struct {
 	StorageRoot string
 	TmpDir      string
 	ProbeDir    string
+	RuntimeDir  string
+}
+
+// Rootless containers/storage derives its run root from XDG_RUNTIME_DIR.
+// Configure the same location explicitly for rootful Buildah.
+func (p buildahSetupPaths) overlayRunRoot() string {
+	if p.RuntimeDir != "" {
+		return filepath.Join(p.RuntimeDir, "containers")
+	}
+
+	return filepath.Join(p.StorageRoot, "run")
 }
 
 func setupBuildahPackages(extra string) ([]string, error) {
@@ -263,6 +286,10 @@ func setupBuildahPaths(in SetupBuildahInput) (buildahSetupPaths, error) {
 		TmpDir:      filepath.Join(runnerTemp, "container-tmp"),
 		ProbeDir:    filepath.Join(runnerTemp, "container-storage-probe"),
 	}
+	if in.RequireLayeredStorage {
+		paths.RuntimeDir = filepath.Join(paths.StorageRoot, "run")
+	}
+
 	for _, path := range []*string{&paths.StorageRoot, &paths.StorageConf, &paths.TmpDir} {
 		*path, err = filepath.Abs(*path)
 		if err != nil {
@@ -361,22 +388,43 @@ func validateBuildahJobPath(root *os.Root, runnerTemp, path string, directory bo
 	return nil
 }
 
-func configureBuildahStorage(ctx context.Context, tool BuildahSetupTool, out io.Writer, paths buildahSetupPaths, probe bool) (string, error) {
-	if tool.CommandExists(fuseOverlayfsBinary) {
-		if err := writeBuildahStorage(ctx, tool, out, paths, "overlay", probe); err == nil {
-			return "overlay", nil
-		} else if out != nil {
-			_, _ = fmt.Fprintf(out, "overlay/fuse-overlayfs unavailable; falling back to vfs: %v\n", err)
-		}
-	} else if out != nil {
-		_, _ = fmt.Fprintln(out, "fuse-overlayfs missing; falling back to vfs")
+type buildahStorageConfig struct {
+	driver    string
+	forceFuse bool
+}
+
+func configureBuildahStorage(ctx context.Context, tool BuildahSetupTool, out io.Writer, paths buildahSetupPaths, in SetupBuildahInput) (string, error) {
+	retry := "falling back to vfs"
+	if in.RequireLayeredStorage {
+		retry = "trying overlay without a forced mount_program"
 	}
 
-	if err := writeBuildahStorage(ctx, tool, out, paths, "vfs", probe); err != nil {
+	if tool.CommandExists(fuseOverlayfsBinary) {
+		fuse := buildahStorageConfig{driver: overlayDriver, forceFuse: true}
+		if err := writeBuildahStorage(ctx, tool, out, paths, fuse, in); err == nil {
+			return overlayDriver, nil
+		} else if out != nil {
+			_, _ = fmt.Fprintf(out, "overlay/fuse-overlayfs unavailable; %s: %v\n", retry, err)
+		}
+	} else if out != nil {
+		_, _ = fmt.Fprintf(out, "fuse-overlayfs missing; %s\n", retry)
+	}
+
+	// Reset the store before retrying: containers/storage remembers mount
+	// program use in the graph root. Let it choose how to mount overlay.
+	if in.RequireLayeredStorage {
+		if err := writeBuildahStorage(ctx, tool, out, paths, buildahStorageConfig{driver: overlayDriver}, in); err != nil {
+			return "", fmt.Errorf("layered storage required; refusing vfs fallback: overlay without a forced mount_program failed: %w", withUserNamespaceHint(err))
+		}
+
+		return overlayDriver, nil
+	}
+
+	if err := writeBuildahStorage(ctx, tool, out, paths, buildahStorageConfig{driver: vfsDriver}, in); err != nil {
 		return "", withUserNamespaceHint(err)
 	}
 
-	return "vfs", nil
+	return vfsDriver, nil
 }
 
 // requireNestedEngine refuses, before any package or storage is touched, a
@@ -411,28 +459,72 @@ func withUserNamespaceHint(err error) error {
 	return fmt.Errorf("%w\nthis runner denies Buildah a user namespace, which rootless Buildah needs; no storage driver can help. %s", err, domaincontainer.BuildPoolAdvice())
 }
 
-func writeBuildahStorage(ctx context.Context, tool BuildahSetupTool, out io.Writer, paths buildahSetupPaths, driver string, probe bool) error {
+func writeBuildahStorage(ctx context.Context, tool BuildahSetupTool, out io.Writer, paths buildahSetupPaths, config buildahStorageConfig, in SetupBuildahInput) error {
 	if err := resetBuildahStorage(paths); err != nil {
 		return err
 	}
 
-	if err := writeBuildahStorageConf(paths, driver); err != nil {
+	if err := writeBuildahStorageConf(paths, config); err != nil {
 		return err
 	}
 
 	env := buildahStorageEnv(paths)
 
-	actualDriver, err := tool.InfoDriver(ctx, env)
+	if in.RequireLayeredStorage {
+		if err := verifyLayeredStore(ctx, tool, env, paths, out); err != nil {
+			return err
+		}
+	} else {
+		actualDriver, err := tool.InfoDriver(ctx, env)
+		if err != nil {
+			return err
+		}
+
+		if actualDriver != config.driver {
+			return fmt.Errorf("buildah selected %s storage after %s config: %w", actualDriver, config.driver, errs.ErrValidation)
+		}
+	}
+
+	if in.ProbeBuild {
+		return runBuildahProbe(ctx, tool, env, paths.ProbeDir, out)
+	}
+
+	return nil
+}
+
+// Inspect one snapshot before even the probe's initial rmi: an overlay driver
+// alone does not establish that Buildah is using this job's private store.
+func verifyLayeredStore(ctx context.Context, tool BuildahSetupTool, env []string, paths buildahSetupPaths, out io.Writer) error {
+	body, err := tool.InfoJSON(ctx, env)
 	if err != nil {
 		return err
 	}
 
-	if actualDriver != driver {
-		return fmt.Errorf("buildah selected %s storage after %s config: %w", actualDriver, driver, errs.ErrValidation)
+	var info struct {
+		Store struct {
+			GraphDriverName string `json:"GraphDriverName"`
+			GraphRoot       string `json:"GraphRoot"`
+			RunRoot         string `json:"RunRoot"`
+		} `json:"store"`
+	}
+	if json.Unmarshal(body, &info) != nil || info.Store.GraphDriverName == "" {
+		return fmt.Errorf("invalid buildah info store: %w", errs.ErrValidation)
 	}
 
-	if probe {
-		return runBuildahProbe(ctx, tool, env, paths.ProbeDir, out)
+	if info.Store.GraphDriverName != overlayDriver {
+		return fmt.Errorf("buildah selected %s storage after overlay config: %w", info.Store.GraphDriverName, errs.ErrValidation)
+	}
+
+	if info.Store.GraphRoot != filepath.Join(paths.StorageRoot, "graph") {
+		return fmt.Errorf("buildah graph root does not match job storage: %w", errs.ErrValidation)
+	}
+
+	if info.Store.RunRoot != paths.overlayRunRoot() {
+		return fmt.Errorf("buildah run root does not match job storage: %w", errs.ErrValidation)
+	}
+
+	if out != nil {
+		_, _ = fmt.Fprintln(out, "Buildah overlay graph and run roots verified")
 	}
 
 	return nil
@@ -474,19 +566,32 @@ func resetBuildahStorage(paths buildahSetupPaths) error {
 		}
 	}
 
+	if paths.RuntimeDir != "" {
+		if err := root.Mkdir(filepath.Join(storage, "run"), 0o700); err != nil {
+			return fmt.Errorf("create private Buildah runtime directory: %w", err)
+		}
+	}
+
 	return nil
 }
 
-func writeBuildahStorageConf(paths buildahSetupPaths, driver string) error {
+func writeBuildahStorageConf(paths buildahSetupPaths, config buildahStorageConfig) error {
 	var body string
 
-	switch driver {
-	case "overlay":
-		body = fmt.Sprintf("[storage]\ndriver = \"overlay\"\nrunroot = \"%s/run\"\ngraphroot = \"%s/graph\"\n\n[storage.options.overlay]\nmount_program = \"/usr/bin/fuse-overlayfs\"\n", paths.StorageRoot, paths.StorageRoot)
-	case "vfs":
+	switch config.driver {
+	case overlayDriver:
+		body = fmt.Sprintf("[storage]\ndriver = \"overlay\"\nrunroot = \"%s\"\ngraphroot = \"%s/graph\"\n", paths.overlayRunRoot(), paths.StorageRoot)
+		if paths.RuntimeDir != "" {
+			body += fmt.Sprintf("rootless_storage_path = \"%s/graph\"\n", paths.StorageRoot)
+		}
+
+		if config.forceFuse {
+			body += "\n[storage.options.overlay]\nmount_program = \"/usr/bin/fuse-overlayfs\"\n"
+		}
+	case vfsDriver:
 		body = fmt.Sprintf("[storage]\ndriver = \"vfs\"\nrunroot = \"%s/run-vfs\"\ngraphroot = \"%s/graph-vfs\"\n", paths.StorageRoot, paths.StorageRoot)
 	default:
-		return fmt.Errorf("unsupported storage driver: %s: %w", driver, errs.ErrUsage)
+		return fmt.Errorf("unsupported storage driver: %s: %w", config.driver, errs.ErrUsage)
 	}
 
 	root, err := pathsafe.OpenRoot(filepath.Dir(paths.StorageConf))
@@ -544,19 +649,18 @@ func runBuildahProbe(ctx context.Context, tool BuildahSetupTool, env []string, p
 }
 
 func buildahStorageEnv(paths buildahSetupPaths) []string {
-	return []string{
+	env := []string{
 		"CONTAINERS_STORAGE_CONF=" + paths.StorageConf,
 		"TMPDIR=" + paths.TmpDir,
 	}
-}
-
-func emitBuildahSetup(ctx context.Context, sink ci.OutputSink, summary ci.SummarySink, out io.Writer, result *SetupBuildahResult, envFile string, writeSummary bool) error {
-	if envFile != "" {
-		if err := appendBuildahEnvFile(envFile, result); err != nil {
-			return err
-		}
+	if paths.RuntimeDir != "" {
+		env = append(env, "XDG_RUNTIME_DIR="+paths.RuntimeDir)
 	}
 
+	return env
+}
+
+func emitBuildahSetup(ctx context.Context, sink ci.OutputSink, summary ci.SummarySink, out io.Writer, result *SetupBuildahResult, writeSummary bool) error {
 	if err := emitBuildahSetupOutputs(ctx, sink, result); err != nil {
 		return err
 	}
@@ -596,7 +700,11 @@ func emitBuildahSetupOutputs(ctx context.Context, sink ci.OutputSink, result *Se
 	return sink.Set(ctx, "storage-root", result.StorageRoot)
 }
 
-func appendBuildahEnvFile(path string, result *SetupBuildahResult) error {
+func appendBuildahEnvFile(path string, env []string) error {
+	if path == "" {
+		return nil
+	}
+
 	root, err := pathsafe.MkdirRoot(filepath.Dir(path), 0o755)
 	if err != nil {
 		return err
@@ -621,7 +729,7 @@ func appendBuildahEnvFile(path string, result *SetupBuildahResult) error {
 
 	defer func() { _ = file.Close() }()
 
-	_, err = fmt.Fprintf(file, "CONTAINERS_STORAGE_CONF=%s\nTMPDIR=%s\n", result.StorageConf, result.TmpDir)
+	_, err = fmt.Fprintln(file, strings.Join(env, "\n"))
 
 	return err
 }

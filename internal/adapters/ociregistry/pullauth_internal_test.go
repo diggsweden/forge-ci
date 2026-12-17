@@ -5,12 +5,116 @@ package ociregistry
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"github.com/google/go-containerregistry/pkg/authn"
+	"github.com/google/go-containerregistry/pkg/name"
+	"github.com/google/go-containerregistry/pkg/registry"
+	"github.com/google/go-containerregistry/pkg/v1/empty"
+	"github.com/google/go-containerregistry/pkg/v1/mutate"
+	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"github.com/stretchr/testify/require"
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
+
+func TestImportCredentials_CopyPrivateIndex(t *testing.T) {
+	const (
+		host                = "registry.example"
+		source, destination = host + "/team/build", host + "/team/release"
+	)
+
+	store := registry.New()
+	original := remote.DefaultTransport
+
+	t.Cleanup(func() { remote.DefaultTransport = original })
+
+	remote.DefaultTransport = pullAuthTestTransport(func(req *http.Request) (*http.Response, error) {
+		if req.Body != nil {
+			defer func() { _ = req.Body.Close() }()
+		}
+
+		rec := httptest.NewRecorder()
+		user, password, ok := req.BasicAuth()
+
+		build := strings.HasPrefix(req.URL.Path, "/v2/team/build/")
+		if !ok || (build && (user != "reader" || password != "fixture")) || (!build && (user != "ci" || password != "secret")) {
+			rec.Header().Set("WWW-Authenticate", `Basic realm="registry"`)
+			rec.WriteHeader(http.StatusUnauthorized)
+		} else {
+			serverRequest := req.Clone(req.Context())
+			if serverRequest.Body == nil {
+				serverRequest.Body = http.NoBody
+			}
+
+			store.ServeHTTP(rec, serverRequest)
+		}
+
+		response := rec.Result()
+		response.Request = req
+
+		return response, nil
+	})
+
+	index := mutate.AppendManifests(empty.Index, mutate.IndexAddendum{Add: empty.Image})
+	ref, err := name.NewTag(source + ":staged")
+	require.NoError(t, err)
+	require.NoError(t, remote.WriteIndex(ref, index, remote.WithContext(t.Context()), remote.WithAuth(&authn.Basic{Username: "reader", Password: "fixture"})))
+	digest, err := index.Digest()
+	require.NoError(t, err)
+	a, err := WithImportCredentials(source, destination, "reader", "fixture", "", writeRegistryAuth(t, t.TempDir(), host))
+	require.NoError(t, err)
+	require.NoError(t, a.CopyTag(t.Context(), source+"@"+digest.String(), destination+":candidate"))
+	got, err := a.ResolveDigest(t.Context(), destination+":candidate")
+	require.NoError(t, err)
+	require.Equal(t, digest.String(), got)
+	// Named-stage promotion also copies the source's Cosign evidence.
+	signature := strings.Replace(digest.String(), ":", "-", 1) + ".sig"
+	require.NoError(t, remote.Write(ref.Context().Tag(signature), empty.Image, remote.WithContext(t.Context()), remote.WithAuth(&authn.Basic{Username: "reader", Password: "fixture"})))
+	require.NoError(t, a.CopyWithSignatures(t.Context(), ref.String(), destination+":qa"))
+	got, err = a.ResolveDigest(t.Context(), destination+":"+signature)
+	require.NoError(t, err)
+	want, err := empty.Image.Digest()
+	require.NoError(t, err)
+	require.Equal(t, want.String(), got)
+}
+
+func TestImportCredentials_ExactRepositoriesOnSharedHost(t *testing.T) {
+	t.Parallel()
+
+	const source, destination = "registry.example/team/build", "registry.example/team/release"
+
+	file := writeRegistryAuth(t, t.TempDir(), "registry.example")
+	a, err := WithImportCredentials(source, destination, "reader", "fixture", "https://gitlab.example", file)
+	require.NoError(t, err)
+
+	for repo, user := range map[string]string{
+		source: "reader", destination: "ci", source + "/child": "", destination + "-other": "", "other.example/team/build": "",
+	} {
+		target, err := name.NewRepository(repo, name.StrictValidation)
+		require.NoError(t, err)
+
+		auth, err := a.keychain().Resolve(target)
+		if user == "" {
+			require.ErrorIs(t, err, errs.ErrInvalidConfig)
+			require.Nil(t, auth)
+
+			continue
+		}
+
+		require.NoError(t, err)
+		login, err := auth.Authorization()
+		require.NoError(t, err)
+		require.Equal(t, user, login.Username)
+	}
+
+	for _, dest := range []string{source, "other.example/team/release"} {
+		_, err := WithImportCredentials(source, dest, "reader", "fixture", "", file)
+		require.ErrorIs(t, err, errs.ErrInvalidConfig)
+	}
+}
 
 type pullAuthTestTransport func(*http.Request) (*http.Response, error)
 

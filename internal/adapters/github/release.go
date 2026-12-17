@@ -16,7 +16,7 @@ import (
 	"slices"
 	"time"
 
-	gogithub "github.com/google/go-github/v76/github"
+	gogithub "github.com/google/go-github/v91/github"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/httpretry"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
@@ -81,7 +81,7 @@ func (p *Provider) CreateRelease(ctx context.Context, repo string, spec provider
 	staged.Draft = true
 	staged.MakeLatest = provider.MakeLatestFalse
 
-	release, _, err := client.Repositories.CreateRelease(ctx, owner, repoName, releaseRequest(staged, body))
+	release, _, err := client.Repositories.CreateRelease(ctx, owner, repoName, createReleaseRequest(staged, body))
 	if err != nil {
 		return fmt.Errorf("create release %q: %w", spec.Tag, classifyGitHubError(err))
 	}
@@ -133,10 +133,8 @@ func (p *Provider) awaitDraftListed(ctx context.Context, client *gogithub.Client
 	}, retry.WithBackoff(retry.Constant))
 }
 
-// releaseRequest builds the GitHub release payload shared by CreateRelease
-// (draft-first recreate) and PublishRelease (in-place upsert), so the two
-// strategies never drift in how they map a ReleaseSpec onto the API fields.
-func releaseRequest(spec provider.ReleaseSpec, body string) *gogithub.RepositoryRelease {
+// createReleaseRequest builds the GitHub CreateReleaseRequest payload from a ReleaseSpec.
+func createReleaseRequest(spec provider.ReleaseSpec, body string) gogithub.CreateReleaseRequest {
 	name := spec.Name
 	if name == "" {
 		name = spec.Tag
@@ -147,7 +145,33 @@ func releaseRequest(spec provider.ReleaseSpec, body string) *gogithub.Repository
 		makeLatest = string(provider.MakeLatestTrue)
 	}
 
-	req := &gogithub.RepositoryRelease{
+	req := gogithub.CreateReleaseRequest{
+		TagName:    spec.Tag,
+		Name:       new(name),
+		Draft:      new(spec.Draft),
+		Prerelease: new(spec.Prerelease),
+		MakeLatest: new(makeLatest),
+	}
+	if body != "" {
+		req.Body = new(body)
+	}
+
+	return req
+}
+
+// updateReleaseRequest builds the GitHub UpdateReleaseRequest payload from a ReleaseSpec.
+func updateReleaseRequest(spec provider.ReleaseSpec, body string) gogithub.UpdateReleaseRequest {
+	name := spec.Name
+	if name == "" {
+		name = spec.Tag
+	}
+
+	makeLatest := string(spec.MakeLatest)
+	if makeLatest == "" {
+		makeLatest = string(provider.MakeLatestTrue)
+	}
+
+	req := gogithub.UpdateReleaseRequest{
 		TagName:    new(spec.Tag),
 		Name:       new(name),
 		Draft:      new(spec.Draft),
@@ -214,7 +238,7 @@ func (p *Provider) upsertReleaseWithAssets(ctx context.Context, client *gogithub
 	}
 
 	if existing == nil {
-		created, _, createErr := client.Repositories.CreateRelease(ctx, owner, repoName, releaseRequest(spec, body))
+		created, _, createErr := client.Repositories.CreateRelease(ctx, owner, repoName, createReleaseRequest(spec, body))
 		if createErr != nil {
 			return fmt.Errorf("create release %q: %w", spec.Tag, classifyGitHubError(createErr))
 		}
@@ -226,7 +250,7 @@ func (p *Provider) upsertReleaseWithAssets(ctx context.Context, client *gogithub
 		return err
 	}
 
-	if _, _, err := client.Repositories.EditRelease(ctx, owner, repoName, existing.GetID(), releaseRequest(spec, body)); err != nil {
+	if _, _, err := client.Repositories.UpdateRelease(ctx, owner, repoName, existing.GetID(), updateReleaseRequest(spec, body)); err != nil {
 		return fmt.Errorf("update release %q: %w", spec.Tag, classifyGitHubError(err))
 	}
 
@@ -423,7 +447,7 @@ func (p *Provider) uploadAsset(ctx context.Context, client *gogithub.Client, own
 		return err
 	}
 
-	if _, _, err := client.Repositories.EditReleaseAsset(ctx, owner, repo, existing.GetID(), &gogithub.ReleaseAsset{Name: new(backupName)}); err != nil {
+	if _, _, err := client.Repositories.UpdateReleaseAsset(ctx, owner, repo, existing.GetID(), gogithub.UpdateReleaseAssetRequest{Name: new(backupName)}); err != nil {
 		if _, cleanupErr := client.Repositories.DeleteReleaseAsset(ctx, owner, repo, staged.GetID()); cleanupErr != nil {
 			return fmt.Errorf("stage existing asset %q as backup: %w; cleanup failed: %w; known-good asset id %d may be named %q or %q; staged asset id %d at %q remains", name, classifyGitHubError(err), classifyGitHubError(cleanupErr), existing.GetID(), name, backupName, staged.GetID(), stagedName)
 		}
@@ -431,8 +455,8 @@ func (p *Provider) uploadAsset(ctx context.Context, client *gogithub.Client, own
 		return fmt.Errorf("stage existing asset %q as backup: %w; known-good asset id %d may be named %q or %q", name, classifyGitHubError(err), existing.GetID(), name, backupName)
 	}
 
-	if _, _, err := client.Repositories.EditReleaseAsset(ctx, owner, repo, staged.GetID(), &gogithub.ReleaseAsset{Name: new(name)}); err != nil {
-		_, _, restoreErr := client.Repositories.EditReleaseAsset(ctx, owner, repo, existing.GetID(), &gogithub.ReleaseAsset{Name: new(name)})
+	if _, _, err := client.Repositories.UpdateReleaseAsset(ctx, owner, repo, staged.GetID(), gogithub.UpdateReleaseAssetRequest{Name: new(name)}); err != nil {
+		_, _, restoreErr := client.Repositories.UpdateReleaseAsset(ctx, owner, repo, existing.GetID(), gogithub.UpdateReleaseAssetRequest{Name: new(name)})
 		if restoreErr != nil {
 			return fmt.Errorf("promote staged asset %q: %w; restore failed: %w; retained known-good asset id %d (last confirmed name %q) and staged asset id %d (last confirmed name %q) for recovery; rename outcomes are unconfirmed", name, classifyGitHubError(err), classifyGitHubError(restoreErr), existing.GetID(), backupName, staged.GetID(), stagedName)
 		}
@@ -664,7 +688,7 @@ func (p *Provider) publishStagedRelease(
 	spec provider.ReleaseSpec,
 	body string,
 ) error {
-	_, _, err := client.Repositories.EditRelease(ctx, owner, repo, releaseID, releaseRequest(spec, body))
+	_, _, err := client.Repositories.UpdateRelease(ctx, owner, repo, releaseID, updateReleaseRequest(spec, body))
 	if err == nil {
 		return nil
 	}

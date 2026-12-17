@@ -102,7 +102,7 @@ func baseImagesRepositoryFlags() []cli.Flag {
 func baseImagesLocationFlags() []cli.Flag {
 	return []cli.Flag{
 		&cli.StringFlag{Name: "repository-suffix", Sources: cli.EnvVars("REPOSITORY_SUFFIX"), Usage: "optional suffix appended to the repository package name, e.g. -base"},
-		&cli.StringFlag{Name: "expected-repository", Sources: cli.EnvVars("EXPECTED_REPOSITORY"), Usage: "exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host"},
+		&cli.StringFlag{Name: flagImageRepository, Sources: cli.EnvVars("EXPECTED_REPOSITORY", "IMAGE_REPOSITORY"), Usage: "exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host"},
 	}
 }
 
@@ -208,16 +208,16 @@ func baseImagesRegistryCreds(cmd *cli.Command, requireRegistry bool, repository 
 }
 
 // baseImagesExpectedRepository resolves the exact base-image repository:
-// the explicit --expected-repository flag, else host/lower(owner/repo)
+// the explicit --image-repository flag, else host/lower(owner/repo)
 // plus the validated repository suffix.
 func baseImagesExpectedRepository(cmd *cli.Command, serverHost, repository, repositorySuffix string) (string, error) {
-	expectedRepository := strings.TrimSpace(cmd.String("expected-repository"))
+	expectedRepository := strings.TrimSpace(cmd.String(flagImageRepository))
 	if expectedRepository != "" {
 		return expectedRepository, nil
 	}
 
 	if serverHost == "" || repository == "" {
-		return "", fmt.Errorf("base images: --expected-repository or both --server-url and --repository are required: %w", errs.ErrUsage)
+		return "", fmt.Errorf("base images: --image-repository or both --server-url and --repository are required: %w", errs.ErrUsage)
 	}
 
 	return appcontainer.DefaultReleaseImageRepository(serverHost, repository+repositorySuffix)

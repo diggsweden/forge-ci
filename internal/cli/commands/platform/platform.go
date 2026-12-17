@@ -54,7 +54,7 @@ func New() *cli.Command {
 //
 // It stages a trust anchor; it does not establish trust. The sidecar detects
 // drift inside a reviewed checkout, and which key is trusted stays the
-// caller's policy, as it is for `validate signing-key`.
+// caller's policy, as it is for `validate signing key`.
 func stagePublicKeyCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "stage-public-key",

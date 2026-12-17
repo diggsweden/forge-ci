@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	gogithub "github.com/google/go-github/v76/github"
+	gogithub "github.com/google/go-github/v91/github"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/httpretry"
 	"github.com/diggsweden/forge-ci/internal/domain/container"
@@ -51,7 +51,13 @@ func NewPackages(httpClient *http.Client, token string) (*Packages, error) {
 		httpClient = defaultHTTPClient()
 	}
 
-	client := gogithub.NewClient(httpretry.SameAuthority(httpClient, "GitHub")).WithAuthToken(token)
+	client, err := gogithub.NewClient(
+		gogithub.WithHTTPClient(httpretry.SameAuthority(httpClient, "GitHub")),
+		gogithub.WithAuthToken(token),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("configure GitHub Packages client: %w", err)
+	}
 
 	return &Packages{client: client}, nil
 }
@@ -66,9 +72,7 @@ func (p *Packages) PackageVersions(ctx context.Context, owner, name string) ([]c
 
 		batch, response, err := p.client.Organizations.PackageGetAllVersions(ctx, owner, containerPackageType, name, options)
 		if isNotFound(err) {
-			// go-github escapes the package name for organizations but not for
-			// users, and a GHCR name may hold slashes.
-			batch, response, err = p.client.Users.PackageGetAllVersions(ctx, owner, containerPackageType, url.PathEscape(name), options)
+			batch, response, err = p.listUserPackageVersions(ctx, owner, name, page, 100)
 		}
 
 		if err != nil {
@@ -178,4 +182,20 @@ func classifyPackagesError(err error) error {
 	}
 
 	return classifyGitHubError(err)
+}
+
+func (p *Packages) listUserPackageVersions(ctx context.Context, owner, name string, page, perPage int) ([]*gogithub.PackageVersion, *gogithub.Response, error) {
+	endpoint := fmt.Sprintf("users/%s/packages/%s/%s/versions?page=%d&per_page=%d",
+		url.PathEscape(owner), url.PathEscape(containerPackageType), url.PathEscape(name), page, perPage)
+
+	req, err := p.client.NewRequest(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	var versions []*gogithub.PackageVersion
+
+	resp, err := p.client.Do(req, &versions)
+
+	return versions, resp, err
 }

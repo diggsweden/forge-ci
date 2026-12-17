@@ -67,7 +67,7 @@ func TestDocumentedIncludes_PassValuesTheComponentAccepts(t *testing.T) {
 		sources[strings.SplitN(include.where, "/", 2)[0]]++
 	}
 
-	for _, source := range []string{"examples", "test", "docs", "templates"} {
+	for _, source := range []string{"examples", "docs", "templates"} {
 		if sources[source] == 0 {
 			t.Errorf("no documented include found under %s/; the guard has drifted", source)
 		}
@@ -200,12 +200,6 @@ func documentedIncludes(t *testing.T, root string) []documentedInclude {
 		return strings.Contains(rel, "/gitlab/") && isYAML(rel)
 	}, func(rel string, body []byte) {
 		includes = append(includes, yamlIncludes(t, rel, body, false)...)
-	})
-
-	walkFiles(t, root, "test/live/fixtures/consumers", func(rel string) bool {
-		return isYAML(rel) && (strings.HasSuffix(rel, "/consumer/.gitlab-ci.yml") || strings.Contains(rel, "/consumer/.gitlab/"))
-	}, func(rel string, body []byte) {
-		includes = append(includes, yamlIncludes(t, rel, body, true)...)
 	})
 
 	walkFiles(t, root, "docs", func(rel string) bool { return filepath.Ext(rel) == ".md" }, func(rel string, body []byte) {

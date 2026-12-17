@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
 # SPDX-License-Identifier: CC0-1.0
-# Branch builds and releases share native layout build/publication. Signing is
-# keyless unless the administrator explicitly selects transparency=none.
+# Lean single-build runtime pipeline (plan -> 2 warm arch builds -> publish)
+# plus zero-rebuild release-tag promotion (promote-release). Signing is keyless
+# OIDC unless the administrator explicitly selects transparency=none.
 name: Self Runtime Container
 on:
   pull_request:
@@ -33,6 +34,8 @@ on:
         type: boolean
 permissions:
   contents: read
+env:
+  RUNTIME_PLATFORMS: linux/amd64,linux/arm64
 jobs:
   image-coordinates:
     name: Resolve image coordinates
@@ -47,6 +50,8 @@ jobs:
       enforce-vulnerabilities: ${{ steps.vulnerabilities.outputs.enforce-vulnerabilities }}
       on-publication-branch: ${{ steps.coordinates.outputs.on-publication-branch }}
       on-release-request: ${{ steps.coordinates.outputs.on-release-request }}
+      should-publish: ${{ steps.coordinates.outputs.should-publish }}
+      is-release-promote: ${{ steps.coordinates.outputs.is-release-promote }}
     steps:
       - name: Validate the transparency setting
         env:
@@ -67,45 +72,150 @@ jobs:
             *) echo 'ERROR: FORGE_CI_RUNTIME_VULNERABILITIES must be enforce or unset' >&2; exit 1 ;;
           esac
           printf 'enforce-vulnerabilities=%s\n' "$enforce" >>"$GITHUB_OUTPUT"
-      - name: Derive the image namespace and build cache
+      - name: Derive the image namespace, mode and build cache
         id: coordinates
         env:
           IMAGE_NAMESPACE: ${{ vars.FORGE_CI_IMAGE_NAMESPACE }}
           REQUESTED_CACHE_REPO: ${{ vars.FORGE_CI_RUNTIME_BUILD_CACHE_REPO }}
-          PUBLICATION_BRANCH: ${{ vars.FORGE_CI_PRERELEASE_BRANCH || 'main' }}
+          PUBLICATION_BRANCH: ${{ vars.FORGE_CI_PUBLICATION_BRANCH || vars.FORGE_CI_PRERELEASE_BRANCH || 'main' }}
+          DISPATCH_PUBLISH: ${{ inputs.publish == true }}
         run: |
           set -euo pipefail
           on_publication_branch=false
           if [[ "$GITHUB_REF" == "refs/heads/$PUBLICATION_BRANCH" ]]; then on_publication_branch=true; fi
           on_release_request=false
           if [[ "${GITHUB_EVENT_NAME:-}" == "push" && "$GITHUB_REF" == refs/tags/release-request/v* ]]; then on_release_request=true; fi
+          is_release_promote=false
+          if [[ "${GITHUB_EVENT_NAME:-}" == "release" && "${GITHUB_REF_TYPE:-}" == "tag" ]]; then is_release_promote=true; fi
+          should_publish=false
+          if [[ "$on_release_request" == "true" ]]; then
+            should_publish=true
+          elif [[ "$on_publication_branch" == "true" && ("${GITHUB_EVENT_NAME:-}" == "schedule" || ("${GITHUB_EVENT_NAME:-}" == "workflow_dispatch" && "$DISPATCH_PUBLISH" == "true")) ]]; then
+            should_publish=true
+          fi
           {
             printf 'on-publication-branch=%s\n' "$on_publication_branch"
             printf 'on-release-request=%s\n' "$on_release_request"
+            printf 'is-release-promote=%s\n' "$is_release_promote"
+            printf 'should-publish=%s\n' "$should_publish"
             printf 'image-namespace=%s\n' "${IMAGE_NAMESPACE:-ghcr.io/${GITHUB_REPOSITORY_OWNER,,}}"
             printf 'build-cache-repo=%s\n' "$REQUESTED_CACHE_REPO"
           } >>"$GITHUB_OUTPUT"
+
+  promote-release:
+    # Build-once / promote-many: on release: [published], prove the release
+    # commit matches the request or only changed CHANGELOG.md in a direct child,
+    # verify Cosign signatures + SLSA provenance + child SBOMs on :sha-<short>,
+    # and tag the exact verified digests with :vX.Y.Z and semver aliases.
+    name: Promote verified runtime digests to release tag
+    needs: [image-coordinates]
+    if: ${{ needs.image-coordinates.outputs.is-release-promote == 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411 # v2.19.4
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0 # Include the matching annotated release-request tag.
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version-file: go.mod
+      - name: Build and checksum-verify forge-ci CLI
+        run: |
+          set -euo pipefail
+          go build -o /dev/null ./cmd/forge-ci
+          mkdir -p cli-prebuilt
+          bash scripts/ci/engine-binary.sh build amd64 cli-prebuilt/forge-ci
+          bash scripts/ci/engine-binary.sh verify amd64 cli-prebuilt/forge-ci
+          sudo install -m0755 cli-prebuilt/forge-ci /usr/local/bin/forge-ci
+      - name: Install cosign
+        if: ${{ vars.FORGE_CI_COSIGN_TRANSPARENCY != 'none' }}
+        run: |
+          set -euo pipefail
+          source scripts/bootstrap/install-cosign.sh
+          install_cosign
+      - name: Authenticate promotion
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$RUNNER_TEMP/runtime-docker"
+          install -d -m 700 "$DOCKER_CONFIG"
+          forge-ci container login --registry ghcr.io
+          printf 'DOCKER_CONFIG=%s\n' "$DOCKER_CONFIG" >>"$GITHUB_ENV"
+      - name: Verify metadata-only diff, Cosign signatures and promote digests
+        env:
+          NAMESPACE: ${{ needs.image-coordinates.outputs.image-namespace }}
+          TRANSPARENCY: ${{ vars.FORGE_CI_COSIGN_TRANSPARENCY }}
+          RELEASE_PLATFORMS: ${{ vars.RELEASE_PLATFORMS }}
+        run: |
+          set -euo pipefail
+          forge-ci container validate namespace --image-name "$NAMESPACE/forge-ci-runtime" \
+            --image-repository "$NAMESPACE/forge-ci-runtime" \
+            --registry ghcr.io --required-namespace "$GITHUB_REPOSITORY_OWNER"
+          source_sha="$(git rev-parse --verify "refs/tags/release-request/${GITHUB_REF_NAME}^{commit}")"
+          verify_args=()
+          if [[ "$TRANSPARENCY" == "none" ]]; then
+            verify_args+=(--skip-verify)
+          else
+            verify_args+=(
+              --method sigstore
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com
+              --certificate-identity-regexp "^https://github.com/${GITHUB_REPOSITORY}/.github/workflows/self-runtime-container.yml@"
+              --certificate-github-workflow-repository "$GITHUB_REPOSITORY"
+            )
+          fi
+          forge-ci container runtime-images promote-release \
+            --roster containers/runtime/images.json \
+            --platforms "${RELEASE_PLATFORMS:-$RUNTIME_PLATFORMS}" \
+            --image-namespace "$NAMESPACE" \
+            --source-sha "$source_sha" \
+            --release-sha "$GITHUB_SHA" \
+            --release-tag "$GITHUB_REF_NAME" \
+            --alias-policy github \
+            --auth-file "${DOCKER_CONFIG:?}/config.json" \
+            "${verify_args[@]}"
+      - name: Remove registry credentials
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/runtime-docker/config.json"
+
   build-cli:
     name: Build CLI
     needs: [image-coordinates]
     if: >-
-      github.event_name != 'push' || github.ref_type == 'tag' || needs.image-coordinates.outputs.on-publication-branch == 'true'
+      needs.image-coordinates.outputs.is-release-promote != 'true' && (github.event_name != 'push' || github.ref_type == 'tag' || needs.image-coordinates.outputs.on-publication-branch == 'true')
     permissions:
       contents: read
       id-token: write
     uses: ./.github/workflows/build-cli.yml
     with:
-      version-tag: ${{ github.event_name == 'release' && github.ref_type == 'tag' && github.ref_name || 'v0.90.0-pre' }}
+      version-tag: v0.90.0-pre
       artifact-name: cli-dist
-      sign: ${{ (needs.image-coordinates.outputs.on-release-request == 'true' || (needs.image-coordinates.outputs.on-publication-branch == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish)))) && vars.FORGE_CI_COSIGN_TRANSPARENCY != 'none' }}
-  platforms:
-    name: Plan Platforms
-    needs: [build-cli]
+      engine-only: ${{ !(needs.image-coordinates.outputs.on-publication-branch == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish))) }}
+      sign: ${{ needs.image-coordinates.outputs.should-publish == 'true' && vars.FORGE_CI_COSIGN_TRANSPARENCY != 'none' }}
+
+  plan:
+    name: Plan runtime images
+    needs: [image-coordinates, build-cli]
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     permissions:
       contents: read
+    env:
+      PLAN_RUN_ATTEMPT: ${{ github.run_attempt }}
     outputs:
+      producer-run-attempt: ${{ github.run_attempt }}
       build-matrix: ${{ steps.plan.outputs.build-matrix }}
+      arch-matrix: ${{ steps.plan.outputs.arch-matrix }}
       image-matrix: ${{ steps.plan.outputs.image-matrix }}
     steps:
       - name: Harden runner
@@ -117,26 +227,67 @@ jobs:
         with:
           name: engine-cli
           path: engine-cli
-      - name: Plan the runtime image platforms
+      - name: Plan the runtime image roster
         id: plan
         env:
-          RUNTIME_PLATFORMS: linux/amd64,linux/arm64
           RELEASE_PLATFORMS: ${{ vars.RELEASE_PLATFORMS }}
         run: |
           set -euo pipefail
           mkdir -p cli-prebuilt
           bash scripts/ci/engine-binary.sh stage amd64 engine-cli cli-prebuilt/forge-ci
           cli-prebuilt/forge-ci container release-images plan --runtime-roster containers/runtime/images.json --platforms "$RUNTIME_PLATFORMS" --release-platforms "$RELEASE_PLATFORMS"
-  verify:
-    name: Build And Verify
-    needs: [image-coordinates, build-cli, platforms]
+          arch_matrix="$(jq -cn --arg platforms "${RELEASE_PLATFORMS:-$RUNTIME_PLATFORMS}" '{include: ($platforms | split(",") | map(sub("^linux/"; "") | {arch: .}))}')"
+          printf 'arch-matrix=%s\n' "$arch_matrix" >>"$GITHUB_OUTPUT"
+      - name: Derive the publication plan from the checkout and event
+        if: ${{ needs.image-coordinates.outputs.should-publish == 'true' }}
+        env: &runtime-plan-env
+          RELEASE_PLATFORMS: ${{ vars.RELEASE_PLATFORMS }}
+          RUNTIME_IMAGE_NAMESPACE: ${{ needs.image-coordinates.outputs.image-namespace }}
+          RUNTIME_PUBLICATION_BRANCH: ${{ vars.FORGE_CI_PUBLICATION_BRANCH || vars.FORGE_CI_PRERELEASE_BRANCH || 'main' }}
+          RUNTIME_WEEKLY: ${{ github.event_name == 'schedule' }}
+          RUNTIME_CHANNEL: ${{ github.ref_type != 'tag' && 'v0.90.0-pre' || '' }}
+        run: &runtime-plan |
+          set -euo pipefail
+          policy=(--alias-policy github --publication-ref "${GITHUB_REF:?}" --publication-branch "${RUNTIME_PUBLICATION_BRANCH:?}")
+          if [[ -n "$RUNTIME_CHANNEL" ]]; then
+            stamp="$(date -u -d "@$(git show -s --format=%ct "$GITHUB_SHA")" +%Y%m%d-%H%M%S)"
+            policy+=(--channel "$RUNTIME_CHANNEL" --build-stamp "$stamp")
+          fi
+          if [[ "$RUNTIME_WEEKLY" == "true" ]]; then
+            policy+=(--weekly)
+          fi
+          cli-prebuilt/forge-ci container runtime-images plan "${policy[@]}" \
+            --roster containers/runtime/images.json --platforms "${RELEASE_PLATFORMS:-$RUNTIME_PLATFORMS}" \
+            --image-namespace "${RUNTIME_IMAGE_NAMESPACE:?}" --source-sha "${GITHUB_SHA:?}" \
+            --checked-out-sha "$(git rev-parse HEAD)" --run-id "${GITHUB_RUN_ID:?}-${PLAN_RUN_ATTEMPT:?}" \
+            --output "$RUNNER_TEMP/runtime-plan.json" --write-only
+      - name: Upload pinned runtime-plan.json
+        if: ${{ needs.image-coordinates.outputs.should-publish == 'true' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: runtime-plan
+          path: ${{ runner.temp }}/runtime-plan.json
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    # Warm per-architecture build stage (2 VMs instead of 13): builds all
+    # targets for each architecture sequentially on one warm Buildah store so
+    # `tools` and `java-tools` build once per arch, smoke-tests every image,
+    # verifies baked forge-ci, and (when publishing) uploads arch-grouped
+    # layouts and smoke receipts. Also honours optional BUILD_CACHE_REPO.
+    name: Build And Smoke (${{ matrix.arch }})
+    needs: [image-coordinates, build-cli, plan]
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.platforms.outputs.build-matrix) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.arch-matrix) }}
     permissions:
       contents: read
       packages: read
+    env:
+      RUNTIME_ARCH: ${{ matrix.arch }}
+      BUILD_MATRIX: ${{ needs.plan.outputs.build-matrix }}
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411 # v2.19.4
@@ -147,13 +298,18 @@ jobs:
         with:
           name: engine-cli
           path: engine-cli
-      - name: Stage prebuilt forge-ci
-        env:
-          RUNTIME_ARCH: ${{ matrix.arch }}
+      - name: Download pinned runtime-plan.json
+        if: ${{ needs.image-coordinates.outputs.should-publish == 'true' }}
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: runtime-plan
+          path: runtime-plan
+      - name: Stage canonical delivery CLI
         run: |
           set -euo pipefail
           mkdir -p cli-prebuilt
           bash scripts/ci/engine-binary.sh stage "$RUNTIME_ARCH" engine-cli cli-prebuilt/forge-ci
+          sudo install -m0755 cli-prebuilt/forge-ci /usr/local/bin/forge-ci
       - name: Ensure buildah + podman
         run: bash scripts/bootstrap/install-buildah.sh
       - name: Log in to GHCR (read build cache)
@@ -161,103 +317,94 @@ jobs:
         env:
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-        run: ./cli-prebuilt/forge-ci container login --registry ghcr.io
-      - name: Build runtime image
+        run: forge-ci container login --registry ghcr.io
+      - name: Build OCI layouts and smoke-test exact bytes (publish mode)
+        if: ${{ needs.image-coordinates.outputs.should-publish == 'true' }}
+        env:
+          BUILD_CACHE_REPO: ${{ needs.image-coordinates.outputs.build-cache-repo }}
+        run: |
+          set -euo pipefail
+          created="$(git show -s --format=%cI "$GITHUB_SHA")"
+          cache=()
+          if [[ -n "${BUILD_CACHE_REPO:-}" ]]; then cache=(--cache-repo "$BUILD_CACHE_REPO"); fi
+          rows=$(jq -er --arg arch "$RUNTIME_ARCH" '
+            .publications[] | select(.plan.builds | map(.arch) | index($arch)) |
+            [.target, .repository, .tag] |
+            if all(.[]; type == "string" and length > 0) then @tsv else error("invalid publication row") end
+          ' runtime-plan/runtime-plan.json) || { echo "Missing or invalid publications for $RUNTIME_ARCH" >&2; exit 1; }
+          while IFS=$'\t' read -r target repo tag; do
+            echo "::group::Build and smoke $target ($RUNTIME_ARCH)"
+            forge-ci container release-images build \
+              --image-plan runtime-plan/runtime-plan.json --target "$target" \
+              --image-repository "$repo" --tag "$tag" --release-sha "$GITHUB_SHA" \
+              --arch "$RUNTIME_ARCH" --created "$created" \
+              --metadata-dir ".git/runtime-layouts/$target" "${cache[@]}"
+            layout="$PWD/.git/runtime-layouts/$target/runtime-$target-arch-$RUNTIME_ARCH/layout"
+            image=$(podman pull --quiet "oci:$layout")
+            bash scripts/ci/runtime-smoke-users.sh "$image" "$target"
+            podman run --rm "$image" cat /usr/local/bin/forge-ci >"${RUNNER_TEMP:?}/baked-forge-ci"
+            bash scripts/ci/engine-binary.sh verify "$RUNTIME_ARCH" "$RUNNER_TEMP/baked-forge-ci"
+            podman run --rm "$image" forge-ci --version
+            podman rmi -f "$image" >/dev/null 2>&1 || true
+            mkdir -p "runtime-smoke/$target"
+            jq --arg source "$GITHUB_SHA" --arg target "$target" --arg arch "$RUNTIME_ARCH" \
+              '{source:$source,target:$target,arch:$arch,ref:.ref}' \
+              ".git/runtime-layouts/$target/runtime-$target-arch-$RUNTIME_ARCH/runtime-$target-$RUNTIME_ARCH.json" >"runtime-smoke/$target/receipt.json"
+            echo "::endgroup::"
+          done <<<"$rows"
+      - name: Build and smoke-test candidate images (verify-only mode)
+        if: ${{ needs.image-coordinates.outputs.should-publish != 'true' }}
         env:
           BUILD_CONTEXT: .
           CONTAINER_FILE: containers/runtime/Containerfile
-          BUILD_TARGET: ${{ matrix.target }}
           BUILD_PLATFORM: linux/${{ matrix.arch }}
           BUILD_MODE: load
-          IMAGE_REF: localhost/${{ matrix.name }}:verify
           BUILD_CACHE_REPO: ${{ github.event_name != 'pull_request' && needs.image-coordinates.outputs.build-cache-repo || '' }}
-        run: ./cli-prebuilt/forge-ci container build
-      - name: Smoke-test runtime image
-        env:
-          RUNTIME_TAG: ${{ matrix.name }}:verify
-          RUNTIME_TARGET: ${{ matrix.target }}
-        run: bash scripts/ci/runtime-smoke-users.sh "localhost/$RUNTIME_TAG" "$RUNTIME_TARGET"
-      - name: Verify baked forge-ci runs
-        env:
-          RUNTIME_TAG: ${{ matrix.name }}:verify
-          RUNTIME_ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          podman run --rm "localhost/$RUNTIME_TAG" cat /usr/local/bin/forge-ci >"$RUNNER_TEMP/baked-forge-ci"
-          bash scripts/ci/engine-binary.sh verify "$RUNTIME_ARCH" "$RUNNER_TEMP/baked-forge-ci"
-          podman run --rm "localhost/$RUNTIME_TAG" forge-ci --version
-  publish-arch:
-    name: Build publication layout (${{ matrix.name }} - ${{ matrix.arch }})
-    needs: [image-coordinates, verify, build-cli, platforms]
-    if: >-
-      (github.event_name == 'release' && github.ref_type == 'tag') || needs.image-coordinates.outputs.on-release-request == 'true' || (needs.image-coordinates.outputs.on-publication-branch == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish)))
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.platforms.outputs.build-matrix) }}
-    permissions:
-      contents: read
-      packages: read
-    env:
-      RUNTIME_IMAGE_NAMESPACE: ${{ needs.image-coordinates.outputs.image-namespace }}
-      RUNTIME_PUBLICATION_BRANCH: ${{ vars.FORGE_CI_PRERELEASE_BRANCH || 'main' }}
-      RUNTIME_RELEASE_TAG: ${{ github.event_name == 'release' && github.ref_type == 'tag' && github.ref_name || '' }}
-      RUNTIME_WEEKLY: ${{ github.event_name == 'schedule' }}
-      RUNTIME_CHANNEL: ${{ github.ref_type != 'tag' && 'v0.90.0-pre' || '' }}
-      RUNTIME_TARGET: ${{ matrix.target }}
-      RUNTIME_ARCH: ${{ matrix.arch }}
-      RELEASE_PLATFORMS: ${{ vars.RELEASE_PLATFORMS }}
-    steps:
-      - name: Harden runner
-        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411 # v2.19.4
-        with:
-          egress-policy: audit
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: engine-cli
-          path: engine-cli
-      - name: Stage canonical delivery CLI
-        run: |
-          set -euo pipefail
-          mkdir -p cli-prebuilt
-          bash scripts/ci/engine-binary.sh stage "$RUNTIME_ARCH" engine-cli cli-prebuilt/forge-ci
-          sudo install -m0755 cli-prebuilt/forge-ci /usr/local/bin/forge-ci
-      - name: Ensure buildah + podman
-        run: bash scripts/bootstrap/install-buildah.sh
-      - name: Log in to GHCR (read build cache)
-        env:
-          REGISTRY_USER: ${{ github.actor }}
-          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-        run: forge-ci container login --registry ghcr.io
-      - name: Build and smoke-test the exact publication layout
-        env:
-          BUILD_CACHE_REPO: ${{ needs.image-coordinates.outputs.build-cache-repo }}
-        run: bash scripts/ci/runtime-github.sh build
-      - name: Upload native layout
+          rows=$(jq -er --arg arch "$RUNTIME_ARCH" '
+            .include[] | select(.arch == $arch) | [.target, .name] |
+            if all(.[]; type == "string" and length > 0) then @tsv else error("invalid build row") end
+          ' <<<"$BUILD_MATRIX") || { echo "Missing or invalid builds for $RUNTIME_ARCH" >&2; exit 1; }
+          while IFS=$'\t' read -r target name; do
+            echo "::group::Build and verify $name ($RUNTIME_ARCH)"
+            IMAGE_REF="localhost/${name}:verify" BUILD_TARGET="$target" forge-ci container build
+            bash scripts/ci/runtime-smoke-users.sh "localhost/${name}:verify" "$target"
+            podman run --rm "localhost/${name}:verify" cat /usr/local/bin/forge-ci >"${RUNNER_TEMP:?}/baked-forge-ci"
+            bash scripts/ci/engine-binary.sh verify "$RUNTIME_ARCH" "$RUNNER_TEMP/baked-forge-ci"
+            podman run --rm "localhost/${name}:verify" forge-ci --version
+            podman rmi -f "localhost/${name}:verify" >/dev/null 2>&1 || true
+            echo "::endgroup::"
+          done <<<"$rows"
+      - name: Upload native layouts for ${{ matrix.arch }}
+        if: ${{ needs.image-coordinates.outputs.should-publish == 'true' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: runtime-layout-${{ matrix.target }}-${{ matrix.arch }}
+          name: runtime-layouts-${{ matrix.arch }}
           path: .git/runtime-layouts/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
-      - name: Upload exact-digest smoke receipt
+      - name: Upload exact-digest smoke receipts for ${{ matrix.arch }}
+        if: ${{ needs.image-coordinates.outputs.should-publish == 'true' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: runtime-smoke-${{ matrix.target }}-${{ matrix.arch }}
+          name: runtime-smoke-${{ matrix.arch }}
           path: runtime-smoke/
           if-no-files-found: error
           retention-days: 1
-  publish-merge:
-    name: Publish Manifest (${{ matrix.name }})
-    needs: [image-coordinates, publish-arch, build-cli, platforms]
-    if: >-
-      (github.event_name == 'release' && github.ref_type == 'tag') || needs.image-coordinates.outputs.on-release-request == 'true' || (needs.image-coordinates.outputs.on-publication-branch == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish)))
+
+  publish:
+    # Trusted publication stage (7 legs, never executes candidate containers):
+    # scan layouts, push staging index, verify baked CLI & smoke receipts,
+    # sign & attest, verify branch freshness, promote tags, upload SARIF, prune.
+    name: Publish, Sign And Promote (${{ matrix.name }})
+    needs: [image-coordinates, build, plan]
+    if: ${{ needs.image-coordinates.outputs.should-publish == 'true' }}
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.platforms.outputs.image-matrix) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.image-matrix) }}
     permissions:
       actions: read
       contents: read
@@ -265,13 +412,10 @@ jobs:
       id-token: write
       security-events: write
     env:
-      RUNTIME_IMAGE_NAMESPACE: ${{ needs.image-coordinates.outputs.image-namespace }}
-      RUNTIME_PUBLICATION_BRANCH: ${{ vars.FORGE_CI_PRERELEASE_BRANCH || 'main' }}
-      RUNTIME_RELEASE_TAG: ${{ github.event_name == 'release' && github.ref_type == 'tag' && github.ref_name || '' }}
-      RUNTIME_WEEKLY: ${{ github.event_name == 'schedule' }}
-      RUNTIME_CHANNEL: ${{ github.ref_type != 'tag' && 'v0.90.0-pre' || '' }}
       RUNTIME_TARGET: ${{ matrix.target }}
-      RELEASE_PLATFORMS: ${{ vars.RELEASE_PLATFORMS }}
+      # Failed-jobs-only reruns reuse the successful plan job's attempt.
+      PLAN_RUN_ATTEMPT: ${{ needs.plan.outputs.producer-run-attempt }}
+      RUNTIME_PUBLICATION_BRANCH: ${{ vars.FORGE_CI_PUBLICATION_BRANCH || vars.FORGE_CI_PRERELEASE_BRANCH || 'main' }}
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411 # v2.19.4
@@ -282,18 +426,27 @@ jobs:
         with:
           name: engine-cli
           path: engine-cli
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: runtime-plan
+          path: runtime-plan
       - name: Stage canonical delivery CLI
         run: |
           set -euo pipefail
           mkdir -p cli-prebuilt
           bash scripts/ci/engine-binary.sh stage amd64 engine-cli cli-prebuilt/forge-ci
           sudo install -m0755 cli-prebuilt/forge-ci /usr/local/bin/forge-ci
-      - name: Validate runtime image namespace
+      - name: Recompute the expected plan before registry access
+        env: *runtime-plan-env
+        run: *runtime-plan
+      - name: Validate runtime plan and image namespace
         env:
           NAMESPACE: ${{ needs.image-coordinates.outputs.image-namespace }}
         run: |
+          set -euo pipefail
+          cmp "$RUNNER_TEMP/runtime-plan.json" runtime-plan/runtime-plan.json
           forge-ci container validate namespace --image-name "$NAMESPACE/forge-ci-runtime" \
-            --expected-image-repository "$NAMESPACE/forge-ci-runtime" \
+            --image-repository "$NAMESPACE/forge-ci-runtime" \
             --registry ghcr.io --required-namespace "$GITHUB_REPOSITORY_OWNER"
       - name: Install publication tools
         run: |
@@ -318,24 +471,99 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUNTIME_ADMIN_VULNERABILITIES: ${{ needs.image-coordinates.outputs.enforce-vulnerabilities }}
-        run: bash scripts/ci/runtime-github.sh publish
+        run: |
+          set -euo pipefail
+          row=$(jq -ce --arg target "$RUNTIME_TARGET" '.publications[] | select(.target == $target)' runtime-plan/runtime-plan.json)
+          repo=$(jq -er .repository <<<"$row")
+          tag=$(jq -er .tag <<<"$row")
+          sources=()
+          while read -r arch; do
+            forge-ci artifact download --name "runtime-layouts-$arch" --dir "layouts-$arch"
+            sources+=(--layout-source "$arch=layouts-$arch/$RUNTIME_TARGET")
+          done < <(jq -er '.plan.builds[].arch' <<<"$row")
+          forge-ci container release-images publish \
+            --image-plan runtime-plan/runtime-plan.json --target "$RUNTIME_TARGET" \
+            --image-repository "$repo" --tag "$tag" --release-sha "$GITHUB_SHA" \
+            "${sources[@]}" --output-dir dist --prepublication-sboms \
+            --auth-file "${DOCKER_CONFIG:?}/config.json" \
+            --enforce vulnerabilities="${RUNTIME_ADMIN_VULNERABILITIES:?}"
+          while read -r arch; do
+            digest=$(jq -er --arg arch "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' "dist/index-runtime-$RUNTIME_TARGET.json")
+            ref="$repo@$digest"
+            forge-ci container runtime-images validate-cli --arch "$arch" --image-ref "$ref" \
+              --auth-file "${DOCKER_CONFIG}/config.json"
+            forge-ci artifact download --name "runtime-smoke-$arch" --dir "smoke-$arch"
+            forge-ci container runtime-images validate-smoke --receipt "smoke-$arch/$RUNTIME_TARGET/receipt.json" \
+              --source-sha "$GITHUB_SHA" --target "$RUNTIME_TARGET" --arch "$arch" --image-ref "$ref"
+          done < <(jq -er '.plan.builds[].arch' <<<"$row")
       - name: Sign image and attest retained inventories and source provenance
         if: ${{ vars.FORGE_CI_COSIGN_TRANSPARENCY != 'none' }}
         env:
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-        run: bash scripts/ci/runtime-github.sh sign
-      - name: Verify mutable source ref is still current
-        if: ${{ github.ref_type == 'branch' }}
+          FORGE_CI_COSIGN_TRANSPARENCY: ${{ vars.FORGE_CI_COSIGN_TRANSPARENCY }}
         run: |
           set -euo pipefail
-          remote_sha="$(git ls-remote --exit-code origin "$GITHUB_REF" | awk 'NR == 1 { print $1 }')"
-          if [[ "$remote_sha" != "$GITHUB_SHA" ]]; then
-            printf 'Refusing stale publication: %s now resolves to %s, run built %s\n' "$GITHUB_REF" "$remote_sha" "$GITHUB_SHA" >&2
-            exit 1
+          row=$(jq -ce --arg target "$RUNTIME_TARGET" '.publications[] | select(.target == $target)' runtime-plan/runtime-plan.json)
+          repo=$(jq -er .repository <<<"$row")
+          tag=$(jq -er .tag <<<"$row")
+          forge-ci release provenance --image-ledger dist/release-images.json --go-sum '' \
+            --image-repository "$repo" --image-ledger-tag "$tag" --include-image-evidence \
+            --started-on-commit "$GITHUB_SHA" --output dist/slsa-provenance.intoto.json
+          forge-ci container release-images sign --dist-dir dist --tag "$tag" \
+            --image-repository "$repo" --registry "${repo%%/*}" --recursive --method sigstore
+      - name: Verify signatures, source freshness and apply promotion tags
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TRANSPARENCY: ${{ vars.FORGE_CI_COSIGN_TRANSPARENCY }}
+          RUNTIME_WEEKLY: ${{ github.event_name == 'schedule' }}
+          RUNTIME_CHANNEL: ${{ github.ref_type != 'tag' && 'v0.90.0-pre' || '' }}
+        run: |
+          set -euo pipefail
+          policy=(--alias-policy github --publication-ref "${GITHUB_REF:?}" --publication-branch "${RUNTIME_PUBLICATION_BRANCH:?}")
+          if [[ -n "$RUNTIME_CHANNEL" ]]; then
+            stamp="$(date -u -d "@$(git show -s --format=%ct "$GITHUB_SHA")" +%Y%m%d-%H%M%S)"
+            policy+=(--channel "$RUNTIME_CHANNEL" --build-stamp "$stamp")
           fi
-      - name: Apply tags to the exact admitted index
-        run: bash scripts/ci/runtime-github.sh promote
+          if [[ "$RUNTIME_WEEKLY" == "true" ]]; then
+            policy+=(--weekly)
+          fi
+          # Recheck before promotion, including unsigned manifest tagging.
+          expected="$RUNNER_TEMP/runtime-plan.json"
+          cmp "$expected" runtime-plan/runtime-plan.json
+          row=$(jq -ce --arg target "$RUNTIME_TARGET" '.publications[] | select(.target == $target)' "$expected")
+          repo=$(jq -er .repository <<<"$row")
+          tag=$(jq -er .tag <<<"$row")
+          archs=$(jq -er '.plan.images[0].archs' <<<"$row")
+          if [[ "$TRANSPARENCY" != "none" ]]; then
+            (
+              cd dist
+              forge-ci container runtime-images promote \
+                --image-plan ../runtime-plan/runtime-plan.json \
+                --target "$RUNTIME_TARGET" \
+                "${policy[@]}" \
+                --source-sha "$GITHUB_SHA" \
+                --image-repository "$repo" \
+                --name "runtime-$RUNTIME_TARGET" \
+                --tag "staging-$tag" \
+                --archs "$archs" \
+                --auth-file "${DOCKER_CONFIG:?}/config.json" \
+                --method sigstore \
+                --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+                --certificate-identity-regexp "^https://github.com/${GITHUB_REPOSITORY}/.github/workflows/self-runtime-container.yml@" \
+                --certificate-github-workflow-repository "$GITHUB_REPOSITORY"
+            )
+          else
+            if [[ "$GITHUB_REF_TYPE" == "branch" ]]; then
+              remote_sha="$(git ls-remote --exit-code origin "$GITHUB_REF" | awk 'NR == 1 { print $1 }')"
+              if [[ "$remote_sha" != "$GITHUB_SHA" ]]; then
+                printf 'Refusing stale publication: %s now resolves to %s, run built %s\n' "$GITHUB_REF" "$remote_sha" "$GITHUB_SHA" >&2
+                exit 1
+              fi
+            fi
+            tags=$(jq -er '.repository as $repo | .["promotion-tags"][] | $repo+":"+.' <<<"$row")
+            forge-ci container manifest tag --image-ref "$(jq -er '.[0].ref' dist/release-images.json)" --tags "$tags"
+          fi
       - name: Save runtime evidence and scan reports
         if: ${{ always() && hashFiles('dist/trivy-results-*.json') != '' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -367,9 +595,10 @@ jobs:
       - name: Remove registry credentials
         if: always()
         run: rm -f -- "$RUNNER_TEMP/runtime-docker/config.json"
+
   publish-cli:
     name: Publish CLI (pre-release)
-    needs: [image-coordinates, build-cli, publish-merge]
+    needs: [image-coordinates, build-cli, publish]
     if: >-
       vars.FORGE_CI_COSIGN_TRANSPARENCY != 'none' && needs.image-coordinates.outputs.on-publication-branch == 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref_type != 'tag') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref_type != 'tag'))
     concurrency:
@@ -395,7 +624,7 @@ jobs:
           VERSION: ${{ needs.build-cli.outputs.version }}
           SHA: ${{ github.sha }}
           FORGE_CI_PRERELEASE_REPOSITORY: ${{ vars.FORGE_CI_PRERELEASE_REPOSITORY || github.repository }}
-          FORGE_CI_PRERELEASE_BRANCH: ${{ vars.FORGE_CI_PRERELEASE_BRANCH || 'main' }}
+          FORGE_CI_PRERELEASE_BRANCH: ${{ vars.FORGE_CI_PUBLICATION_BRANCH || vars.FORGE_CI_PRERELEASE_BRANCH || 'main' }}
         run: |
           set -euo pipefail
           assets_dir=cli-dist

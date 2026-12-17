@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+#
+# Thin caller for a self-hosted GitLab mirror/fork of forge-ci to build, scan,
+# sign and promote its own runtime container images using the internal
+# .gitlab/runtime-images.yml pipeline (kept out of the public consumer Catalog).
+# Replace the gitlab.example.com, registry.example.com, and PIN_* placeholders
+# before activating. Publish the recorded native CLI packages first. Protect
+# main, release-request/v* and v*; scope COSIGN_KEY and COSIGN_PASSWORD to
+# runtime-sign. See docs/gitlab.md#publishing-forge-ci-runtime-images.
+stages:
+  - plan
+  - build
+  - publish
+  - sign
+  - promote
+
+include:
+  - local: /.gitlab/runtime-images.yml
+    inputs:
+      server-url: https://gitlab.example.com
+      registry: registry.example.com
+      image-namespace: registry.example.com/group/forge-ci
+      publication-branch: main
+      mode: auto
+      job-image: registry.example.com/group/forge-ci-runtime@sha256:PIN_JOB_IMAGE_DIGEST
+      build-image: registry.example.com/group/buildah-job@sha256:PIN_BUILD_IMAGE_DIGEST
+      signer-image: registry.example.com/group/forge-ci-signer@sha256:PIN_SIGNER_IMAGE_DIGEST
+      image-builder: buildah
+      signing-method: kms
+      cosign-public-key-sha256: PIN_COSIGN_PUBLIC_KEY_SHA256
+      release-platforms: linux/amd64 # For both: linux/amd64,linux/arm64 and set native ARM64 tags below.
+      build-runner-tags-linux-amd64: [build-amd64]
+      build-runner-tags-linux-arm64: []

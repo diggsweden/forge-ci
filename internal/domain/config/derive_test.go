@@ -220,6 +220,8 @@ func TestAndroidArtifacts_HaveNoAnalyzedArtifactSBOM(t *testing.T) {
 		{name: "application default", layers: []config.SBOMLayer{config.SBOMLayerBuild, config.SBOMLayerAnalyzedContainer}},
 		{name: "library default", buildType: config.BuildTypeLibrary, layers: []config.SBOMLayer{config.SBOMLayerBuild}},
 		{name: "application asks for all", sboms: "all", refused: true},
+		{name: "application asks for the layer", sboms: "build,analyzed-artifact", refused: true},
+		{name: "library asks for all", buildType: config.BuildTypeLibrary, sboms: "all", refused: true},
 		{name: "library asks for the layer", buildType: config.BuildTypeLibrary, sboms: "build,analyzed-artifact", refused: true},
 		{name: "application names the build layer", sboms: "build", layers: []config.SBOMLayer{config.SBOMLayerBuild}},
 	} {
@@ -232,6 +234,7 @@ func TestAndroidArtifacts_HaveNoAnalyzedArtifactSBOM(t *testing.T) {
 
 			err := config.Validate(cfg)
 			if tc.refused {
+				require.ErrorIs(t, err, errs.ErrInvalidConfig)
 				require.ErrorContains(t, err, refusal)
 
 				return

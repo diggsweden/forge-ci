@@ -105,7 +105,14 @@ func (p *Provider) verifyPublishedRelease(ctx context.Context, endpoint string, 
 	}
 
 	for _, file := range spec.Assets {
-		if err := p.matchPublishedAsset(ctx, strings.TrimSuffix(endpoint, "/releases"), headers, file, byName[filepath.Base(file)]); err != nil {
+		name := filepath.Base(file)
+
+		source, ok := byName[name]
+		if !ok {
+			return fmt.Errorf("published asset %s is missing: %w", name, errs.ErrValidation)
+		}
+
+		if err := p.matchPublishedAsset(ctx, strings.TrimSuffix(endpoint, "/releases"), headers, file, source); err != nil {
 			return err
 		}
 	}

@@ -25,6 +25,7 @@ func TestChangedPaths_PreservesNamesAndDoesNotCollapseRenames(t *testing.T) {
 	repo.Git("commit", "-m", "first")
 	before := repo.Git("rev-parse", "HEAD")
 	require.NoError(t, os.Rename(filepath.Join(repo.Dir, "old.md"), filepath.Join(repo.Dir, "CHANGELOG.md")))
+	require.NoError(t, os.WriteFile(filepath.Join(repo.Dir, " CHANGELOG.md"), []byte("different path\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(repo.Dir, "line\nbreak.md"), []byte("another file\n"), 0o600))
 	repo.Git("add", "--all")
 	repo.Git("commit", "-m", "second")
@@ -32,7 +33,7 @@ func TestChangedPaths_PreservesNamesAndDoesNotCollapseRenames(t *testing.T) {
 
 	paths, err := adapter.ChangedPaths(t.Context(), before, after)
 	require.NoError(t, err)
-	require.ElementsMatch(t, []string{"old.md", "CHANGELOG.md", "line\nbreak.md"}, paths)
+	require.ElementsMatch(t, []string{"old.md", "CHANGELOG.md", " CHANGELOG.md", "line\nbreak.md"}, paths)
 }
 
 // The diff of a version bump, read through the adapter from real git, is the

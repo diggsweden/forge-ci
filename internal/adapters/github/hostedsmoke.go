@@ -10,17 +10,17 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
 	"net/http"
 	"regexp"
 	"strings"
 	"time"
 
-	"codefloe.com/itiquette/forge-lab-contract/githubcontext"
 	sdk "github.com/google/go-github/v91/github"
 
 	hostedworkflow "github.com/diggsweden/forge-ci/examples/hosted-build/github-actions"
+	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
+	"github.com/diggsweden/forge-ci/internal/domain/repository"
 	"github.com/diggsweden/forge-ci/internal/runcontext"
 )
 
@@ -31,6 +31,7 @@ const hostedProjectPath = ".github/workflows/" + hostedProjectFile
 var (
 	hostedCommit = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	hostedTag    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+	githubLogin  = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$`)
 )
 
 // HostedSmokeRequest names the lender and workflow revision authorized for dispatch.
@@ -56,8 +57,8 @@ type HostedSmokeReceipt struct {
 
 // Validate checks the dispatch inputs before contacting the lender.
 func (request HostedSmokeRequest) Validate() error {
-	owner, repo, split := strings.Cut(request.Repository, "/")
-	if !split || !githubcontext.ValidLogin(owner) || !githubcontext.ValidRepositoryName(repo) || request.RepositoryID <= 0 {
+	path, err := repository.ParseOwnerName(request.Repository)
+	if err != nil || !validGitHubLogin(path.Namespace()) || len(path.Name()) > 100 || request.RepositoryID <= 0 {
 		return fmt.Errorf("supply OWNER/REPO and its positive GitHub repository ID: %w", errs.ErrUsage)
 	}
 
@@ -77,6 +78,10 @@ func (request HostedSmokeRequest) Validate() error {
 	}
 
 	return nil
+}
+
+func validGitHubLogin(owner string) bool {
+	return githubLogin.MatchString(owner) && !strings.Contains(owner, "--")
 }
 
 // DispatchHostedSmoke checks the exact bundled workflow in an operator-owned

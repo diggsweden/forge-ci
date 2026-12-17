@@ -51,7 +51,7 @@ func gitlabSnapshotPipelineCmd() *cli.Command {
 	// The child pipeline's enforcement inputs come from the root's validated
 	// administrator settings (--enforce before or after the subcommand),
 	// never from flags of its own: only the root declares those.
-	return &cli.Command{Name: "gitlab-snapshot-pipeline", Usage: "render a native GitLab snapshot child pipeline from its frozen image plan", Flags: flags,
+	return &cli.Command{Name: "snapshot", Usage: "render a native GitLab snapshot child pipeline from its frozen image plan", Flags: flags,
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			policy, err := appenforcement.Resolve(ctx)
 			if err != nil {

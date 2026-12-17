@@ -11,9 +11,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
+	"github.com/diggsweden/forge-ci/internal/jobuser"
 	"github.com/diggsweden/forge-ci/internal/safeexec"
 )
 
@@ -26,9 +31,12 @@ type Adapter struct {
 // Run captures stdout/stderr from `npm` while still returning the command
 // failure so callers can distinguish expected npm failures from parse errors.
 func (a *Adapter) Run(ctx context.Context, dir string, args ...string) (string, string, error) {
+	env, cleanup := prepareEnv(a.Env)
+	defer cleanup()
+
 	cmd := safeexec.Command(ctx, a.bin(), args...)
 	cmd.Dir = dir
-	cmd.Env = a.Env
+	cmd.Env = env
 
 	var stdout, stderr bytes.Buffer
 
@@ -65,9 +73,12 @@ func (a *Adapter) RunInherit(ctx context.Context, dir string, stdout, stderr io.
 // every other command is left alone: `npm test` and `npm run` end on what a
 // script of the project printed, which may be another npm's error code.
 func (a *Adapter) RunWithEnv(ctx context.Context, dir string, env []string, stdout, stderr io.Writer, args ...string) error {
+	runEnv, cleanup := prepareEnv(env)
+	defer cleanup()
+
 	cmd := safeexec.Command(ctx, a.bin(), args...)
 	cmd.Dir = dir
-	cmd.Env = env
+	cmd.Env = runEnv
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 
@@ -100,4 +111,70 @@ func (a *Adapter) bin() string {
 	}
 
 	return "npm"
+}
+
+// prepareEnv ensures npm has a writable cache and home directory when running
+// under arbitrary-UID containers (such as restricted-v2) where HOME is unset
+// or read-only. Writable homes and explicit caller settings are preserved.
+func prepareEnv(env []string) ([]string, func()) {
+	base := env
+	if base == nil {
+		base = os.Environ()
+	}
+
+	home, hasHome := lookupEnv(base, "HOME")
+	if hasHome && filepath.IsAbs(home) && jobuser.Writable(home) == nil {
+		return env, func() {}
+	}
+
+	tmp, err := os.MkdirTemp("", "forge-ci-npm-*")
+	if err != nil {
+		return env, func() {}
+	}
+
+	out := slices.Clone(base)
+
+	out = setEnv(out, "HOME", tmp)
+	if _, hasCache := lookupEnv(out, "npm_config_cache"); !hasCache {
+		out = setEnv(out, "npm_config_cache", filepath.Join(tmp, "cache"))
+	}
+
+	if _, hasUserConfig := lookupEnv(out, "npm_config_userconfig"); !hasUserConfig && filepath.IsAbs(home) {
+		rc := filepath.Join(home, ".npmrc")
+		if info, statErr := os.Stat(rc); statErr == nil && !info.IsDir() {
+			out = append(out, "npm_config_userconfig="+rc)
+		}
+	}
+
+	if _, hasNotifier := lookupEnv(out, "npm_config_update_notifier"); !hasNotifier {
+		out = append(out, "npm_config_update_notifier=false")
+	}
+
+	return out, func() { _ = os.RemoveAll(tmp) }
+}
+
+func lookupEnv(env []string, key string) (string, bool) {
+	prefix := key + "="
+	for _, e := range slices.Backward(env) {
+		if val, ok := strings.CutPrefix(e, prefix); ok {
+			return val, true
+		}
+	}
+
+	return "", false
+}
+
+func setEnv(env []string, key, value string) []string {
+	prefix := key + "="
+
+	entry := prefix + value
+	for i := len(env) - 1; i >= 0; i-- {
+		if strings.HasPrefix(env[i], prefix) {
+			env[i] = entry
+
+			return env
+		}
+	}
+
+	return append(env, entry)
 }

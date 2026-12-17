@@ -18,7 +18,7 @@ import (
 // ArtifactSignatureInput drives `forge-ci validate artifact-
 // signature`. The consumer invocation is meant to read like:
 //
-//	forge-ci validate artifact-signature --artifact app.tgz \
+//	forge-ci validate signature artifact --artifact app.tgz \
 //	    --cert-identity-regexp '^https://github\.com/' \
 //	    --cert-github-workflow-repository <owner>/<repo>
 //
@@ -74,7 +74,7 @@ func VerifyArtifactSignature(
 	ctx context.Context, cosignVerifier cosignBlobVerifier, out io.Writer, in ArtifactSignatureInput,
 ) error {
 	if in.Artifact == "" {
-		return fmt.Errorf("validate artifact-signature: --artifact is required: %w", errs.ErrMissingInput)
+		return fmt.Errorf("validate signature artifact: --artifact is required: %w", errs.ErrMissingInput)
 	}
 
 	resolved, err := resolveSignatureLayout(in)
@@ -101,7 +101,7 @@ func VerifyArtifactSignature(
 			KeyRef:                       in.KeyRef,
 		}, out)
 	default:
-		return fmt.Errorf("validate artifact-signature: method %q unsupported: %w", resolved.method, errs.ErrInvalidConfig)
+		return fmt.Errorf("validate signature artifact: method %q unsupported: %w", resolved.method, errs.ErrInvalidConfig)
 	}
 }
 
@@ -150,7 +150,7 @@ func resolveSignatureLayout(in ArtifactSignatureInput) (resolvedLayout, error) {
 		}
 
 		return resolvedLayout{}, fmt.Errorf(
-			"validate artifact-signature: both %s%s and %s.asc present (dual-signed state); pass --method=gpg|sigstore|kms explicitly: %w",
+			"validate signature artifact: both %s%s and %s.asc present (dual-signed state); pass --method=gpg|sigstore|kms explicitly: %w",
 			in.Artifact, bundleExt, in.Artifact, errs.ErrInvalidConfig,
 		)
 	}
@@ -197,7 +197,7 @@ func autoDetectSignMethod(in ArtifactSignatureInput, hasBundle, hasAsc bool) (do
 			return domainrelease.SignMethodSigstore, nil
 		default:
 			return "", fmt.Errorf(
-				"validate artifact-signature: %s.sigstore.json present but no identity constraint supplied — pass --key (kms) or --cert-identity-regexp (sigstore): %w",
+				"validate signature artifact: %s.sigstore.json present but no identity constraint supplied — pass --key (kms) or --cert-identity-regexp (sigstore): %w",
 				in.Artifact, errs.ErrMissingInput,
 			)
 		}
@@ -205,7 +205,7 @@ func autoDetectSignMethod(in ArtifactSignatureInput, hasBundle, hasAsc bool) (do
 		return domainrelease.SignMethodGPG, nil
 	default:
 		return "", fmt.Errorf(
-			"validate artifact-signature: no signature sidecar next to %s (looked for .sigstore.json, .bundle, .asc): %w",
+			"validate signature artifact: no signature sidecar next to %s (looked for .sigstore.json, .bundle, .asc): %w",
 			in.Artifact, errs.ErrMissingInput,
 		)
 	}
@@ -222,7 +222,7 @@ func defaultSigPath(artifact string, method domainrelease.SignMethod) string {
 
 func verifyGPG(artifactPath, signaturePath string, pubKeyArmor []byte) error {
 	if len(pubKeyArmor) == 0 {
-		return fmt.Errorf("validate artifact-signature (gpg): --public-key-file is required: %w", errs.ErrMissingInput)
+		return fmt.Errorf("validate signature artifact (gpg): --public-key-file is required: %w", errs.ErrMissingInput)
 	}
 
 	artifact, err := os.Open(artifactPath) //nolint:gosec // caller-controlled artifact path.

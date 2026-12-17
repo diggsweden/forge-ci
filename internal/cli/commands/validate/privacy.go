@@ -14,7 +14,7 @@ import (
 
 func signingPrivacyCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "signing-privacy",
+		Name:  "privacy",
 		Usage: "refuse implicit public transparency for private or unknown repositories before signing",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "repository-visibility", Sources: cli.EnvVars("REPOSITORY_VISIBILITY"), Usage: "public, private, internal or unknown; omission is unknown"},

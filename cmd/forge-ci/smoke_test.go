@@ -343,7 +343,7 @@ func TestBinary_WorkflowInputDefaults_Success(t *testing.T) {
 	bin := buildBinary(t)
 	fsys := testfs.NewReal(t)
 	fsys.WriteFile(filepath.Join(".github", "workflows", "ok.yml"), []byte("name: ok\non:\n  workflow_call:\n    inputs:\n      foo:\n        default: literal\n"))
-	_, stderr, code := runBinary(t, bin, "validate", "workflow", "input-defaults", "--root", fsys.Root)
+	_, stderr, code := runBinary(t, bin, "validate", "workflow-defaults", "--root", fsys.Root)
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0; stderr=%q", code, stderr)
 	}
@@ -369,7 +369,7 @@ func TestBinary_WorkflowInputDefaults_InvalidDefaultExitsWithValidation(t *testi
 		"      foo:",
 		"        default: ${{ github.ref_name }}",
 	}, "\n")+"\n"))
-	_, stderr, code := runBinary(t, bin, "validate", "workflow", "input-defaults", "--root", fsys.Root)
+	_, stderr, code := runBinary(t, bin, "validate", "workflow-defaults", "--root", fsys.Root)
 	if code != 1 {
 		t.Fatalf("exit code = %d, want 1; stderr=%q", code, stderr)
 	}
@@ -389,7 +389,7 @@ func TestBinary_WorkflowInputDefaults_PlainOnNonGitHubRunner(t *testing.T) {
 		"name: bad", "on:", "  workflow_call:", "    inputs:", "      foo:",
 		"        default: ${{ github.ref_name }}",
 	}, "\n")+"\n"))
-	_, stderr, code := runBinary(t, bin, "validate", "workflow", "input-defaults", "--root", fsys.Root)
+	_, stderr, code := runBinary(t, bin, "validate", "workflow-defaults", "--root", fsys.Root)
 	if code != 1 {
 		t.Fatalf("exit code = %d, want 1; stderr=%q", code, stderr)
 	}
@@ -407,12 +407,12 @@ func TestBinary_ReleaseResolveMetadata_WritesGitHubOutput(t *testing.T) {
 	outputPath := fsys.WriteFile("github_output", nil)
 	env.Setenv("GITHUB_ACTIONS", "true")
 	env.Setenv("GITHUB_OUTPUT", outputPath)
-	env.Setenv("VERSION", "v1.2.3")
-	env.Setenv("REPOSITORY", "diggsweden/forge-ci")
+	env.Setenv("RELEASE_TAG", "v1.2.3")
+	env.Setenv("GITHUB_REPOSITORY", "diggsweden/forge-ci")
 	env.Setenv("ARTIFACT_NAME", "artifact-name")
 
 	bin := buildBinary(t)
-	_, stderr, code := runBinary(t, bin, "release", "resolve", "metadata")
+	_, stderr, code := runBinary(t, bin, "release", "resolve-metadata")
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0; stderr=%q", code, stderr)
 	}

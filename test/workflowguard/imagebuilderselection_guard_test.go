@@ -25,11 +25,11 @@ import (
 
 // The trees that ship workflows, actions, templates, release scripts, demos
 // and consumer fixtures.
-var shippedCITrees = []string{".forgejo", ".github", ".gitlab", "templates", "examples", "test/live/fixtures"}
+var shippedCITrees = []string{".forgejo", ".github", ".gitlab", "templates", "examples"}
 
 // The demos and examples, which a consumer copies: what they hard-wire, the
 // consumer does too.
-var demoTrees = []string{"examples", "test/live/fixtures/consumers"}
+var demoTrees = []string{"examples"}
 
 // buildahHardWired names Buildah directly: the Forgejo setup-buildah action,
 // the engine's builder setup with Buildah written out, or the bootstrap
@@ -40,12 +40,11 @@ var buildahHardWired = regexp.MustCompile(`/setup-buildah@|/setup-buildah\b\s*$|
 // builder selection itself, which prepares Buildah when CI_IMAGE_BUILDER
 // selects it, and the paths that are Buildah's by design.
 var buildahAllowed = map[string]string{
-	".forgejo/actions/setup-buildah/action.yml":                   "the Buildah preparation itself",
-	".github/workflows/base-image-lifecycle.yml":                  "the native base lifecycle prepares Buildah only for its host branch",
-	".github/workflows/snapshot-images.yml":                       "the GitHub builder selection prepares Buildah only for its host branch",
-	".github/workflows/self-release.yml":                          "forge-ci's own release on GitHub's runners, no consumer workflow",
-	".github/workflows/self-runtime-container.yml":                "forge-ci's own runtime images on GitHub's runners, no consumer workflow",
-	"test/live/fixtures/adapters/generic-cli/forgejo-release.yml": "the Go lane's checks are Buildah's own integration tests",
+	".forgejo/actions/setup-buildah/action.yml":    "the Buildah preparation itself",
+	".github/workflows/base-image-lifecycle.yml":   "the native base lifecycle prepares Buildah only for its host branch",
+	".github/workflows/snapshot-images.yml":        "the GitHub builder selection prepares Buildah only for its host branch",
+	".github/workflows/self-release.yml":           "forge-ci's own release on GitHub's runners, no consumer workflow",
+	".github/workflows/self-runtime-container.yml": "forge-ci's own runtime images on GitHub's runners, no consumer workflow",
 }
 
 // hardCodedArch is a container step's literal platform or architecture: a

@@ -6,12 +6,15 @@ package container_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 
 	appcontainer "github.com/diggsweden/forge-ci/internal/app/container"
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
@@ -21,6 +24,7 @@ import (
 
 type fakeBuildahSetupTool struct {
 	commands           map[string]bool
+	driverCalls        int
 	failOverlayProbe   bool
 	probeError         error
 	probeCalls         []string
@@ -28,8 +32,9 @@ type fakeBuildahSetupTool struct {
 	probeDir           string
 	// calls records RemoveImage/ProbeBuild in the order they arrive, so a
 	// probe that could pass on a leftover image is visible.
-	calls    []string
-	infoJSON []byte
+	calls     []string
+	probeEnvs [][]string
+	infoJSON  func([]string) ([]byte, error)
 	// host is what the job offers rootless Buildah; the zero value is root.
 	host domaincontainer.RootlessHost
 	// hostErr is a probe of the host that could not run.
@@ -45,15 +50,17 @@ func (f *fakeBuildahSetupTool) CommandExists(name string) bool {
 }
 
 func (f *fakeBuildahSetupTool) InfoDriver(_ context.Context, env []string) (string, error) {
+	f.driverCalls++
+
 	return storageDriverFromEnv(env)
 }
 
-func (f *fakeBuildahSetupTool) InfoJSON(_ context.Context, _ []string) ([]byte, error) {
-	if len(f.infoJSON) == 0 {
+func (f *fakeBuildahSetupTool) InfoJSON(_ context.Context, env []string) ([]byte, error) {
+	if f.infoJSON == nil {
 		return []byte(`{"store":{"GraphDriverName":"vfs"}}`), nil
 	}
 
-	return f.infoJSON, nil
+	return f.infoJSON(env)
 }
 
 func (f *fakeBuildahSetupTool) ProbeBuild(_ context.Context, env []string, probeDir, image string, _ io.Writer) error {
@@ -68,6 +75,7 @@ func (f *fakeBuildahSetupTool) ProbeBuild(_ context.Context, env []string, probe
 
 	f.probeDir = probeDir
 	f.calls = append(f.calls, "build:"+image)
+	f.probeEnvs = append(f.probeEnvs, env)
 
 	f.probeCalls = append(f.probeCalls, driver)
 	if f.probeError != nil {
@@ -81,8 +89,9 @@ func (f *fakeBuildahSetupTool) ProbeBuild(_ context.Context, env []string, probe
 	return nil
 }
 
-func (f *fakeBuildahSetupTool) RemoveImage(_ context.Context, _ []string, image string, _ io.Writer) error {
+func (f *fakeBuildahSetupTool) RemoveImage(_ context.Context, env []string, image string, _ io.Writer) error {
 	f.calls = append(f.calls, "remove:"+image)
+	f.probeEnvs = append(f.probeEnvs, env)
 
 	return nil
 }
@@ -168,6 +177,13 @@ func TestSetupBuildah_ChoosesTheDriverItsProbeAccepts(t *testing.T) {
 			}
 
 			env := readText(t, envFile)
+			require.NotContains(t, env, "XDG_RUNTIME_DIR")
+			require.NotContains(t, readText(t, got.StorageConf), "rootless_storage_path")
+
+			if got.Driver == "overlay" {
+				require.Contains(t, readText(t, got.StorageConf), `runroot = "`+got.StorageRoot+`/run"`)
+			}
+
 			for _, want := range []string{
 				"CONTAINERS_STORAGE_CONF=" + got.StorageConf,
 				"TMPDIR=" + got.TmpDir,
@@ -190,6 +206,155 @@ func TestSetupBuildah_ChoosesTheDriverItsProbeAccepts(t *testing.T) {
 			if !strings.Contains(summary.body, "* Driver: `"+testCase.wantDriver+"`") {
 				t.Errorf("summary does not report the driver:\n%s", summary.body)
 			}
+		})
+	}
+}
+
+func TestSetupBuildah_LayeredStorageRequiresProbeBeforeSetup(t *testing.T) {
+	t.Parallel()
+
+	_, err := appcontainer.SetupBuildah(t.Context(), nil, nil, nil, nil, io.Discard, appcontainer.SetupBuildahInput{
+		RequireLayeredStorage: true,
+	})
+	require.ErrorIs(t, err, errs.ErrUsage)
+	require.ErrorContains(t, err, "--probe-build")
+}
+
+func TestSetupBuildah_LayeredStorageRetriesWithFreshOverlay(t *testing.T) {
+	t.Parallel()
+
+	scratch := t.TempDir()
+	conf := filepath.Join(scratch, "storage.conf")
+	storage := filepath.Join(scratch, "containers-storage")
+	runtimeDir := filepath.Join(storage, "run")
+	marker := filepath.Join(runtimeDir, "fuse-state")
+	envFile := filepath.Join(scratch, "env")
+	wantEnv := []string{"CONTAINERS_STORAGE_CONF=" + conf, "TMPDIR=" + filepath.Join(scratch, "container-tmp"), "XDG_RUNTIME_DIR=" + runtimeDir}
+	tool := &fakeBuildahSetupTool{commands: map[string]bool{"buildah": true, "fuse-overlayfs": true}}
+	inspections := 0
+	tool.infoJSON = func(env []string) ([]byte, error) {
+		inspections++
+
+		require.Equal(t, wantEnv, env)
+
+		info, err := os.Lstat(runtimeDir)
+		require.NoError(t, err)
+		require.True(t, info.IsDir())
+		require.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+		body := readText(t, conf)
+		require.True(t, strings.HasPrefix(body, fmt.Sprintf("[storage]\ndriver = \"overlay\"\nrunroot = %q\ngraphroot = %q\nrootless_storage_path = %q\n",
+			filepath.Join(runtimeDir, "containers"), filepath.Join(storage, "graph"), filepath.Join(storage, "graph"))))
+		require.NoFileExists(t, marker)
+
+		if len(tool.probeCalls) == 0 {
+			require.Contains(t, body, `mount_program = "/usr/bin/fuse-overlayfs"`)
+			require.NoError(t, os.WriteFile(marker, nil, 0o600))
+
+			tool.probeError = errors.New("/dev/fuse unavailable")
+		} else {
+			require.NotContains(t, body, "mount_program")
+
+			tool.probeError = nil
+		}
+
+		return []byte(fmt.Sprintf(`{"store":{"GraphDriverName":"overlay","GraphRoot":"%s/graph","RunRoot":"%s/run/containers"}}`, storage, storage)), nil
+	}
+
+	var log strings.Builder
+
+	got, err := appcontainer.SetupBuildah(t.Context(), tool, nil, nil, nil, &log, appcontainer.SetupBuildahInput{
+		RunnerTemp: scratch, StorageConf: conf, ProbeBuild: true, RequireLayeredStorage: true, EnvFile: envFile,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "overlay", got.Driver)
+	require.Equal(t, []string{"overlay", "overlay"}, tool.probeCalls)
+	require.Equal(t, [][]string{wantEnv, wantEnv, wantEnv, wantEnv}, tool.probeEnvs)
+	require.Equal(t, strings.Join(wantEnv, "\n")+"\n", readText(t, envFile))
+	require.Zero(t, tool.driverCalls)
+	require.Equal(t, 2, inspections)
+	require.Equal(t, 2, strings.Count(log.String(), "Buildah overlay graph and run roots verified\n"))
+	require.Contains(t, log.String(), "/dev/fuse unavailable")
+	require.NotContains(t, log.String(), "falling back to vfs")
+}
+
+func TestSetupBuildah_LayeredStorageRejectsUnprovenOverlay(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		fuse      bool
+		driver    string
+		probes    []string
+		wantError string
+	}{
+		"both probes fail":                   {true, "overlay", []string{"overlay", "overlay"}, "simulated overlay probe failure"},
+		"missing helper and driver mismatch": {false, "vfs", nil, "buildah selected vfs"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			scratch := t.TempDir()
+			conf := filepath.Join(scratch, "storage.conf")
+			env := filepath.Join(scratch, "env")
+			tool := &fakeBuildahSetupTool{
+				commands:         map[string]bool{"buildah": true, "fuse-overlayfs": tc.fuse},
+				failOverlayProbe: true,
+				infoJSON: func([]string) ([]byte, error) {
+					require.Contains(t, readText(t, conf), `driver = "overlay"`)
+
+					return []byte(fmt.Sprintf(`{"store":{"GraphDriverName":%q,"GraphRoot":"%s/containers-storage/graph","RunRoot":"%s/containers-storage/run/containers"}}`, tc.driver, scratch, scratch)), nil
+				},
+			}
+			sink := fakeoutputsink.New(t)
+			got, err := appcontainer.SetupBuildah(t.Context(), tool, nil, sink, nil, io.Discard, appcontainer.SetupBuildahInput{
+				RunnerTemp: scratch, StorageConf: conf, EnvFile: env, ProbeBuild: true, RequireLayeredStorage: true,
+			})
+			require.ErrorContains(t, err, "refusing vfs fallback")
+			require.ErrorContains(t, err, tc.wantError)
+			require.Nil(t, got)
+			require.Equal(t, tc.probes, tool.probeCalls)
+			require.Empty(t, sink.Keys())
+			require.NoFileExists(t, env)
+		})
+	}
+}
+
+func TestSetupBuildah_LayeredStorageRefusesUnverifiedRootsBeforeProbe(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct{ name, response, want string }{
+		{"wrong_graph", `{"store":{"GraphDriverName":"overlay","GraphRoot":"/other","RunRoot":"ROOT/run/containers"}}`, "graph root"},
+		{"old_run", `{"store":{"GraphDriverName":"overlay","GraphRoot":"ROOT/graph","RunRoot":"ROOT/run"}}`, "run root"},
+		{"wrong_run", `{"store":{"GraphDriverName":"overlay","GraphRoot":"ROOT/graph","RunRoot":"/other"}}`, "run root"},
+		{"missing_graph", `{"store":{"GraphDriverName":"overlay","RunRoot":"ROOT/run/containers"}}`, "graph root"},
+		{"missing_run", `{"store":{"GraphDriverName":"overlay","GraphRoot":"ROOT/graph"}}`, "run root"},
+		{"missing_store", `{"store":null}`, "invalid buildah info"},
+		{"malformed", `{"store":`, "invalid buildah info"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			scratch := t.TempDir()
+			envFile := filepath.Join(scratch, "env")
+			tool := &fakeBuildahSetupTool{
+				commands: map[string]bool{"buildah": true, "fuse-overlayfs": true},
+				infoJSON: func([]string) ([]byte, error) {
+					return []byte(strings.ReplaceAll(tc.response, "ROOT", filepath.Join(scratch, "containers-storage"))), nil
+				},
+			}
+			sink := fakeoutputsink.New(t)
+
+			var log strings.Builder
+
+			got, err := appcontainer.SetupBuildah(t.Context(), tool, nil, sink, nil, &log, appcontainer.SetupBuildahInput{
+				RunnerTemp: scratch, StorageConf: filepath.Join(scratch, "storage.conf"), EnvFile: envFile, ProbeBuild: true, RequireLayeredStorage: true,
+			})
+			require.ErrorIs(t, err, errs.ErrValidation)
+			require.ErrorContains(t, err, tc.want)
+			require.Nil(t, got)
+			require.Empty(t, tool.calls)
+			require.Empty(t, sink.Keys())
+			require.NoFileExists(t, envFile)
+			require.NotContains(t, log.String(), "roots verified")
 		})
 	}
 }

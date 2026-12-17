@@ -255,8 +255,13 @@ func assertCoordinatesJob(t *testing.T, relative string, contract coordinateCont
 	if relative == ".forgejo/workflows/prepare-release.yml" {
 		// This settings job may read presence booleans, never the values.
 		presence := regexp.MustCompile(`^\$\{\{ secrets\.RELEASE_[A-Z0-9_]+ != '' \}\}$`)
+
+		const tokenPresence = "${{ (inputs['release-token-source'] == 'secret' && secrets.RELEASE_TOKEN != '') || (inputs['release-token-source'] == 'job' && forgejo.token != '') }}"
+		requireWalkReaches(t, coordinates.node, tokenPresence, relative+" release token presence")
+
 		secretUse = func(value string) bool {
-			return secretReference.MatchString(value) && !presence.MatchString(value)
+			return strings.Contains(value, "${{") && (secretsWord.MatchString(value) || strings.Contains(value, "forgejo.token")) &&
+				!presence.MatchString(value) && value != tokenPresence
 		}
 	}
 
@@ -287,7 +292,7 @@ func assertCoordinatesJob(t *testing.T, relative string, contract coordinateCont
 		outputs = append(outputs, "transparency_log")
 	}
 
-	if relative == ".forgejo/workflows/release-images.yml" {
+	if relative == ".forgejo/workflows/release-images.yml" || relative == baseImagesWorkflow || relative == ".forgejo/workflows/runtime-images.yml" {
 		wiring["PUBLISH_IMAGE_INPUT"] = "${{ inputs['publish-image'] }}"
 
 		outputs = append(outputs, "publish_image")
@@ -357,7 +362,7 @@ func assertCoordinateConsumerJob(t *testing.T, relative string, contract coordin
 		}
 	}
 
-	if relative == ".forgejo/workflows/release-images.yml" && name == "publish" {
+	if (relative == ".forgejo/workflows/release-images.yml" || relative == baseImagesWorkflow) && name == "publish" {
 		const want = "${{ format('{0}', needs.coordinates.outputs.publish_image) }}"
 		if image := target.containerImage(); image != want {
 			t.Errorf("%s: job %s runs container %q, want %q", relative, name, image, want)
@@ -431,8 +436,13 @@ func assertCoordinateConsumerJob(t *testing.T, relative string, contract coordin
 		return consumer, false
 	}
 
-	if image := target.containerImage(); image != signerImage {
-		t.Errorf("%s: job %s runs container %q, want the validated %q", relative, name, image, signerImage)
+	want := signerImage
+	if relative == ".forgejo/workflows/runtime-images.yml" && name == "assemble" {
+		want = runtimePublishImage
+	}
+
+	if image := target.containerImage(); image != want {
+		t.Errorf("%s: job %s runs container %q, want the validated %q", relative, name, image, want)
 	}
 
 	return consumer, true
@@ -649,7 +659,7 @@ func TestCoordinatePreflight_ResolvesTheHelperRepository(t *testing.T) {
 				}
 
 				if relative == ".forgejo/workflows/runtime-images.yml" {
-					wantOutput += "go_build_image=" + exampleSigner + "\nbuilder=buildah\nbuilder_job_image=\n"
+					wantOutput += "publish_image=" + exampleSigner + "\ngo_build_image=" + exampleSigner + "\nbuilder=buildah\nbuilder_job_image=\n"
 				}
 
 				if relative == ".forgejo/workflows/base-image-lifecycle.yml" {
@@ -662,6 +672,17 @@ func TestCoordinatePreflight_ResolvesTheHelperRepository(t *testing.T) {
 
 				if ok, output := runPreflight(t, script, repository, exampleSigner); !ok || output != wantOutput {
 					t.Errorf("repository %q: accepted=%t output %q, want %q", repository, ok, output, wantOutput)
+				}
+			}
+
+			if relative == ".forgejo/workflows/release-images.yml" || relative == baseImagesWorkflow || relative == ".forgejo/workflows/runtime-images.yml" {
+				scanner := strings.Replace(exampleSigner, "/signer@", "/scanner@", 1)
+				if ok, output, _ := runPreflightWithStderr(t, script, exampleRepository, exampleSigner, "PUBLISH_IMAGE_INPUT="+scanner); !ok || !strings.Contains(output, "publish_image="+scanner+"\n") {
+					t.Errorf("missing validated publication image: %q", output)
+				}
+
+				if ok, _, _ := runPreflightWithStderr(t, script, exampleRepository, exampleSigner, "PUBLISH_IMAGE_INPUT=registry.invalid/tools:latest"); ok {
+					t.Error("accepted a mutable publication image")
 				}
 			}
 
@@ -694,7 +715,7 @@ func TestReleaseAuthorPreflight_RunsBeforeConsumerCheckout(t *testing.T) {
 	for _, step := range w.jobs["plan"].steps() {
 		switch scalarString(mappingValue(step, "name")) {
 		case "Validate release author and SSH host pin":
-			validated = strings.Contains(mappingValue(step, "run").String(), "run_forge_ci validate release-author --require-ssh-host-pin")
+			validated = strings.Contains(mappingValue(step, "run").String(), "run_forge_ci validate release author --require-ssh-host-pin")
 		case "Checkout consumer repository at release request tag":
 			if !validated {
 				t.Fatal("run shared release author validation before consumer checkout")

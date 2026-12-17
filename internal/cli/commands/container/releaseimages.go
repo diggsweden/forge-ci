@@ -218,15 +218,12 @@ func releaseImagesPromoteCmd() *cli.Command {
 // releaseImagesPromote runs the promote verb inside the short-lived Docker
 // config: log in, journal the plan, then promote every ledger entry.
 func releaseImagesPromote(ctx context.Context, cmd *cli.Command, common releaseImagesCommon, stage releaseImagesStage, entries []imageledger.Entry, journal, authFile string) error {
-	if err := common.login(authFile); err != nil {
+	adapter, err := stage.registry(common, authFile)
+	if err != nil {
 		return err
 	}
 
-	if err := stage.login(authFile); err != nil {
-		return err
-	}
-
-	reg, sigCopier := stagePromotionRegistries(ociregistry.WithAuthFile(authFile), stage.Stage, dryrun.Enabled(cmd))
+	reg, sigCopier := stagePromotionRegistries(adapter, stage.Stage, dryrun.Enabled(cmd))
 
 	return appcontainer.PromoteLedger(ctx, appcontainer.LedgerPromotion{
 		Registry:        reg,
@@ -268,10 +265,6 @@ func releaseImagesRollbackCmd() *cli.Command {
 
 			if err := validateTagScopedDeletion(cmd, common, stage); err != nil {
 				return err
-			}
-
-			if stdinErr := common.singleStdin(cmd); stdinErr != nil {
-				return stdinErr
 			}
 
 			journal, err := releaseImagesJournal(cmd, stage.Name)
@@ -318,16 +311,13 @@ func releaseImagesRollback(ctx context.Context, cmd *cli.Command, common release
 	}
 
 	return withReleaseImagesDockerConfig(func(authFile string) error {
-		if err := common.login(authFile); err != nil {
-			return err
-		}
-
-		if err := stage.login(authFile); err != nil {
+		adapter, err := stage.registry(common, authFile)
+		if err != nil {
 			return err
 		}
 
 		if dryrun.Enabled(cmd) {
-			reg := newDryRunRegistry(ociregistry.WithAuthFile(authFile), os.Stderr)
+			reg := newDryRunRegistry(adapter, os.Stderr)
 
 			return runPromotionJournalRollback(ctx, reg, records, common.ReleaseTag)
 		}
@@ -338,7 +328,7 @@ func releaseImagesRollback(ctx context.Context, cmd *cli.Command, common release
 		}
 
 		reg := auditPromotionRollbackRegistry{
-			PromotionRollbackRegistry: promotionRollbackRegistry{Registry: ociregistry.WithAuthFile(authFile), deleter: deleter},
+			PromotionRollbackRegistry: promotionRollbackRegistry{Registry: adapter, deleter: deleter},
 			out:                       os.Stderr,
 		}
 
@@ -382,10 +372,6 @@ func releaseImagesCleanupCmd() *cli.Command {
 
 			if err := validateTagScopedDeletion(cmd, common, stage); err != nil {
 				return err
-			}
-
-			if stdinErr := common.singleStdin(cmd); stdinErr != nil {
-				return stdinErr
 			}
 
 			entries, present, err := common.admitLedger(cmd, false)
@@ -542,16 +528,16 @@ func releaseImagesCommonFromCmd(cmd *cli.Command) (releaseImagesCommon, error) {
 }
 
 // releaseImagesExpectedRepository resolves the exact release-image
-// repository: the explicit --expected-image-repository flag, else
+// repository: the explicit --image-repository flag, else
 // host/lower(owner/repo).
 func releaseImagesExpectedRepository(cmd *cli.Command, serverHost, repository string) (string, error) {
-	expectedImageRepository := strings.TrimSpace(cmd.String(flagExpectedImageRepository))
+	expectedImageRepository := strings.TrimSpace(cmd.String(flagImageRepository))
 	if expectedImageRepository != "" {
 		return expectedImageRepository, nil
 	}
 
 	if serverHost == "" || repository == "" {
-		return "", fmt.Errorf("release images: --expected-image-repository or both --server-url and --repository are required: %w", errs.ErrUsage)
+		return "", fmt.Errorf("release images: --image-repository or both --server-url and --repository are required: %w", errs.ErrUsage)
 	}
 
 	return appcontainer.DefaultReleaseImageRepository(serverHost, repository)
@@ -581,8 +567,7 @@ func (c releaseImagesCommon) admitLedger(cmd *cli.Command, nonEmpty bool) ([]ima
 	return entries, present, nil
 }
 
-// singleStdin refuses rollback and cleanup when the provider token and the
-// registry password are both read from stdin, before either is read.
+// singleStdin rejects competing credential reads before opening any input.
 func (c releaseImagesCommon) singleStdin(cmd *cli.Command) error {
 	return cliio.SingleStdin(
 		cliio.StdinInput{Flag: flagProviderTokenFile, Path: cmd.String(flagProviderTokenFile)},

@@ -73,23 +73,15 @@ caf = "caf"
 # matches both sh and bash. It is regex syntax, not a word.
 ba = "ba"
 
-# Deliberate misspelled boolean in
-# test/live/internal/livetest/parentpullevidence_internal_test.go: the
-# trial-settings parser must refuse every value but true and false, and
-# "ture" is one of the refused inputs.
-ture = "ture"
-
 # Heading anchor in docs/live-runs.md: the link target is generated from
 # "In this repository's own CI", where the apostrophe is dropped.
 repositorys = "repositorys"
 
 [files]
-# Workflows of other repositories, copied as they were so the consumer-trial
-# planner is tested on what real consumers write. Their wording is theirs.
-# The pinned GitLab schema is also an unmodified upstream contract (source and
+# The pinned GitLab schema is an unmodified upstream contract (source and
 # SHA-256 in its adjacent README). Its SPDX license identifiers include ND;
 # replacing those tokens with English words would corrupt the schema enum.
 extend-exclude = [
-  "test/live/internal/livetest/testdata/consumer/",
+  "docs/testing-evidence.md",
   "internal/app/security/testdata/gitlab-15.2.1/container-scanning-report-format.json",
 ]

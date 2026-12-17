@@ -27,8 +27,17 @@ func setupImageBuilderCmd() *cli.Command {
 missing buildah, fuse-overlayfs, netavark and aardvark-dns packages when
 requested, writes a job-local containers storage config, prefers
 overlay/fuse-overlayfs only after buildah info and an optional layered build
-probe succeed, and falls back to vfs. Emits CONTAINERS_STORAGE_CONF and TMPDIR
-to the runner env file for later CI steps.
+probe succeed, and falls back to vfs.
+
+Buildah setup writes CONTAINERS_STORAGE_CONF and TMPDIR to --env-file for
+later CI steps. With --require-layered-storage it also writes XDG_RUNTIME_DIR.
+Before invoking a builder in the same shell, you must read the file as
+KEY=VALUE data and export only these settings. Do not source the file.
+
+--require-layered-storage requires --probe-build=true for Buildah. If the
+fuse-overlayfs setup is unavailable, retry overlay on fresh storage without
+forcing a mount program. Fail instead of falling back to vfs. Use a disk-backed
+scratch mount that supports overlay. This policy does not apply to Kaniko.
 
 Networking helpers are required independently of the storage driver. netavark
 provides container networking and aardvark-dns provides its DNS support. Helpers
@@ -53,11 +62,12 @@ EXAMPLE:
 			&cli.StringFlag{Name: "extra-packages", Sources: cli.EnvVars("SETUP_BUILDAH_EXTRA_PACKAGES"), Usage: "whitespace-separated additional apt packages to install"},
 			&cli.BoolFlag{Name: "install-packages", Value: true, Sources: cli.EnvVars("SETUP_BUILDAH_INSTALL_PACKAGES"), Usage: "install missing buildah/fuse-overlayfs/netavark/aardvark-dns/extra packages with apt-get"},
 			&cli.BoolFlag{Name: "probe-build", Value: true, Sources: cli.EnvVars("SETUP_BUILDAH_PROBE_BUILD"), Usage: "validate storage with a layered build probe that writes into a directory its base image owns"},
+			&cli.BoolFlag{Name: "require-layered-storage", Usage: "require Buildah overlay storage with a successful copy-up probe; refuse vfs fallback"},
 			&cli.BoolFlag{Name: "print-store", Sources: cli.EnvVars("CONTAINER_STORAGE_PRINT_STORE"), Usage: "print selected buildah storage details after setup"},
 			&cli.BoolFlag{Name: "summary", Sources: cli.EnvVars("CONTAINER_STORAGE_SUMMARY"), Usage: "append selected storage details to the step summary"},
-			&cli.StringFlag{Name: "storage-conf", Sources: cli.EnvVars("CONTAINERS_STORAGE_CONF"), Usage: "containers storage config path (default: $RUNNER_TEMP/containers-storage.conf)"},
+			&cli.StringFlag{Name: "storage-conf", Sources: cli.EnvVars("CONTAINERS_STORAGE_CONF"), Usage: "containers storage config path (default: containers-storage.conf in a new private directory under --temp-dir)"},
 			&cli.StringFlag{Name: flagTempDir, Sources: cienv.TempDir(), Usage: "existing scratch parent for a private storage directory; job-specific when storage overrides are set"},
-			&cli.StringFlag{Name: "env-file", Sources: cli.EnvVars("FORGEJO_ENV", "GITHUB_ENV"), Usage: "runner env file receiving CONTAINERS_STORAGE_CONF and TMPDIR"},
+			&cli.StringFlag{Name: "env-file", Sources: cli.EnvVars("FORGEJO_ENV", "GITHUB_ENV"), Usage: "runner env file receiving CONTAINERS_STORAGE_CONF and TMPDIR for Buildah, plus XDG_RUNTIME_DIR with --require-layered-storage"},
 			&cli.BoolFlag{Name: "require-job-image", Usage: "require a digest-pinned job image for either backend (GitLab release policy)"},
 			&cli.StringFlag{Name: flagImageBuilder, Value: imageBuilderBuildah, Sources: cli.EnvVars(envImageBuilder), Usage: imageBuilderUsage},
 			&cli.StringFlag{Name: "job-image", Sources: cli.EnvVars("CI_IMAGE_BUILDER_JOB_IMAGE"), Usage: "Kaniko job image pinned by digest"},
@@ -90,6 +100,7 @@ func setupBuildahInput(cmd *cli.Command) (appcontainer.SetupBuildahInput, error)
 	return appcontainer.SetupBuildahInput{
 		ExtraPackages: cmd.String("extra-packages"), InstallPackages: cmd.Bool("install-packages"),
 		ProbeBuild: cmd.Bool("probe-build"), PrintStore: cmd.Bool("print-store"), WriteSummary: cmd.Bool("summary"),
-		StorageConf: cmd.String("storage-conf"), RunnerTemp: runnerTemp, EnvFile: cmd.String("env-file"),
+		RequireLayeredStorage: cmd.Bool("require-layered-storage"),
+		StorageConf:           cmd.String("storage-conf"), RunnerTemp: runnerTemp, EnvFile: cmd.String("env-file"),
 	}, nil
 }

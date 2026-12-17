@@ -21,7 +21,7 @@ import (
 func TestContainer_RuntimeTargetProjectionReusesCompletePlanAdmission(t *testing.T) {
 	t.Parallel()
 
-	for _, scenario := range []string{"valid", "platform mismatch", "unselected target", "unselected arch", "invalid other row"} {
+	for _, scenario := range []string{"valid", "release request", "invalid policy", "platform mismatch", "unselected target", "unselected arch", "invalid other row"} {
 		t.Run(scenario, func(t *testing.T) {
 			t.Parallel()
 
@@ -41,6 +41,11 @@ func TestContainer_RuntimeTargetProjectionReusesCompletePlanAdmission(t *testing
 			target, selected := "go", ""
 
 			switch scenario {
+			case "release request":
+				in.Ref, in.AliasPolicy = "refs/tags/release-request/v1.2.3", "gitlab"
+				in.PlanOutput = filepath.Join(root, "plan.json")
+			case "invalid policy":
+				in.AliasPolicy = "unknown"
 			case "platform mismatch":
 				in.PlatformMatrix = `[{"platform":"linux/arm64","suffix":"amd64"}]`
 			case "unselected target":
@@ -52,7 +57,7 @@ func TestContainer_RuntimeTargetProjectionReusesCompletePlanAdmission(t *testing
 			var out bytes.Buffer
 
 			err := appcontainer.PlanRuntimeTarget(t.Context(), &out, in, target, selected)
-			if scenario != "valid" {
+			if scenario != "valid" && scenario != "release request" {
 				require.Error(t, err)
 				require.Empty(t, out.String(), "a rejected late candidate must not emit an earlier projection")
 
@@ -60,6 +65,10 @@ func TestContainer_RuntimeTargetProjectionReusesCompletePlanAdmission(t *testing
 			}
 
 			require.NoError(t, err)
+
+			if in.PlanOutput != "" {
+				require.FileExists(t, in.PlanOutput)
+			}
 
 			var got struct {
 				Repository string   `json:"repository"`

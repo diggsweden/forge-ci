@@ -13,6 +13,7 @@ import (
 	publishcmd "github.com/diggsweden/forge-ci/internal/cli/commands/publish"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/testutil/ghaenv"
+	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 )
 
 func runDistroPackages(t *testing.T, declaration, forge string) error {
@@ -32,6 +33,7 @@ func runDistroPackages(t *testing.T, declaration, forge string) error {
 // before any release file is read. One that declares them on a forge
 // without the registries is refused, again before any file is read.
 func TestDistroPackagesCmd_PublishesOnlyWhatIsDeclaredWhereARegistryExists(t *testing.T) { //nolint:paralleltest // selects the forge by environment.
+	testenv.New(t)
 	require.NoError(t, runDistroPackages(t, "", "forgejo"))
 
 	for _, forge := range []string{"github", "gitlab"} {

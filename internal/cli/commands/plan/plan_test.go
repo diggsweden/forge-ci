@@ -273,10 +273,10 @@ func TestGitlabPipelineCmds_RejectStalePlanVersion(t *testing.T) {
 		verb string
 		want string
 	}{
-		{verb: "gitlab-build-pipeline", want: "unsupported build-stage plan version"},
+		{verb: "build", want: "unsupported build-stage plan version"},
 	} {
 		err := plancmd.New().Run(context.Background(), []string{
-			"plan", tc.verb,
+			"plan", "gitlab", tc.verb,
 			"--component-base", "catalog.example/group/components",
 			"--component-ref", "1.0.0",
 		})
@@ -305,10 +305,10 @@ func TestGitlabPipelineCmds_RequireExplicitComponentCoordinate(t *testing.T) {
 		args []string
 		want string
 	}{
-		{verb: "gitlab-build-pipeline", args: []string{"--component-ref", "1.0.0"}, want: `Required flag "component-base" not set`},
-		{verb: "gitlab-build-pipeline", args: []string{"--component-base", "catalog.example/components"}, want: `Required flag "component-ref" not set`},
+		{verb: "build", args: []string{"--component-ref", "1.0.0"}, want: `Required flag "component-base" not set`},
+		{verb: "build", args: []string{"--component-base", "catalog.example/components"}, want: `Required flag "component-ref" not set`},
 	} {
-		err := plancmd.New().Run(context.Background(), append([]string{"plan", tc.verb}, tc.args...))
+		err := plancmd.New().Run(context.Background(), append([]string{"plan", "gitlab", tc.verb}, tc.args...))
 		if err == nil {
 			t.Fatalf("%s accepted an implicit component boundary", tc.verb)
 		}
@@ -335,8 +335,8 @@ func TestGitlabPipelineCmds_RejectUnknownAndTrailingContractJSON(t *testing.T) {
 		env  string
 		raw  string
 	}{
-		{name: "build unknown", verb: "gitlab-build-pipeline", env: "BUILD_STAGE_PLAN_JSON", raw: `{"version":1,"stage":"build","future_semantic":true,"targets":{}}`},
-		{name: "build trailing", verb: "gitlab-build-pipeline", env: "BUILD_STAGE_PLAN_JSON", raw: `{"version":1,"stage":"build","targets":{}} {}`},
+		{name: "build unknown", verb: "build", env: "BUILD_STAGE_PLAN_JSON", raw: `{"version":1,"stage":"build","future_semantic":true,"targets":{}}`},
+		{name: "build trailing", verb: "build", env: "BUILD_STAGE_PLAN_JSON", raw: `{"version":1,"stage":"build","targets":{}} {}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env.Setenv(tc.env, tc.raw)
@@ -344,7 +344,7 @@ func TestGitlabPipelineCmds_RejectUnknownAndTrailingContractJSON(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "child.yml")
 
 			err := plancmd.New().Run(context.Background(), []string{
-				"plan", tc.verb,
+				"plan", "gitlab", tc.verb,
 				"--component-base", "catalog.example/components",
 				"--component-ref", "1.0.0",
 				"--output", out,
@@ -367,7 +367,7 @@ func TestGitlabPipelineCmd_DoesNotWriteUnsupportedPlan(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "child.yml")
 
 	err := plancmd.New().Run(context.Background(), []string{
-		"plan", "gitlab-build-pipeline",
+		"plan", "gitlab", "build",
 		"--component-base", "catalog.example/group/components",
 		"--component-ref", "1.0.0",
 		"--output", out,
@@ -391,7 +391,7 @@ func TestGitlabPipelineCmds_DoNotWriteZeroJobPipeline(t *testing.T) {
 		envName string
 		stage   string
 	}{
-		{verb: "gitlab-build-pipeline", envName: "BUILD_STAGE_PLAN_JSON", stage: "build"},
+		{verb: "build", envName: "BUILD_STAGE_PLAN_JSON", stage: "build"},
 	} {
 		t.Run(tc.verb, func(t *testing.T) {
 			env.Setenv(tc.envName, `{"version":1,"stage":"`+tc.stage+`","targets":{}}`)
@@ -399,7 +399,7 @@ func TestGitlabPipelineCmds_DoNotWriteZeroJobPipeline(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "child.yml")
 
 			err := plancmd.New().Run(context.Background(), []string{
-				"plan", tc.verb,
+				"plan", "gitlab", tc.verb,
 				"--component-base", "catalog.example/components",
 				"--component-ref", "1.0.0",
 				"--output", out,

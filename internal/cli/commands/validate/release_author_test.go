@@ -31,7 +31,7 @@ func TestValidate_ReleaseAuthorPreflight(t *testing.T) {
 			t.Setenv("COMMIT_AUTHOR_EMAIL", tc.email)
 			t.Setenv("RELEASE_GIT_HOST_KEY_FINGERPRINT", tc.pin)
 
-			args := []string{"validate", "release-author"}
+			args := []string{"validate", "release", "author"}
 			if tc.sshPush {
 				args = append(args, "--require-ssh-host-pin")
 			}

@@ -166,7 +166,7 @@ func (f stageFixture) output(t *testing.T, verb string, extra ...string) (string
 	t.Helper()
 
 	args := []string{
-		"--registry", "registry.example", "--expected-image-repository", f.build.host + "/owner/app",
+		"--registry", "registry.example", "--image-repository", f.build.host + "/owner/app",
 		"--registry-username", "builder", "--registry-password-file", "registry-token",
 	}
 	if verb == subCmdRollback {
@@ -236,7 +236,7 @@ func TestReleaseImagesStage_SingleSuffixRequiresExplicitMatchingTag(t *testing.T
 
 			args := []string{subCmdPromote, "--stage", "dev", "--state-dir", "state",
 				"--server-url", "https://registry.example", "--repository", "owner/app",
-				"--registry", "registry.example", "--expected-image-repository", base,
+				"--registry", "registry.example", "--image-repository", base,
 				"--registry-username", "builder", "--registry-password-file", "registry-token"}
 			if release != "" {
 				args = append(args, "--tag", release)
@@ -292,6 +292,27 @@ func TestReleaseImagesStage_InAnotherRepositoryMountsTheBlobs(t *testing.T) {
 		require.Contains(t, upload, "/v2/mirror/owner/app/blobs/uploads/")
 		require.Contains(t, upload, "from=owner%2Fapp", "every blob is mounted from the build repository")
 	}
+}
+
+func TestReleaseImagesStage_SeparateProjectRequiresBothCredentials(t *testing.T) {
+	fixture := newStageFixture(t)
+	t.Setenv(stageRegistryUserEnv, "unrelated")
+	t.Setenv(stageRegistryPasswordEnv, "unrelated-token")
+
+	for _, args := range [][]string{
+		{"--stage-repo", fixture.build.host + "/mirror", "--stage-registry-username", "stager"},
+		{"--stage-repo", fixture.build.host + "/mirror", "--stage-registry-password-file", "stage-token"},
+		{"--stage-registry-username", "stager", "--stage-registry-password-file", "stage-token"},
+	} {
+		for _, verb := range []string{subCmdPromote, subCmdRollback} {
+			err := fixture.run(t, verb, append([]string{"--stage", "qa"}, args...)...)
+			require.ErrorIs(t, err, errs.ErrUsage)
+			require.ErrorContains(t, err, "separate same-registry credentials")
+		}
+	}
+
+	require.Empty(t, fixture.build.requests)
+	require.Empty(t, fixture.other.requests)
 }
 
 // A stage on another registry logs in there with its own credentials, copies
@@ -500,15 +521,18 @@ func TestReleaseImagesStage_RefusesTwoSecretsFromStdin(t *testing.T) {
 	env := testenv.New(t)
 	t.Chdir(env.Temp)
 
-	_, err := runReleaseImagesVerb(t, env, subCmdRollback, "--stage", "dev", "--stage-registry-password-file", "-", "--registry-password-file", "-")
-	require.ErrorIs(t, err, errs.ErrUsage)
-	require.ErrorContains(t, err, "both read stdin")
+	for _, verb := range []string{subCmdPromote, subCmdRollback} {
+		_, err := runReleaseImagesVerb(t, env, verb, "--stage", "dev", "--stage-registry-password-file", "-", "--registry-password-file", "-")
+		require.ErrorIs(t, err, errs.ErrUsage)
+		require.ErrorContains(t, err, "both read stdin")
+	}
 }
 
 // Rollback deletes a stage's tags where the stage put them: on another
 // registry through that registry, which needs no forge token; on the forge's
 // own registry through the forge, which does.
 func TestReleaseImagesStageTagDeleter_DeletesOnTheStagesRegistry(t *testing.T) {
+	testenv.New(t)
 	t.Setenv(packageAPITokenEnv, "")
 
 	common := releaseImagesCommon{

@@ -33,6 +33,7 @@ func TestSetupImageBuilder_AdmitsKanikoWithoutBuildahEffects(t *testing.T) {
 
 			err := appcontainer.SetupImageBuilder(t.Context(), nil, nil, registry, sink, nil, io.Discard, appcontainer.SetupImageBuilderInput{
 				Builder: "kaniko", JobImage: "registry.example/owner/kaniko@" + digest,
+				Buildah:          appcontainer.SetupBuildahInput{RequireLayeredStorage: true},
 				EngineRepository: "https://forge.example/owner/engine.git", Arch: arch,
 			})
 			if err != nil {

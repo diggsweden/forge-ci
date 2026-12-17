@@ -5,6 +5,7 @@ package forgejo_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -15,7 +16,9 @@ import (
 	"testing"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/forgejo"
+	apprelease "github.com/diggsweden/forge-ci/internal/app/release"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
+	"github.com/diggsweden/forge-ci/internal/domain/output"
 )
 
 // UploadReleaseAsset was uncovered. It is how a signature, a checksum
@@ -24,9 +27,7 @@ import (
 // so an incorrectly resolved repository publishes a release artifact to the wrong
 // project.
 
-// assetUploadServer answers the two calls the upload makes: resolve the
-// release by tag, then post the attachment. It records the attachment
-// name and the paths it was asked for.
+// assetUpload records the attachment and the paths the client requested.
 type assetUpload struct {
 	releasePath string
 	uploadPath  string
@@ -55,7 +56,23 @@ func newAssetUploadClient(t *testing.T, rec *assetUpload) *http.Client {
 			_, _ = io.WriteString(response, `{"id":42,"tag_name":"v1.0.0"}`)
 
 		case request.Method == http.MethodGet && strings.HasSuffix(request.URL.Path, "/assets"):
-			_, _ = io.WriteString(response, `[]`)
+			if rec.filename == "" {
+				_, _ = io.WriteString(response, `[]`)
+
+				return
+			}
+
+			type assetEntry struct {
+				ID   int    `json:"id"`
+				Name string `json:"name"`
+				Size int    `json:"size"`
+			}
+
+			if err := json.NewEncoder(response).Encode([]assetEntry{
+				{ID: 1, Name: rec.filename, Size: len(rec.body)},
+			}); err != nil {
+				http.Error(response, err.Error(), http.StatusInternalServerError)
+			}
 		case request.Method == http.MethodPost && strings.Contains(request.URL.Path, "/assets"):
 			rec.uploadPath = request.URL.Path
 
@@ -124,7 +141,18 @@ func TestUploadReleaseAsset_UploadsUnderTheBasenameOnly(t *testing.T) {
 		ServerURL:  "https://forgejo.invalid",
 	}
 
-	if err := provider.UploadReleaseAsset(context.Background(), "examplescope/myapp", "v1.0.0", asset); err != nil {
+	plan := apprelease.ValidatePublishedInput{Repository: "examplescope/myapp", Tag: "v1.0.0", Assets: []string{asset}}
+
+	validate := func() error {
+		return apprelease.ValidatePublishedRelease(t.Context(), provider, io.Discard, output.Annotator{}, plan)
+	}
+	if err := validate(); !errors.Is(err, errs.ErrValidation) || !strings.Contains(err.Error(), "missing app.tar.gz") {
+		t.Fatalf("before upload, want validation error naming missing app.tar.gz, got %v", err)
+	}
+
+	rec.releasePath = "" // Check the upload's own lookup, independently of validation.
+
+	if err := provider.UploadReleaseAsset(t.Context(), plan.Repository, plan.Tag, asset); err != nil {
 		t.Fatalf("UploadReleaseAsset: %v", err)
 	}
 
@@ -157,6 +185,10 @@ func TestUploadReleaseAsset_UploadsUnderTheBasenameOnly(t *testing.T) {
 
 	if rec.uploadPath != "/api/v1/repos/examplescope/myapp/releases/42/assets" {
 		t.Errorf("attachment posted to %q, want the release resolved from the tag", rec.uploadPath)
+	}
+
+	if err := validate(); err != nil {
+		t.Fatalf("read-back after upload: %v", err)
 	}
 }
 

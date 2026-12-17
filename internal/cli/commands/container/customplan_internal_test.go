@@ -12,10 +12,13 @@ import (
 
 	"github.com/diggsweden/forge-ci/internal/domain/pipeline"
 	"github.com/diggsweden/forge-ci/internal/testutil/isolatedenv"
+	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 	"github.com/stretchr/testify/require"
 )
 
 func TestCustomPolicyCLIProducesReadmittedNativePlan(t *testing.T) {
+	testenv.New(t)
+
 	for _, key := range []string{"ARTIFACTS_CONFIG", "IMAGE_PLAN_JSON", "IMAGE_REPOSITORY", "RELEASE_PLATFORMS", "CONTEXT_ARTIFACT", "CONTEXT_DIGEST"} {
 		isolatedenv.Unsetenv(t, key)
 	}

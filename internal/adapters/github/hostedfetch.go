@@ -214,7 +214,8 @@ func hostedJobMatches(job *sdk.WorkflowJob, receipt HostedSmokeReceipt) bool {
 		name = "Forge CI hosted project build"
 	}
 
-	return job != nil && job.GetID() > 0 && job.GetRunID() == receipt.RunID && job.GetRunAttempt() == 1 && job.GetStatus() == "completed" &&
+	return job != nil && job.GetID() > 0 && job.GetRunID() == receipt.RunID && job.GetRunAttempt() == 1 &&
+		job.GetHeadSHA() == receipt.Commit && job.GetStatus() == "completed" &&
 		job.GetConclusion() == "success" && job.GetName() == name && job.GetRunnerGroupName() == "GitHub Actions" &&
 		ok && slices.Equal(job.Labels, []string{profile.label})
 }

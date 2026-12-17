@@ -15,7 +15,7 @@ import (
 
 func releaseProviderCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "release-provider",
+		Name:  "provider",
 		Usage: "refuse release workflows on provider instances their pinned actions do not support",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			return deps.FromCmd(ctx, cmd, func(d *deps.Deps) error {

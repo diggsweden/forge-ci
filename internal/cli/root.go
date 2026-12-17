@@ -539,7 +539,7 @@ func rootCard(version string) string {
 		fmt.Fprintf(&card, "  %-19s %s\n", c.path, c.what)
 	}
 
-	card.WriteString("\nVerify a release you downloaded: forge-ci validate artifact-signature --help\n")
+	card.WriteString("\nVerify a release you downloaded: forge-ci validate signature artifact --help\n")
 	card.WriteString("The other commands are mostly workflow steps; see forge-ci --help.\n")
 	fmt.Fprintf(&card, "Docs:    forge-ci docs (offline), https://github.com/diggsweden/forge-ci/tree/%s/docs\n", docslink.RefFor(version))
 	card.WriteString("Issues:  https://github.com/diggsweden/forge-ci/issues\n")
@@ -569,8 +569,8 @@ job environment; --provider and --runner override the detection. The commands
 below are the ones to run directly, to set up or troubleshoot a repository:
 
 %s
-To verify a release you downloaded, run forge-ci validate artifact-signature
-(release files) or forge-ci validate container-signature (images).
+To verify a release you downloaded, run forge-ci validate signature artifact
+(release files) or forge-ci validate signature container (images).
 
 To trim old releases' files or old container images, run forge-ci release
 asset-retention or forge-ci container package-retention; both only report

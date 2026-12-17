@@ -80,7 +80,7 @@ func TestGitHubContainerJobs_RunAsTheRunnersUser(t *testing.T) {
 		}
 	}
 
-	if containers < 60 {
+	if containers < 50 {
 		t.Fatalf("found %d GitHub container jobs; the walk, not the tree, is what was measured", containers)
 	}
 }

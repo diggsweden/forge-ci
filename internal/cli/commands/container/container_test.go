@@ -88,7 +88,7 @@ func TestCommands_RefuseWhatIsMissingWithItsExitClass(t *testing.T) {
 	}{
 		{name: "native_build_requires_plan", args: []string{"container", "release-images", "build"}, want: `Required flags "image-plan, image-repository, tag, release-sha, arch, created, metadata-dir" not set`, exit: errs.ExitCodeUsage},
 		{name: "suffix_extracted_binaries_missing_arch", args: []string{"container", "suffix-extracted-binaries", "--binaries-dir", "./extracted"}, want: `Required flag "arch" not set`, exit: errs.ExitCodeUsage},
-		{name: "release_images_rollback_requires_journal", args: []string{"container", "release-images", "rollback", "--registry", "registry.example.com", "--expected-image-repository", "registry.example.com/owner/repo"}, want: "--journal or --state-dir is required", exit: errs.ExitCodeUsage},
+		{name: "release_images_rollback_requires_journal", args: []string{"container", "release-images", "rollback", "--registry", "registry.example.com", "--image-repository", "registry.example.com/owner/repo"}, want: "--journal or --state-dir is required", exit: errs.ExitCodeUsage},
 		{name: "login_without_a_password", args: []string{"container", "login", "--registry", "registry.example.com", "--registry-username", "ci"}, want: "the registry password is required", exit: errs.ExitCodeNoPerm},
 	}
 	for _, testCase := range tests {
@@ -126,7 +126,7 @@ func TestReleaseImagesRollbackCmd_RefusesAJournalOutsideTheExpectedRepository(t 
 
 	err := cliroot.Run(t.Context(), containercmd.New(), []string{
 		"container", "release-images", "rollback", "--dry-run", "--tag", "v1.2.3",
-		"--journal", journal, "--registry", "127.0.0.1:1", "--expected-image-repository", "127.0.0.1:1/owner/repo",
+		"--journal", journal, "--registry", "127.0.0.1:1", "--image-repository", "127.0.0.1:1/owner/repo",
 	})
 	if !errors.Is(err, errs.ErrValidation) || !strings.Contains(err.Error(), "must be under 127.0.0.1:1/owner/repo") {
 		t.Fatalf("err = %v, want the repository refusal", err)

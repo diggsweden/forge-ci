@@ -21,8 +21,10 @@ import (
 
 // RuntimePublicationInput binds a product roster file to source and CI coordinates.
 type RuntimePublicationInput struct {
-	RosterFile, PlatformMatrix, Namespace, SourceSHA, CheckedOutSHA, RunID, Ref string
-	PublicationBranch                                                           string
+	RosterFile, PlatformMatrix, Platforms, Namespace, SourceSHA, CheckedOutSHA, RunID, Ref string
+	PublicationBranch, AliasPolicy, ReleaseTag, Channel, BuildStamp                        string
+	Weekly                                                                                 bool
+	PlanOutput                                                                             string
 }
 
 // PlanRuntimePublication owns bounded source reads, strict decoding and output
@@ -75,7 +77,7 @@ func PlanRuntimePublication(ctx context.Context, sink ci.OutputSink, in RuntimeP
 		return err
 	}
 
-	if err := ctx.Err(); err != nil {
+	if err := writeRuntimePlan(ctx, plan, in.PlanOutput); err != nil {
 		return err
 	}
 
@@ -90,11 +92,44 @@ func PlanRuntimePublication(ctx context.Context, sink ci.OutputSink, in RuntimeP
 	return nil
 }
 
-type runtimeTargetProjection struct {
+// RuntimeTargetProjection is the planned repository, candidate tag and
+// architectures for one admitted runtime target.
+type RuntimeTargetProjection struct {
 	domaincontainer.RuntimeImage
 
 	Repository string `json:"repository"`
 	Tag        string `json:"tag"`
+}
+
+// ResolveRuntimeTarget validates the complete roster and returns one admitted
+// target projection (optionally narrowed to a single declared architecture).
+func ResolveRuntimeTarget(ctx context.Context, in RuntimePublicationInput, target, arch string) (RuntimeTargetProjection, error) {
+	plan, err := loadRuntimePublicationPlan(ctx, in)
+	if err != nil {
+		return RuntimeTargetProjection{}, err
+	}
+
+	return projectRuntimeTarget(plan, target, arch)
+}
+
+func projectRuntimeTarget(plan pipeline.RuntimeImagesPlan, target, arch string) (RuntimeTargetProjection, error) {
+	for _, image := range plan.Images {
+		if image.Target != target {
+			continue
+		}
+
+		if arch != "" {
+			if !slices.Contains(image.Archs, arch) {
+				return RuntimeTargetProjection{}, fmt.Errorf("runtime target does not select architecture %q: %w", arch, errs.ErrValidation)
+			}
+
+			image.Archs = []string{arch}
+		}
+
+		return RuntimeTargetProjection{RuntimeImage: image, Repository: plan.Runtime.Namespace + "/" + image.Name, Tag: plan.CandidateTag}, nil
+	}
+
+	return RuntimeTargetProjection{}, fmt.Errorf("unknown or unselected runtime target %q: %w", target, errs.ErrValidation)
 }
 
 // PlanRuntimeTarget projects one admitted target for build/assembly adapters.
@@ -105,63 +140,86 @@ func PlanRuntimeTarget(ctx context.Context, out io.Writer, in RuntimePublication
 		return err
 	}
 
-	for _, image := range plan.Images {
-		if image.Target != target {
-			continue
-		}
-
-		if arch != "" {
-			if !slices.Contains(image.Archs, arch) {
-				return fmt.Errorf("runtime target does not select architecture %q: %w", arch, errs.ErrValidation)
-			}
-
-			image.Archs = []string{arch}
-		}
-
-		projection := runtimeTargetProjection{RuntimeImage: image, Repository: in.Namespace + "/" + image.Name, Tag: plan.CandidateTag}
-
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-
-		return json.NewEncoder(out).Encode(projection)
+	projection, err := projectRuntimeTarget(plan, target, arch)
+	if err != nil {
+		return err
 	}
 
-	return fmt.Errorf("unknown or unselected runtime target %q: %w", target, errs.ErrValidation)
+	if err := writeRuntimePlan(ctx, plan, in.PlanOutput); err != nil {
+		return err
+	}
+
+	return json.NewEncoder(out).Encode(projection)
 }
 
-func loadRuntimePublicationPlan(ctx context.Context, in RuntimePublicationInput) (domaincontainer.RuntimePublicationPlan, error) {
+func loadRuntimeRosterAndArchs(ctx context.Context, in RuntimePublicationInput) ([]domaincontainer.RuntimeImage, []string, error) {
 	if err := ctx.Err(); err != nil {
-		return domaincontainer.RuntimePublicationPlan{}, err
+		return nil, nil, err
 	}
 
 	body, err := cliio.ReadRegularFile(in.RosterFile)
 	if err != nil {
-		return domaincontainer.RuntimePublicationPlan{}, err
+		return nil, nil, err
 	}
 
 	var images []domaincontainer.RuntimeImage
 	if err := decodeRuntimeJSON(body, &images); err != nil {
-		return domaincontainer.RuntimePublicationPlan{}, err
+		return nil, nil, err
+	}
+
+	if in.PlatformMatrix == "" && in.Platforms != "" {
+		raw := strings.Split(in.Platforms, ",")
+		archs := make([]string, 0, len(raw))
+
+		for _, entry := range raw {
+			trimmed := strings.TrimSpace(entry)
+
+			arch, ok := strings.CutPrefix(trimmed, "linux/")
+			if !ok || arch == "" {
+				return nil, nil, fmt.Errorf("runtime platform must be linux/<arch>: %w", errs.ErrInvalidConfig)
+			}
+
+			archs = append(archs, arch)
+		}
+
+		return images, archs, nil
 	}
 
 	var platforms []PlatformLeg
 	if err := decodeRuntimeJSON([]byte(in.PlatformMatrix), &platforms); err != nil {
-		return domaincontainer.RuntimePublicationPlan{}, err
+		return nil, nil, err
 	}
 
 	archs := make([]string, 0, len(platforms))
 	for _, platform := range platforms {
 		if platform.Platform != "linux/"+platform.Suffix {
-			return domaincontainer.RuntimePublicationPlan{}, fmt.Errorf("runtime platform and architecture do not agree: %w", errs.ErrInvalidConfig)
+			return nil, nil, fmt.Errorf("runtime platform and architecture do not agree: %w", errs.ErrInvalidConfig)
 		}
 
 		archs = append(archs, platform.Suffix)
 	}
 
-	return domaincontainer.PlanRuntimePublication(domaincontainer.RuntimePublicationInput{
-		Images: images, Architectures: archs, Namespace: in.Namespace, SourceSHA: in.SourceSHA,
-		CheckedOutSHA: in.CheckedOutSHA, RunID: in.RunID, Ref: in.Ref, PublicationBranch: in.PublicationBranch,
+	return images, archs, nil
+}
+
+func loadRuntimePublicationPlan(ctx context.Context, in RuntimePublicationInput) (pipeline.RuntimeImagesPlan, error) {
+	images, archs, err := loadRuntimeRosterAndArchs(ctx, in)
+	if err != nil {
+		return pipeline.RuntimeImagesPlan{}, err
+	}
+
+	// The default Forgejo adapter publishes only the selected branch's full
+	// SHA. Tag events and rolling aliases require an explicit provider policy.
+	if in.AliasPolicy == "" &&
+		(!strings.HasPrefix(in.Ref, "refs/heads/") || in.ReleaseTag != "" || in.Weekly || in.Channel != "" || in.BuildStamp != "") {
+		return pipeline.RuntimeImagesPlan{}, fmt.Errorf("default runtime publication requires a branch without release or channel aliases: %w", errs.ErrValidation)
+	}
+
+	return pipeline.PlanRuntimeImages(pipeline.RuntimeImagesInput{
+		AliasPolicy: in.AliasPolicy, Images: images, Architectures: archs, Namespace: in.Namespace,
+		SourceSHA: in.SourceSHA, CheckedOutSHA: in.CheckedOutSHA, RunID: in.RunID,
+		Ref: in.Ref, PublicationBranch: in.PublicationBranch,
+		ReleaseTag: in.ReleaseTag, Weekly: in.Weekly, Channel: in.Channel, BuildStamp: in.BuildStamp,
 	})
 }
 

@@ -59,6 +59,33 @@ func releaseRouting(t *testing.T, path string) (map[string]any, map[string]relea
 	return header, jobs
 }
 
+func TestSelfChecksRequireConfiguredMRImages(t *testing.T) {
+	t.Parallel()
+
+	var pipeline map[string]yaml.Node
+	if err := yaml.Unmarshal(reporoot.ReadFile(t, ".gitlab-ci.yml"), &pipeline); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"self-lint", "self-blackbox"} {
+		var job struct {
+			Image struct{ Name string }
+			Rules []map[string]string
+		}
+
+		node := pipeline[name]
+		if err := node.Decode(&job); err != nil {
+			t.Fatal(err)
+		}
+		// GitLab's bare variable rejects both undefined and empty values.
+		// Comparing with "" alone admits undefined variables.
+		want := []map[string]string{{"if": `$CI_PIPELINE_SOURCE == "merge_request_event" && ` + job.Image.Name}}
+		if !strings.HasPrefix(job.Image.Name, "$") || !reflect.DeepEqual(job.Rules, want) {
+			t.Errorf("%s must require its image variable on merge requests only, got %v", name, job.Rules)
+		}
+	}
+}
+
 func TestRelease_ChecksRoutingAndPreparationBarrier(t *testing.T) {
 	t.Parallel()
 	_, jobs := releaseRouting(t, "templates/release-jobs.yml")
@@ -274,10 +301,10 @@ func TestConsumer_ChecksRevalidateImmutableRequestBeforeCommands(t *testing.T) {
 			command := exec.CommandContext(t.Context(), componentBash(t), "--noprofile", "--norc", "-eu", "-c", `source "$1"
 rc_engine() {
   printf 'engine %s\n' "$*"
-  case "$1 $2" in
-    'platform checkout') test "$FAILURE" != checkout; mkdir -p "$RC_WORK/consumer" ;;
-    'validate release-request') test "$FAILURE" != signature ;;
-    'validate tag') test "$FAILURE" != head ;;
+  case "$1 $2 ${3:-}" in
+    'platform checkout'*) test "$FAILURE" != checkout; mkdir -p "$RC_WORK/consumer" ;;
+    'validate release request') test "$FAILURE" != signature ;;
+    'validate tag'*) test "$FAILURE" != head ;;
   esac
 }
 `+jobScript, "checks", filepath.Join(reporoot.Path(t), ".gitlab/bin/release.sh"))

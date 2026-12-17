@@ -127,6 +127,9 @@ func TestSignerSteps_ReceiveOnlyTheirOwnSecrets(t *testing.T) {
 	}
 }
 
+// An empty or unknown selection must never fall back to another credential.
+const releaseAPISelection = "${{ inputs['release-token-source'] == 'secret' && secrets.RELEASE_TOKEN || inputs['release-token-source'] == 'job' && forgejo.token || '' }}"
+
 // The publish step's token input carries the release token.
 func TestPublishStep_UsesTheReleaseToken(t *testing.T) {
 	t.Parallel()
@@ -139,7 +142,7 @@ func TestPublishStep_UsesTheReleaseToken(t *testing.T) {
 			}
 
 			value := scalarString(mappingValue(mappingValue(step, "env"), "PUBLISH_RELEASE_TOKEN_INPUT"))
-			if !strings.Contains(value, "RELEASE_TOKEN") {
+			if value != releaseAPISelection {
 				t.Errorf("PUBLISH_RELEASE_TOKEN_INPUT is %q, want it to carry RELEASE_TOKEN", value)
 			}
 

@@ -23,7 +23,7 @@ type publicKeyDeriver interface {
 	PublicKey(ctx context.Context, keyRef string, out, errOut io.Writer) error
 }
 
-// SigningKeyInput drives `forge-ci validate signing-key`.
+// SigningKeyInput drives `forge-ci validate signing key`.
 //
 // The question it answers is the one a signer must ask before it signs
 // anything: is the private key this job was handed the key whose signatures
@@ -57,16 +57,16 @@ type SigningKeyInput struct {
 // job's later steps can read.
 func VerifySigningKey(ctx context.Context, cosign publicKeyDeriver, out io.Writer, in SigningKeyInput) error {
 	if in.KeyRef == "" || in.TrustedPublicKeyPath == "" {
-		return fmt.Errorf("validate signing-key: key and trusted public key are required: %w", errs.ErrUsage)
+		return fmt.Errorf("validate signing key: key and trusted public key are required: %w", errs.ErrUsage)
 	}
 
 	trusted, err := os.ReadFile(in.TrustedPublicKeyPath)
 	if err != nil {
-		return fmt.Errorf("validate signing-key: read trusted public key: %w", err)
+		return fmt.Errorf("validate signing key: read trusted public key: %w", err)
 	}
 
 	if len(bytes.TrimSpace(trusted)) == 0 {
-		return fmt.Errorf("validate signing-key: trusted public key is empty: %s: %w", in.TrustedPublicKeyPath, errs.ErrValidation)
+		return fmt.Errorf("validate signing key: trusted public key is empty: %s: %w", in.TrustedPublicKeyPath, errs.ErrValidation)
 	}
 
 	trustedDigest := sha256.Sum256(trusted)
@@ -80,11 +80,11 @@ func VerifySigningKey(ctx context.Context, cosign publicKeyDeriver, out io.Write
 
 	var derived bytes.Buffer
 	if err := cosign.PublicKey(ctx, in.KeyRef, &derived, io.Discard); err != nil {
-		return fmt.Errorf("validate signing-key: derive public key: %w", err)
+		return fmt.Errorf("validate signing key: derive public key: %w", err)
 	}
 
 	if derived.Len() == 0 {
-		return fmt.Errorf("validate signing-key: deriving the public key produced no output: %w", errs.ErrValidation)
+		return fmt.Errorf("validate signing key: deriving the public key produced no output: %w", errs.ErrValidation)
 	}
 
 	derivedDigest := sha256.Sum256(derived.Bytes())
@@ -92,7 +92,7 @@ func VerifySigningKey(ctx context.Context, cosign publicKeyDeriver, out io.Write
 
 	if derivedHex != trustedHex {
 		return fmt.Errorf(
-			"validate signing-key: signing key does not match the trusted public key\n  trusted public-key sha256: %s\n  derived public-key sha256: %s: %w",
+			"validate signing key: signing key does not match the trusted public key\n  trusted public-key sha256: %s\n  derived public-key sha256: %s: %w",
 			trustedHex, derivedHex, errs.ErrValidation)
 	}
 
@@ -107,26 +107,26 @@ func VerifySigningKey(ctx context.Context, cosign publicKeyDeriver, out io.Write
 func verifyRecordedDigest(path, actual string) error {
 	body, err := os.ReadFile(path) //nolint:gosec // caller-pinned trust anchor sidecar.
 	if err != nil {
-		return fmt.Errorf("validate signing-key: read trusted public key digest: %w", err)
+		return fmt.Errorf("validate signing key: read trusted public key digest: %w", err)
 	}
 
 	fields := strings.Fields(string(body))
 	if len(fields) == 0 {
-		return fmt.Errorf("validate signing-key: trusted public key digest is empty: %s: %w", path, errs.ErrValidation)
+		return fmt.Errorf("validate signing key: trusted public key digest is empty: %s: %w", path, errs.ErrValidation)
 	}
 
 	recorded := fields[0]
 	if len(recorded) != sha256.Size*2 || strings.ToLower(recorded) != recorded {
-		return fmt.Errorf("validate signing-key: trusted public key digest is malformed: %s: %w", path, errs.ErrValidation)
+		return fmt.Errorf("validate signing key: trusted public key digest is malformed: %s: %w", path, errs.ErrValidation)
 	}
 
 	if _, err := hex.DecodeString(recorded); err != nil {
-		return fmt.Errorf("validate signing-key: trusted public key digest is malformed: %s: %w", path, errs.ErrValidation)
+		return fmt.Errorf("validate signing key: trusted public key digest is malformed: %s: %w", path, errs.ErrValidation)
 	}
 
 	if recorded != actual {
 		return fmt.Errorf(
-			"validate signing-key: trusted public key does not match its recorded digest\n  recorded: %s\n  actual:   %s: %w",
+			"validate signing key: trusted public key does not match its recorded digest\n  recorded: %s\n  actual:   %s: %w",
 			recorded, actual, errs.ErrValidation)
 	}
 

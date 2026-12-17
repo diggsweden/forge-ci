@@ -28,21 +28,11 @@ func TestRuntimeImages_UseCanonicalDeliveryArtifacts(t *testing.T) {
 	}
 	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/self-runtime-container.yml"), &workflow))
 
-	for _, job := range []string{"verify", "platforms", "publish-arch"} {
+	for _, job := range []string{"plan", "build"} {
 		downloads, stageChecks, bakedChecks := 0, 0, 0
 
 		for _, step := range workflow.Jobs[job].Steps {
-			if step.Run == "bash scripts/ci/runtime-github.sh build" {
-				helper := string(reporoot.ReadFile(t, "scripts/ci/runtime-github.sh"))
-				require.Contains(t, helper, `cat /usr/local/bin/forge-ci`)
-				require.Contains(t, helper, `bash scripts/ci/engine-binary.sh verify "$RUNTIME_ARCH"`)
-
-				bakedChecks++
-			}
-
-			if strings.HasPrefix(step.Uses, "actions/download-artifact@") {
-				require.Equal(t, "engine-cli", step.With["name"], job)
-
+			if strings.HasPrefix(step.Uses, "actions/download-artifact@") && step.With["name"] == "engine-cli" {
 				downloads++
 			}
 
@@ -54,8 +44,8 @@ func TestRuntimeImages_UseCanonicalDeliveryArtifacts(t *testing.T) {
 				stageChecks++
 			}
 
-			if step.Name == "Verify baked forge-ci runs" || step.Name == "Verify baked CLI == published binary (build-once gate)" {
-				require.Contains(t, step.Run, "bash scripts/ci/engine-binary.sh verify", job)
+			if strings.Contains(step.Run, "bash scripts/ci/engine-binary.sh verify") {
+				require.Contains(t, step.Run, `cat /usr/local/bin/forge-ci`, job)
 
 				bakedChecks++
 			}
@@ -64,8 +54,8 @@ func TestRuntimeImages_UseCanonicalDeliveryArtifacts(t *testing.T) {
 		require.Equal(t, 1, downloads, job)
 		require.Equal(t, 1, stageChecks, job)
 
-		if job != "platforms" {
-			require.Equal(t, 1, bakedChecks, "SDK qualification must verify actual baked bytes: "+job)
+		if job != "plan" {
+			require.Equal(t, 2, bakedChecks, "SDK qualification must verify actual baked bytes in both publish and verify-only modes: "+job)
 		}
 	}
 
@@ -76,11 +66,38 @@ func TestRuntimeImages_UseCanonicalDeliveryArtifacts(t *testing.T) {
 	require.Contains(t, build, "path: engine-cli/")
 }
 
-func TestRuntimeNativeSubsets_DriveVerificationBuildsAndMerge(t *testing.T) {
+func TestRuntimeEngineOnlyHasNoSigningAuthority(t *testing.T) {
 	t.Parallel()
 
 	var workflow struct {
 		Jobs map[string]struct {
+			If          string            `yaml:"if"`
+			Permissions map[string]string `yaml:"permissions"`
+			Outputs     map[string]string `yaml:"outputs"`
+		} `yaml:"jobs"`
+	}
+	require.NoError(t, yaml.Unmarshal(reporoot.ReadFile(t, ".github/workflows/build-cli.yml"), &workflow))
+	engine := workflow.Jobs["engine"]
+	require.Equal(t, map[string]string{"contents": "read"}, engine.Permissions)
+	require.Equal(t, "${{ steps.engine-cli.outputs.artifact-id }}", engine.Outputs["engine-cli-artifact-id"])
+
+	for name, job := range workflow.Jobs {
+		if job.Permissions["id-token"] == "write" {
+			require.Equal(t, "${{ !inputs.engine-only }}", job.If, name)
+		}
+	}
+}
+
+func TestRuntimeNativeSubsets_DriveVerificationBuildsAndMerge(t *testing.T) {
+	t.Parallel()
+
+	var workflow struct {
+		Env  map[string]string `yaml:"env"`
+		Jobs map[string]struct {
+			Steps []struct {
+				Env map[string]string `yaml:"env"`
+				Run string            `yaml:"run"`
+			} `yaml:"steps"`
 			Needs    []string `yaml:"needs"`
 			If       string   `yaml:"if"`
 			Runner   string   `yaml:"runs-on"`
@@ -93,25 +110,41 @@ func TestRuntimeNativeSubsets_DriveVerificationBuildsAndMerge(t *testing.T) {
 	body := reporoot.ReadFile(t, ".github/workflows/self-runtime-container.yml")
 	require.NoError(t, yaml.Unmarshal(body, &workflow))
 
-	for _, name := range []string{"verify", "publish-arch"} {
-		job := workflow.Jobs[name]
-		require.Contains(t, job.Needs, "platforms")
-		require.Equal(t, "${{ fromJSON(needs.platforms.outputs.build-matrix) }}", job.Strategy.Matrix)
-		require.Equal(t, "${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}", job.Runner)
+	require.Equal(t, "linux/amd64,linux/arm64", workflow.Env["RUNTIME_PLATFORMS"])
+
+	for _, job := range []string{"plan", "promote-release"} {
+		found := false
+
+		for _, step := range workflow.Jobs[job].Steps {
+			if strings.Contains(step.Run, "container runtime-images "+job) {
+				require.Equal(t, "${{ vars.RELEASE_PLATFORMS }}", step.Env["RELEASE_PLATFORMS"], job)
+				require.Contains(t, step.Run, `--platforms "${RELEASE_PLATFORMS:-$RUNTIME_PLATFORMS}"`, job)
+
+				found = true
+			}
+		}
+
+		require.True(t, found, job)
 	}
 
-	require.Contains(t, workflow.Jobs["publish-merge"].Needs, "platforms")
-	require.Equal(t, "${{ fromJSON(needs.platforms.outputs.image-matrix) }}", workflow.Jobs["publish-merge"].Strategy.Matrix)
-	require.Empty(t, workflow.Jobs["platforms"].If, "verification also needs a plan on PR and verify-only dispatch")
+	buildJob := workflow.Jobs["build"]
+	require.Contains(t, buildJob.Needs, "plan")
+	require.Equal(t, "${{ fromJSON(needs.plan.outputs.arch-matrix) }}", buildJob.Strategy.Matrix)
+	require.Equal(t, "${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}", buildJob.Runner)
+
+	require.Contains(t, workflow.Jobs["publish"].Needs, "plan")
+	require.Equal(t, "${{ fromJSON(needs.plan.outputs.image-matrix) }}", workflow.Jobs["publish"].Strategy.Matrix)
+
+	require.Empty(t, workflow.Jobs["plan"].If, "verification also needs a plan on PR and verify-only dispatch")
 	require.Contains(t, string(body), "container release-images plan --runtime-roster")
 	require.Contains(t, string(body), "BUILD_PLATFORM: linux/${{ matrix.arch }}")
 	require.Contains(t, string(body), "engine-binary.sh verify \"$RUNTIME_ARCH\"")
 	require.NotContains(t, string(body), "matrix.runtime")
 	require.NotContains(t, string(body), "matrix.platform")
 	require.Contains(t, string(body), "RUNTIME_TARGET: ${{ matrix.target }}")
-	helper := string(reporoot.ReadFile(t, "scripts/ci/runtime-github.sh"))
-	require.Contains(t, helper, `.plan.builds[].arch`)
-	require.Contains(t, helper, `--layout-source "$arch=layouts-$arch"`)
-	require.Contains(t, helper, `container runtime-images validate-smoke`)
+	require.Contains(t, string(body), `.plan.builds[].arch`)
+	require.Contains(t, string(body), `--layout-source "$arch=layouts-$arch/$RUNTIME_TARGET"`)
+	require.Contains(t, string(body), `container runtime-images validate-smoke`)
+	require.Contains(t, string(body), `container runtime-images promote-release`)
 	require.NotContains(t, string(body), "--pattern")
 }

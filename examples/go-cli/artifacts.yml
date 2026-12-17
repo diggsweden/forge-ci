@@ -20,7 +20,7 @@ artifacts:
 
 # Recommended default for new projects on a keyless-capable forge (GitHub /
 # GitLab): Sigstore-keyless. No signing key on the runner, no secret to manage,
-# and `forge-ci validate artifact-signature` derives the verification
+# and `forge-ci validate signature artifact` derives the verification
 # identity from the forge in CI (no flags). Switch to `gpg` for PGP-native
 # ecosystems (Maven Central, apt/rpm) or `kms` for an HSM/Vault trust anchor;
 # see https://github.com/diggsweden/forge-ci/blob/PIN_FORGE_CI_SHA/docs/verification.md#choosing-a-method.

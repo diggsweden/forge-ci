@@ -294,11 +294,17 @@ _forge_ci_cache_save() {
 # runner's cache when that holds it, and downloads it otherwise. It runs
 # nothing and reads no credential, so a signer job calls it in a step of its
 # own before the toolchain check and before any secret.
+# Pass a private job directory to fetch into DIR/forge-ci when the runner
+# checked out the layer as a different user.
 fetch_forge_ci() {
   local binary directory actual url
 
   _forge_ci_recorded || return
-  binary=$(_forge_ci_local_path "${HELPERS_ENGINE_RECORDED}")
+  if [ -n "${1:-}" ]; then
+    binary=$1/forge-ci
+  else
+    binary=$(_forge_ci_local_path "${HELPERS_ENGINE_RECORDED}")
+  fi
   if [ -f "${binary}" ] && [ ! -L "${binary}" ]; then
     actual=$(sha256sum -- "${binary}") || actual=
     [ "${actual%% *}" != "${HELPERS_ENGINE_RECORDED}" ] || return 0
@@ -339,7 +345,7 @@ verify_forge_ci() {
       return 0
     fi
     if [ ! -e "${binary}" ] && [ "${SIGNER_STRICT:-0}" != 1 ]; then
-      fetch_forge_ci || return
+      fetch_forge_ci "" || return
     fi
   fi
   if [ ! -f "${binary}" ] || [ -L "${binary}" ] || [ ! -x "${binary}" ]; then

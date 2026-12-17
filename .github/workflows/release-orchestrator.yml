@@ -462,7 +462,7 @@ jobs:
           runtime-image: ${{ inputs['runtime-image'] }}
           tool-profile: runtime # The job container is the approved image.
       - name: Validate release workflow provider
-        run: forge-ci validate release-provider
+        run: forge-ci validate release provider
       # Defense-in-depth gate at the top of the release pipeline:
       # refuse triggers that would attach signing/package/API secrets
       # to PR-HEAD code. Every downstream job depends on parse-config
@@ -637,9 +637,9 @@ jobs:
         run: forge-ci report status prerequisites
   # ===== Stage 2: Release Preparation =====
   generate-full-changelog:
-    needs: [resolve-bootstrap, parse-config, validate-prerequisites]
+    needs: [resolve-bootstrap, parse-config]
     name: "Prepare: changelog"
-    if: ${{ !failure() && !cancelled() && needs.validate-prerequisites.outputs['existing-release-sha'] == '' && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
+    if: ${{ !failure() && !cancelled() && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     timeout-minutes: 15
     permissions:
@@ -704,7 +704,7 @@ jobs:
           if-no-files-found: warn
   prepare-version-files:
     name: "Prepare: version files without signing keys"
-    needs: [resolve-bootstrap, parse-config, validate-prerequisites, generate-full-changelog]
+    needs: [resolve-bootstrap, parse-config, validate-prerequisites]
     if: ${{ !failure() && !cancelled() && needs.validate-prerequisites.outputs['existing-release-sha'] == '' && fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs && (contains(fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.items.*.project_type, 'maven') || contains(fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.items.*.project_type, 'npm') || contains(fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.items.*.project_type, 'cargo')) }}
     runs-on: ${{ fromJSON(inputs['runs-on']) }}
     permissions:
@@ -924,7 +924,7 @@ jobs:
         run: forge-ci platform checkout
       - name: Validate remote final tag object and commit
         # The remote tag is read with the job's own read-only token, as the
-        # runner's token is on GitLab and Forgejo: validate release-tag takes the
+        # runner's token is on GitLab and Forgejo: validate release tag takes the
         # ambient forge credential, so without it a private repository's
         # ls-remote asks for a username and fails. No write token is needed.
         env:
@@ -934,7 +934,7 @@ jobs:
           RELEASE_REQUEST_IS_RELEASE: ${{ !fromJson(needs.parse-config.outputs['prepare-stage-plan-json']).targets.version_bump.runs }}
           RELEASE_TAG: ${{ needs.parse-config.outputs.release-tag }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: forge-ci validate release-tag
+        run: forge-ci validate release tag
       - name: Validate final tag signature
         env:
           RELEASE_TAG: ${{ needs.parse-config.outputs.release-tag }}
@@ -944,8 +944,8 @@ jobs:
   # ===== Stage 3: Build =====
   admit-signer-runner:
     name: "Check: signer runner"
-    needs: [resolve-bootstrap, parse-config, validate-release-tag]
-    if: ${{ !failure() && !cancelled() && needs.validate-release-tag.result == 'success' && fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.xcode_ios.runs }}
+    needs: [resolve-bootstrap, parse-config]
+    if: ${{ !failure() && !cancelled() && fromJson(needs.parse-config.outputs['build-stage-plan-json']).targets.xcode_ios.runs }}
     # A hosted literal, not runs-on: this job admits a runner the caller
     # named, so the caller does not name its own. docs/runners.md, GitHub
     # runners.

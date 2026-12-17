@@ -50,7 +50,7 @@ type StagePublicKeyInput struct {
 //
 // It does not authenticate the key. The sidecar detects drift within a
 // reviewed checkout; which key is trusted is the caller's policy, as it is for
-// `validate signing-key`.
+// `validate signing key`.
 func StagePublicKey(ctx context.Context, sink domainci.OutputSink, out io.Writer, in StagePublicKeyInput) error {
 	want, inlineBytes, fileMode, err := resolveStagePublicKeySource(in)
 	if err != nil {

@@ -42,7 +42,7 @@ func runtimeImages(cmd *cli.Command) gitlabpipeline.RuntimeImages {
 // `include:` of the matching `build-<eco>` component per running plan item.
 func gitlabBuildPipelineCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "gitlab-build-pipeline",
+		Name:  "build",
 		Usage: "emit a GitLab child-pipeline YAML that fans the build stage out over the plan",
 		Description: `Reads the typed build-stage plan and writes a GitLab child pipeline that
    includes one build-<eco> component per running artifact. Consumed on GitLab
@@ -50,7 +50,7 @@ func gitlabBuildPipelineCmd() *cli.Command {
    natively with strategy: matrix.
 
 EXAMPLE:
-   forge-ci plan gitlab-build-pipeline --component-base "$CI_SERVER_FQDN/diggsweden/forge-ci" --component-ref 0.90.0 \
+   forge-ci plan gitlab build --component-base "$CI_SERVER_FQDN/diggsweden/forge-ci" --component-ref 0.90.0 \
      --runtime-image-java "registry.example.com/team/forge-ci-runtime-java-25@sha256:<digest>" --output build-pipeline.yml`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "build-stage-plan-json", Sources: cli.EnvVars("BUILD_STAGE_PLAN_JSON"), Usage: "typed build-stage plan JSON (from 'plan release')"},

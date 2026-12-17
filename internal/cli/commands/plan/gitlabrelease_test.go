@@ -40,7 +40,7 @@ func TestGitlabReleasePipelineCmd_WritesTheReleaseJobsFromTheDeclaration(t *test
 	}
 
 	if err := plancmd.New().Run(t.Context(), []string{
-		"plan", "gitlab-release-pipeline", "--file", declaration,
+		"plan", "gitlab", "release", "--file", declaration,
 		"--runtime-image-java", "registry.example/java@sha256:" + strings.Repeat("1", 64),
 		"--runtime-image-node", "registry.example/node@sha256:" + strings.Repeat("2", 64),
 		"--output", families, "--prepare-plan-output", prepare,
@@ -86,7 +86,7 @@ func TestGitlabReleasePipelineCmd_WritesTheReleaseJobsFromTheDeclaration(t *test
 
 	// A job that checks which planned jobs ran names them without the images.
 	jobNames := filepath.Join(dir, "job-names")
-	if err := plancmd.New().Run(t.Context(), []string{"plan", "gitlab-release-pipeline", "--file", declaration, "--job-names-output", jobNames}); err != nil {
+	if err := plancmd.New().Run(t.Context(), []string{"plan", "gitlab", "release", "--file", declaration, "--job-names-output", jobNames}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -97,7 +97,7 @@ func TestGitlabReleasePipelineCmd_WritesTheReleaseJobsFromTheDeclaration(t *test
 	// A version job takes its project type from the plan, without the images.
 	for family, kind := range map[string]string{"java": "maven", "node": "npm"} {
 		projectType := filepath.Join(dir, family+"-project-type")
-		if err := plancmd.New().Run(t.Context(), []string{"plan", "gitlab-release-pipeline", "--file", declaration, "--family", family, "--project-type-output", projectType}); err != nil {
+		if err := plancmd.New().Run(t.Context(), []string{"plan", "gitlab", "release", "--file", declaration, "--family", family, "--project-type-output", projectType}); err != nil {
 			t.Fatal(err)
 		}
 
@@ -118,7 +118,7 @@ func TestGitlabReleasePipelineCmd_WritesTheReleaseJobsFromTheDeclaration(t *test
 			t.Fatal(err)
 		}
 
-		if err := plancmd.New().Run(t.Context(), []string{"plan", "gitlab-release-pipeline", "--file", declaration, "--packages-output", packages, "--job-names-output", jobNames}); err != nil {
+		if err := plancmd.New().Run(t.Context(), []string{"plan", "gitlab", "release", "--file", declaration, "--packages-output", packages, "--job-names-output", jobNames}); err != nil {
 			t.Fatal(err)
 		}
 
@@ -154,7 +154,7 @@ func TestGitlabReleasePipelineCmd_RefusesWhatItCannotPlan(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			err := plancmd.New().Run(t.Context(), append([]string{"plan", "gitlab-release-pipeline"}, args...))
+			err := plancmd.New().Run(t.Context(), append([]string{"plan", "gitlab", "release"}, args...))
 			if !errors.Is(err, errs.ErrUsage) && !errors.Is(err, errs.ErrMissingInput) {
 				t.Fatalf("Run() = %v, want a usage or missing-input refusal", err)
 			}

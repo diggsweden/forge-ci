@@ -539,6 +539,8 @@ func TestCheckIsolation_ReleaseCallSiteInvariants(t *testing.T) {
 
 		requestSHA   = "      release-request-sha: ${{ forgejo.sha }}\n"
 		requestBound = "must pass release-request-sha from forgejo.sha or github.sha"
+		jobToken     = "      release-token-source: job\n"
+		sameSource   = "must use the same release-token-source"
 	)
 
 	cfg := validate.IsolationConfig{SigningSecrets: []string{"RELEASE_GPG_PRIVATE_KEY"}}
@@ -569,7 +571,17 @@ func TestCheckIsolation_ReleaseCallSiteInvariants(t *testing.T) {
 		body string
 		want []string
 	}{
-		"clean dotted":    {body: base(remote, called, dotWith, digestOutput)},
+		"clean dotted":             {body: base(remote, called, dotWith, digestOutput)},
+		"job tokens on both calls": {body: base(remote, called+"    with:\n"+jobToken, dotWith+jobToken, digestOutput)},
+		"explicit default source":  {body: base(remote, called, dotWith+"      release-token-source: secret\n", digestOutput)},
+		"unchecked publication source": {
+			body: base(remote, called, dotWith+jobToken, digestOutput),
+			want: []string{sameSource},
+		},
+		"ambiguous token source": {
+			body: base(remote, called, dotWith+"      Release-Token-Source: job\n", digestOutput),
+			want: []string{sameSource},
+		},
 		"clean bracketed": {body: base(remote, called, bracketWith, digestOutput)},
 		// A prepare job of steps is the caller's own code: it chooses the
 		// release identity and may not hold a key.

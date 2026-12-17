@@ -129,7 +129,7 @@ func TestEmbeddedDefaultGuard_LetsTheHarnessReadTheDefault(t *testing.T) {
 	t.Parallel()
 
 	root := t.TempDir()
-	for _, dir := range []string{"internal/adapter/plain", "test/live/internal/livetest"} {
+	for _, dir := range []string{"internal/adapter/plain"} {
 		if err := os.MkdirAll(filepath.Join(root, dir), 0o700); err != nil {
 			t.Fatal(err)
 		}

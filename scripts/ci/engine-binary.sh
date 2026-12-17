@@ -131,7 +131,7 @@ build_checked() {
     return 0
   fi
   printf '✗ linux/%s checksum is stale: recorded %s, built %s\n' "$arch" "$recorded" "$built"
-  printf '  The build inputs are %s; docs is embedded, so a docs-only\n  change moves the checksum too.\n' "${build_inputs[*]}"
+  printf '  The build inputs are %s. The engine excludes Markdown with -tags=noembeddocs.\n' "${build_inputs[*]}"
   printf '  Run just refresh-engine-binary and commit the updated files.\n'
   return 1
 }

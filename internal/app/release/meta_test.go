@@ -35,7 +35,7 @@ func TestMetaRelease_NoBuildOrVersionBumpAndNoImplicitSourceAttachments(t *testi
 func metaConfigPlan(t *testing.T) pipeline.ConfigPlan {
 	t.Helper()
 
-	body, err := os.ReadFile(filepath.Join(reporoot.Path(t), "test/live/fixtures/consumers/hello-meta/consumer/.forge-ci/artifacts.yml"))
+	body, err := os.ReadFile(filepath.Join(reporoot.Path(t), "internal/app/release/testdata/hello-meta/.forge-ci/artifacts.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}

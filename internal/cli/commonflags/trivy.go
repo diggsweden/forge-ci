@@ -43,3 +43,16 @@ func TrivyDBSources(cmd *cli.Command) (security.TrivyDBSources, error) {
 
 	return security.NewTrivyDBSources(security.TrivyDBOptions{Vulnerability: vulnerability, Java: java, CacheDir: cache, MaxAge: age})
 }
+
+// TrivyDBArgs preserves an admitted source selection across a nested CLI invocation.
+func TrivyDBArgs(sources security.TrivyDBSources) []string {
+	if dir, age := sources.LocalCache(); dir != "" {
+		return []string{"--" + flagTrivyCache, dir, "--" + flagTrivyAge, age.String()}
+	}
+
+	if vulnerability, java := sources.Mirrors(); vulnerability != "" {
+		return []string{"--" + flagTrivyDB, vulnerability, "--" + flagTrivyJavaDB, java}
+	}
+
+	return nil
+}

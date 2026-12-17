@@ -125,22 +125,31 @@ func TestSelfBuild_IsTheOnlyUnprivilegedLocalEntryPoint(t *testing.T) {
 
 	jobs := loadWorkflow(t, selfBuildWorkflow).jobs
 
-	// The build on the ordinary pool; the black-box suite, which runs
-	// Buildah, on the container runners when the installation names them.
-	if len(jobs) != 2 || jobs["go"].runsOn() != repositoryRunner || jobs["blackbox"].runsOn() != "${{ fromJSON(vars.CI_RUNNER_LABEL_CONTAINER) }}" {
-		t.Fatal("self-build must use the administrator's native runners: the pool for the build, the container runners for the black-box suite")
+	// The build and opt-in lint on the ordinary pool; the black-box suite,
+	// which runs Buildah, on the container runners when the installation names them.
+	if len(jobs) != 3 || jobs["go"].runsOn() != repositoryRunner || jobs["lint"].runsOn() != repositoryRunner || jobs["blackbox"].runsOn() != "${{ fromJSON(vars.CI_RUNNER_LABEL_CONTAINER) }}" {
+		t.Fatal("self-build must use the administrator's native runners: the pool for build/lint, the container runners for the black-box suite")
+	}
+
+	lint := jobs["lint"]
+	if scalarString(mappingValue(lint.node, "if")) != "forgejo.event_name == 'pull_request' && vars.FORGE_CI_LINT_IMAGE != ''" ||
+		lint.containerImage() != "${{ vars.FORGE_CI_LINT_IMAGE }}" {
+		t.Fatal("the lint job must run for pull requests only, where an administrator configured FORGE_CI_LINT_IMAGE")
 	}
 
 	// The suite is optional and named by the administrator alone: a pull
 	// request cannot choose the repository, the commit or the image.
 	blackbox := jobs["blackbox"]
-	if scalarString(mappingValue(blackbox.node, "if")) != "forgejo.event_name == 'pull_request' && vars.FORGE_CI_TESTSUITE_REPOSITORY != '' && vars.FORGE_CI_TESTSUITE_IMAGE != '' && vars.CI_RUNNER_LABEL_CONTAINER != ''" ||
+	if scalarString(mappingValue(blackbox.node, "if")) != "forgejo.event_name == 'pull_request' && vars.FORGE_CI_TESTSUITE_IMAGE != '' && vars.CI_RUNNER_LABEL_CONTAINER != ''" ||
 		blackbox.containerImage() != "${{ vars.FORGE_CI_TESTSUITE_IMAGE }}" {
 		t.Fatal("the black-box job must run for pull requests only, where an administrator configured the suite and its image")
 	}
 
-	if mentions(blackbox.node, "forgejo.event.") || mentions(blackbox.node, "inputs.") {
-		t.Fatal("the black-box job must not read its coordinates from the event")
+	const base = "${{ forgejo.event.pull_request.base.sha }}"
+	if !mentions(blackbox.node, base) || anyString(blackbox.node, func(value string) bool {
+		return strings.Contains(value, "inputs.") || (strings.Contains(value, "forgejo.event.") && value != base)
+	}) {
+		t.Fatal("the only event input to the grader must be the pull request base SHA")
 	}
 }
 

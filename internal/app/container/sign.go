@@ -106,7 +106,7 @@ func SignImage(ctx context.Context, signer cosignImageSigner, out io.Writer, in 
 	}, out)
 }
 
-// VerifyImageInput drives `forge-ci validate container-signature`.
+// VerifyImageInput drives `forge-ci validate signature container`.
 type VerifyImageInput struct {
 	Image  string
 	Method domainrelease.SignMethod

@@ -126,9 +126,7 @@ verify-fix: (_job "verify-fix" "mode=apply fixes, then check; checks=lint + tagg
 # `test` runs test-tags-compile, then
 # test-integration, which covers the unit tier on its way, which is why `test`
 # does not also depend on test-unit. The pull-request workflow adds test-smoke
-# and test-fuzz in a second job; the release workflow swaps test-integration
-# for test-integration-strict. The live tier answers to neither gate and has a
-# section of its own below.
+# and test-fuzz in a second job. The live tier has its own section below.
 #
 # The leaf tiers forward their arguments to `go test`, so -v, -run, -count and
 # -failfast are arguments rather than recipes of their own:
@@ -179,7 +177,7 @@ test-integration *args: (_job "test-integration" "suites=unit + integration; exe
 
 # The gate shape of the tier above: a missing tool is an error rather than a
 # tallied skip, because a gate that may skip its evidence is not a gate. The
-# release workflow runs this one; run it locally when a tallied "not proven"
+# release workflow currently waives it; run it locally when a tallied "not proven"
 # line has to become a failure, or before cutting a release.
 [doc('Test without skips; container, network')]
 [group('test')]
@@ -194,7 +192,7 @@ test-integration-strict: (_job "test-integration-strict" "suites=unit + integrat
 test-smoke *args: (_job "test-smoke" "suite=CLI black-box smoke; execution=native; scope=cmd packages")
     @go test -shuffle=on -tags=smoke -count=1 -buildvcs=false "$@" ./cmd/...
 
-# Assert every build-tagged tier still compiles.
+# Assert every root-module build-tagged tier still compiles.
 #
 # go build and go vet skip tagged files, so a tier behind //go:build can stop
 # compiling while every default check stays green. Both did: the integration tier
@@ -206,15 +204,15 @@ test-smoke *args: (_job "test-smoke" "suite=CLI black-box smoke; execution=nativ
 # forge or a gpg keyring. The tiers themselves stay separate because they need
 # those things. On a non-Linux host the Linux reference build is vetted too, so
 # Linux-only test files still compile there; nothing cross-built is executed.
-[doc('Compile every build-tagged tier')]
+[doc('Compile the root module’s build-tagged tiers')]
 [group('test')]
-test-tags-compile: (_job "test-tags-compile" "operation=vet; tags=integration,smoke,live,swapfixture; targets=host + Linux reference; execution=compile-only")
-    @for tag in integration smoke live swapfixture; do \
+test-tags-compile: (_job "test-tags-compile" "operation=vet; tags=integration,smoke,swapfixture; targets=host + Linux reference; execution=compile-only")
+    @for tag in integration smoke swapfixture; do \
         printf 'vet -tags %s\n' "$tag"; \
         go vet -tags "$tag" ./... || exit 1; \
     done
     @if [[ "$(go env GOOS)" != linux ]]; then \
-        for tag in "" integration smoke live; do \
+        for tag in "" integration smoke; do \
             printf 'vet GOOS=linux -tags %s\n' "${tag:-(none)}"; \
             GOOS=linux go vet -tags "$tag" ./... || exit 1; \
         done; \
@@ -373,7 +371,7 @@ lint-go-deadcode: (_require-tool "deadcode" "Install: just install-dev-tools")
     set -euo pipefail
     found=""
     for goos in linux darwin; do
-        report=$(GOOS="$goos" deadcode -test -tags live,integration,smoke ./...)
+        report=$(GOOS="$goos" deadcode -test -tags integration,smoke ./...)
         [[ -z "$report" ]] || found+="${goos}:"$'\n'"${report}"$'\n'
     done
     if [[ -n "${found}" ]]; then
@@ -620,7 +618,7 @@ check-forgejo-runner-darwin:
 
 # ▪ Generate the CLI reference and schemas
 [group('documentation')]
-generate: gen-cli-reference gen-artifacts-schema gen-release-images-schema gen-runby gen-testing-matrices
+generate: gen-cli-reference gen-artifacts-schema gen-release-images-schema gen-runby
 
 # Renders the urfave/cli command tree.
 [doc('Generate docs/cli-reference.md')]
@@ -635,15 +633,6 @@ gen-cli-reference:
 gen-runby:
     @go run ./cmd/gen-runby > internal/cli/runby.json.tmp && mv internal/cli/runby.json.tmp internal/cli/runby.json
     @printf "Regenerated internal/cli/runby.json\n"
-
-# Regenerates matrices 1 and 2 of docs/testing-matrices.md from the demos'
-# declarations, the Go tables (livetest.PreparedLanes) and the live-evidence overlay
-# (test/live/evidence.txt); matrix 1b and the prose stay as written.
-[doc('Generate the testing matrices sections')]
-[group('documentation')]
-gen-testing-matrices:
-    @go run ./test/live/internal/livetest/preflight testing-matrices . > docs/testing-matrices.md.tmp && mv docs/testing-matrices.md.tmp docs/testing-matrices.md
-    @printf "Regenerated docs/testing-matrices.md\n"
 
 # Writes .forge-ci/artifacts.schema.json from the Go schema declarations.
 [doc('Generate the artifacts.yml JSON schema')]
@@ -810,7 +799,38 @@ hook-status: (_require-tool "nanolinter" nanolinter_hint)
 hook-uninstall: (_require-tool "nanolinter" nanolinter_hint)
     @nanolinter hook remove
 
-import? "just/live.just"
+# ==================================================================================== #
+# BLACKBOX & E2E - Nested Go test modules (blackbox/ and e2e/)
+# ==================================================================================== #
+
+[doc('Black-box; test the CLI with real tools; may download dependencies and run containers')]
+[group('test')]
+test-blackbox scenario="":
+    @if [ -z {{ quote(scenario) }} ]; then \
+      FORGE_CI_TEST_SOURCE="{{ justfile_directory() }}" just --justfile blackbox/justfile --working-directory blackbox test; \
+    else \
+      FORGE_CI_TEST_SOURCE="{{ justfile_directory() }}" just --justfile blackbox/justfile --working-directory blackbox test-run {{ quote(scenario) }}; \
+    fi
+
+[doc('Black-box; strict Linux profile, no skips; may download dependencies and run containers')]
+[group('test')]
+test-blackbox-strict:
+    @FORGE_CI_TEST_SOURCE="{{ justfile_directory() }}" just --justfile blackbox/justfile --working-directory blackbox test-strict
+
+[doc('Live; check Forge Lab contract, credential lifetime and API identity (read-only)')]
+[group('live')]
+test-e2e-preflight:
+    @just --justfile e2e/justfile --working-directory e2e live-preflight
+
+[doc('Live; run matching Forge Lab scenarios (use . for all)')]
+[group('live')]
+test-e2e scenario:
+    @FORGE_CI_TEST_SOURCE="{{ justfile_directory() }}" just --justfile e2e/justfile --working-directory e2e live {{ quote(scenario) }}
+
+[doc('Live; reset the entire fci- namespace on selected Forge Lab endpoints, across all runs')]
+[group('live')]
+test-e2e-clean:
+    @just --justfile e2e/justfile --working-directory e2e live-clean
 
 # ==================================================================================== #
 # INTERNAL

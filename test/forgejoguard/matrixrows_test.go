@@ -41,7 +41,7 @@ func TestPlannedMatrixRows_HoldScalarValues(t *testing.T) {
 	workflows := allWorkflows(t)
 	root := reporoot.Path(t)
 
-	for _, tree := range []string{"examples", "test/live/fixtures"} {
+	for _, tree := range []string{"examples"} {
 		err := filepath.WalkDir(filepath.Join(root, tree), func(path string, entry fs.DirEntry, err error) error {
 			if err != nil || entry.IsDir() || filepath.Ext(path) != ".yml" {
 				return err

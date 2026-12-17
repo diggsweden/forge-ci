@@ -451,7 +451,7 @@ fi`, captured, captured+".sbom", captured))
 	write("download/premade-sboms/base-sbom-opaque.cyclonedx.json", []byte("changed after admission"))
 
 	common := []string{"--server-url", "https://source.example", "--repository", "org/app", "--registry", host,
-		"--expected-repository", repository, "--registry-username", "inert"}
+		"--image-repository", repository, "--registry-username", "inert"}
 	before := len(bins.Invocations("syft"))
 
 	run(append([]string{"container", "base-images", "sign", "--ledger", "verified/dist/base-images.json", "--evidence-root", "verified",
@@ -472,7 +472,7 @@ fi`, captured, captured+".sbom", captured))
 		return
 	}
 
-	inputs := strings.TrimSpace(run("container", "base-images", "declared-inputs", "--ledger", "verified/dist/base-images.json", "--expected-repository", repository))
+	inputs := strings.TrimSpace(run("container", "base-images", "declared-inputs", "--ledger", "verified/dist/base-images.json", "--image-repository", repository))
 	require.JSONEq(t, `[{"flavor":"opaque","base_input_id":"`+id+`"}]`, inputs)
 
 	output := run(append([]string{"container", "base-images", "promote", "--ledger", "verified/dist/base-images.json", "--base-inputs-json", inputs,

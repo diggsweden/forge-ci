@@ -18,7 +18,7 @@ if [[ "$user" != 65532:0 ]]; then
   exit 1
 fi
 smoke() {
-  podman run --rm -i "$@" "$image" bash -s -- "$target" "$go_version" <scripts/ci/runtime-smoke.sh
+  podman run --rm --network=none -i "$@" "$image" bash -s -- "$target" "$go_version" <scripts/ci/runtime-smoke.sh
 }
 smoke
 smoke --user 65532:65532

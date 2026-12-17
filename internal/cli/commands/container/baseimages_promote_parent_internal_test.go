@@ -51,7 +51,7 @@ func TestPromoteExpectedInputs_RefusedBeforeLogin(t *testing.T) {
 				raw = `[{"flavor":"child","base_input_id":"` + id + `","parent_base":{"ref":"other.example/parent:mutable","input_id":"` + id + `"}}]`
 			}
 
-			args := []string{"promote", "--all-images-json", string(images), "--server-url", "https://forge.example", "--repository", "acme/base", "--expected-repository", "forge.example/acme/base", "--expected-workflow", "bases.yml", "--cosign-public-key-path", keyPath, "--cosign-public-key-sha256", fmt.Sprintf("%x", sha256.Sum256(key))}
+			args := []string{"promote", "--all-images-json", string(images), "--server-url", "https://forge.example", "--repository", "acme/base", "--image-repository", "forge.example/acme/base", "--expected-workflow", "bases.yml", "--cosign-public-key-path", keyPath, "--cosign-public-key-sha256", fmt.Sprintf("%x", sha256.Sum256(key))}
 
 			if mode == "environment" {
 				t.Setenv("BASE_INPUTS_JSON", raw)

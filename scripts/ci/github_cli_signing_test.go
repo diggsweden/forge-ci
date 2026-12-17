@@ -28,6 +28,7 @@ func TestBuildCLIWorkflow_SignsBeforeHandoff(t *testing.T) {
 
 	var workflow struct {
 		Jobs map[string]struct {
+			If    string `yaml:"if"`
 			Steps []struct {
 				Name string            `yaml:"name"`
 				If   string            `yaml:"if"`
@@ -43,18 +44,22 @@ func TestBuildCLIWorkflow_SignsBeforeHandoff(t *testing.T) {
 	// The certificate names this workflow whichever repository calls it, so a
 	// caller from another repository is refused inline, right after the
 	// harden-runner and before any step runs code from the caller's checkout.
-	steps := workflow.Jobs["build"].Steps
+	build := workflow.Jobs["build"]
+	require.Equal(t, "${{ !inputs.engine-only }}", build.If, "engine-only builds must skip the OIDC job")
+	steps := build.Steps
 	require.Greater(t, len(steps), 1)
 	require.True(t, strings.HasPrefix(steps[0].Uses, "step-security/harden-runner@"), steps[0].Name)
 	require.Equal(t, "Refuse a caller from another repository", steps[1].Name)
-	require.Equal(t, "${{ inputs.sign }}", steps[1].If)
+
+	const signing = "${{ inputs.sign }}"
+	require.Equal(t, signing, steps[1].If)
 	require.Contains(t, steps[1].Run, `if [[ "${workflow%%/.github/workflows/*}" != "$repository" ]]; then`)
 
 	packaged, signed, handedOff := false, false, false
 
 	var signingCommand string
 
-	for _, step := range workflow.Jobs["build"].Steps {
+	for _, step := range steps {
 		switch step.Name {
 		case "Run goreleaser":
 			require.Equal(t, "release --clean --skip=${{ inputs.sign && 'publish,validate,sign' || 'publish,validate,sign,sbom' }}", step.With["args"])
@@ -62,11 +67,12 @@ func TestBuildCLIWorkflow_SignsBeforeHandoff(t *testing.T) {
 			packaged = true
 		case "Verify payload and sign checksum manifest":
 			require.True(t, packaged)
-			require.Equal(t, "${{ inputs.sign }}", step.If, "PR builds must not attempt OIDC signing")
+			require.Equal(t, signing, step.If, "PR builds must not attempt OIDC signing")
 			require.Equal(t, "${{ inputs.version-tag }}", step.Env["GORELEASER_CURRENT_TAG"])
 
 			signingCommand, signed = step.Run, true
 		case "Generate + sign SLSA provenance (cosign sign-blob, keyless)":
+			require.Equal(t, signing, step.If)
 			require.True(t, signed, "checksum bundle must precede provenance and the handoff")
 		case "Upload dist artifact":
 			require.True(t, signed, "uploading unsigned packaging output loses checksums.sha256.bundle")

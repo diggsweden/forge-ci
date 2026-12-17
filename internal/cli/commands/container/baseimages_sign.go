@@ -32,7 +32,7 @@ func baseImagesSignCmd() *cli.Command {
 
   1. admit the ledger: it parses, every entry is an image_kind=base entry,
      and every ref and tag is inside the one base-image repository
-     (--expected-repository, else the one "base-images validate" derives from
+     (--image-repository, else the one "base-images validate" derives from
      the same flags);
   2. build the run-level SLSA provenance from the ledger's own image digests
      (the generic "release provenance" profile), naming --server-url/--repository

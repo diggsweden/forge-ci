@@ -41,7 +41,7 @@ delete it once the secret is set.
 - The two secrets reach only the steps that sign with them: the release's
   artifact signing and the container image signing and attestation. A run
   configured another way never holds them.
-- Each job that holds the key first runs `forge-ci validate signing-key`
+- Each job that holds the key first runs `forge-ci validate signing key`
   against the public key and its digest, and signs nothing on a mismatch.
 
 ## Verifying a release

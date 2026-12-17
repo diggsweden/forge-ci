@@ -92,12 +92,13 @@ func TestRuntimePublication_ChecksToolchainBeforeExposingTheEngine(t *testing.T)
 
 	workflow := loadWorkflow(t, ".forgejo/workflows/runtime-images.yml")
 	for name, target := range workflow.jobs {
-		if target.containerImage() != signerImage {
+		if !strictSignerImage(target.containerImage()) {
 			continue
 		}
 
 		steps := target.steps()
 		require.GreaterOrEqual(t, len(steps), 5, name)
+		require.Nil(t, mappingValue(steps[toolchainStep], "if"), name)
 		require.Equal(t, "Expose the verified engine", scalarString(mappingValue(steps[4], "name")), name)
 		require.Contains(t, scalarString(mappingValue(steps[4], "run")), "setup-forge-ci.sh", name)
 
@@ -216,7 +217,7 @@ func TestRuntimePublicationPromotion_DelegatesCoordinatesAndStatus(t *testing.T)
 			body, err := os.ReadFile(record)
 			require.NoError(t, err)
 			require.Equal(t, []string{"container", "runtime-images", "promote", "--auth-file", "auth with spaces.json",
-				"--image-plan", "runtime-plan.json", "--runtime-target", "go",
+				"--image-plan", "runtime-plan.json", "--target", "go",
 				"--source-sha", strings.Repeat("a", 40),
 				"--image-repository", "registry.example/acme/runtime", "--tag", "staging-123-1", "--name", "runtime-go",
 				"--archs", "amd64\narm64", "--cosign-public-key-path", "cosign.pub", "--cosign-public-key-sha256", strings.Repeat("b", 64)}, strings.Split(strings.TrimSuffix(string(body), "\x00"), "\x00"))
@@ -334,14 +335,14 @@ func TestRuntimeFlavours_MatchTheGitHubPublisherAndContainerfile(t *testing.T) {
 
 	github := loadWorkflow(t, ".github/workflows/self-runtime-container.yml")
 
-	for _, name := range []string{"verify", "publish-arch", "publish-merge"} {
-		output := "build-matrix"
-		if name == "publish-merge" {
+	for _, name := range []string{"build", "publish"} {
+		output := "arch-matrix"
+		if name != "build" {
 			output = "image-matrix"
 		}
 
 		matrix := mappingValue(mappingValue(github.jobs[name].node, "strategy"), "matrix")
-		require.Equal(t, "${{ fromJSON(needs.platforms.outputs."+output+") }}", scalarString(matrix))
+		require.Equal(t, "${{ fromJSON(needs.plan.outputs."+output+") }}", scalarString(matrix), name)
 	}
 
 	require.Contains(t, string(reporoot.ReadFile(t, ".github/workflows/self-runtime-container.yml")), "container release-images plan --runtime-roster")

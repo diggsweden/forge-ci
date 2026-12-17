@@ -205,8 +205,8 @@ func TestPromotionJournalVerbsExposeIt(t *testing.T) {
 		verb  string
 		flags []string
 	}{
-		{releaseImagesGroup(), "promote", []string{"journal", "expected-image-repository"}},
-		{releaseImagesGroup(), "rollback", []string{"journal", "dry-run", "expected-image-repository"}},
+		{releaseImagesGroup(), "promote", []string{"journal", "image-repository"}},
+		{releaseImagesGroup(), "rollback", []string{"journal", "dry-run", "image-repository"}},
 	} {
 		sub := tc.group.Command(tc.verb)
 		if sub == nil {

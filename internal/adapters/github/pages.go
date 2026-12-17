@@ -6,7 +6,7 @@ package github
 import (
 	"fmt"
 
-	gogithub "github.com/google/go-github/v76/github"
+	gogithub "github.com/google/go-github/v91/github"
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )

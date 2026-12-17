@@ -30,7 +30,7 @@ import (
 )
 
 func TestCargoWorkspaceArchitectureExportsRetainAllImagesWithoutRebuild(t *testing.T) {
-	fixture := filepath.Join(reporoot.Path(t), "test/live/fixtures/consumers/hello-cargo-workspace/consumer")
+	fixture := filepath.Join(reporoot.Path(t), "internal/app/container/testdata/hello-cargo-workspace")
 	workflow, err := os.ReadFile(filepath.Join(fixture, ".forgejo/workflows/release-workflow.yml"))
 	require.NoError(t, err)
 	require.Contains(t, string(workflow), "matrix: ${{ steps.platforms.outputs['architecture-matrix'] }}")

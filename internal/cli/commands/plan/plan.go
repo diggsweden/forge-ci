@@ -30,10 +30,20 @@ func New() *cli.Command {
 			releaseVersionsCmd(),
 			snapshotReleaseCmd(),
 			prCmd(),
+			gitlabGroup(),
+			writeCmd(),
+		},
+	}
+}
+
+func gitlabGroup() *cli.Command {
+	return &cli.Command{
+		Name:  "gitlab",
+		Usage: "render native GitLab child pipelines from typed plans",
+		Commands: []*cli.Command{
 			gitlabBuildPipelineCmd(),
 			gitlabReleasePipelineCmd(),
 			gitlabSnapshotPipelineCmd(),
-			writeCmd(),
 		},
 	}
 }

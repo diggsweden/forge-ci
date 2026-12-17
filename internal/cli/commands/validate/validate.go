@@ -52,11 +52,46 @@ ledger validate" and "release files validate".
 "report status" renders collected outcomes; it is not a validation gate.`,
 		Commands: slices.Concat(
 			cmdmeta.WithCategory("Release pre-flight gates",
-				prerequisitesCmd(), releaseAuthorCmd(), releaseProviderCmd(), eventContextCmd(), signingPrivacyCmd(), isolationCmd(), jobGraphCmd(), tagGroup(), workflowDefaultsCmd(), changelogCmd(), allowedSignersCmd(), gpgKeysCmd()),
+				prerequisitesCmd(), releaseGroup(), eventContextCmd(), isolationCmd(), jobGraphCmd(), tagGroup(), workflowDefaultsCmd(), changelogCmd()),
 			cmdmeta.WithCategory("Release trust boundary", cmdrelease.ValidateCommands()...),
 			cmdmeta.WithCategory("Auth & secrets", authGroup()),
-			cmdmeta.WithCategory("Signature verification", artifactSignatureCmd(), containerSignatureCmd(), signingKeyCmd(), sshSigningKeyCmd()),
+			cmdmeta.WithCategory("Signature & signing", signatureGroup(), signingGroup()),
 			cmdmeta.WithCategory("Ecosystem checks", cargoCmd(), jvmReproducibilityCmd(), restrictedProfileCmd()),
 		),
+	}
+}
+
+func releaseGroup() *cli.Command {
+	return &cli.Command{
+		Name:  "release",
+		Usage: "release author, provider, request and tag checks",
+		Commands: append(
+			[]*cli.Command{releaseAuthorCmd(), releaseProviderCmd()},
+			cmdrelease.ValidateReleaseCommands()...,
+		),
+	}
+}
+
+const nameSignature = "signature"
+
+func signatureGroup() *cli.Command {
+	return &cli.Command{
+		Name:     nameSignature,
+		Usage:    "verify release artifact and container signatures",
+		Commands: []*cli.Command{artifactSignatureCmd(), containerSignatureCmd()},
+	}
+}
+
+func signingGroup() *cli.Command {
+	return &cli.Command{
+		Name:  "signing",
+		Usage: "validate signing keys, allowed signers, GPG keys and transparency privacy",
+		Commands: []*cli.Command{
+			allowedSignersCmd(),
+			gpgKeysCmd(),
+			signingKeyCmd(),
+			signingPrivacyCmd(),
+			sshSigningKeyCmd(),
+		},
 	}
 }

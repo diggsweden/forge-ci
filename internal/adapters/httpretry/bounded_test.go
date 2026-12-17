@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/httpretry"
@@ -43,28 +44,29 @@ func get(ctx context.Context, t *testing.T, client *http.Client, url string) (in
 func TestNewClient_CapsAnOrdinaryRequestLikeClientTimeout(t *testing.T) {
 	t.Parallel()
 
-	hung := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) { <-req.Context().Done() }))
-	t.Cleanup(hung.Close)
+	synctest.Test(t, func(t *testing.T) {
+		hung := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			<-req.Context().Done()
 
-	slow := httptest.NewServer(trickle(10, 40*time.Millisecond, false))
-	t.Cleanup(slow.Close)
+			return nil, req.Context().Err()
+		})
+		for phase, transport := range map[string]roundTripFunc{
+			"awaiting headers": hung,
+			"reading body":     movingResponse,
+		} {
+			client := httpretry.NewClient(100*time.Millisecond, transport)
+			if client.Timeout != 0 {
+				t.Fatalf("client Timeout = %v, want 0: the transport carries the cap", client.Timeout)
+			}
 
-	client := httpretry.NewClient(100*time.Millisecond, nil)
-	if client.Timeout != 0 {
-		t.Fatalf("client Timeout = %v, want 0: the transport carries the cap", client.Timeout)
-	}
+			_, err := get(t.Context(), t, client, testURL)
 
-	for name, tc := range map[string]struct{ url, phase string }{
-		"headers": {hung.URL, "Client.Timeout exceeded while awaiting headers"},
-		"body":    {slow.URL, "Client.Timeout exceeded while reading body"},
-	} {
-		_, err := get(context.Background(), t, client, tc.url)
-
-		var netErr net.Error
-		if !errors.Is(err, context.DeadlineExceeded) || !errors.As(err, &netErr) || !netErr.Timeout() || !strings.Contains(err.Error(), tc.phase) {
-			t.Errorf("%s: err = %v, want a timeout naming %q", name, err, tc.phase)
+			var netErr net.Error
+			if !errors.Is(err, context.DeadlineExceeded) || !errors.As(err, &netErr) || !netErr.Timeout() || !strings.Contains(err.Error(), "Client.Timeout exceeded while "+phase) {
+				t.Errorf("err = %v, want a timeout while %s", err, phase)
+			}
 		}
-	}
+	})
 }
 
 func TestNewClient_LeavesACancellationAlone(t *testing.T) {
@@ -107,27 +109,26 @@ func TestNewClient_CapsTheWholeRetryLoop(t *testing.T) {
 func TestNewClient_ATransferOutlivesTheCapWhileItMoves(t *testing.T) {
 	t.Parallel()
 
-	srv := httptest.NewServer(trickle(10, 40*time.Millisecond, false))
-	t.Cleanup(srv.Close)
+	synctest.Test(t, func(t *testing.T) {
+		client := httpretry.NewClient(150*time.Millisecond, roundTripFunc(movingResponse))
 
-	client := httpretry.NewClient(150*time.Millisecond, nil)
+		if _, err := get(t.Context(), t, client, testURL); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("400ms body under a 150ms cap: got %v, want deadline exceeded", err)
+		}
 
-	if _, err := get(context.Background(), t, client, srv.URL); err == nil {
-		t.Fatal("a 400ms body under a 150ms cap succeeded; the test no longer shows the fault")
-	}
+		ctx, transfer := httpretry.StartTransfer(t.Context(), 150*time.Millisecond)
+		defer transfer.Stop()
 
-	ctx, transfer := httpretry.StartTransfer(context.Background(), 150*time.Millisecond)
-	defer transfer.Stop()
-
-	if n, err := get(ctx, t, client, srv.URL); err != nil || n != 10 {
-		t.Fatalf("transfer read %d bytes, err %v; want all 10", n, err)
-	}
+		if n, err := get(ctx, t, client, testURL); err != nil || n != 10 {
+			t.Fatalf("transfer read %d bytes, err %v; want all 10", n, err)
+		}
+	})
 }
 
 func TestNewClient_AStalledTransferSaysItStalled(t *testing.T) {
 	t.Parallel()
 
-	srv := httptest.NewServer(trickle(1, time.Millisecond, true))
+	srv := httptest.NewServer(http.HandlerFunc(stalledBody))
 	t.Cleanup(srv.Close)
 
 	ctx, transfer := httpretry.StartTransfer(context.Background(), 100*time.Millisecond)

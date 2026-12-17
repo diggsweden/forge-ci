@@ -85,6 +85,10 @@ func TestPrepareRelease_IsolatesTheVersionBumpFromTheSigningJob(t *testing.T) {
 	}
 
 	version := parsed.jobs["version"]
+	if !waitsFor(parsed, "version", "render") || !mentions(version.node, "artifact download --name release-changelog") {
+		t.Error("version jobs must wait for the renderer before downloading its changelog")
+	}
+
 	if !mentions(version.node, "version bump-plan") || !mentions(version.node, "--project-type") ||
 		!mentions(version.node, "artifact upload") || !mentions(version.node, "needs.plan.outputs.version-matrix") {
 		t.Error("the version jobs must run the engine's bump of their planned family and upload its patch")
@@ -170,18 +174,18 @@ func TestPrepareRelease_ChecksTheReleaseSettingsBeforeTheTag(t *testing.T) {
 
 	token := parsed.jobs["token"]
 	anyString(token.node, func(value string) bool {
-		if secretReference.MatchString(value) && value != "${{ secrets.RELEASE_TOKEN }}" {
+		if secretsWord.MatchString(value) && value != releaseAPISelection {
 			t.Errorf("the token job references another secret: %s", value)
 		}
 
 		return false
 	})
 
-	if !mentions(token.node, "./.forge-ci-helpers/.forgejo/actions/verify-forgejo-token") || mentions(token.node, "platform checkout") {
+	if !mentions(token.node, releaseAPISelection) || !mentions(token.node, "./.forge-ci-helpers/.forgejo/actions/verify-forgejo-token") || mentions(token.node, "platform checkout") {
 		t.Error("the token job must verify the token with the layer's action and check out no caller code")
 	}
 
-	if mentions(parsed.jobs["prepare"].node, "secrets.RELEASE_TOKEN }}") {
+	if mentions(parsed.jobs["prepare"].node, "secrets.RELEASE_TOKEN") {
 		t.Error("the release API token's value must not enter the job that holds the SSH signing key")
 	}
 

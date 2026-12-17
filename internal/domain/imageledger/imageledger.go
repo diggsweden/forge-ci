@@ -139,15 +139,6 @@ const DefaultBasename = "release-images.json"
 // convention, shared by every forge that records into the ledger.
 const StagingTagPrefix = "staging-"
 
-// DeriveTags returns the final and candidate tag refs for an image at a release
-// tag, matching Entry.Validate's scoping: final (<image>:<tag>) first, then
-// candidate (<image>:staging-<tag>). It lets a build job pass an image name +
-// release tag instead of hand-assembling both refs (and re-encoding the
-// staging- prefix) in workflow YAML, keeping the convention in Go.
-func DeriveTags(imageName, releaseTag string) (string, string) {
-	return imageName + ":" + releaseTag, imageName + ":" + StagingTagPrefix + releaseTag
-}
-
 // Schema patterns provide portable editor lint for OCI/registry references.
 // Runtime validation uses the strict parser-backed container helpers below.
 var (

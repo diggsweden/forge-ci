@@ -52,7 +52,7 @@ func TestBaseImagesSign_SignsInTheGivenRepositoryOnItsRegistry(t *testing.T) {
 
 			if tc.expected != "" {
 				repository = place(tc.expected)
-				args = append(args, "--expected-repository", repository)
+				args = append(args, "--image-repository", repository)
 			}
 
 			if tc.registry != "" {
@@ -121,7 +121,7 @@ func TestBaseImagesPromote_NeedsARegistryUserOffTheForge(t *testing.T) {
 			}
 
 			if tc.expected != "" {
-				args = append(args, "--expected-repository", tc.expected)
+				args = append(args, "--image-repository", tc.expected)
 			}
 
 			err := fixture.runErr(t, args...)

@@ -88,7 +88,7 @@ runs:
           --release-images "${INPUT_RELEASE_IMAGES:?release-images is required}" \
           --cosign-public-key-path "${INPUT_COSIGN_PUBLIC_KEY_PATH:?cosign-public-key-path is required}" \
           --repository-suffix "${INPUT_REPOSITORY_SUFFIX}" \
-          --expected-repository "${INPUT_EXPECTED_REPOSITORY}" \
+          --image-repository "${INPUT_EXPECTED_REPOSITORY}" \
           --max-delete "${INPUT_MAX_DELETE}" \
           --dry-run="${INPUT_DRY_RUN}" \
           --local-registry="${INPUT_LOCAL_REGISTRY}"

@@ -71,7 +71,7 @@ func TestValidate_ReleaseTagLateRequestCLI(t *testing.T) {
 			t.Setenv("RELEASE_SHA", releaseSHA)
 			t.Setenv("RELEASE_REQUEST_IS_RELEASE", map[bool]string{false: "false", true: "true"}[scenario.noBump])
 
-			args := []string{"validate", "release-tag", "--tag", "v1.2.3", "--expected-parent", requestSHA}
+			args := []string{"validate", "release", "tag", "--tag", "v1.2.3", "--expected-parent", requestSHA}
 			if !scenario.noBump {
 				args = append(args, "--changelog-only")
 			}
@@ -87,7 +87,7 @@ func TestValidate_ReleaseTagLateRequestCLI(t *testing.T) {
 			// the remote request deleted, this also proves no request lookup.
 			t.Setenv("RELEASE_REQUEST_SHA", "")
 			t.Setenv("RELEASE_REQUEST_IS_RELEASE", "false")
-			require.NoError(t, validatecmd.New().Run(t.Context(), []string{"validate", "release-tag", "--tag", "v1.2.3"}))
+			require.NoError(t, validatecmd.New().Run(t.Context(), []string{"validate", "release", "tag", "--tag", "v1.2.3"}))
 
 			// Replace the remote annotation at the same Q. A stale local object
 			// is refused; after fetching that object, source equality can pass

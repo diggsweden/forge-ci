@@ -43,7 +43,7 @@ const (
 // applies and checks, and a build family's artifacts.
 func gitlabReleasePipelineCmd() *cli.Command {
 	return &cli.Command{
-		Name:  "gitlab-release-pipeline",
+		Name:  "release",
 		Usage: "plan the GitLab release child pipeline's version and build jobs from artifacts.yml",
 		Description: `Plans the release's version bump and builds from the declaration, as
    'plan release' does, and writes what the GitLab release jobs read:
@@ -61,7 +61,7 @@ func gitlabReleasePipelineCmd() *cli.Command {
                           nothing else.
                           A planned family needs its --runtime-image-<family>.
    --prepare-plan-output  the prepare-stage plan JSON, for 'version bump-plan'
-                          and 'validate release-tag --prepare-plan-file'.
+                          and 'validate release tag --prepare-plan-file'.
    --artifacts-output     with --family, the names of the artifacts that
                           family's build job builds, one a line.
    --job-names-output     the names of the generated jobs, one a line, for
@@ -94,7 +94,7 @@ func gitlabReleasePipelineCmd() *cli.Command {
    transparency-log input decides.
 
 EXAMPLE:
-   forge-ci plan gitlab-release-pipeline \
+   forge-ci plan gitlab release \
      --runtime-image-java "registry.example.com/team/forge-ci-runtime-java-25@sha256:<digest>" \
      --output release-families.yml`,
 		Flags: []cli.Flag{

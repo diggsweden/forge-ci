@@ -175,7 +175,7 @@ func TestCosignSigning_BindsKeyToTrustAnchor(t *testing.T) {
 		}
 
 		for _, fragment := range []string{
-			"validate signing-key \\\n",
+			"validate signing key \\\n",
 			`trusted_key="${SIGNER_WORKSPACE:?}/cosign.pub"`,
 			`trusted_public_key=$(printf '%s' "${TRUSTED_KEY_INPUT}")`,
 			`printf '%s\n' "${trusted_public_key}" >"${trusted_key}"`,

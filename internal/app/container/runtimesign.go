@@ -7,11 +7,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 
 	domaincontainer "github.com/diggsweden/forge-ci/internal/domain/container"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/domain/provenance"
 	domainrelease "github.com/diggsweden/forge-ci/internal/domain/release"
+	"github.com/diggsweden/forge-ci/internal/domain/version"
 )
 
 // RuntimePublicationSignInput binds retained runtime evidence to signer expectations.
@@ -86,11 +88,17 @@ func requireRuntimePublicationRef(publicationBranch, ref string) error {
 		return err
 	}
 
-	if ref != "refs/heads/"+branch {
-		return fmt.Errorf("runtime signing requires the %s publication ref (refs/heads/%s): %w", branch, branch, errs.ErrValidation)
+	if ref == "refs/heads/"+branch {
+		return nil
 	}
 
-	return nil
+	if tag, ok := strings.CutPrefix(ref, "refs/tags/release-request/"); ok {
+		if _, valid := version.ParseSemverTag(tag); valid && !strings.Contains(tag, "+") {
+			return nil
+		}
+	}
+
+	return fmt.Errorf("runtime signing requires the %s publication ref (refs/heads/%s) or a semantic release-request tag: %w", branch, branch, errs.ErrValidation)
 }
 
 func runtimeIndexMetadata(root string, derived signerImageManifestDerived) (SignerImageMetadata, error) {

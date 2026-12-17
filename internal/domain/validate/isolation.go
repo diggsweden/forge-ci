@@ -46,7 +46,7 @@ type IsolationViolation struct {
 //     and dist-digest from a job that declares that output, each as the bare
 //     ${{ needs.<job>.outputs.<name> }} expression, and release-request-sha
 //     as the bare event commit, ${{ forgejo.sha }} or ${{ github.sha }};
-//  4. a step that runs forge-ci platform checkout or validate release-tag
+//  4. a step that runs forge-ci platform checkout or validate release tag
 //     with another token than the job's own;
 //  5. any actions/checkout step that does not set persist-credentials: false
 //     (a persisted token in a job that runs the project's code widens the
@@ -355,6 +355,15 @@ func prepareCallSiteViolations(prepareJob string, prepare *yaml.Node, signJob st
 
 	var violations []IsolationViolation
 
+	// Check the same credential source before tagging that publication uses.
+	source := releaseTokenSource(prepare)
+	if source == "" || source != releaseTokenSource(sign) {
+		violations = append(violations, IsolationViolation{
+			Line: sign.Line,
+			Msg:  fmt.Sprintf("prepare job %q and sign job %q must use the same release-token-source: secret (default) or job", prepareJob, signJob),
+		})
+	}
+
 	for _, secret := range mappingKeys(mappingValue(sign, "secrets")) {
 		if mappingValue(passed, secret) == nil {
 			violations = append(violations, IsolationViolation{
@@ -366,6 +375,28 @@ func prepareCallSiteViolations(prepareJob string, prepare *yaml.Node, signJob st
 	}
 
 	return violations
+}
+
+func releaseTokenSource(job *yaml.Node) string {
+	const input = "release-token-source"
+
+	with := mappingValue(job, "with")
+	for _, key := range mappingKeys(with) {
+		if key != input && strings.EqualFold(key, input) {
+			return ""
+		}
+	}
+
+	value := mappingValue(with, input)
+	if value == nil {
+		return "secret"
+	}
+
+	if source := scalarValue(value); source == "secret" || source == "job" {
+		return source
+	}
+
+	return ""
 }
 
 // boundInputViolations refuses a sign job that passes input as anything but

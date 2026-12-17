@@ -64,7 +64,7 @@ func TestConsumerFiles_TrustOnlyTheirCheckout(t *testing.T) {
 
 	files := 0
 
-	for _, dir := range []string{"examples", filepath.Join("test", "live")} {
+	for _, dir := range []string{"examples"} {
 		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil || entry.IsDir() || !slices.Contains([]string{".yml", ".yaml", ".sh"}, filepath.Ext(path)) {
 				return walkErr

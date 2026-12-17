@@ -51,6 +51,10 @@ type RuntimeImagePublication struct {
 // RuntimeImagesPlan retains the complete policy so each native build and
 // publisher can independently re-admit it, including unselected targets.
 type RuntimeImagesPlan struct {
+	// Keep the admitted matrix for local projections. Never trust one from
+	// the wire: readers regenerate it from Runtime.
+	domaincontainer.RuntimePublicationPlan `json:"-"`
+
 	Runtime      RuntimeImagesInput        `json:"runtime"`
 	Publications []RuntimeImagePublication `json:"publications"`
 }
@@ -83,7 +87,7 @@ func PlanRuntimeImages(in RuntimeImagesInput) (RuntimeImagesPlan, error) {
 		return RuntimeImagesPlan{}, err
 	}
 
-	plan := RuntimeImagesPlan{Runtime: in}
+	plan := RuntimeImagesPlan{Runtime: in, RuntimePublicationPlan: admitted}
 
 	final := strings.TrimPrefix(admitted.CandidateTag, "staging-")
 	for _, image := range admitted.Images {
@@ -149,12 +153,13 @@ func runtimePromotionTags(in RuntimeImagesInput, branch string) ([]string, error
 		}
 	}
 
-	if in.AliasPolicy != "" {
-		if in.AliasPolicy != "github" {
-			return nil, fmt.Errorf("unknown runtime alias policy: %w", errs.ErrInvalidConfig)
-		}
-
+	switch in.AliasPolicy {
+	case "", "forgejo", "gitlab":
+		// Full-SHA + optional release/weekly/channel tags.
+	case "github":
 		tags = githubRuntimeAliases(in, branch, tags[1:])
+	default:
+		return nil, fmt.Errorf("unknown runtime alias policy: %w", errs.ErrInvalidConfig)
 	}
 
 	return validateRuntimePromotionTags(tags, in.AliasPolicy == "github")

@@ -19,6 +19,10 @@ jobs:
     if: (forgejo.server_url == 'https://FORGE_HOST' || forgejo.server_url == 'https://FORGE_HOST/') && forgejo.repository == 'OWNER/forge-ci'
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
     timeout-minutes: 45
+    # Run inside the approved non-root self-build image (k8s restricted-v2 parity
+    # with .forgejo/workflows/self-pullrequest.yml).
+    container:
+      image: ${{ vars.FORGE_CI_SELF_BUILD_IMAGE }}
     steps:
       - name: Check required release variables
         env:
@@ -27,6 +31,10 @@ jobs:
           RELEASE_GIT_HOST_KEY_FINGERPRINT: ${{ vars.RELEASE_GIT_HOST_KEY_FINGERPRINT }}
         run: |
           set -euo pipefail
+          if [[ "$(id -u)" == 0 ]]; then
+            echo 'Self-release candidate requires a non-root job user. Check FORGE_CI_SELF_BUILD_IMAGE.' >&2
+            exit 1
+          fi
           missing=0
           for name in RELEASE_BOT_NAME RELEASE_BOT_EMAIL RELEASE_GIT_HOST_KEY_FINGERPRINT; do
             if [[ ! "${!name:-}" =~ [^[:space:]] ]]; then
@@ -95,9 +103,18 @@ jobs:
     if: ${{ needs.prepare.result == 'success' }}
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
     timeout-minutes: 40
+    container:
+      image: ${{ vars.FORGE_CI_SELF_BUILD_IMAGE }}
     outputs:
       dist-digest: ${{ steps.dist.outputs.digest }}
     steps:
+      - name: Require a non-root job user
+        run: |
+          set -euo pipefail
+          if [[ "$(id -u)" == 0 ]]; then
+            echo 'Self-release build requires a non-root job user. Check FORGE_CI_SELF_BUILD_IMAGE.' >&2
+            exit 1
+          fi
       - uses: https://FORGE_HOST/OWNER/forge-ci/.forgejo/actions/setup-forge-ci@PIN_FORGE_CI_SHA
       - name: Check out the prepared commit with its tags
         env:
@@ -163,3 +180,6 @@ jobs:
       RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
       RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
       RELEASE_REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
+
+  # This example releases files only. The separate runtime-images.yml workflow
+  # publishes from the configured branch; it does not promote release tags.

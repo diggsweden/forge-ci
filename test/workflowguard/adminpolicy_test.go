@@ -214,10 +214,10 @@ func TestRuntimePublication_InstallsScannerBeforeItsScan(t *testing.T) {
 				install = index
 			}
 
-			if strings.Contains(step.Run, "runtime-github.sh publish") {
+			if strings.Contains(step.Run, "forge-ci container release-images publish") {
 				build = index
 
-				if !strings.Contains(string(reporoot.ReadFile(t, "scripts/ci/runtime-github.sh")), `--enforce vulnerabilities="${RUNTIME_ADMIN_VULNERABILITIES:?}"`) ||
+				if !strings.Contains(step.Run, `--enforce vulnerabilities="${RUNTIME_ADMIN_VULNERABILITIES:?}"`) ||
 					step.Env["RUNTIME_ADMIN_VULNERABILITIES"] != "${{ needs.image-coordinates.outputs.enforce-vulnerabilities }}" {
 					t.Fatal("runtime publication does not scan under its administrator's setting")
 				}

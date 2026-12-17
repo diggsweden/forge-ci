@@ -83,6 +83,7 @@ var (
 	_ provider.RegistryAuthResolver    = (*Provider)(nil)
 	_ provider.TagDeleter              = (*Provider)(nil)
 	_ provider.ContainerPackageLister  = (*Provider)(nil)
+	_ provider.BranchHeadResolver      = (*Provider)(nil)
 )
 
 // apiContext resolves the API root and auth headers every GitLab call needs:

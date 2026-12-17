@@ -127,7 +127,7 @@ func validateNamespaceCmd() *cli.Command {
 				Usage:    "required namespace prefix (e.g. the owner) the image name must start with",
 			},
 			&cli.StringFlag{
-				Name:    flagExpectedImageRepository,
+				Name:    flagImageRepository,
 				Sources: cli.EnvVars("EXPECTED_IMAGE_REPOSITORY"),
 				Usage:   "explicit allowed OCI repository base, constrained to the enforced registry/namespace; set independently of image-name for source names requiring a mapping",
 			},
@@ -143,7 +143,7 @@ func validateNamespaceCmd() *cli.Command {
 				Repository:              repository,
 				Registry:                cmd.String("registry"),
 				RequiredNamespace:       cmd.String("required-namespace"),
-				ExpectedImageRepository: cmd.String(flagExpectedImageRepository),
+				ExpectedImageRepository: cmd.String(flagImageRepository),
 			})
 			if err != nil {
 				return err

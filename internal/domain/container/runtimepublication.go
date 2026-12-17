@@ -127,15 +127,11 @@ func PlanRuntimePublication(in RuntimePublicationInput) (RuntimePublicationPlan,
 // PlanRuntimeImages selects native build legs and their nonempty merge targets.
 // It grants no publication authority: source/ref admission stays in PlanRuntimePublication.
 func PlanRuntimeImages(images []RuntimeImage, architectures []string) (RuntimePublicationPlan, error) {
-	if len(images) == 0 {
-		return RuntimePublicationPlan{}, fmt.Errorf("runtime roster is empty: %w", errs.ErrInvalidConfig)
-	}
-
-	if err := validateRuntimeArchitectures(architectures); err != nil {
+	if err := ValidateRuntimeRoster(images); err != nil {
 		return RuntimePublicationPlan{}, err
 	}
 
-	if err := validateRuntimeRoster(images); err != nil {
+	if err := validateRuntimeArchitectures(architectures); err != nil {
 		return RuntimePublicationPlan{}, err
 	}
 
@@ -162,7 +158,12 @@ func PlanRuntimeImages(images []RuntimeImage, architectures []string) (RuntimePu
 	return plan, nil
 }
 
-func validateRuntimeRoster(images []RuntimeImage) error {
+// ValidateRuntimeRoster checks all image coordinates before target selection.
+func ValidateRuntimeRoster(images []RuntimeImage) error {
+	if len(images) == 0 {
+		return fmt.Errorf("runtime roster is empty: %w", errs.ErrInvalidConfig)
+	}
+
 	targets, names := map[string]bool{}, map[string]bool{}
 	for _, image := range images {
 		if !runtimeCoordinate.MatchString(image.Target) || !runtimeCoordinate.MatchString(image.Name) || targets[image.Target] || names[image.Name] {

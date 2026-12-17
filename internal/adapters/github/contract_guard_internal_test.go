@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -17,7 +16,7 @@ import (
 	"testing"
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
-	gogithub "github.com/google/go-github/v76/github"
+	gogithub "github.com/google/go-github/v91/github"
 	"github.com/stretchr/testify/require"
 )
 
@@ -33,22 +32,29 @@ func TestArtifactExactName_ScansAllPagesAndRefusesDuplicates(t *testing.T) {
 
 	for _, duplicate := range []bool{false, true} {
 		calls := 0
-		client := gogithub.NewClient(&http.Client{Transport: contractTransport(func(req *http.Request) (*http.Response, error) {
-			calls++
+		baseURL := "https://github.invalid/"
 
-			body := `{"artifacts":[{"id":7,"name":"wanted"}]}`
-			if calls == 2 && !duplicate {
-				body = `{"artifacts":[{"id":8,"name":"other"}]}`
-			}
+		client, err := gogithub.NewClient(
+			gogithub.WithHTTPClient(&http.Client{Transport: contractTransport(func(req *http.Request) (*http.Response, error) {
+				calls++
 
-			resp := contractResponse(req, 200, body)
-			if calls == 1 {
-				resp.Header.Set("Link", `<https://github.invalid/repos/o/r/actions/runs/1/artifacts?page=2>; rel="next"`)
-			}
+				body := `{"artifacts":[{"id":7,"name":"wanted"}]}`
+				if calls == 2 && !duplicate {
+					body = `{"artifacts":[{"id":8,"name":"other"}]}`
+				}
 
-			return resp, nil
-		})})
-		client.BaseURL, _ = url.Parse("https://github.invalid/")
+				resp := contractResponse(req, 200, body)
+				if calls == 1 {
+					resp.Header.Set("Link", `<https://github.invalid/repos/o/r/actions/runs/1/artifacts?page=2>; rel="next"`)
+				}
+
+				return resp, nil
+			})}),
+			gogithub.WithURLs(&baseURL, &baseURL),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		id, err := findArtifactID(t.Context(), client, "o", "r", 1, "wanted")
 		if duplicate {

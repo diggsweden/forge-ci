@@ -5,12 +5,14 @@ package validate_test
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	validatecmd "github.com/diggsweden/forge-ci/internal/cli/commands/validate"
+	"github.com/diggsweden/forge-ci/internal/domain/errs"
 	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 )
 
@@ -82,4 +84,37 @@ func TestValidate_GitLabSnapshotEventPolicy(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestEventContext_EnvPrecedenceAndEmptyFailsClosed(t *testing.T) {
+	t.Run("explicit_EVENT_NAME_outranks_runner_vars", func(t *testing.T) {
+		testenv.New(t)
+		t.Setenv("EVENT_NAME", "push")
+		t.Setenv("GITHUB_EVENT_NAME", "pull_request")
+		t.Setenv("FORGEJO_EVENT_NAME", "pull_request")
+
+		if err := validatecmd.New().Run(t.Context(), []string{"validate", "event-context"}); err != nil {
+			t.Fatalf("EVENT_NAME=push should outrank runner event vars: %v", err)
+		}
+	})
+
+	t.Run("FORGEJO_EVENT_NAME_binds_without_FORGEJO_ACTIONS", func(t *testing.T) {
+		testenv.New(t)
+		t.Setenv("FORGEJO_EVENT_NAME", "pull_request")
+		t.Setenv("GITHUB_EVENT_NAME", "push")
+
+		err := validatecmd.New().Run(t.Context(), []string{"validate", "event-context"})
+		if !errors.Is(err, errs.ErrValidation) {
+			t.Fatalf("FORGEJO_EVENT_NAME=pull_request: got %v, want ErrValidation", err)
+		}
+	})
+
+	t.Run("empty_env_fails_closed", func(t *testing.T) {
+		testenv.New(t)
+
+		err := validatecmd.New().Run(t.Context(), []string{"validate", "event-context"})
+		if !errors.Is(err, errs.ErrMissingInput) {
+			t.Fatalf("empty event env: got %v, want ErrMissingInput", err)
+		}
+	})
 }

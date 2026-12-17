@@ -19,9 +19,19 @@ func NewHosted() *cli.Command {
 			hostedPlanCmd(),
 			hostedUnpackCmd(),
 			hostedTransferCmd(),
+			hostedValidateGroup(),
+			hostedBuildCmd(),
+		},
+	}
+}
+
+func hostedValidateGroup() *cli.Command {
+	return &cli.Command{
+		Name:  "validate",
+		Usage: "validate hosted runner binaries and toolchain prerequisites",
+		Commands: []*cli.Command{
 			hostedVerifyBinaryCmd(),
 			hostedCheckToolchainCmd(),
-			hostedBuildCmd(),
 		},
 	}
 }

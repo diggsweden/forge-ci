@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	gogithub "github.com/google/go-github/v76/github"
+	gogithub "github.com/google/go-github/v91/github"
 
 	"github.com/diggsweden/forge-ci/internal/adapters/httpretry"
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
@@ -70,7 +70,10 @@ func (l *Lender) Request(ctx context.Context, req lender.Request) (lender.Dispat
 		return lender.Dispatch{}, fmt.Errorf("no token may be sent to %s: pass the lender's token with --token-file, a runner-issued token stays with its own forge: %w", base, errs.ErrUsage)
 	}
 
-	client := l.client(root, token)
+	client, err := l.client(root, token)
+	if err != nil {
+		return lender.Dispatch{}, fmt.Errorf("configure lender GitHub client: %w", err)
+	}
 
 	inputs := map[string]any{"ttl-minutes": strconv.Itoa(int(req.TTL / time.Minute))}
 	if req.Platform.IsLinux() {
@@ -79,31 +82,23 @@ func (l *Lender) Request(ctx context.Context, req lender.Request) (lender.Dispat
 		inputs["platform"] = req.Platform.String()
 	}
 
+	event := gogithub.CreateWorkflowDispatchEventRequest{Ref: l.Ref, Inputs: inputs}
 	if base != defaultAPIBase {
 		// Keep the existing dispatch contract on enterprise servers. Older
 		// versions may not accept a request for run details.
-		event := gogithub.CreateWorkflowDispatchEventRequest{Ref: l.Ref, Inputs: inputs}
-		_, err := client.Actions.CreateWorkflowDispatchEventByFileName(ctx, l.Owner, l.Repository, lenderWorkflowFile, event)
+		_, _, err := client.Actions.CreateWorkflowDispatchEventByFileName(ctx, l.Owner, l.Repository, lenderWorkflowFile, event)
 
 		return lender.Dispatch{}, classifyDispatchError(err, l.Owner+"/"+l.Repository, l.Ref, req.Platform)
 	}
 
-	// The SDK dispatch method does not decode the returned run details.
-	endpoint := fmt.Sprintf("repos/%s/%s/actions/workflows/%s/dispatches", url.PathEscape(l.Owner), url.PathEscape(l.Repository), lenderWorkflowFile)
+	event.ReturnRunDetails = new(true)
 
-	request, err := client.NewRequest(http.MethodPost, endpoint, map[string]any{"ref": l.Ref, "inputs": inputs, "return_run_details": true})
+	details, _, err := client.Actions.CreateWorkflowDispatchEventByFileName(ctx, l.Owner, l.Repository, lenderWorkflowFile, event)
 	if err != nil {
-		return lender.Dispatch{}, fmt.Errorf("build the lender dispatch request: %w", err)
-	}
-
-	var created struct {
-		RunID int64 `json:"workflow_run_id"`
-	}
-	if _, err := client.Do(ctx, request, &created); err != nil {
 		return lender.Dispatch{}, classifyDispatchError(err, l.Owner+"/"+l.Repository, l.Ref, req.Platform)
 	}
 
-	return lender.Dispatch{RunID: created.RunID}, nil
+	return lender.Dispatch{RunID: details.GetWorkflowRunID()}, nil
 }
 
 func (l *Lender) apiBase() string {
@@ -114,20 +109,24 @@ func (l *Lender) apiBase() string {
 	return defaultAPIBase
 }
 
-func (l *Lender) client(root *url.URL, token string) *gogithub.Client {
+func (l *Lender) client(root *url.URL, token string) (*gogithub.Client, error) {
 	httpClient := l.HTTPClient
 	if httpClient == nil {
 		httpClient = defaultHTTPClient()
 	}
 
-	client := gogithub.NewClient(httpretry.SameAuthority(httpClient, "GitHub")).WithAuthToken(token)
-
-	if root.String() != defaultAPIBase+"/" {
-		client.BaseURL = root
-		client.UploadURL = githubUploadURL(root)
+	opts := []gogithub.ClientOptionsFunc{
+		gogithub.WithHTTPClient(httpretry.SameAuthority(httpClient, "GitHub")),
+		gogithub.WithAuthToken(token),
 	}
 
-	return client
+	if root.String() != defaultAPIBase+"/" {
+		baseStr := root.String()
+		uploadStr := githubUploadURL(root).String()
+		opts = append(opts, gogithub.WithURLs(&baseStr, &uploadStr))
+	}
+
+	return gogithub.NewClient(opts...)
 }
 
 // classifyDispatchError names the answers the generic classifier reads

@@ -9,13 +9,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
-	gogithub "github.com/google/go-github/v76/github"
+	gogithub "github.com/google/go-github/v91/github"
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
 )
@@ -69,14 +68,15 @@ func (a *pagedAPI) RoundTrip(req *http.Request) (*http.Response, error) {
 func pagedClient(t *testing.T, api *pagedAPI) *gogithub.Client {
 	t.Helper()
 
-	client := gogithub.NewClient(&http.Client{Transport: api})
+	base := "https://api.example.invalid/"
 
-	base, err := url.Parse("https://api.example.invalid/")
+	client, err := gogithub.NewClient(
+		gogithub.WithHTTPClient(&http.Client{Transport: api}),
+		gogithub.WithURLs(&base, &base),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	client.BaseURL = base
 
 	return client
 }

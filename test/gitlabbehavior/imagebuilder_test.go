@@ -189,6 +189,10 @@ func TestReleaseImageBuilder_AdmitsOnlyTheKanikoJobImage(t *testing.T) {
 	}{
 		"buildah by default":         {env: []string{buildahImage}, admitted: true, calls: setupBuildah},
 		"buildah named":              {env: []string{"CI_IMAGE_BUILDER=buildah", buildahImage}, admitted: true, calls: setupBuildah},
+		"buildah setup failed":       {env: []string{buildahImage}, usable: "1", calls: setupBuildah},
+		"buildah incomplete":         {env: []string{buildahImage}, usable: "missing", calls: setupBuildah, wantError: "did not provide"},
+		"buildah unexpected key":     {env: []string{buildahImage}, usable: "extra", calls: setupBuildah, wantError: "Unexpected Buildah"},
+		"buildah duplicate":          {env: []string{buildahImage}, usable: "duplicate", calls: setupBuildah},
 		"kaniko job image admitted":  {env: kaniko, usable: "0", admitted: true, calls: []string{"container login --registry registry.invalid", "job-token-canary", "container setup-image-builder --image-builder kaniko --job-image " + kanikoImage, "--require-job-image --install-packages=false"}},
 		"kaniko job image refused":   {env: kaniko, usable: "1", calls: []string{"container setup-image-builder --image-builder kaniko"}},
 		"kaniko admission cancelled": {env: kaniko, usable: "cancel", calls: []string{"container setup-image-builder --image-builder kaniko"}},
@@ -203,10 +207,40 @@ func TestReleaseImageBuilder_AdmitsOnlyTheKanikoJobImage(t *testing.T) {
 			// The fake engine records its arguments and stdin, and fails the
 			// admission when told to.
 			command := exec.CommandContext(ctx, componentBash(t), "--noprofile", "--norc", "-euo", "pipefail", "-c",
-				`source "$1"; rc_engine() { printf '%s\n' "$*" >>"${RC_WORK}/engine"; if [ "$2" = login ]; then cat >>"${RC_WORK}/engine"; echo >>"${RC_WORK}/engine"; : >"${10}"; fi; if [ "$2" = setup-image-builder ]; then if [ "${USABLE_STATUS:-}" = cancel ]; then kill -TERM "$BASHPID"; fi; return "${USABLE_STATUS:-0}"; fi; }; rc_image_builder`,
+				`source "$1"
+export CONTAINERS_STORAGE_CONF="$RC_WORK/custom=store.conf" TMPDIR="$RC_WORK"
+export XDG_RUNTIME_DIR="$RC_WORK/run" REGISTRY_AUTH_FILE="$RC_WORK/auth.json"
+rc_engine() {
+  printf '%s\n' "$*" >>"${RC_WORK}/engine"
+  if [ "$2" = login ]; then
+    cat >>"${RC_WORK}/engine"; echo >>"${RC_WORK}/engine"; : >"${10}"
+  elif [ "$4" = kaniko ]; then
+    if [ "${USABLE_STATUS:-}" = cancel ]; then kill -TERM "$BASHPID"; fi
+    return "${USABLE_STATUS:-0}"
+  else
+    [[ "${@: -2:1}" == --env-file && "$CONTAINERS_STORAGE_CONF" == "$RC_WORK/custom=store.conf" ]] || return 1
+    touch "$CONTAINERS_STORAGE_CONF"
+    mkdir "$RC_WORK/tmp"
+    printf 'CONTAINERS_STORAGE_CONF=%s\n' "$CONTAINERS_STORAGE_CONF" >"${!#}"
+    if [ "$USABLE_STATUS" = missing ]; then return 0; fi
+    printf 'TMPDIR=%s/tmp\n' "$RC_WORK" >>"${!#}"
+    case "$USABLE_STATUS" in
+      extra) echo 'REGISTRY_AUTH_FILE=/other' >>"${!#}" ;;
+      duplicate) printf 'TMPDIR=%s/tmp\n' "$RC_WORK" >>"${!#}" ;;
+      1) return 1 ;;
+    esac
+  fi
+}
+rc_image_builder || exit
+if [ "${CI_IMAGE_BUILDER:-buildah}" = buildah ]; then
+  test "$(printenv TMPDIR)" = "$RC_WORK/tmp"
+  test "$(printenv CONTAINERS_STORAGE_CONF)" = "$RC_WORK/custom=store.conf"
+  test "$(printenv XDG_RUNTIME_DIR)" = "$RC_WORK/run"
+  test "$(printenv REGISTRY_AUTH_FILE)" = "$RC_WORK/auth.json"
+fi`,
 				"image-builder", script)
 
-			command.Env = append([]string{"PATH=/usr/bin:/bin", "RC_WORK=" + work, "HELPERS_ENGINE_ARCH=amd64", "USABLE_STATUS=" + tc.usable,
+			command.Env = append([]string{"PATH=/usr/bin:/bin", "RC_WORK=" + work, "RC_HELPERS_DIR=" + reporoot.Path(t), "HELPERS_ENGINE_ARCH=amd64", "USABLE_STATUS=" + tc.usable,
 				"FORGE_CI_REPOSITORY_URL=https://gitlab.invalid/team/engine.git", "RC_REGISTRY=registry.invalid", "CI_JOB_TOKEN=job-token-canary"}, tc.env...)
 
 			output, err := command.CombinedOutput()
@@ -228,6 +262,11 @@ func TestReleaseImageBuilder_AdmitsOnlyTheKanikoJobImage(t *testing.T) {
 			leftovers, globErr := filepath.Glob(filepath.Join(work, "builder-auth.*"))
 			if globErr != nil || len(leftovers) != 0 {
 				t.Fatalf("builder auth not cleaned: %v %v", leftovers, globErr)
+			}
+
+			leftovers, globErr = filepath.Glob(filepath.Join(work, "tmp.*"))
+			if globErr != nil || len(leftovers) != 0 {
+				t.Fatalf("builder env not cleaned: %v %v", leftovers, globErr)
 			}
 		})
 	}

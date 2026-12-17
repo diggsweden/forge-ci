@@ -35,6 +35,26 @@ func TestExportLocalImageToLayout_ArgvShape(t *testing.T) {
 	}
 }
 
+func TestInfoJSON_InspectsTheConfiguredStoreWithoutStderr(t *testing.T) {
+	t.Parallel()
+
+	bins := mockbinary.New(t)
+
+	const store = `{"store":{"GraphDriverName":"overlay","GraphRoot":"/job/graph","RunRoot":"/job/run"}}`
+	bins.Add("buildah", `
+[ "$#" = 1 ] && [ "$1" = info ] || exit 1
+[ "$CONTAINERS_STORAGE_CONF" = /job/storage.conf ] && [ "$TMPDIR" = /job/tmp ] || exit 2
+echo warning >&2
+printf '%s' '`+store+`'`)
+
+	got, err := (&buildah.Adapter{Bin: bins.Path("buildah")}).InfoJSON(t.Context(), []string{
+		"CONTAINERS_STORAGE_CONF=/job/storage.conf", "TMPDIR=/job/tmp",
+	})
+	if err != nil || string(got) != store {
+		t.Fatalf("info=%q err=%v", got, err)
+	}
+}
+
 func TestInfoDriver_IgnoresBuildahsStderrWarnings(t *testing.T) {
 	t.Parallel()
 	bins := mockbinary.New(t)

@@ -37,35 +37,83 @@ on: # yamllint disable-line rule:truthy
         required: false
         default: true
         type: boolean
+      engine-only:
+        description: "Build only the canonical linux/amd64 + linux/arm64 engine-cli binaries (skip GoReleaser/darwin packaging when cli-dist is not published)."
+        required: false
+        default: false
+        type: boolean
     outputs:
       version:
         description: "Resolved version (version-tag without the leading v), e.g. 0.90.0-pre."
-        value: ${{ jobs.build.outputs.version }}
+        value: ${{ jobs.engine.outputs.version }}
       artifact-name:
         description: "Echoes the dist/ artifact name for callers to download."
         value: ${{ inputs.artifact-name }}
       engine-cli-artifact-id:
         description: "Original immutable canonical upload ID (legacy two-architecture artifact)"
-        value: ${{ jobs.build.outputs.engine-cli-artifact-id }}
+        value: ${{ jobs.engine.outputs.engine-cli-artifact-id }}
       engine-cli-producer-run-id:
-        value: ${{ jobs.build.outputs.engine-cli-producer-run-id }}
+        value: ${{ jobs.engine.outputs.engine-cli-producer-run-id }}
       engine-cli-producer-run-attempt:
-        value: ${{ jobs.build.outputs.engine-cli-producer-run-attempt }}
+        value: ${{ jobs.engine.outputs.engine-cli-producer-run-attempt }}
 permissions:
   contents: read
 jobs:
-  build:
-    name: GoReleaser (build only)
+  engine:
+    name: Build runtime engine
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       contents: read
-      id-token: write # Sigstore keyless OIDC (cosign sign-blob: checksums + provenance)
     outputs:
       version: ${{ steps.version.outputs.value }}
       engine-cli-artifact-id: ${{ steps.engine-cli.outputs.artifact-id }}
       engine-cli-producer-run-id: ${{ steps.canonical.outputs.run-id }}
       engine-cli-producer-run-attempt: ${{ steps.canonical.outputs.run-attempt }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411 # v2.19.4
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Resolve version
+        id: version
+        env:
+          TAG: ${{ inputs.version-tag }}
+        run: printf 'value=%s\n' "${TAG#v}" >> "$GITHUB_OUTPUT"
+      - name: Build canonical delivery CLIs for runtime images
+        id: canonical
+        run: |
+          set -euo pipefail
+          go build -o /dev/null ./cmd/forge-ci
+          mkdir -p engine-cli
+          for arch in amd64 arm64; do
+            bash scripts/ci/engine-binary.sh build "$arch" "$PWD/engine-cli/forge-ci-linux-$arch"
+            bash scripts/ci/engine-binary.sh verify "$arch" "engine-cli/forge-ci-linux-$arch"
+          done
+          printf 'run-id=%s\nrun-attempt=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >>"$GITHUB_OUTPUT"
+      - name: Upload canonical delivery CLIs
+        id: engine-cli
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: engine-cli
+          path: engine-cli/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact-retention-days }}
+  build:
+    name: GoReleaser (build only)
+    if: ${{ !inputs.engine-only }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # Sigstore keyless OIDC (cosign sign-blob: checksums + provenance)
     steps:
       - name: Harden runner
         # audit (not block), consistent with every other job in
@@ -143,11 +191,6 @@ jobs:
             echo "::error::Version-tag releases use release-binary.yml, which creates FORGE_CI_RELEASE_REFERENCE."
             exit 1
           fi
-      - name: Resolve version
-        id: version
-        env:
-          TAG: ${{ inputs.version-tag }}
-        run: printf 'value=%s\n' "${TAG#v}" >> "$GITHUB_OUTPUT"
       - name: Run goreleaser
         # skip=publish: this workflow only produces dist/; its current caller
         #   publishes the rolling pre-release. Tagged releases use release-binary.yml.
@@ -170,24 +213,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GORELEASER_CURRENT_TAG: ${{ inputs.version-tag }}
-      - name: Build canonical delivery CLIs for runtime images
-        id: canonical
-        run: |
-          set -euo pipefail
-          mkdir -p engine-cli
-          for arch in amd64 arm64; do
-            bash scripts/ci/engine-binary.sh build "$arch" "$PWD/engine-cli/forge-ci-linux-$arch"
-            bash scripts/ci/engine-binary.sh verify "$arch" "engine-cli/forge-ci-linux-$arch"
-          done
-          printf 'run-id=%s\nrun-attempt=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >>"$GITHUB_OUTPUT"
-      - name: Upload canonical delivery CLIs
-        id: engine-cli
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: engine-cli
-          path: engine-cli/
-          if-no-files-found: error
-          retention-days: ${{ inputs.artifact-retention-days }}
       - name: Verify payload and sign checksum manifest
         # GoReleaser intentionally produces unsigned archives. The GitHub
         # boundary owns keyless signing; the handoff must include this bundle.

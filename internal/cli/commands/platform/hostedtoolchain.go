@@ -17,7 +17,7 @@ import (
 
 func hostedCheckToolchainCmd() *cli.Command {
 	return &cli.Command{
-		Name:        "validate-toolchain",
+		Name:        "toolchain",
 		Usage:       "verify the installed Go or Rust driver, Xcode and SDK on a native Mac",
 		Description: "Check the reviewed build plan and toolchain lock, then compare the compiler's SHA-256 and version, native target, Xcode build, and macOS SDK. Emits a JSON observation. Does not install tools or run source code.",
 		Flags: []cli.Flag{

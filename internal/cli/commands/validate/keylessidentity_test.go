@@ -35,12 +35,12 @@ func TestSignatureValidators_PinTheGitHubWorkflowRepository(t *testing.T) {
 		local      bool
 		repository string
 	}{
-		"artifact default":    {argv: []string{"validate", "artifact-signature", "--method", "sigstore"}, repository: "acme/app"},
-		"artifact explicit":   {argv: []string{"validate", "artifact-signature", "--method", "sigstore", "--cert-github-workflow-repository", "other/app"}, repository: "other/app"},
-		"artifact off runner": {argv: append([]string{"validate", "artifact-signature", "--method", "sigstore"}, offRunner...), local: true},
-		"image default":       {argv: []string{"validate", "container-signature", image, "--method", "sigstore"}, repository: "acme/app"},
-		"image explicit":      {argv: []string{"validate", "container-signature", image, "--method", "sigstore", "--cert-github-workflow-repository", "other/app"}, repository: "other/app"},
-		"image off runner":    {argv: append([]string{"validate", "container-signature", image, "--method", "sigstore"}, offRunner...), local: true},
+		"artifact default":    {argv: []string{"validate", "signature", "artifact", "--method", "sigstore"}, repository: "acme/app"},
+		"artifact explicit":   {argv: []string{"validate", "signature", "artifact", "--method", "sigstore", "--cert-github-workflow-repository", "other/app"}, repository: "other/app"},
+		"artifact off runner": {argv: append([]string{"validate", "signature", "artifact", "--method", "sigstore"}, offRunner...), local: true},
+		"image default":       {argv: []string{"validate", "signature", "container", image, "--method", "sigstore"}, repository: "acme/app"},
+		"image explicit":      {argv: []string{"validate", "signature", "container", image, "--method", "sigstore", "--cert-github-workflow-repository", "other/app"}, repository: "other/app"},
+		"image off runner":    {argv: append([]string{"validate", "signature", "container", image, "--method", "sigstore"}, offRunner...), local: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			testenv.New(t)
@@ -56,7 +56,7 @@ func TestSignatureValidators_PinTheGitHubWorkflowRepository(t *testing.T) {
 			bins.OnPath()
 
 			argv := tc.argv
-			if argv[1] == "artifact-signature" {
+			if len(argv) > 2 && argv[1] == "signature" && argv[2] == "artifact" {
 				artifact := filepath.Join(t.TempDir(), "app.tgz")
 				for _, path := range []string{artifact, artifact + ".bundle"} {
 					if err := os.WriteFile(path, nil, 0o600); err != nil {

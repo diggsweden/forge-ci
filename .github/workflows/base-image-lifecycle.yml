@@ -107,7 +107,7 @@ jobs:
       - name: Validate signing privacy
         env:
           TRANSPARENCY_LOG: ${{ inputs['transparency-log'] }}
-        run: forge-ci validate signing-privacy
+        run: forge-ci validate signing privacy
       - name: Admit one native base stage
         id: plan
         env:
@@ -405,13 +405,13 @@ jobs:
           key=$(printf '%s' "$TRUSTED_KEY")
           printf '%s\n' "$key" >cosign.pub
           printf '%s\n' "$TRUSTED_KEY_SHA256" >cosign.pub.sha256
-          forge-ci validate signing-key \
+          forge-ci validate signing key \
             --trusted-public-key cosign.pub --trusted-public-key-digest cosign.pub.sha256
           printf '%s' "${LEDGER_JSON:?}" >base-images.ledger.json
           token="${REGISTRY_TOKEN:?}"
           unset REGISTRY_TOKEN
           printf '%s' "$token" | forge-ci container base-images sign --ledger base-images.ledger.json \
-            --expected-repository "$IMAGE_REPOSITORY" --workflow "$CALLER_WORKFLOW" --source-sha "$RELEASE_SHA" \
+            --image-repository "$IMAGE_REPOSITORY" --workflow "$CALLER_WORKFLOW" --source-sha "$RELEASE_SHA" \
             --started-on "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --registry-username "$REGISTRY_USER" --registry-password-file - \
             --sbom-path-pattern '^premade-sboms/base-sbom-[A-Za-z0-9._-]+[.]cyclonedx[.]json$' \
@@ -450,7 +450,7 @@ jobs:
           forge-ci platform stage-public-key --public-key "$TRUSTED_KEY" --sha256 "$TRUSTED_KEY_SHA256" --output cosign.pub
           printf '%s' "${LEDGER_JSON:?}" >base-images.ledger.json
           printf '%s' "$token" | forge-ci container base-images promote --ledger base-images.ledger.json \
-            --expected-repository "$EXPECTED_REPOSITORY" --expected-workflow "$EXPECTED_WORKFLOW" \
+            --image-repository "$EXPECTED_REPOSITORY" --expected-workflow "$EXPECTED_WORKFLOW" \
             --cosign-public-key-path cosign.pub --cosign-public-key-sha256 "$TRUSTED_KEY_SHA256" \
             --base-inputs-json "$BASE_INPUTS_JSON" --registry-username "$REGISTRY_USER" --registry-password-file -
   authenticate:
@@ -494,7 +494,7 @@ jobs:
           unset token
           parents=$(forge-ci container base-images validate-promoted --auth-file "$auth_file" \
             --promoted-json "${PROMOTED_JSON:?}" --base-inputs-json "$BASE_INPUTS_JSON" \
-            --expected-repository "$EXPECTED_REPOSITORY" --expected-workflow "$EXPECTED_WORKFLOW" \
+            --image-repository "$EXPECTED_REPOSITORY" --expected-workflow "$EXPECTED_WORKFLOW" \
             --cosign-public-key-path cosign.pub --cosign-public-key-sha256 "$TRUSTED_KEY_SHA256")
           printf 'ledger-json=%s\n' "${LEDGER_JSON:?}" >>"$GITHUB_OUTPUT"
           printf 'parent-bases-json=%s\n' "$parents" >>"$GITHUB_OUTPUT"

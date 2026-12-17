@@ -763,7 +763,7 @@ delete; pass --dry-run=false to delete them.
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
-| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY` |
+| `--image-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$IMAGE_REPOSITORY` |
 | `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE` |
 | `--expected-workflow` | workflow filename expected in SLSA lineage | string | `""` | `$EXPECTED_WORKFLOW` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
@@ -789,7 +789,7 @@ verified statement; it does not authenticate a parent.
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--ledger` | base-image ledger to project (required) | string | `""` | n/a |
-| `--expected-repository` | exact base-image repository of every ledger ref and tag (required) | string | `""` | n/a |
+| `--image-repository` | exact base-image repository of every ledger ref and tag (required) | string | `""` | n/a |
 
 #### `forge-ci container base-images fetch-inputs`
 
@@ -857,7 +857,7 @@ with the trusted key, then makes its candidate the immutable final tag.
 Use --ledger to admit and project a publication base-image ledger directly,
 or --all-images-json for the existing metadata contract, never both.
 
-Every image must be in the one base-image repository, --expected-repository
+Every image must be in the one base-image repository, --image-repository
 or the one derived from --server-url and --repository; the login goes to its
 registry.
 
@@ -879,7 +879,7 @@ never used. A refused link is a warning; the images stay promoted.
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
-| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY` |
+| `--image-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$IMAGE_REPOSITORY` |
 | `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE` |
 | `--expected-workflow` | workflow filename expected in SLSA lineage | string | `""` | `$EXPECTED_WORKFLOW` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
@@ -930,7 +930,7 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
-| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY` |
+| `--image-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$IMAGE_REPOSITORY` |
 | `--cosign-public-key-path` | relative path to the trusted Cosign public key in the consumer checkout | string | `""` | `$COSIGN_PUBLIC_KEY_PATH` |
 | `--cosign-public-key-sha256` | expected sha256 digest of the trusted Cosign public key | string | `""` | `$COSIGN_PUBLIC_KEY_SHA256` |
 | `--expected-source` | optional source repository URL required in every release attestation; not derived from the base-image repository | string | `""` | `$EXPECTED_SOURCE` |
@@ -994,7 +994,7 @@ Signer side of the base-image boundary, in one process and in this order:
 
   1. admit the ledger: it parses, every entry is an image_kind=base entry,
      and every ref and tag is inside the one base-image repository
-     (--expected-repository, else the one "base-images validate" derives from
+     (--image-repository, else the one "base-images validate" derives from
      the same flags);
   2. build the run-level SLSA provenance from the ledger's own image digests
      (the generic "release provenance" profile), naming --server-url/--repository
@@ -1021,7 +1021,7 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
-| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY` |
+| `--image-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$IMAGE_REPOSITORY` |
 | `--evidence-root` | verified canonical workspace root for producer-pinned SBOMs; ledger and provenance paths remain unchanged (no SBOM generation) | string | `""` | n/a |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--ledger` | base-image ledger JSON file: a bare array of image_kind=base entries ("-" reads stdin) (required) | string | `""` | `$BASE_IMAGES_LEDGER` |
@@ -1054,7 +1054,7 @@ for an exact ref. Without --auth-file the object is empty.
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
-| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY` |
+| `--image-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$IMAGE_REPOSITORY` |
 | `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE` |
 | `--expected-workflow` | workflow filename expected in SLSA lineage | string | `""` | `$EXPECTED_WORKFLOW` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
@@ -1085,7 +1085,7 @@ approval of a child plan. Does not build, sign or promote.
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--repository-suffix` | optional suffix appended to the repository package name, e.g. -base | string | `""` | `$REPOSITORY_SUFFIX` |
-| `--expected-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY` |
+| `--image-repository` | exact base-image repository allowed for tags/refs (default: host/lower(owner/repo)<suffix>); the registry login goes to its host | string | `""` | `$EXPECTED_REPOSITORY`, `$IMAGE_REPOSITORY` |
 | `--expected-source` | source repository URL expected in SLSA lineage (default: <server-url>/<repository>) | string | `""` | `$EXPECTED_SOURCE` |
 | `--expected-workflow` | workflow filename expected in SLSA lineage | string | `""` | `$EXPECTED_WORKFLOW` |
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
@@ -1357,7 +1357,7 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
-| `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, tag (run tag) and release-sha expectations | string | `""` | n/a |
+| `--target` | target in an explicit runtime-policy plan; still requires independent image-repository, tag (run tag) and release-sha expectations | string | `""` | n/a |
 | `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
@@ -1390,7 +1390,7 @@ delete release candidate tags after verifying the release's final and moving tag
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--registry-username` | user the registry token logs in as; empty is the --repository owner on the forge's own registry and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
-| `--expected-image-repository` | optional exact image repository allowed for ledger refs/tags at the signer/publisher boundary | string | `""` | `$LEDGER_EXPECTED_IMAGE_REPOSITORY` |
+| `--image-repository` | optional exact image repository allowed for ledger refs/tags at the signer/publisher boundary | string | `""` | `$LEDGER_EXPECTED_IMAGE_REPOSITORY` |
 | `--allow-missing-ledger` | accept a release without images: when the default ledger <dist-dir>/release-images.json does not exist, say so and exit 0 before any credential read or registry login. The dist directory must exist, a ledger that exists is held to every rule, and a ledger named with --ledger must exist | bool | `false` | n/a |
 | `--provider-token-file` | file containing the provider/package-API token ("-" reads stdin); defaults to $FORGE_CI_PACKAGE_API_TOKEN, then the detected forge's own token variable ($FORGEJO_TOKEN or $GITEA_TOKEN on Forgejo, $GITLAB_TOKEN on GitLab); another forge's token is never used. The token never appears in argv. | string | `""` | n/a |
 | `--tag-scoped-deletion` | external OCI registry deletes only the requested tag reference (e.g. Zot), leaving sibling tags on the same manifest intact; refused on the forge's own registry and ghcr.io | bool | `false` | `$RELEASE_IMAGES_TAG_SCOPED_DELETION` |
@@ -1451,8 +1451,11 @@ copy unsigned release-image digests to a separate publication repository and wri
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--registry-username` | user the registry token logs in as; empty is the --repository owner on the forge's own registry and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
-| `--expected-image-repository` | optional exact image repository allowed for ledger refs/tags at the signer/publisher boundary | string | `""` | `$LEDGER_EXPECTED_IMAGE_REPOSITORY` |
+| `--image-repository` | optional exact image repository allowed for ledger refs/tags at the signer/publisher boundary | string | `""` | `$LEDGER_EXPECTED_IMAGE_REPOSITORY` |
 | `--destination-repository` | exact publication image repository, without tag or digest (required) | string | `""` | n/a |
+| `--source-registry-username` | separate reader for --image-repository on the same registry; requires --source-registry-password-file | string | `""` | n/a |
+| `--source-registry-password-file` | source reader password file; - reads stdin | string | `""` | n/a |
+| `--source-registry-auth-origin` | optional trusted HTTPS token service origin for same-registry import with a separate reader | string | `""` | n/a |
 | `--output` | new publication ledger under --dist-dir; the input ledger is preserved (required) | string | `""` | n/a |
 
 #### `forge-ci container release-images plan`
@@ -1554,13 +1557,13 @@ promote signed release image candidates to their final/moving release tags, or t
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--registry-username` | user the registry token logs in as; empty is the --repository owner on the forge's own registry and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
-| `--expected-image-repository` | optional exact image repository allowed for ledger refs/tags at the signer/publisher boundary | string | `""` | `$LEDGER_EXPECTED_IMAGE_REPOSITORY` |
+| `--image-repository` | optional exact image repository allowed for ledger refs/tags at the signer/publisher boundary | string | `""` | `$LEDGER_EXPECTED_IMAGE_REPOSITORY` |
 | `--state-dir` | release-image state directory; default promotion journal is <state-dir>/image-promotions.jsonl, and image-promotions-<stage>.jsonl for a named stage | string | `""` | `$SIGN_AND_PUBLISH_STATE_DIR` |
 | `--journal` | JSONL promotion rollback journal; promote writes it before tag moves, rollback restores/deletes from it | string | `""` | `$IMAGE_PROMOTIONS_JOURNAL` |
 | `--stage-registry` | optional expected destination registry hostname; must match the stage repository | string | `""` | n/a |
 | `--stage-repo` | promote into another repository: a registry[/namespace] prefix such as forge.example/owner, beneath which each image keeps its path after the registry host. The image is copied with its signatures and attestations, its blobs mounted on the same registry and copied from another one; for a named stage only, defaulting to $PROMOTE_STAGE_REPO | string | `""` | n/a |
-| `--stage-registry-username` | user the destination registry's token logs in as, when a named stage's --stage-repo is on another registry; defaults to $STAGE_REGISTRY_USER | string | `""` | n/a |
-| `--stage-registry-password-file` | file holding the destination registry's token ("-" reads stdin) when a named stage's --stage-repo is on another registry; defaults to $STAGE_REGISTRY_PASSWORD | string | `""` | n/a |
+| `--stage-registry-username` | destination user for a named stage; defaults to $STAGE_REGISTRY_USER on another registry. On the same registry give both stage credential flags for separate project logins | string | `""` | n/a |
+| `--stage-registry-password-file` | file holding the named stage's destination token ("-" reads stdin); defaults to $STAGE_REGISTRY_PASSWORD on another registry | string | `""` | n/a |
 | `--allow-missing-ledger` | accept a release without images: when the default ledger <dist-dir>/release-images.json does not exist, say so and exit 0 before any credential read or registry login. The dist directory must exist, a ledger that exists is held to every rule, and a ledger named with --ledger must exist | bool | `false` | n/a |
 | `--dry-run` | preview registry mutations (tag copies) without performing them | bool | `false` | n/a |
 
@@ -1597,7 +1600,7 @@ EXAMPLE:
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--recipe-sha` | independent workflow recipe commit expectation for an explicit custom-policy plan | string | `""` | n/a |
-| `--runtime-target` | target in an explicit runtime-policy plan; still requires independent image-repository, tag (run tag) and release-sha expectations | string | `""` | n/a |
+| `--target` | target in an explicit runtime-policy plan; still requires independent image-repository, tag (run tag) and release-sha expectations | string | `""` | n/a |
 | `--image-plan` | plan file release-images plan --output wrote (required) | string | `""` | n/a |
 | `--image-repository` | the one repository the plan publishes to; the plan is checked against it (required) | string | `""` | n/a |
 | `--tag` | release tag the plan was made for, e.g. v1.2.3 (required) | string | `""` | n/a |
@@ -1628,13 +1631,13 @@ roll back a failed release-image promotion to a stage from its promotion journal
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--registry-username` | user the registry token logs in as; empty is the --repository owner on the forge's own registry and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
-| `--expected-image-repository` | optional exact image repository allowed for ledger refs/tags at the signer/publisher boundary | string | `""` | `$LEDGER_EXPECTED_IMAGE_REPOSITORY` |
+| `--image-repository` | optional exact image repository allowed for ledger refs/tags at the signer/publisher boundary | string | `""` | `$LEDGER_EXPECTED_IMAGE_REPOSITORY` |
 | `--state-dir` | release-image state directory; default promotion journal is <state-dir>/image-promotions.jsonl, and image-promotions-<stage>.jsonl for a named stage | string | `""` | `$SIGN_AND_PUBLISH_STATE_DIR` |
 | `--journal` | JSONL promotion rollback journal; promote writes it before tag moves, rollback restores/deletes from it | string | `""` | `$IMAGE_PROMOTIONS_JOURNAL` |
 | `--stage-registry` | optional expected destination registry hostname; must match the stage repository | string | `""` | n/a |
 | `--stage-repo` | promote into another repository: a registry[/namespace] prefix such as forge.example/owner, beneath which each image keeps its path after the registry host. The image is copied with its signatures and attestations, its blobs mounted on the same registry and copied from another one; for a named stage only, defaulting to $PROMOTE_STAGE_REPO | string | `""` | n/a |
-| `--stage-registry-username` | user the destination registry's token logs in as, when a named stage's --stage-repo is on another registry; defaults to $STAGE_REGISTRY_USER | string | `""` | n/a |
-| `--stage-registry-password-file` | file holding the destination registry's token ("-" reads stdin) when a named stage's --stage-repo is on another registry; defaults to $STAGE_REGISTRY_PASSWORD | string | `""` | n/a |
+| `--stage-registry-username` | destination user for a named stage; defaults to $STAGE_REGISTRY_USER on another registry. On the same registry give both stage credential flags for separate project logins | string | `""` | n/a |
+| `--stage-registry-password-file` | file holding the named stage's destination token ("-" reads stdin); defaults to $STAGE_REGISTRY_PASSWORD on another registry | string | `""` | n/a |
 | `--provider-token-file` | file containing the provider/package-API token ("-" reads stdin); defaults to $FORGE_CI_PACKAGE_API_TOKEN, then the detected forge's own token variable ($FORGEJO_TOKEN or $GITEA_TOKEN on Forgejo, $GITLAB_TOKEN on GitLab); another forge's token is never used. The token never appears in argv. | string | `""` | n/a |
 | `--tag-scoped-deletion` | external OCI registry deletes only the requested tag reference (e.g. Zot), leaving sibling tags on the same manifest intact; refused on the forge's own registry and ghcr.io | bool | `false` | `$RELEASE_IMAGES_TAG_SCOPED_DELETION` |
 | `--dry-run` | report what would be deleted without deleting it (default: true; pass --dry-run=false to delete) | bool | `true` | `$RELEASE_IMAGES_ROLLBACK_DRY_RUN` |
@@ -1652,7 +1655,7 @@ sign and attest release images from the confined release-image ledger
 | `--registry` | the forge's own registry host, when it is not the host of --server-url (GitLab's $CI_REGISTRY); the login goes to the image repository's host, and a repository on any other host has its tags deleted through that registry | string | `""` | `$CONTAINER_REGISTRY` |
 | `--registry-username` | user the registry token logs in as; empty is the --repository owner on the forge's own registry and refused on another one. The password is read from --registry-password-file or $REGISTRY_TOKEN / $REGISTRY_PASSWORD | string | `""` | `$REGISTRY_USER` |
 | `--registry-password-file` | file containing the registry password/token ("-" reads stdin); defaults to $REGISTRY_TOKEN then $REGISTRY_PASSWORD. The password never appears in argv. | string | `""` | n/a |
-| `--expected-image-repository` | optional exact image repository allowed for ledger refs/tags at the signer/publisher boundary | string | `""` | `$LEDGER_EXPECTED_IMAGE_REPOSITORY` |
+| `--image-repository` | optional exact image repository allowed for ledger refs/tags at the signer/publisher boundary | string | `""` | `$LEDGER_EXPECTED_IMAGE_REPOSITORY` |
 | `--allow-missing-ledger` | accept a release without images: when the default ledger <dist-dir>/release-images.json does not exist, say so and exit 0 before any credential read or registry login. The dist directory must exist, a ledger that exists is held to every rule, and a ledger named with --ledger must exist | bool | `false` | n/a |
 | `--evidence-root` | verified canonical workspace root for producer-pinned SBOMs; ledger and provenance paths remain unchanged (no SBOM generation) | string | `""` | n/a |
 | `--sign-image` | sign images; false is explicitly unsigned and returns before ledger, credential or registry access | bool | `true` | n/a |
@@ -1690,6 +1693,29 @@ EXAMPLES:
 
 source-bound native runtime publication
 
+#### `forge-ci container runtime-images build`
+
+plan, build and stage one native runtime target layout and upload it as a run artifact
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--roster` | product-owned runtime roster JSON | string | `"containers/runtime/images.json"` | n/a |
+| `--platform-matrix` | matrix-json from release-images plan --runtime-roster (required) | string | `""` | n/a |
+| `--image-namespace` | destination registry/owner namespace (required) | string | `""` | n/a |
+| `--source-sha` | expected full product source commit (required) | string | `""` | n/a |
+| `--checked-out-sha` | observed checkout commit (required) | string | `""` | n/a |
+| `--run-id` | numeric run-attempt identity, for example 123-1 (required) | string | `""` | n/a |
+| `--publication-ref` | full ref of the source being built (required) | string | `""` | n/a |
+| `--publication-branch` | protected publication branch selected by the reviewed caller | string | `"main"` | `$RUNTIME_PUBLICATION_BRANCH` |
+| `--target` | runtime target from the roster to build (required) | string | `""` | n/a |
+| `--arch` | target architecture: amd64 or arm64 (required) | string | `""` | n/a |
+| `--cache-repo` | optional anonymous-readable registry layer cache | string | `""` | `$BUILD_CACHE_REPO` |
+| `--created` | RFC3339 creation timestamp (default: commit timestamp of --source-sha) | string | `""` | n/a |
+| `--upload-artifact` | upload staged layouts as runtime-layouts-<target>-<arch> | bool | `true` | n/a |
+| `--image-builder` | image builder type: buildah (default; rootless, needs user namespaces) or kaniko (for a pool that denies them; runs as root in the job image CI_IMAGE_BUILDER_JOB_IMAGE names, builds to a layout, exports a stage's files in local mode, no load mode, no build secrets). Set CI_IMAGE_BUILDER on the repository to select it. | string | `"buildah"` | `$CI_IMAGE_BUILDER` |
+| `--kaniko-executor` | path of the kaniko executor (default /kaniko/executor) | string | `""` | `$KANIKO_EXECUTOR` |
+| `--kaniko-bootstrap-runtime-dir` | explicit absolute kaniko-bootstrap tool directory, disjoint from context/layout; requires its executor and verified forge-ci; not read from ambient KANIKO_DIR | string | `""` | n/a |
+
 #### `forge-ci container runtime-images collect`
 
 download and validate native candidate metadata before emitting the smoke matrix
@@ -1712,23 +1738,30 @@ validate the complete product roster and emit native build/image matrices
 | Flag | Description | Type | Default | Env vars |
 |------|-------------|------|---------|----------|
 | `--roster` | product-owned runtime roster JSON | string | `"containers/runtime/images.json"` | n/a |
-| `--platform-matrix` | matrix-json from release-images plan --runtime-roster (required) | string | `""` | n/a |
+| `--platform-matrix` | matrix-json from release-images plan --runtime-roster | string | `""` | n/a |
 | `--image-namespace` | destination registry/owner namespace (required) | string | `""` | n/a |
 | `--source-sha` | expected full product source commit (required) | string | `""` | n/a |
 | `--checked-out-sha` | observed checkout commit (required) | string | `""` | n/a |
 | `--run-id` | numeric run-attempt identity, for example 123-1 (required) | string | `""` | n/a |
 | `--publication-ref` | full ref of the source being built (required) | string | `""` | n/a |
 | `--publication-branch` | protected publication branch selected by the reviewed caller | string | `"main"` | `$RUNTIME_PUBLICATION_BRANCH` |
-| `--output` | write a source/run-bound shared native plan for release-images build/publish --runtime-target | string | `""` | n/a |
+| `--platforms` | comma-separated linux/<arch> platforms (alternative to --platform-matrix) | string | `""` | n/a |
+| `--output` | write a source/run-bound shared native plan for release-images build/publish --target | string | `""` | n/a |
+| `--write-only` | with --output: write runtime-plan.json without emitting workflow matrix outputs | bool | `false` | n/a |
 | `--target` | project one admitted target as JSON instead of emitting workflow matrices | string | `""` | n/a |
 | `--arch` | with target: require and select one declared native architecture | string | `""` | n/a |
+| `--alias-policy` | runtime alias policy (empty/forgejo/gitlab or github) | string | `""` | n/a |
+| `--release-tag` | optional semantic release tag for release publication | string | `""` | n/a |
+| `--channel` | optional rolling channel tag (e.g. v0.90.0-pre) | string | `""` | n/a |
+| `--build-stamp` | optional UTC timestamp suffix paired with --channel | string | `""` | n/a |
+| `--weekly` | mark this publication as a scheduled weekly build | bool | `false` | n/a |
 
 #### `forge-ci container runtime-images promote`
 
 verify native signatures and the publication branch head before promoting the exact runtime index
 
 ```
-Run from the downloaded evidence directory. Requires a provider with authenticated branch-head resolution (currently Forgejo). Writes published-ref.txt only after the destination serves the signed digest. No signing key is accepted.
+Run from the downloaded evidence directory. Supports GitHub, Forgejo and GitLab authenticated branch-head resolution and both key-based (kms) and OIDC keyless (sigstore) verification. Writes published-ref.txt only after the destination serves the signed digest. No signing key is accepted.
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -1744,7 +1777,67 @@ Run from the downloaded evidence directory. Requires a provider with authenticat
 | `--archs` | newline-separated expected native architectures | string | `"amd64\narm64"` | `$IMAGE_ARCHS` |
 | `--publication-branch` | protected publication branch selected by the reviewed caller | string | `"main"` | `$RUNTIME_PUBLICATION_BRANCH` |
 | `--image-plan` | shared runtime plan with independent source, candidate and repository expectations (required) | string | `""` | n/a |
-| `--runtime-target` | target in the shared plan; Forgejo branch-only full-SHA policy (required) | string | `""` | n/a |
+| `--publication-ref` | full ref from the trusted event; required with --alias-policy (default policy: publication branch only) | string | `""` | n/a |
+| `--release-tag` | expected semantic release tag for a final release event only | string | `""` | n/a |
+| `--weekly` | expect a scheduled weekly branch build | bool | `false` | n/a |
+| `--channel` | expected rolling channel from publication policy | string | `""` | n/a |
+| `--build-stamp` | expected source timestamp suffix paired with --channel | string | `""` | n/a |
+| `--target` | target in the shared plan (required) | string | `""` | n/a |
+| `--method` | verification method: kms (public key) or sigstore (keyless OIDC) | string | `"kms"` | n/a |
+| `--certificate-oidc-issuer` | expected OIDC issuer for keyless verification | string | `""` | n/a |
+| `--certificate-identity-regexp` | expected certificate identity regexp for keyless verification | string | `""` | n/a |
+| `--certificate-github-workflow-repository` | expected GitHub workflow repository (owner/repo) for GitHub OIDC verification | string | `""` | n/a |
+| `--alias-policy` | runtime alias policy contract (empty/forgejo/gitlab or github) | string | `""` | n/a |
+
+#### `forge-ci container runtime-images promote-release`
+
+promote existing signed release-request runtime digests to final release tags without rebuilding
+
+```
+Proves that release-sha differs from source-sha only in release metadata (CHANGELOG.md), verifies the Cosign signature and SLSA provenance on the existing source-sha runtime image(s), and copies those exact digests to the release tag and its semver aliases.
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--roster` | product-owned runtime roster JSON | string | `"containers/runtime/images.json"` | n/a |
+| `--target` | optional single target in the roster (empty promotes all targets) | string | `""` | n/a |
+| `--platforms` | comma-separated linux/<arch> platforms selected at build time (default: full roster) | string | `""` | n/a |
+| `--image-namespace` | registry/owner namespace (required) | string | `""` | n/a |
+| `--source-sha` | release-request commit SHA whose runtime images were built and signed (required) | string | `""` | n/a |
+| `--release-sha` | final release tag commit SHA (required) | string | `""` | n/a |
+| `--release-tag` | final semantic release tag (e.g. v0.97.0) (required) | string | `""` | n/a |
+| `--repo-dir` | git checkout directory used to verify metadata-only diff between source-sha and release-sha | string | `"."` | n/a |
+| `--skip-verify` | skip Cosign verification only when signing/transparency is explicitly disabled | bool | `false` | n/a |
+| `--auth-file` | registry auth file for reading and tagging runtime images | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
+| `--cosign-public-key-path` | relative path to the trusted Cosign public key in the consumer checkout | string | `""` | `$COSIGN_PUBLIC_KEY_PATH` |
+| `--cosign-public-key-sha256` | expected sha256 digest of the trusted Cosign public key | string | `""` | `$COSIGN_PUBLIC_KEY_SHA256` |
+| `--method` | verification method: kms (public key) or sigstore (keyless OIDC) | string | `"kms"` | n/a |
+| `--certificate-oidc-issuer` | expected OIDC issuer for keyless verification | string | `""` | n/a |
+| `--certificate-identity-regexp` | expected certificate identity regexp for keyless verification | string | `""` | n/a |
+| `--certificate-github-workflow-repository` | expected GitHub workflow repository (owner/repo) for GitHub OIDC verification | string | `""` | n/a |
+| `--alias-policy` | runtime alias policy contract (empty/forgejo/gitlab or github) | string | `""` | n/a |
+
+#### `forge-ci container runtime-images publish`
+
+download staged native layouts, scan, publish one runtime target and upload verified evidence
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--roster` | product-owned runtime roster JSON | string | `"containers/runtime/images.json"` | n/a |
+| `--platform-matrix` | matrix-json from release-images plan --runtime-roster (required) | string | `""` | n/a |
+| `--image-namespace` | destination registry/owner namespace (required) | string | `""` | n/a |
+| `--source-sha` | expected full product source commit (required) | string | `""` | n/a |
+| `--checked-out-sha` | observed checkout commit (required) | string | `""` | n/a |
+| `--run-id` | numeric run-attempt identity, for example 123-1 (required) | string | `""` | n/a |
+| `--publication-ref` | full ref of the source being built (required) | string | `""` | n/a |
+| `--publication-branch` | protected publication branch selected by the reviewed caller | string | `"main"` | `$RUNTIME_PUBLICATION_BRANCH` |
+| `--target` | runtime target from the roster to assemble and publish (required) | string | `""` | n/a |
+| `--auth-file` | registry auth file for publishing the candidate | string | `""` | `$FORGE_CI_REGISTRY_AUTH_FILE` |
+| `--temp-dir` | existing directory for evidence upload readback verification | string | `""` | `$CI_TEMP_DIR`, `$RUNNER_TEMP` |
+| `--trivy-db-repository` | replace public vulnerability DB sources with a single OCI tag or digest; requires --trivy-java-db-repository | string | `""` | n/a |
+| `--trivy-java-db-repository` | replace public Java DB sources with a single OCI tag or digest; requires --trivy-db-repository | string | `""` | n/a |
+| `--trivy-cache-dir` | absolute directory of operator-staged Trivy databases; skips network DB updates and requires --trivy-db-max-age | string | `""` | n/a |
+| `--trivy-db-max-age` | maximum age of both staged Trivy databases, such as 48h; requires --trivy-cache-dir | duration | `0s` | n/a |
 
 #### `forge-ci container runtime-images sign`
 
@@ -1772,6 +1865,17 @@ Run from shared publication evidence containing release-images.json, index-<name
 | `--publication-branch` | protected publication branch selected by the reviewed caller | string | `"main"` | `$RUNTIME_PUBLICATION_BRANCH` |
 | `--require-smoke` | download successful native smoke receipts and require the exact source and child digests before signing | bool | `false` | n/a |
 | `--flavor` | product runtime target recorded in the source provenance (required) | string | `""` | n/a |
+
+#### `forge-ci container runtime-images stage-cli`
+
+validate a built CLI binary against its recorded checksum and stage it for image builds
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--arch` | amd64 or arm64 (required) | string | `""` | n/a |
+| `--root` | repository root containing .engine/bin checksum recordings | string | `"."` | n/a |
+| `--file` | built CLI binary path (default: runtime-cli/forge-ci-<arch>) | string | `""` | n/a |
+| `--dest` | destination path for the staged executable | string | `"cli-prebuilt/forge-ci"` | n/a |
 
 #### `forge-ci container runtime-images validate-cli`
 
@@ -1806,8 +1910,17 @@ set up Buildah or admit a digest-pinned native Kaniko job image
 missing buildah, fuse-overlayfs, netavark and aardvark-dns packages when
 requested, writes a job-local containers storage config, prefers
 overlay/fuse-overlayfs only after buildah info and an optional layered build
-probe succeed, and falls back to vfs. Emits CONTAINERS_STORAGE_CONF and TMPDIR
-to the runner env file for later CI steps.
+probe succeed, and falls back to vfs.
+
+Buildah setup writes CONTAINERS_STORAGE_CONF and TMPDIR to --env-file for
+later CI steps. With --require-layered-storage it also writes XDG_RUNTIME_DIR.
+Before invoking a builder in the same shell, you must read the file as
+KEY=VALUE data and export only these settings. Do not source the file.
+
+--require-layered-storage requires --probe-build=true for Buildah. If the
+fuse-overlayfs setup is unavailable, retry overlay on fresh storage without
+forcing a mount program. Fail instead of falling back to vfs. Use a disk-backed
+scratch mount that supports overlay. This policy does not apply to Kaniko.
 
 Networking helpers are required independently of the storage driver. netavark
 provides container networking and aardvark-dns provides its DNS support. Helpers
@@ -1835,11 +1948,12 @@ EXAMPLE:
 | `--extra-packages` | whitespace-separated additional apt packages to install | string | `""` | `$SETUP_BUILDAH_EXTRA_PACKAGES` |
 | `--install-packages` | install missing buildah/fuse-overlayfs/netavark/aardvark-dns/extra packages with apt-get | bool | `true` | `$SETUP_BUILDAH_INSTALL_PACKAGES` |
 | `--probe-build` | validate storage with a layered build probe that writes into a directory its base image owns | bool | `true` | `$SETUP_BUILDAH_PROBE_BUILD` |
+| `--require-layered-storage` | require Buildah overlay storage with a successful copy-up probe; refuse vfs fallback | bool | `false` | n/a |
 | `--print-store` | print selected buildah storage details after setup | bool | `false` | `$CONTAINER_STORAGE_PRINT_STORE` |
 | `--summary` | append selected storage details to the step summary | bool | `false` | `$CONTAINER_STORAGE_SUMMARY` |
-| `--storage-conf` | containers storage config path (default: $RUNNER_TEMP/containers-storage.conf) | string | `""` | `$CONTAINERS_STORAGE_CONF` |
+| `--storage-conf` | containers storage config path (default: containers-storage.conf in a new private directory under --temp-dir) | string | `""` | `$CONTAINERS_STORAGE_CONF` |
 | `--temp-dir` | existing scratch parent for a private storage directory; job-specific when storage overrides are set | string | `""` | `$CI_TEMP_DIR`, `$RUNNER_TEMP` |
-| `--env-file` | runner env file receiving CONTAINERS_STORAGE_CONF and TMPDIR | string | `""` | `$FORGEJO_ENV`, `$GITHUB_ENV` |
+| `--env-file` | runner env file receiving CONTAINERS_STORAGE_CONF and TMPDIR for Buildah, plus XDG_RUNTIME_DIR with --require-layered-storage | string | `""` | `$FORGEJO_ENV`, `$GITHUB_ENV` |
 | `--require-job-image` | require a digest-pinned job image for either backend (GitLab release policy) | bool | `false` | n/a |
 | `--image-builder` | image builder type: buildah (default; rootless, needs user namespaces) or kaniko (for a pool that denies them; runs as root in the job image CI_IMAGE_BUILDER_JOB_IMAGE names, builds to a layout, exports a stage's files in local mode, no load mode, no build secrets). | string | `"buildah"` | `$CI_IMAGE_BUILDER` |
 | `--job-image` | Kaniko job image pinned by digest | string | `""` | `$CI_IMAGE_BUILDER_JOB_IMAGE` |
@@ -2060,7 +2174,7 @@ EXAMPLE:
 | `--image-name` | image ref (registry/owner/name) whose namespace is checked (required) | string | `""` | `$IMAGE_NAME` |
 | `--registry` | registry hostname the image is pushed to; the image must be under its --required-namespace (required) | string | `""` | `$CONTAINER_REGISTRY` |
 | `--required-namespace` | required namespace prefix (e.g. the owner) the image name must start with (required) | string | `""` | `$REQUIRED_NAMESPACE` |
-| `--expected-image-repository` | explicit allowed OCI repository base, constrained to the enforced registry/namespace; set independently of image-name for source names requiring a mapping | string | `""` | `$EXPECTED_IMAGE_REPOSITORY` |
+| `--image-repository` | explicit allowed OCI repository base, constrained to the enforced registry/namespace; set independently of image-name for source names requiring a mapping | string | `""` | `$EXPECTED_IMAGE_REPOSITORY` |
 
 #### `forge-ci container validate rebuilds`
 
@@ -2285,7 +2399,11 @@ Require the expected plan SHA-256 from the authorized request, not from the rece
 | `--toolchain-lock` | received toolchain lock file (required) | string | `""` | n/a |
 | `--destination` | new private directory to hold the verified source (required) | string | `""` | n/a |
 
-### `forge-ci hosted validate-binary`
+### `forge-ci hosted validate`
+
+validate hosted runner binaries and toolchain prerequisites
+
+#### `forge-ci hosted validate binary`
 
 check the returned macOS binary against an authorized build plan
 
@@ -2299,7 +2417,7 @@ Without running the binary, check its Mach-O architecture, declared macOS deploy
 | `--project-plan-sha256` | authorized SHA-256 of the plan object (required) | string | `""` | n/a |
 | `--binary` | local path of the returned Mach-O binary (required) | string | `""` | n/a |
 
-### `forge-ci hosted validate-toolchain`
+#### `forge-ci hosted validate toolchain`
 
 verify the installed Go or Rust driver, Xcode and SDK on a native Mac
 
@@ -2464,7 +2582,11 @@ that is not a JSON array of labels never is.
 | `--runs-on-darwin-arm64` | the macOS runner the caller named: a JSON array of labels (required) | string | `""` | n/a |
 | `--enforce-signer-runs-on-darwin-arm64` | the administrator's JSON array of labels a signing job on a caller-named runner may run on; [] lets the caller choose (required) | string | `""` | n/a |
 
-### `forge-ci plan gitlab-build-pipeline`
+### `forge-ci plan gitlab`
+
+render native GitLab child pipelines from typed plans
+
+#### `forge-ci plan gitlab build`
 
 emit a GitLab child-pipeline YAML that fans the build stage out over the plan
 
@@ -2475,7 +2597,7 @@ Reads the typed build-stage plan and writes a GitLab child pipeline that
    natively with strategy: matrix.
 
 EXAMPLE:
-   forge-ci plan gitlab-build-pipeline --component-base "$CI_SERVER_FQDN/diggsweden/forge-ci" --component-ref 0.90.0 \
+   forge-ci plan gitlab build --component-base "$CI_SERVER_FQDN/diggsweden/forge-ci" --component-ref 0.90.0 \
      --runtime-image-java "registry.example.com/team/forge-ci-runtime-java-25@sha256:<digest>" --output build-pipeline.yml
 ```
 
@@ -2492,7 +2614,7 @@ EXAMPLE:
 | `--runtime-image-android` | runtime image of build-gradle-android; required when the plan builds Android | string | `""` | n/a |
 | `--output` | destination path for the child pipeline (default: stdout) | string | `""` | `$OUTPUT_FILE` |
 
-### `forge-ci plan gitlab-release-pipeline`
+#### `forge-ci plan gitlab release`
 
 plan the GitLab release child pipeline's version and build jobs from artifacts.yml
 
@@ -2513,7 +2635,7 @@ Plans the release's version bump and builds from the declaration, as
                           nothing else.
                           A planned family needs its --runtime-image-<family>.
    --prepare-plan-output  the prepare-stage plan JSON, for 'version bump-plan'
-                          and 'validate release-tag --prepare-plan-file'.
+                          and 'validate release tag --prepare-plan-file'.
    --artifacts-output     with --family, the names of the artifacts that
                           family's build job builds, one a line.
    --job-names-output     the names of the generated jobs, one a line, for
@@ -2546,7 +2668,7 @@ Plans the release's version bump and builds from the declaration, as
    transparency-log input decides.
 
 EXAMPLE:
-   forge-ci plan gitlab-release-pipeline \
+   forge-ci plan gitlab release \
      --runtime-image-java "registry.example.com/team/forge-ci-runtime-java-25@sha256:<digest>" \
      --output release-families.yml
 ```
@@ -2571,7 +2693,7 @@ EXAMPLE:
 | `--handoff-trees-output` | file to write the planned build and SBOM hand-off trees to, one a line as <tree><tab><path> | string | `""` | n/a |
 | `--version-handoffs-output` | file to write the planned version jobs' hand-off directories to, one a line | string | `""` | n/a |
 
-### `forge-ci plan gitlab-snapshot-pipeline`
+#### `forge-ci plan gitlab snapshot`
 
 render a native GitLab snapshot child pipeline from its frozen image plan
 
@@ -2703,7 +2825,7 @@ plan a release's version bump and its per-family version jobs from artifacts.yml
 
 ```
 Plans the release's version bump from the declaration, as
-   'plan gitlab-release-pipeline' does, and writes what the release's version
+   'plan gitlab release' does, and writes what the release's version
    jobs read:
 
    --matrix-output        the version jobs as one-line JSON for strategy.matrix:
@@ -2714,7 +2836,7 @@ Plans the release's version bump from the declaration, as
    --families-output      the same families' names, one a line, for the job
                           that joins their patches.
    --prepare-plan-output  the prepare-stage plan JSON, for 'version bump-plan'
-                          and 'validate release-tag --prepare-plan-file'.
+                          and 'validate release tag --prepare-plan-file'.
 
    Without --file and without .forge-ci/artifacts.yml the release has no
    planned bump; a file named by --file must exist. With --matrix-output, a
@@ -4882,55 +5004,6 @@ ledger validate" and "release files validate".
 "report status" renders collected outcomes; it is not a validation gate.
 ```
 
-### `forge-ci validate allowed-signers`
-
-check SSH allowed_signers entries and public keys
-
-```
-Checks each non-comment line of .forge-ci/allowed_signers
-for principal/key structure and supported option names:
-
-  principal [options] key-type base64-key
-
-OpenSSH evaluates option values, principal matching and authorization.
-Empty files authorize nobody. Reports each malformed entry and exits
-non-zero on failure. Useful as a pre-commit hook or CI pre-flight check.
-
-EXAMPLE:
-   forge-ci validate allowed-signers
-   forge-ci validate allowed-signers --path .forge-ci/allowed_signers
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--path` | path to the allowed_signers file (default: .forge-ci/allowed_signers) | string | `".forge-ci/allowed_signers"` | n/a |
-
-### `forge-ci validate artifact-signature`
-
-verify a release artifact's signature (gpg .asc, or cosign .sigstore.json / legacy .bundle for sigstore/kms); method auto-detected from sidecars unless --method is set
-
-```
-EXAMPLES:
-   # GPG signature with an armored public key
-   forge-ci validate artifact-signature --artifact app.tgz --method gpg --public-key-file release.asc
-
-   # Keyless (sigstore) signature from a GitHub release workflow of org/app
-   forge-ci validate artifact-signature --artifact app.tgz --method sigstore \
-     --cert-identity-regexp '^https://github\.com/' --cert-oidc-issuer https://token.actions.githubusercontent.com \
-     --cert-github-workflow-repository org/app
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--artifact` | path to the artifact whose signature is verified (e.g. ./app.tgz) (required) | string | `""` | `$ARTIFACT` |
-| `--signature` | path to the signature sidecar (default: <artifact>.sig or <artifact>.asc, auto-detected) | string | `""` | `$SIGNATURE` |
-| `--method` | force verification method (gpg\|sigstore\|kms); omit to auto-detect from sidecar files | string | `""` | `$SIGN_METHOD` |
-| `--public-key-file` | path to an armored GPG public key file for --method=gpg | string | `""` | `$PUBLIC_KEY_FILE` |
-| `--cert-identity-regexp` | regexp the Fulcio cert identity must match for --method=sigstore (matched against the full identity URL: on GitHub the signing workflow, e.g. ^https://github\.com/diggsweden/forge-ci/\.github/workflows/; on GitLab the project, e.g. ^https://gitlab\.com/<group>/<project>/) | string | `""` | `$CERT_IDENTITY_REGEXP` |
-| `--cert-oidc-issuer` | OIDC issuer URL the Fulcio cert must claim for --method=sigstore (e.g. https://token.actions.githubusercontent.com) | string | `""` | `$CERT_OIDC_ISSUER` |
-| `--cert-github-workflow-repository` | owner/repo whose GitHub Actions run must have signed, for --method=sigstore (the certificate's repository claim; a reusable workflow's identity names its own repository, not the caller's); required with a GitHub issuer, and defaults to this repository on a GitHub runner | string | `""` | `$CERT_GITHUB_WORKFLOW_REPOSITORY` |
-| `--key` | cosign --key reference for --method=kms verification: KMS URI, PKCS#11 URI, or local pubkey file path | string | `""` | `$SIGN_KEY` |
-
 ### `forge-ci validate assembly`
 
 validate unsigned assembly inputs, checksum membership and asset bytes before loading signing keys
@@ -5004,27 +5077,6 @@ EXAMPLE:
 | `--changelog-file` | changelog file path (required) | string | `""` | `$CHANGELOG_FILE` |
 | `--required` | fail when the file is missing, and print a preview of it (full-changelog mode) | bool | `false` | n/a |
 
-### `forge-ci validate container-signature`
-
-verify a cosign signature on an OCI image (sigstore or kms). Reads from the registry — no local sidecar.
-
-```
-EXAMPLE:
-   forge-ci validate container-signature ghcr.io/org/app@sha256:abc... --method sigstore \
-     --cert-identity-regexp '^https://github\.com/' --cert-oidc-issuer https://token.actions.githubusercontent.com \
-     --cert-github-workflow-repository org/app
-```
-
-**Usage:** `forge-ci validate container-signature <registry/image@sha256:...>`
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--method` | verification method: sigstore or kms. gpg is rejected — OpenPGP cannot verify OCI signatures. (required) | string | `""` | `$SIGN_METHOD` |
-| `--cert-identity-regexp` | regexp the Fulcio cert identity must match for --method=sigstore (matched against the full identity URL: on GitHub the signing workflow, e.g. ^https://github\.com/diggsweden/forge-ci/\.github/workflows/; on GitLab the project, e.g. ^https://gitlab\.com/<group>/<project>/) | string | `""` | `$CERT_IDENTITY_REGEXP` |
-| `--cert-oidc-issuer` | OIDC issuer URL the Fulcio cert must claim for --method=sigstore | string | `""` | `$CERT_OIDC_ISSUER` |
-| `--cert-github-workflow-repository` | owner/repo whose GitHub Actions run must have signed, for --method=sigstore (the certificate's repository claim; a reusable workflow's identity names its own repository, not the caller's); required with a GitHub issuer, and defaults to this repository on a GitHub runner | string | `""` | `$CERT_GITHUB_WORKFLOW_REPOSITORY` |
-| `--key` | cosign --key reference for --method=kms verification: KMS URI or local pubkey file path | string | `""` | `$SIGN_KEY` |
-
 ### `forge-ci validate dist`
 
 validate a dist/ tree is structurally safe and matches an expected digest (cross-job integrity)
@@ -5077,28 +5129,6 @@ EXAMPLE:
 |------|-------------|------|---------|----------|
 | `--event-name` | trigger event being checked; read from $FORGEJO_EVENT_NAME / $GITHUB_EVENT_NAME, or from the detected CI provider's event context (GitLab: normalized CI_PIPELINE_SOURCE) when unset | string | `""` | `$EVENT_NAME`, `$FORGEJO_EVENT_NAME`, `$GITHUB_EVENT_NAME` |
 | `--allowed-events` | comma/space/newline-separated allowlist override (default: push,workflow_dispatch,release,schedule,workflow_run,merge_group) | string | `""` | `$ALLOWED_EVENTS` |
-
-### `forge-ci validate gpg-keys`
-
-validate the armored GPG public-key bundle format
-
-```
-Checks .forge-ci/allowed_gpg_keys.asc for well-formed
-public keys: at least one complete PGP PUBLIC KEY BLOCK, with
-parseable public keys in every block. Uses the release verifier's
-key-bundle parser; this does not verify a release signature.
-
-Exits non-zero with errors if the file is malformed. Useful as
-a pre-commit hook or CI pre-flight gate.
-
-EXAMPLE:
-   forge-ci validate gpg-keys
-   forge-ci validate gpg-keys --path .forge-ci/allowed_gpg_keys.asc
-```
-
-| Flag | Description | Type | Default | Env vars |
-|------|-------------|------|---------|----------|
-| `--path` | path to the armored GPG public-key bundle (default: .forge-ci/allowed_gpg_keys.asc) | string | `".forge-ci/allowed_gpg_keys.asc"` | n/a |
 
 ### `forge-ci validate isolation`
 
@@ -5304,7 +5334,11 @@ EXAMPLES:
 | `--dist-dir` | dist directory containing GoReleaser artifacts.json and release files; use a workspace-relative path for manifest/asset operations | string | `"dist"` | n/a |
 | `--manifest` | release file manifest path; a manifest named here must exist | string | `"dist/release-files.json"` | `$RELEASE_FILES_MANIFEST` |
 
-### `forge-ci validate release-author`
+### `forge-ci validate release`
+
+release author, provider, request and tag checks
+
+#### `forge-ci validate release author`
 
 validate the release commit identity and, when required, the SSH host key pin without printing values
 
@@ -5315,17 +5349,17 @@ validate the release commit identity and, when required, the SSH host key pin wi
 | `--require-ssh-host-pin` | also validate RELEASE_GIT_HOST_KEY_FINGERPRINT for an SSH push | bool | `false` | n/a |
 | `--host-key-fingerprint` | pinned SSH host key fingerprint | string | `""` | `$RELEASE_GIT_HOST_KEY_FINGERPRINT` |
 
-### `forge-ci validate release-provider`
+#### `forge-ci validate release provider`
 
 refuse release workflows on provider instances their pinned actions do not support
 
-### `forge-ci validate release-request`
+#### `forge-ci validate release request`
 
 validate an SSH-signed release-request tag authorizes creating a final release tag
 
 ```
 EXAMPLE:
-   forge-ci validate release-request --release-request release-request/v1.2.3 --tag v1.2.3 --allowed-signers-file .forge-ci/allowed_signers
+   forge-ci validate release request --release-request release-request/v1.2.3 --tag v1.2.3 --allowed-signers-file .forge-ci/allowed_signers
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -5339,13 +5373,13 @@ EXAMPLE:
 | `--token-file` | token for private repository fetches, read from a file ("-" for stdin) with trailing CR/LF trimmed; explicit input overrides environment credentials, and empty content supplies no token; omit for environment selection, with runner-issued tokens scoped to their server | string | `""` | n/a |
 | `--skip-signature` | adopt-time escape hatch: run every check except the SSH signature; a production release must not set it | bool | `false` | n/a |
 
-### `forge-ci validate release-tag`
+#### `forge-ci validate release tag`
 
 re-validate the release tag against the remote: checkout==release-sha, annotated tag object matches, tag points to it, and not superseded
 
 ```
 EXAMPLE:
-   forge-ci validate release-tag --tag v1.2.3 --release-sha abc... --repo-url https://github.com/org/app
+   forge-ci validate release tag --tag v1.2.3 --release-sha abc... --repo-url https://github.com/org/app
 ```
 
 | Flag | Description | Type | Default | Env vars |
@@ -5381,13 +5415,113 @@ finding is listed first; unresolved runner routing is advisory.
 |------|-------------|------|---------|----------|
 | `--root` | repository root whose workflow files and Containerfiles the check reads | string | `"."` | n/a |
 
-### `forge-ci validate signing-key`
+### `forge-ci validate signature`
+
+verify release artifact and container signatures
+
+#### `forge-ci validate signature artifact`
+
+verify a release artifact's signature (gpg .asc, or cosign .sigstore.json / legacy .bundle for sigstore/kms); method auto-detected from sidecars unless --method is set
+
+```
+EXAMPLES:
+   # GPG signature with an armored public key
+   forge-ci validate signature artifact --artifact app.tgz --method gpg --public-key-file release.asc
+
+   # Keyless (sigstore) signature from a GitHub release workflow of org/app
+   forge-ci validate signature artifact --artifact app.tgz --method sigstore \
+     --cert-identity-regexp '^https://github\.com/' --cert-oidc-issuer https://token.actions.githubusercontent.com \
+     --cert-github-workflow-repository org/app
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--artifact` | path to the artifact whose signature is verified (e.g. ./app.tgz) (required) | string | `""` | `$ARTIFACT` |
+| `--signature` | path to the signature sidecar (default: <artifact>.sig or <artifact>.asc, auto-detected) | string | `""` | `$SIGNATURE` |
+| `--method` | force verification method (gpg\|sigstore\|kms); omit to auto-detect from sidecar files | string | `""` | `$SIGN_METHOD` |
+| `--public-key-file` | path to an armored GPG public key file for --method=gpg | string | `""` | `$PUBLIC_KEY_FILE` |
+| `--cert-identity-regexp` | regexp the Fulcio cert identity must match for --method=sigstore (matched against the full identity URL: on GitHub the signing workflow, e.g. ^https://github\.com/diggsweden/forge-ci/\.github/workflows/; on GitLab the project, e.g. ^https://gitlab\.com/<group>/<project>/) | string | `""` | `$CERT_IDENTITY_REGEXP` |
+| `--cert-oidc-issuer` | OIDC issuer URL the Fulcio cert must claim for --method=sigstore (e.g. https://token.actions.githubusercontent.com) | string | `""` | `$CERT_OIDC_ISSUER` |
+| `--cert-github-workflow-repository` | owner/repo whose GitHub Actions run must have signed, for --method=sigstore (the certificate's repository claim; a reusable workflow's identity names its own repository, not the caller's); required with a GitHub issuer, and defaults to this repository on a GitHub runner | string | `""` | `$CERT_GITHUB_WORKFLOW_REPOSITORY` |
+| `--key` | cosign --key reference for --method=kms verification: KMS URI, PKCS#11 URI, or local pubkey file path | string | `""` | `$SIGN_KEY` |
+
+#### `forge-ci validate signature container`
+
+verify a cosign signature on an OCI image (sigstore or kms). Reads from the registry — no local sidecar.
+
+```
+EXAMPLE:
+   forge-ci validate signature container ghcr.io/org/app@sha256:abc... --method sigstore \
+     --cert-identity-regexp '^https://github\.com/' --cert-oidc-issuer https://token.actions.githubusercontent.com \
+     --cert-github-workflow-repository org/app
+```
+
+**Usage:** `forge-ci validate signature container <registry/image@sha256:...>`
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--method` | verification method: sigstore or kms. gpg is rejected — OpenPGP cannot verify OCI signatures. (required) | string | `""` | `$SIGN_METHOD` |
+| `--cert-identity-regexp` | regexp the Fulcio cert identity must match for --method=sigstore (matched against the full identity URL: on GitHub the signing workflow, e.g. ^https://github\.com/diggsweden/forge-ci/\.github/workflows/; on GitLab the project, e.g. ^https://gitlab\.com/<group>/<project>/) | string | `""` | `$CERT_IDENTITY_REGEXP` |
+| `--cert-oidc-issuer` | OIDC issuer URL the Fulcio cert must claim for --method=sigstore | string | `""` | `$CERT_OIDC_ISSUER` |
+| `--cert-github-workflow-repository` | owner/repo whose GitHub Actions run must have signed, for --method=sigstore (the certificate's repository claim; a reusable workflow's identity names its own repository, not the caller's); required with a GitHub issuer, and defaults to this repository on a GitHub runner | string | `""` | `$CERT_GITHUB_WORKFLOW_REPOSITORY` |
+| `--key` | cosign --key reference for --method=kms verification: KMS URI or local pubkey file path | string | `""` | `$SIGN_KEY` |
+
+### `forge-ci validate signing`
+
+validate signing keys, allowed signers, GPG keys and transparency privacy
+
+#### `forge-ci validate signing allowed-signers`
+
+check SSH allowed_signers entries and public keys
+
+```
+Checks each non-comment line of .forge-ci/allowed_signers
+for principal/key structure and supported option names:
+
+  principal [options] key-type base64-key
+
+OpenSSH evaluates option values, principal matching and authorization.
+Empty files authorize nobody. Reports each malformed entry and exits
+non-zero on failure. Useful as a pre-commit hook or CI pre-flight check.
+
+EXAMPLE:
+   forge-ci validate signing allowed-signers
+   forge-ci validate signing allowed-signers --path .forge-ci/allowed_signers
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--path` | path to the allowed_signers file (default: .forge-ci/allowed_signers) | string | `".forge-ci/allowed_signers"` | n/a |
+
+#### `forge-ci validate signing gpg-keys`
+
+validate the armored GPG public-key bundle format
+
+```
+Checks .forge-ci/allowed_gpg_keys.asc for well-formed
+public keys: at least one complete PGP PUBLIC KEY BLOCK, with
+parseable public keys in every block. Uses the release verifier's
+key-bundle parser; this does not verify a release signature.
+
+Exits non-zero with errors if the file is malformed. Useful as
+a pre-commit hook or CI pre-flight gate.
+
+EXAMPLE:
+   forge-ci validate signing gpg-keys
+   forge-ci validate signing gpg-keys --path .forge-ci/allowed_gpg_keys.asc
+```
+
+| Flag | Description | Type | Default | Env vars |
+|------|-------------|------|---------|----------|
+| `--path` | path to the armored GPG public-key bundle (default: .forge-ci/allowed_gpg_keys.asc) | string | `".forge-ci/allowed_gpg_keys.asc"` | n/a |
+
+#### `forge-ci validate signing key`
 
 verify a cosign signing key derives the trusted public key, before it is used to sign
 
 ```
 EXAMPLE:
-   forge-ci validate signing-key \
+   forge-ci validate signing key \
      --trusted-public-key keys/cosign.pub --trusted-public-key-digest keys/cosign.pub.sha256
 ```
 
@@ -5397,7 +5531,7 @@ EXAMPLE:
 | `--trusted-public-key` | path to the public key the signing key must match; which key is trusted is the caller's policy (required) | string | `""` | n/a |
 | `--trusted-public-key-digest` | optional sidecar recording the trusted public key's SHA-256 (sha256sum format), checked before it is used as the comparison target | string | `""` | n/a |
 
-### `forge-ci validate signing-privacy`
+#### `forge-ci validate signing privacy`
 
 refuse implicit public transparency for private or unknown repositories before signing
 
@@ -5408,7 +5542,7 @@ refuse implicit public transparency for private or unknown repositories before s
 | `--transparency` | explicit public or none; omission defaults to public but is not consent | string | `""` | `$TRANSPARENCY_LOG` |
 | `--enabled` | whether this phase signs or attests | bool | `true` | `$SIGN_ENABLED` |
 
-### `forge-ci validate ssh-signing-key`
+#### `forge-ci validate signing ssh-key`
 
 verify an unencrypted OpenSSH signing key matches a key registered for a bot user on the forge
 
@@ -5419,7 +5553,7 @@ and verifies its SHA-256 fingerprint matches a public key served at
 
 EXAMPLE:
    SSH_SIGNING_KEY="$RELEASE_SSH_SIGNING_KEY" \
-   forge-ci validate ssh-signing-key --username release-bot --server-url https://codefloe.com
+   forge-ci validate signing ssh-key --username release-bot --server-url https://codefloe.com
 ```
 
 | Flag | Description | Type | Default | Env vars |
