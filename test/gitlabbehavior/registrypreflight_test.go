@@ -101,7 +101,7 @@ printf 'engine %s\n' "$*"
 
 						command := exec.CommandContext(t.Context(), componentBash(t), "--noprofile", "--norc", "-eu", "-c", script, "registry-preflight", filepath.Join(reporoot.Path(t), ".gitlab/bin/release.sh"))
 
-						command.Env = []string{"PATH=" + componentTools(t), "CI_COMMIT_TAG=release-request/v1.2.3", "CI_COMMIT_SHA=" + strings.Repeat("a", 40), "CI_DEFAULT_BRANCH=main", "RC_RELEASE_POLICY=stable", "RC_PUBLICATION_PROJECT=owner/publication",
+						command.Env = []string{"PATH=" + componentTools(t), "LC_ALL=C", "CI_COMMIT_TAG=release-request/v1.2.3", "CI_COMMIT_SHA=" + strings.Repeat("a", 40), "CI_DEFAULT_BRANCH=main", "RC_RELEASE_POLICY=stable", "RC_PUBLICATION_PROJECT=owner/publication",
 							// Deliberately opposite consumer variables cannot alter scheduling.
 							"RC_RELEASE_IMAGES=" + strconv.FormatBool(!images), "RC_BASE_STAGES=" + map[bool]string{true: "base"}[!bases], "RC_EXPORT_FILES=" + strconv.FormatBool(!exports)}
 						if token && needed {

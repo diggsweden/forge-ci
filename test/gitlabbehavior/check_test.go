@@ -29,7 +29,7 @@ import (
 func componentTools(t *testing.T) string {
 	t.Helper()
 
-	return testenv.GNUPath(t, "cp", "chmod", "realpath", "wc", "sha256sum") + ":/usr/bin:/bin"
+	return testenv.GNUPath(t, "cp", "chmod", "mv", "realpath", "wc", "sha256sum") + ":/usr/bin:/bin"
 }
 
 func componentBash(t *testing.T) string {

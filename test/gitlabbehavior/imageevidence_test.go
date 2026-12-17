@@ -38,7 +38,9 @@ func TestNativeImageEvidenceWired_BeforeDigest(t *testing.T) {
 func TestReleaseCleanupUsesBuildahNamespaceOnlyForPrivateStore(t *testing.T) {
 	for _, linked := range []bool{false, true} {
 		t.Run(map[bool]string{false: "private store", true: "linked store"}[linked], func(t *testing.T) {
-			root := t.TempDir()
+			root, evalErr := filepath.EvalSymlinks(t.TempDir())
+			require.NoError(t, evalErr)
+
 			work := filepath.Join(root, "work")
 			store := filepath.Join(work, "home", ".local", "share", "containers", "storage")
 			outside := filepath.Join(root, "outside")
@@ -52,7 +54,7 @@ func TestReleaseCleanupUsesBuildahNamespaceOnlyForPrivateStore(t *testing.T) {
 				require.NoError(t, os.Mkdir(store, 0o700))
 			}
 
-			command := exec.CommandContext(t.Context(), "bash", "-c", `set -euo pipefail
+			command := exec.CommandContext(t.Context(), componentBash(t), "-c", `set -euo pipefail
 source "$1"
 RC_WORK=$2
 rc_job_role=image-build
@@ -64,6 +66,7 @@ buildah() {
   command rm -rf -- "$5"
 }
 trap rc_cleanup_work EXIT`, "cleanup", filepath.Join(reporoot.Path(t), ".gitlab/bin/release.sh"), work)
+			command.Env = []string{"PATH=" + componentTools(t), "LC_ALL=C"}
 			output, err := command.CombinedOutput()
 
 			if linked {
@@ -91,7 +94,7 @@ func TestImageHandoffRetainsEvidenceWithoutSARIF(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(images, name), []byte(name), 0o600))
 	}
 
-	command := exec.CommandContext(t.Context(), "bash", "-c", `set -euo pipefail
+	command := exec.CommandContext(t.Context(), componentBash(t), "-c", `set -euo pipefail
 source "$1"
 DIST_DIR=$3 rc_collect_release_images "$2"`, "collect", filepath.Join(reporoot.Path(t), ".gitlab/bin/release.sh"), images, dist)
 	output, err := command.CombinedOutput()

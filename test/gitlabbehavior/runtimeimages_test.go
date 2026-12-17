@@ -320,7 +320,7 @@ forge-ci() { rc_engine "$@"; }
 		script := ownerCLI + setup + joinedScript(jobs["Runtime plan"]["script"]) + "\n" + change + joinedScript(jobs["Runtime verify plan"]["script"])
 		cmd := exec.CommandContext(commandContext(t), componentBash(t), "-c", script)
 		cmd.Dir = dir
-		cmd.Env = []string{"PATH=" + componentTools(t), "HOME=" + dir, "GIT_CONFIG_NOSYSTEM=1", "OWNER_CLI_BINARY=" + os.Args[0],
+		cmd.Env = []string{"PATH=" + componentTools(t), "LC_ALL=C", "HOME=" + dir, "GIT_CONFIG_NOSYSTEM=1", "OWNER_CLI_BINARY=" + os.Args[0],
 			"CI_COMMIT_BRANCH=main", "CI_PIPELINE_ID=123", "RUNTIME_PUBLICATION_BRANCH=main",
 			"RELEASE_PLATFORMS=linux/amd64", "RUNTIME_IMAGE_NAMESPACE=registry.gitlab.invalid/group/project"}
 

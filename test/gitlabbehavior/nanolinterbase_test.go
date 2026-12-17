@@ -329,7 +329,7 @@ func runNanolinterScriptWith(t *testing.T, dir, workspace string, inputs map[str
 	command.Dir = workspace
 
 	command.Env = append([]string{
-		"PATH=" + dir + ":/usr/bin:/bin", "TMPDIR=" + dir, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null",
+		"PATH=" + dir + ":" + componentTools(t), "LC_ALL=C", "TMPDIR=" + dir, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null",
 		"CI_SERVER_URL=file://" + dir, "CI_PROJECT_PATH=group/app", "CI_PROJECT_DIR=" + workspace, "CI_JOB_TOKEN=job-token",
 		"RC_FORGE_CI_REPOSITORY=engine", "ENGINE_DIR=" + dir,
 		"SARIF_FILE=" + filepath.Join(dir, "out.sarif"), "GL_SAST_FILE=" + filepath.Join(dir, "gl.json"),
