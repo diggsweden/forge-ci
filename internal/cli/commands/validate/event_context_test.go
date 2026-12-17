@@ -31,7 +31,9 @@ func TestEventContextForgejoWorkflowCall_UsesOriginalTrigger(t *testing.T) {
 					t.Errorf("wrong authenticated run request: %s", r.URL.Path)
 				}
 
-				_ = json.NewEncoder(w).Encode(map[string]any{"id": 250, "repository": map[string]any{"id": 7, "full_name": "example/app"}, "commit_sha": sha, "event": event, "trigger_event": event})
+				if err := json.NewEncoder(w).Encode(map[string]any{"id": 250, "repository": map[string]any{"id": 7, "full_name": "example/app"}, "commit_sha": sha, "event": event, "trigger_event": event}); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+				}
 			}))
 			defer server.Close()
 

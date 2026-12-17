@@ -12,9 +12,9 @@ set -euo pipefail
 # payload about to be signed.
 [[ $# == 6 && $1 == release && $2 == sign && $3 == --method=sigstore &&
   $4 == --no-checksums-file && $5 == --file ]] || {
-  printf 'Expected checksum-only signing arguments.\n' >&2
-  exit 2
-}
+    printf 'Expected checksum-only signing arguments.\n' >&2
+    exit 2
+  }
 manifest=$6
 [[ ${manifest##*/} == checksums.sha256 && -f $manifest && ! -L $manifest ]] || exit 2
 directory=$(dirname -- "$manifest")

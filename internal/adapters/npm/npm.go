@@ -28,6 +28,13 @@ type Adapter struct {
 	Env []string // nil inherits; an explicit base scopes dependency credentials
 }
 
+// New returns an Adapter using the system npm.
+func New() *Adapter { return &Adapter{} }
+
+// NewNpx returns an Adapter that drives `npx` instead of `npm`, for running
+// one-shot pinned tools (e.g. cyclonedx-npm) from the npm toolchain.
+func NewNpx() *Adapter { return &Adapter{Bin: "npx"} }
+
 // Run captures stdout/stderr from `npm` while still returning the command
 // failure so callers can distinguish expected npm failures from parse errors.
 func (a *Adapter) Run(ctx context.Context, dir string, args ...string) (string, string, error) {
@@ -50,15 +57,6 @@ func (a *Adapter) Run(ctx context.Context, dir string, args ...string) (string, 
 
 	return stdout.String(), stderr.String(), nil
 }
-
-// New returns an Adapter using the system npm.
-func New() *Adapter { return &Adapter{} }
-
-// NewNpx returns an Adapter that drives `npx` instead of `npm`, for running
-// one-shot pinned tools (e.g. cyclonedx-npm) from the npm toolchain.
-//
-//nolint:funcorder // grouped with New (the established constructor placement in this file).
-func NewNpx() *Adapter { return &Adapter{Bin: "npx"} }
 
 // RunInherit invokes `npm` with args and streams stdout/stderr to the
 // provided writers. The bash uses npm directly; this matches the shape.

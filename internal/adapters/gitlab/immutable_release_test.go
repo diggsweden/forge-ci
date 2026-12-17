@@ -40,7 +40,9 @@ func TestNumberedPrereleasePublishesCompleteSetAndRetries_ReadOnly(t *testing.T)
 				return
 			}
 
-			_ = json.NewEncoder(response).Encode(published)
+			if err := json.NewEncoder(response).Encode(published); err != nil {
+				http.Error(response, err.Error(), http.StatusInternalServerError)
+			}
 		case request.Method == http.MethodPost && strings.HasSuffix(request.URL.Path, "/uploads"):
 			file, _, err := request.FormFile("file")
 			if err != nil {
@@ -56,7 +58,9 @@ func TestNumberedPrereleasePublishesCompleteSetAndRetries_ReadOnly(t *testing.T)
 				t.Error(err)
 			}
 
-			_ = json.NewEncoder(response).Encode(map[string]string{"full_path": "/owner/repo/uploads/" + strings.Repeat("a", 32) + "/app.tgz"})
+			if err := json.NewEncoder(response).Encode(map[string]string{"full_path": "/owner/repo/uploads/" + strings.Repeat("a", 32) + "/app.tgz"}); err != nil {
+				http.Error(response, err.Error(), http.StatusInternalServerError)
+			}
 		case request.Method == http.MethodPost && strings.HasSuffix(request.URL.Path, "/releases"):
 			if len(assetBody) == 0 {
 				t.Error("release became visible before assets uploaded")
@@ -67,10 +71,15 @@ func TestNumberedPrereleasePublishesCompleteSetAndRetries_ReadOnly(t *testing.T)
 			}
 
 			response.WriteHeader(http.StatusCreated)
-			_ = json.NewEncoder(response).Encode(published)
+
+			if err := json.NewEncoder(response).Encode(published); err != nil {
+				http.Error(response, err.Error(), http.StatusInternalServerError)
+			}
 		case request.Method == http.MethodGet && strings.HasSuffix(request.URL.Path, "/assets/links"):
 			assets := published["assets"].(map[string]any)
-			_ = json.NewEncoder(response).Encode(assets["links"])
+			if err := json.NewEncoder(response).Encode(assets["links"]); err != nil {
+				http.Error(response, err.Error(), http.StatusInternalServerError)
+			}
 		case request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, "/api/v4/projects/") && strings.HasSuffix(request.URL.Path, "/uploads/"+strings.Repeat("a", 32)+"/app.tgz"):
 			if request.Header.Get("PRIVATE-TOKEN") != "fixture-token" {
 				t.Error("private upload verification lacks its API credential")

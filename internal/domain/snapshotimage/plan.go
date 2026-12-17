@@ -85,17 +85,6 @@ type Dependency struct {
 	ProjectType  projecttype.Type `json:"project_type"`
 }
 
-// RunnerNeeds is the image build runner each planned build runs on.
-func (plan Plan) RunnerNeeds() []runners.Need {
-	needs := make([]runners.Need, 0, len(plan.Builds))
-
-	for _, build := range plan.Builds {
-		needs = append(needs, runners.Need{Role: runners.Build, Platform: "linux/" + build.Arch, Jobs: "image builds"})
-	}
-
-	return needs
-}
-
 // Build is one native per-architecture image build.
 type Build struct {
 	Name              string            `json:"name"`
@@ -188,6 +177,17 @@ func New(cfg pipeline.ConfigPlan, in Input) (Plan, error) {
 	}
 
 	return plan, plan.Validate()
+}
+
+// RunnerNeeds is the image build runner each planned build runs on.
+func (plan Plan) RunnerNeeds() []runners.Need {
+	needs := make([]runners.Need, 0, len(plan.Builds))
+
+	for _, build := range plan.Builds {
+		needs = append(needs, runners.Need{Role: runners.Build, Platform: "linux/" + build.Arch, Jobs: "image builds"})
+	}
+
+	return needs
 }
 
 // planContainer resolves one configured container into its snapshot image and

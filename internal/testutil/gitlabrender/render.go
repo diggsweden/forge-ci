@@ -447,7 +447,12 @@ func interpolateString(value string, values map[string]any) (any, error) {
 			return text
 		}
 
-		encoded, _ := json.Marshal(input)
+		encoded, marshalErr := json.Marshal(input)
+		if marshalErr != nil {
+			err = marshalErr
+
+			return block
+		}
 
 		return string(encoded)
 	})

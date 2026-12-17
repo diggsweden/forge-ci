@@ -53,7 +53,7 @@ func apiURL(base, endpoint string, query url.Values) (string, error) {
 		return "", fmt.Errorf("central API requires HTTPS: %w", errs.ErrInvalidConfig)
 	}
 
-	address = address.JoinPath(endpoint)
+	address = address.JoinPath(url.PathEscape(endpoint))
 	address.RawQuery = query.Encode()
 
 	return address.String(), nil

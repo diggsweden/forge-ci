@@ -98,7 +98,11 @@ func TestHostedSmoke_OperatorSelectedRepoAndReviewedTemplate(t *testing.T) {
 			nonce := ""
 
 			server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, incoming *http.Request) {
-				respond := func(body any) { _ = json.NewEncoder(response).Encode(body) }
+				respond := func(body any) {
+					if err := json.NewEncoder(response).Encode(body); err != nil {
+						http.Error(response, err.Error(), http.StatusInternalServerError)
+					}
+				}
 
 				switch incoming.Method + " " + incoming.URL.Path {
 				case "GET " + path:

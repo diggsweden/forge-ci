@@ -116,8 +116,9 @@ ensure_lender_user() {
 # The password '*' matches no password, so the user cannot log in; root
 # reaches it with sudo.
 create_darwin_user() {
-  local uid=600
-  while dscl . -list /Users UniqueID | awk '{print $2}' | grep -qx "$uid"; do
+  local uid=600 used_uids
+  used_uids=$(dscl . -list /Users UniqueID | awk '{print $2}')
+  while grep -qx "$uid" <<<"$used_uids"; do
     uid=$((uid + 1))
   done
   dscl . -create "/Users/${LENDER_USER}"

@@ -116,7 +116,10 @@ func TestHostedFetchBindsRunAndVerifiesBlob(t *testing.T) {
 					t.Fatalf("unexpected endpoint %s", req.URL.Path)
 				}
 
-				data, _ := json.Marshal(value)
+				data, err := json.Marshal(value)
+				if err != nil {
+					return nil, err
+				}
 
 				return &http.Response{StatusCode: status, Header: headers, Body: io.NopCloser(strings.NewReader(string(data))), Request: req}, nil
 			})))

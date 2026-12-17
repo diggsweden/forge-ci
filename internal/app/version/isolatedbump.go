@@ -194,12 +194,28 @@ func normalizeCargoLock(document map[string]any, version string, names map[strin
 		}
 	}
 
-	sort.Slice(entries, func(i, j int) bool {
-		a, _ := json.Marshal(entries[i])
-		b, _ := json.Marshal(entries[j])
+	type keyedEntry struct {
+		entry any
+		key   string
+	}
 
-		return string(a) < string(b)
+	keyed := make([]keyedEntry, len(entries))
+	for i, entry := range entries {
+		encoded, err := json.Marshal(entry)
+		if err != nil {
+			return fmt.Errorf("encode cargo lockfile entry: %w", err)
+		}
+
+		keyed[i] = keyedEntry{entry: entry, key: string(encoded)}
+	}
+
+	sort.Slice(keyed, func(i, j int) bool {
+		return keyed[i].key < keyed[j].key
 	})
+
+	for i, item := range keyed {
+		entries[i] = item.entry
+	}
 
 	return nil
 }

@@ -34,9 +34,13 @@ func TestNumberedPrereleaseRetry_VerifiesBytesWithoutMutation(t *testing.T) {
 
 		switch {
 		case strings.HasSuffix(request.URL.Path, "/releases/tags/v1.0.0-beta.2"):
-			_ = json.NewEncoder(response).Encode(map[string]any{"id": 1, "tag_name": "v1.0.0-beta.2", "name": "Beta", "body": "notes", "prerelease": true})
+			if err := json.NewEncoder(response).Encode(map[string]any{"id": 1, "tag_name": "v1.0.0-beta.2", "name": "Beta", "body": "notes", "prerelease": true}); err != nil {
+				http.Error(response, err.Error(), http.StatusInternalServerError)
+			}
 		case strings.HasSuffix(request.URL.Path, "/releases/1/assets"):
-			_ = json.NewEncoder(response).Encode([]map[string]any{{"id": 2, "name": "app.tgz", "size": 8, "browser_download_url": server.URL + "/asset"}})
+			if err := json.NewEncoder(response).Encode([]map[string]any{{"id": 2, "name": "app.tgz", "size": 8, "browser_download_url": server.URL + "/asset"}}); err != nil {
+				http.Error(response, err.Error(), http.StatusInternalServerError)
+			}
 		case request.URL.Path == "/asset":
 			_, _ = response.Write([]byte("artifact"))
 		default:
@@ -106,7 +110,9 @@ func TestForgejo_ImmutableReleaseCannotDeleteAPublicationSeenOnSecondLookup(t *t
 			return
 		}
 
-		_ = json.NewEncoder(response).Encode(map[string]any{"id": 1, "tag_name": "v1.0.0-beta.2", "name": "Beta", "body": "Beta", "prerelease": true, "draft": false})
+		if err := json.NewEncoder(response).Encode(map[string]any{"id": 1, "tag_name": "v1.0.0-beta.2", "name": "Beta", "body": "Beta", "prerelease": true, "draft": false}); err != nil {
+			http.Error(response, err.Error(), http.StatusInternalServerError)
+		}
 	}))
 	defer server.Close()
 

@@ -118,7 +118,9 @@ func TestForgejo_WorkflowCallOriginalEventBoundToAuthenticatedRun(t *testing.T) 
 					body["id"] = nil
 				}
 
-				_ = json.NewEncoder(writer).Encode(body)
+				if err := json.NewEncoder(writer).Encode(body); err != nil {
+					http.Error(writer, err.Error(), http.StatusInternalServerError)
+				}
 			}))
 			defer server.Close()
 

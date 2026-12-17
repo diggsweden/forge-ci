@@ -140,7 +140,9 @@ func (a *selfRuntimeAPI) handler(t *testing.T) http.Handler {
 				out = append(out, selfRuntimeAssetWire(asset))
 			}
 
-			_ = json.NewEncoder(response).Encode(out)
+			if err := json.NewEncoder(response).Encode(out); err != nil {
+				http.Error(response, err.Error(), http.StatusInternalServerError)
+			}
 
 		case path == "/releases/7/assets" && request.Method == http.MethodPost:
 			body, _ := io.ReadAll(request.Body)
@@ -166,7 +168,9 @@ func (a *selfRuntimeAPI) handler(t *testing.T) http.Handler {
 				delete(wire, "digest")
 			}
 
-			_ = json.NewEncoder(response).Encode(wire)
+			if err := json.NewEncoder(response).Encode(wire); err != nil {
+				http.Error(response, err.Error(), http.StatusInternalServerError)
+			}
 
 		case strings.HasPrefix(path, "/releases/assets/") && request.Method == http.MethodPatch:
 			id := selfRuntimeAssetID(path)
@@ -186,7 +190,10 @@ func (a *selfRuntimeAPI) handler(t *testing.T) http.Handler {
 
 			asset.name = in.Name
 			a.mutations = append(a.mutations, "rename:"+in.Name)
-			_ = json.NewEncoder(response).Encode(selfRuntimeAssetWire(asset))
+
+			if err := json.NewEncoder(response).Encode(selfRuntimeAssetWire(asset)); err != nil {
+				http.Error(response, err.Error(), http.StatusInternalServerError)
+			}
 
 		case strings.HasPrefix(path, "/releases/assets/") && request.Method == http.MethodGet:
 			asset := a.asset(selfRuntimeAssetID(path))
@@ -291,18 +298,22 @@ func selfRuntimeAssetWire(asset *selfRuntimeAsset) map[string]any {
 }
 
 func writeSelfRuntimeRelease(w http.ResponseWriter, api *selfRuntimeAPI) {
-	_ = json.NewEncoder(w).Encode(map[string]any{ //nolint:errchkjson // test fixture contains only JSON-safe scalar values.
+	if err := json.NewEncoder(w).Encode(map[string]any{
 		"id":         api.releaseID,
 		"tag_name":   selfRuntimeTag,
 		"draft":      api.releaseDraft,
 		"prerelease": api.prerelease,
-	})
+	}); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }
 
 func writeSelfRuntimeRef(w http.ResponseWriter, ref, sha string) {
-	_ = json.NewEncoder(w).Encode(map[string]any{ //nolint:errchkjson // test fixture contains only JSON-safe scalar values.
+	if err := json.NewEncoder(w).Encode(map[string]any{
 		"ref": ref, "object": map[string]string{"type": "commit", "sha": sha},
-	})
+	}); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }
 
 func selfRuntimePublisher(t *testing.T, api *selfRuntimeAPI) *github.Provider {

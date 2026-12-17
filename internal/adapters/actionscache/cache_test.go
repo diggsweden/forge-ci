@@ -62,7 +62,9 @@ func TestV1_RoundTrip(t *testing.T) {
 			assert.Equal(t, version, req.URL.Query().Get("version"))
 			assert.True(t, committed)
 
-			_ = json.NewEncoder(writer).Encode(map[string]string{"cacheKey": "key", "archiveLocation": server.URL + "/archive"})
+			if err := json.NewEncoder(writer).Encode(map[string]string{"cacheKey": "key", "archiveLocation": server.URL + "/archive"}); err != nil {
+				http.Error(writer, err.Error(), http.StatusInternalServerError)
+			}
 		case "GET /archive":
 			_, _ = writer.Write(stored)
 		default:
@@ -189,7 +191,9 @@ func TestDownload_DoesNotSendTokenToOtherOrigin(t *testing.T) {
 	defer archive.Close()
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]string{"cacheKey": "key", "archiveLocation": archive.URL})
+		if err := json.NewEncoder(w).Encode(map[string]string{"cacheKey": "key", "archiveLocation": archive.URL}); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
 	}))
 	defer server.Close()
 

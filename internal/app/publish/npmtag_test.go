@@ -99,9 +99,13 @@ func TestNPMPublishNativeQuery_WithoutLatest(t *testing.T) {
 
 				switch r.URL.Path {
 				case "/@fixture/pkg":
-					_ = json.NewEncoder(response).Encode(map[string]any{"name": "@fixture/pkg", "dist-tags": tags, "versions": versions})
+					if err := json.NewEncoder(response).Encode(map[string]any{"name": "@fixture/pkg", "dist-tags": tags, "versions": versions}); err != nil {
+						http.Error(response, err.Error(), http.StatusInternalServerError)
+					}
 				case "/-/package/@fixture/pkg/dist-tags":
-					_ = json.NewEncoder(response).Encode(tags)
+					if err := json.NewEncoder(response).Encode(tags); err != nil {
+						http.Error(response, err.Error(), http.StatusInternalServerError)
+					}
 				default:
 					http.Error(response, "unexpected query", http.StatusBadRequest)
 				}

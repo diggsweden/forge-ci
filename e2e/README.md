@@ -152,6 +152,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   `TestForgejoLayer_LintFinding` needs `NANOLINTER_IMAGE` with those Go
   tools plus Nanolinter. It requires exactly one native lint report artifact
   in each mode, including when enforcement blocks the dependent job.
+
 - **Native artifact and summary jobs:** `HANDOFF_IMAGE` overrides the
   default Go image with a digest-pinned image providing Bash, curl, grep,
   GNU coreutils and lab CA trust. No compiler is needed in these jobs.
@@ -161,6 +162,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   file hashes with the original archive fetched before cancellation.
   Forgejo 17 marks run artifacts for deletion on rerun, so successful
   transfer does not imply continued availability through the listing API.
+
 - **Local runner lending:** `TestRunnerLending_Registration` needs only a
   Forgejo account allowed to manage runners in its own scratch repositories.
   `TestRunnerLending_LocalLifecycle` also needs rootless local Podman with
@@ -168,6 +170,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   cached for the host platform. It never pulls. The disposable container uses
   host networking and runs only the test's fixed workflow as UID/GID 1000.
   Run one case at a time; the idle case waits two minutes before interruption.
+
 - **Signed changelog:** `SIGNER_IMAGE` can override the default version
   job image. It needs Git, OpenSSH client tools, Bash, curl, `cmp`, `tee`
   and lab CA trust. Include `libnss_wrapper` for pools assigning a UID
@@ -177,6 +180,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   Two fresh checkouts then attempt the same version: changed content must
   be refused and identical content must be a no-op. The host compares
   every remote branch and tag object after each attempt.
+
 - **Candidate self-build:** `TestForgeCI_SelfBuild/forgejo` and
   `TestForgeCI_SelfBuild/gitlab` require a clean `FORGE_CI_TEST_SOURCE` and
   a non-root, digest-pinned `SELF_BUILD_IMAGE` with the
@@ -213,6 +217,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   100 first-parent revisions at a time, verifies the parent and restores
   the original Actions policy before pushing the candidate. A failed
   partial seed goes to ID-bound cleanup with Actions disabled.
+
 - **External consumer review:** `TestPR_ExternalConsumer/forgejo` or
   `TestPR_ExternalConsumer/gitlab` stages the tracked tree of `CONSUMER`
   (absolute clean checkout) at `CONSUMER_SHA` (full reviewed commit). Set
@@ -228,11 +233,13 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   For a GitLab gate with comments enabled, set `GITLAB_REPORTER=1` and
   pin `NANOLINTER_IMAGE`. The trial checks the Reporter job and the
   single results note on the consumer MR.
+
 - **GitLab results comment:** `TestGitLabPR_ResultsComment/gitlab` needs the
   reviewed checkout, visibility, `NANOLINTER_IMAGE` and `GITLAB_REPORTER=1`.
   An independent lint-only policy first runs without a token. Two reruns of
   the same MR use an expiring Reporter project token (`api`, masked, scoped
   to `pr/comment`). Both must leave one note with the same author and ID.
+
 - **External Go file release:** `TestRelease_ExternalConsumer/forgejo` or
   `TestRelease_ExternalConsumer/gitlab` requires `EXTERNAL_RELEASE=1`, the
   same reviewed checkout and visibility, a committed `.forge-ci/artifacts.yml`,
@@ -263,6 +270,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   `TestForgejoRelease_ExternalPrerelease/forgejo` requests `v0.1.0-rc.1`
   with `stable-prerelease` enabled for both preparation and publication.
   The published release must be marked prerelease and must not be a draft.
+
 - **External packages:** select `TestRelease_ExternalNPM/{forgejo,gitlab}`
   or `TestRelease_ExternalDistro/{forgejo,gitlab}` with `EXTERNAL_RELEASE=1`
   and the reviewed source and signing inputs above. For npm set
@@ -271,10 +279,12 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   use the Go release prerequisites, install `gpgv` and supply `GPG_PUBLIC_KEYRING`.
   Forgejo also needs `.goreleaser.yml`, `distro-packages` and unused Debian,
   RPM and Alpine package names.
+
 - **Reviewed request:** `TestConsumer_ReviewedReleaseRequest` needs the
   `GO_IMAGE` described under file snapshots. The push created by the native
   merge builds `development`. The host verifies the files before signing a
   request for the merge. No publication credentials are needed.
+
 - **Linked delivery:** select one leaf, for example
   `just live '^TestConsumer_Lifecycle$/^gitlab$/^public-sha1$'` and require
   `TestConsumer_Lifecycle/gitlab/public-sha1`. Both lab forges also support
@@ -303,6 +313,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   stages the builder before pinning the policy. Only after review does it
   install the protected
   `snapshot/registry` variables. Leave `PROVISION_RELEASE` unset.
+
 - **Disposable GitLab file releases:** Use `LAB_ENDPOINTS=gitlab` and
   `FORGE_CI_E2E_GITLAB_EPHEMERAL_RELEASE=1` with local Cosign, `GO_IMAGE`
   and `SIGNER_IMAGE`. The Go image needs Git, SSH tools, `libnss_wrapper`
@@ -326,12 +337,14 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   For Maven, check that the runner UID can write the local repository
   in both the version and build jobs. If Java resolves `user.home` to
   `/`, set `MAVEN_OPTS=-Duser.home=/tmp` in the disposable job image.
+
 - **Native Maven publication:** `TestInRunner_NativeMavenPublications` uses
   `gitlab-release`, `gitlab-snapshot`, `forgejo-release` and `forgejo-snapshot`
   leaves. Use `MAVEN_IMAGE` with JDK 21, Maven, Bash, curl, sha256sum,
   plugin access and lab CA trust. The host needs Maven and a JDK with
   keytool for anonymous resolution. Use a public scratch repository and
   the scoped Forgejo package publisher or GitLab's native job token.
+
 - **Interrupted signed releases:** `TestGitLabRelease_InterruptedGoCLI/gitlab`
   uses the disposable Go setup above. It cancels the child collection job
   and retries that job by ID. `TestForgejoRelease_RerunAfterInterruption/forgejo`
@@ -351,6 +364,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   its version. Verify the exact release inventory and file signatures,
   including after a pre-build interruption. For the patch, compare its own
   fresh build with the signed handoff and published bytes.
+
 - **Disposable Forgejo file releases:** For internal Go, Cargo, npm or Maven fixtures,
   set `LAB_ENDPOINTS=forgejo`, `FORGE_CI_E2E_FORGEJO_EPHEMERAL_RELEASE=1`,
   `SIGNER_IMAGE` and the matching `GO_IMAGE`, `CARGO_IMAGE`, `NPM_IMAGE`
@@ -361,6 +375,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   Cosign material, and selects `release-token-source: job` in both calls.
   The called jobs need repository read and release write access respectively.
   Use `PROVISION_RELEASE` instead on runners without that support.
+
 - **Release renderer mirror:** If runners cannot download git-cliff directly,
   set `FORGE_CI_E2E_GIT_CLIFF_ARCHIVE` to the absolute path of the original
   x86_64 Linux musl tarball. The harness verifies the [layer pin](../.forgejo/actions/generate-changelog/versions.env)
@@ -369,6 +384,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   archive again. SHA-256 repositories and Cargo use git-chglog instead.
   Set `FORGE_CI_E2E_GIT_CHGLOG_ARCHIVE` to its pinned Linux amd64 tarball
   for those cases.
+
 - **Externally provisioned releases:** provide `SIGNER_IMAGE`, the appropriate `GO_IMAGE`,
   `MAVEN_IMAGE`, `CARGO_IMAGE`, `NPM_IMAGE` or `CONTAINER_IMAGE`, and
   `COSIGN_PUBLIC_KEY_FILE`. Go, Cargo and meta releases also need
@@ -425,6 +441,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   for the key-free version job and the build. Select `forgejo/public-sha1` or
   `forgejo/private-sha256` beneath `cargo-cli` for one run.
   The offline archive check uses Cargo and git-chglog for both Git formats.
+
 - **Base signature and promotion:** Run
   `just live '^TestSign_BaseImages_AreAcceptedByTheBaseImageVerifier$'`
   with `FORGE_CI_TEST_SOURCE` and local Cosign. For same-host Forgejo,
@@ -437,15 +454,18 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   The CLI signs a staged fixture locally with a temporary key and checks
   workflow identity before writing the final tag. GitLab also checks the
   promotion report on refusal, success and retry.
+
 - **GitLab candidate recovery:** `TestGitLabRelease_ConsumerInterruptedRecovery/gitlab`
   uses the disposable Kaniko consumer setup with `PROBE_IMAGE` for the
   checkpoint. It cancels the child after candidate publication and retries
   the same child before checking the final signed delivery.
+
 - **Consecutive Forgejo releases:** run `TestForgejoRelease_ConsecutiveRetention`
   with the disposable Forgejo Go setup. Select one `forgejo/public-sha1`
   or `forgejo/private-sha256` leaf per invocation to allow time for two
   signed workflows. Use the matching renderer archive for that object format.
   The second publication must remove only the first release's executables.
+
 - **Consecutive GitLab releases:** select `TestGitLabRelease_Consecutive/gitlab/go`
   or its `retention` or `base` sibling separately. Use the matching
   Go or base release inputs, with Maintainer merge access on
@@ -454,6 +474,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   Each leaf makes two releases under one pinned policy, with a marker-only
   merge between them. `retention` uses Go with `release-asset-retention: '1'`;
   only the old executable should disappear, including its original upload.
+
 - **Base graph:** `TestRelease_BaseGraph` needs `SIGNER_IMAGE`, `KANIKO_IMAGE`
   and, on GitLab, `BASE_IMAGE` with the release tools, SSH, Trivy and Syft.
   For `TestRelease_BaseGraph/forgejo` use `FORGEJO_EPHEMERAL_RELEASE=1`,
@@ -474,6 +495,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   The test checks the signed
   inventory against the prepared commit, then reads each final tag and
   verifies the signature on its digest.
+
 - **Private GitLab parent:** `TestGitLabRelease_PrivateParent/gitlab` uses
   the GitLab base graph inputs and `GITLAB_PROJECT_PUBLISHER=1`. With external
   provisioning, set `RELEASE_SSH_PUBLIC_KEY_FILE` and supply only release
@@ -483,6 +505,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   `read_registry` grant on the private publication project. A different
   private project supplies the access control image. Both deploy tokens
   are revoked before their projects are deleted.
+
 - **Resolved image plan:** `TestForgejoLayer_ResolvedImagePlan/forgejo`
   uses a public SHA-256 consumer. Both `unsigned` and `signed` need
   `KANIKO_IMAGE` and `IMAGE_PUBLISH_IMAGE` pinned on the lab registry.
@@ -502,6 +525,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   access to the public databases.
   For internal Trivy data, pair `TRIVY_VULN_DB` with `TRIVY_JAVA_DB` or
   `TRIVY_CACHE_DIR` with `TRIVY_MAX_AGE` (for example `48h`).
+
 - **Interrupted npm release:** `TestForgejoRelease_InterruptedNPMRecovery/forgejo`
   uses the external npm inputs with `EXTERNAL_PACKAGES=npm-recovery` and
   `CONSUMER_VISIBILITY=private`. Choose unused package names. The build
@@ -512,6 +536,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   grants publication for the fresh patch after cancellation. For each
   approval, stdout must contain exactly `approved <kind> <repository-ID> <staged-SHA>`
   followed by a newline. A single-release grant cannot authorize this trial.
+
 - **Provisioning:** `PROVISION_RELEASE` is the absolute path of a trusted,
   operator-provided executable. It runs after scratch repository creation,
   normally before the first consumer push, with five arguments: forge, `owner/repo`,
@@ -535,10 +560,12 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   values as requests, not grants. Reject unsupported combinations and
   mismatches with the actual staged policy. Stable approval does not cover
   distro publication. The two npm recovery approvals remain separate.
+
 - **Package consumers:** use `NPM_IMAGE` with Node and npm, or `GRADLE_IMAGE`
   with JDK 21, Bash, curl, Git and JVM trust for the lab CA. Gradle also
   needs the checksum-pinned wrapper distribution. GitLab npm uses its job
   token. Forgejo cleanup targets the exact owner-scoped package version.
+
 - **Forgejo package publisher:** for npm, Gradle, Maven, Rust development
   image snapshots and unsigned resolved-image plans, set
   `FORGE_CI_E2E_PACKAGE_PUBLISHER` to the absolute `package-publish.json`
@@ -553,6 +580,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   the private files. This token covers the owner's packages. Only when
   the setting is absent does the harness call `PROVISION_RELEASE` with
   `npm-package`, `gradle-package` or `maven-package`.
+
 - **Forgejo npm development:** `TestForgejoLayer_NPMApplicationDevelopment`
   dispatches `development.yml` on main and builds `snapshot-check`. Provide
   `NPM_IMAGE` with Node 24.17.0, npm and an offline npx cache for
@@ -561,16 +589,19 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   `FORGE_CI_E2E_PACKAGE_PUBLISHER` for the scratch registry publisher
   (`DEVELOPMENT_REGISTRY_TOKEN`), or supply `REGISTRY_USERNAME` and
   `REGISTRY_PASSWORD_FILE` when the publisher setting is absent.
+
 - **Maven reactor development:** `TestForgejoMavenReactorConsumer_Development`
   uses the package publisher and `MAVEN_IMAGE` with Maven, JDK 21,
   lab CA trust and access to Maven plugins. The fresh consumer depends only
   on `app`. After running the application, Maven resolves sources and
   Javadoc transitively. The job compares all nine cached files against the
   build handoff. The host independently checks the registry downloads.
+
 - **Exported Maven publications:** `MAVEN_IMAGE` needs Bash, `jar`, curl,
   sha256sum and lab CA trust. Forgejo uses the package publisher;
   GitLab uses the job token. Both jobs deploy JAR and AAR
   files. Snapshot runs verify build number two and read back its archive.
+
 - **Rust development:** `TestGitLab_RustDevelopment` and
   `TestForgejoLayer_RustDevelopment` need an exclusive
   restricted `kaniko-userns` linux/amd64 pool, a writable project registry
@@ -590,6 +621,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   must return the exact digest for the expected revision and version and
   reject a wrong revision without printing a digest. `TestOfflineRustDevelopmentReceipt`
   uses a loopback registry and needs Linux/amd64, Cargo and BusyBox.
+
 - **Forgejo Cargo cache:** `CARGO_IMAGE` needs Cargo 1.85 or newer, Bash, Git,
   curl, grep, tar and sha256sum. The runner needs its Actions v1 cache service and
   access to the crates.io sparse index and archives. Allow ten sequential
@@ -606,9 +638,11 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   13.2.2 can reserve both entries; other v1 services may return a reservation
   conflict to one client. The next job must restore the expected crate bytes
   before Cargo can repair them.
+
 - **GitLab branch protection:** the minimal case seeds `main` through the
   API. `TestGitLabRelease_ConsumerBranchProtection` pushes the Go CLI
   fixture with Git. Both use a fresh deploy key without release credentials.
+
 - **GitLab Buildah capability:** `TestGitLabRelease_BuildImageCapability`
   runs on the exclusive privileged linux/amd64 pool. The scratch account
   must be able to list project runners. The route must have one online,
@@ -622,10 +656,12 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   archive of `containers/buildah-job`, `BUILDAH_ARCHIVE_SHA256` to its
   reviewed SHA-256 and `GITLAB_PROJECT_PUBLISHER=1`. The controller stages
   the image in the private probe project and verifies its registry digest.
+
 - **GitLab exclusive builder:** `TestGitLabCheck_ExclusiveBuilder` needs a
   pinned linux/amd64 `PROBE_IMAGE` with a shell, an ordinary runner and one
   online registration for the exclusive `kaniko-userns` pool. The scratch
   account must be able to list the project's runners.
+
 - **GitLab container scanning:** `PROBE_IMAGE` must be pinned for linux/amd64
   and provide `sh`, `mkdir` and `base64`. The local candidate processes a fixed
   Trivy finding through `release-images publish --dry-run`. The runner uploads
@@ -637,6 +673,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   assertion; require both `ingestion` subtests to
   pass for ingestion coverage. The evidence directory retains verified report
   bytes under `scan-<project>-<pipeline>-<job>-*`.
+
 - **GitLab policy controls:** the signing-policy challenge uses an inert canary,
   never a signing key. It requires the inbound job-token allowlist and
   support for fine-grained self-scope policies. The branch check needs
@@ -651,6 +688,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   identifies the promoted commit and job ID. It requires skipped downstream
   jobs and a retained pre-write journal. The full job history must show the
   canceled attempt and exactly one successful promotion retry.
+
 - **File snapshots:** `TestForgejoSnapshot_Files` and `TestGitLabSnapshot_Files`
   need a pinned `GO_IMAGE` with Go, Bash, Git, curl, jq, writable Go caches
   and lab CA trust. No publisher credentials are needed. The tests download
@@ -659,6 +697,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   Neither seed push may start a pipeline. Before configuring a publisher,
   the harness checks for an empty pipeline history; after success it requires
   the API dispatch to be the only parent pipeline.
+
 - **npm workspace file snapshots:** `TestSnapshot_NPMFiles` dispatches
   `development.yml` on Forgejo `main` or requests a GitLab API pipeline on
   protected `main` through a separately pinned policy. Both build `development`.
@@ -682,6 +721,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   required leaf, for example `TestSnapshot_NPMFiles/gitlab/private-sha1`.
   `TestOfflineSnapshot_NPMFiles` checks the fixture and archive reader with
   local npm and `FORGE_CI_TEST_BINARY`.
+
 - **Other registry checks:** configure the local Docker credential helper
   and CA trust for registry and Cosign reads. GitLab image snapshots need a
   tagged amd64 build pool, `GO_IMAGE` and `KANIKO_IMAGE`.
@@ -713,6 +753,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   the scratch account's endpoint-authenticated lab registry. Rollback
   stops after promotion and uses a fresh process to undo the journal. It does
   not simulate a crash mid-write.
+
 - **Refresh the offline scanner:** On a trusted, network-enabled staging host,
   use the pinned Trivy 0.76.1 with no ambient `TRIVY_*` overrides. Set
   `STAGING` to an absolute, private, persistent directory outside the checkout.
@@ -750,6 +791,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   `TRIVY_CACHE_DIR=/opt/trivy` and `TRIVY_MAX_AGE=48h`; leave both mirror
   inputs unset. For mirror mode instead, set both mirror references and
   neither cache input. These harness variables use the `FORGE_CI_E2E_` prefix.
+
 - **Forgejo base smoke diagnostic:** With a clean `FORGE_CI_TEST_SOURCE` and
   an ordinary linux/amd64 runner, require `TestForgejo_RuntimeBaseSmoke/forgejo`.
   Supply a public native manifest (not an index), its OCI revision and the
@@ -766,6 +808,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   The frozen checkout supplies the smoke steps, script and Containerfile.
   The receipt identifies the scratch push. No builder, publisher or signing
   inputs are needed. This probe cannot replace `TestSelf_RuntimeImages/forgejo`.
+
 - **Forgejo runtime images:** `TestSelf_RuntimeImages/forgejo` needs `GO_IMAGE`
   and an exclusive linux/amd64 Buildah pool. The `build-cli` job starts with
   an empty module cache. Choose a Go image matching the root `go.mod` with
@@ -805,6 +848,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   repository uses an encrypted disposable key and independent readback.
   With the external `runtime` provisioner, set `REGISTRY_USERNAME` and
   `COSIGN_PUBLIC_KEY_FILE` instead.
+
 - **GitLab runtime images:** `TestSelf_RuntimeImages/gitlab` and
   `TestGitLab_RuntimeRelease/gitlab` use Buildah on linux/amd64. Pin
   `RUNTIME_IMAGE` and a reviewed `BUILDAH_IMAGE` on the lab GitLab registry.
@@ -852,6 +896,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   Keep the resulting images separate and use their published digest pins.
   The scanner accepts the same Trivy cache and maximum age or mirror pair
   as the snapshot scenarios.
+
 - **Cross-registry rollback:** Preflight `LAB_ENDPOINTS=forgejo,gitlab`.
   Set `FORGE_CI_E2E_PACKAGE_PUBLISHER` for Forgejo and
   `FORGE_CI_E2E_GITLAB_PROJECT_PUBLISHER=1` for the GitLab destination.
@@ -861,6 +906,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   scoped settings, configure the local Docker keychain for both hosts and
   supply `REGISTRY_USERNAME` and `REGISTRY_PASSWORD_FILE` for Forgejo plus
   `STAGE_REGISTRY_USERNAME` and `STAGE_REGISTRY_PASSWORD_FILE` for GitLab.
+
 - **GitLab cross-project rollback:** `TestGitLabPromotion_NamedStageMultiImageRollback`
   uses local Cosign and a native promotion job on the ordinary amd64 runner.
   Pin `GO_IMAGE` with Bash, curl and sha256sum. The harness protects `main`
@@ -873,6 +919,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   after rollback using each project's own login. Without this setting,
   provide a Docker keychain and one `REGISTRY_USERNAME` and
   `REGISTRY_PASSWORD_FILE` pair with registry access to both projects.
+
 - **Fulcio:** `SIGNER_IMAGE` must include Cosign. `FULCIO_TRUSTED_ROOT` points
   to the lab's public Sigstore trusted-root JSON. To create it with Cosign 3,
   use the Fulcio URL from `forge-labctl targets explain` and the lab's
@@ -892,19 +939,23 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   Forgejo's web URL or `/{project}//.gitlab-ci.yml@refs/heads/main` to
   GitLab's. Keep the double slash in the GitLab identity.
   The standalone CLI probe checks a job-signed blob, not a keyless release.
+
 - **Private GHCR job image:** `LAB_ENDPOINTS=forgejo just ghcr`
   uses a private Forgejo scratch repo and the existing `PRIVATE_JOB_IMAGE`
   on GHCR. Set `GHCR_USERNAME` and `GHCR_PULL_TOKEN_FILE` to a dedicated
   read-only package credential. Choose an uncached linux/amd64 digest.
   The host checks anonymous denial before configuring the runner secret.
+
 - **GitHub:** set `GITHUB_ORG_ID`. Inside `forge-labctl github run` the
   session provides `FORGE_LAB_GITHUB_CONTEXT`; an explicit `GITHUB_CONTEXT`
   takes precedence.
+
 - **Shared GitHub blobs:** `just hosted '^TestGitHubArtifact_SharedBlobs$'`
   uses four Ubuntu jobs in one public scratch repository. Set `LAYER_REPO`,
   its full `ENGINE_REF` commit and matching digest-pinned `RUNTIME_IMAGE`.
   The upload action comes from `FORGE_CI_TEST_SOURCE`; the CLI comes from
   that published runtime. Require `TestGitHubArtifact_SharedBlobs/github`.
+
 - **Hosted image transfer:** `TestGitHub_PublicParentPull/github` and
   `TestGitHub_PublicSourceImageConsumerPR/github` require `LAYER_REPO`,
   `ENGINE_REF` and `RUNTIME_IMAGE`. For the PR also supply the public
@@ -916,6 +967,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   `read:packages`. Confirm public visibility on the retained `hanklankorg`
   package `<LAYER_REPO>/nanolinter-ci-go-<first 12 source digits>` before
   running. The controller checks metadata; image reads remain anonymous.
+
 - **Private parent and package lifecycle:** select
   `TestGitHub_PrivateParentPull/github/pull` or `/restore`. Supply the same
   hosted layer and runtime pins, `GHCR_SCRATCH=1`, and `GHCR_CONTROLLER_FILE`
@@ -926,6 +978,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   by digest with read-only package access. Restoration operates only on the
   package deleted in this trial. Cleanup confirms deletion before repository
   teardown. Use `hanklankorg` with private-by-default GHCR publication.
+
 - **Hosted QA retry:** `TestGitHubPromotion_PostWriteRecovery/github` uses
   the private parent `pull` inputs and a pinned runtime with Cosign and jq.
   The seed job creates two generations of two synthetic images. An ephemeral
@@ -934,11 +987,13 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   job, restores both pointers using the original journal, then submits a
   changed attachment for refusal. This exercises the promotion commands
   directly; the downstream witness publishes no release.
+
 - **Public fork refusal:** `TestHosted_ForkPrivateDependencies/github` reads
   an existing `hanklankorg` scratch PR while its fork still exists. Supply
   `FORK_REPO` (base repository name), `FORK_REPO_ID` (base ID), `FORK_PR`,
   `FORK_HEAD` (full commit), `FORK_RUN_ID`, `LAYER_REPO` and `ENGINE_REF`.
   The run must call one pinned Maven, npm or Gradle app build.
+
 - **Public GitHub consumer PRs:** Run `just hosted '^TestGitHub_PublicConsumerPR$/^github$/^npm$'`
   and require `TestGitHub_PublicConsumerPR/github/npm`. Run `cargo`, `maven`
   and `maven-reactor` separately
@@ -988,6 +1043,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   core lint image plus `MAVEN_IMAGE` and `NPM_IMAGE`. Select both with
   `just hosted '^TestGitHub_PublicConsumerPR$/^github$/^(meta|monorepo)$'`
   and require both full leaf names.
+
 - **GitHub linked delivery:** select `TestGitHub_ConsumerLifecycle/github/public`
   or `TestGitHub_ConsumerLifecycle/github/private`. Set `LAYER_REPO` and
   `ENGINE_REF` to the approved published layer at the clean
@@ -1014,6 +1070,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   scratch repository must allow the controller to disable Actions while it
   pushes 600 empty commits in batches, then restore and verify the original
   Actions policy before pushing the reviewed workflow files.
+
 - **Maven linked delivery:** `TestGitHub_MavenLifecycle/github/{public,private,scans}`
   uses the linked delivery inputs with `RUNTIME_IMAGE_JAVA` (Java 25) instead
   of `GO_IMAGE` and the Java Nanolinter image. Supply `GHCR_SCRATCH=1`,
@@ -1022,6 +1079,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   public repository, requires `GITHUB_SCANS=1` and adds a repository-scoped
   `CODE_SCANNING_TOKEN` to the provisioner's responsibilities. It requires
   a processed analysis for the request tag and commit, even for zero findings.
+
 - **GitHub SARIF:** Use `just hosted '^TestGitHub_SARIFUpload$'` with
   `LAYER_REPO` and `ENGINE_REF` set to the published repository and SHA.
   Require `TestGitHub_SARIFUpload/github` in the verdict. SARIF also needs
@@ -1033,12 +1091,14 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   the feature enabled. An unavailable feature cannot pass this case.
   Both API cases build the local CLI and check a single alert and rejected
   upload without a published layer or runner.
+
 - **GitHub prereleases:** `just hosted '^TestGitHubRelease_PrereleaseAPI$'`
   builds from `FORGE_CI_TEST_SOURCE`. Require both
   `TestGitHubRelease_PrereleaseAPI/github/public`
   and `TestGitHubRelease_PrereleaseAPI/github/private`. Both check that main
   and the annotated tag stay fixed even on refusal. Each publishes a beta
   in its own scratch repository and verifies retry behavior and asset bytes.
+
 - **Signed drafts:** `just hosted '^TestGitHubRelease_SignedDraftRecovery$'`
   requires `FORGE_CI_TEST_SOURCE` and a local Cosign installation. Require both
   `TestGitHubRelease_SignedDraftRecovery/github/public` and
@@ -1058,6 +1118,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   fixed; the second publication must preserve release and asset IDs. A
   same-size payload change must be refused and the original downloads
   must still verify. Signing keys stay local.
+
 - **Hosted builds:** Run
   `just hosted '^TestHostedBuild_Smoke$/^github$/^linux-amd64$'`. This requires
   `TestHostedBuild_Smoke/github/linux-amd64`, a frozen `FORGE_CI_TEST_SOURCE`,
@@ -1068,6 +1129,7 @@ All names below have the `FORGE_CI_E2E_` prefix. Use disposable lab resources.
   in both selector and required leaf with `darwin-arm64` or `darwin-amd64`
   for a Mac build. The same setting enables the separate Darwin PR smoke
   test `TestHosted_MacOSPullRequest` (formerly `TestHosted_MacOSLending`).
+
 - **Public Darwin smoke only:** Leave `FORGE_CI_E2E_HOSTED_MACOS` unset. Set
   `FORGE_CI_E2E_PUBLIC_DARWIN_SMOKE=a7ded29b202bace1dc49a4125eca89cb158cd225`
   and use `just hosted '^TestHostedBuild_Smoke$/^github$/^public-darwin-amd64$'`.

@@ -161,21 +161,23 @@ func TestUploadRunArtifact_RequiresPositiveWireAcknowledgments(t *testing.T) {
 
 			puts, finalizes := 0, 0
 
-			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
 				switch {
-				case strings.HasSuffix(r.URL.Path, "CreateArtifact"):
-					body := map[string]any{"ok": mode != "create-false", "signed_upload_url": "http://" + r.Host + "/blob"}
+				case strings.HasSuffix(req.URL.Path, "CreateArtifact"):
+					body := map[string]any{"ok": mode != "create-false", "signed_upload_url": "http://" + req.Host + "/blob"}
 					if mode == "create-missing-url" {
 						delete(body, "signed_upload_url")
 					}
 
-					_ = json.NewEncoder(writer).Encode(body)
-				case r.Method == http.MethodPut:
+					if err := json.NewEncoder(writer).Encode(body); err != nil {
+						http.Error(writer, err.Error(), http.StatusInternalServerError)
+					}
+				case req.Method == http.MethodPut:
 					puts++
-					_, _ = io.Copy(io.Discard, r.Body)
+					_, _ = io.Copy(io.Discard, req.Body)
 
 					writer.WriteHeader(http.StatusCreated)
-				case strings.HasSuffix(r.URL.Path, "FinalizeArtifact"):
+				case strings.HasSuffix(req.URL.Path, "FinalizeArtifact"):
 					finalizes++
 
 					body := map[string]any{"ok": mode != "finalize-false", "artifact_id": "99"}
@@ -183,7 +185,9 @@ func TestUploadRunArtifact_RequiresPositiveWireAcknowledgments(t *testing.T) {
 						delete(body, "artifact_id")
 					}
 
-					_ = json.NewEncoder(writer).Encode(body)
+					if err := json.NewEncoder(writer).Encode(body); err != nil {
+						http.Error(writer, err.Error(), http.StatusInternalServerError)
+					}
 				default:
 					t.Error("unexpected request")
 				}

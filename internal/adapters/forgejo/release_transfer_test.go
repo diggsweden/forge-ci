@@ -118,9 +118,13 @@ func publishedAssetServer(t *testing.T, asset http.HandlerFunc) *httptest.Server
 			t.Errorf("published release mutated: %s %s", request.Method, request.URL.Path)
 			response.WriteHeader(http.StatusInternalServerError)
 		case strings.HasSuffix(request.URL.Path, "/releases/tags/v1.0.0"):
-			_ = json.NewEncoder(response).Encode(map[string]any{"id": 1, "tag_name": "v1.0.0", "name": "One", "body": "One"})
+			if err := json.NewEncoder(response).Encode(map[string]any{"id": 1, "tag_name": "v1.0.0", "name": "One", "body": "One"}); err != nil {
+				http.Error(response, err.Error(), http.StatusInternalServerError)
+			}
 		case strings.HasSuffix(request.URL.Path, "/releases/1/assets"):
-			_ = json.NewEncoder(response).Encode([]map[string]any{{"id": 2, "name": "app.tgz", "size": 8, "browser_download_url": srv.URL + "/asset"}})
+			if err := json.NewEncoder(response).Encode([]map[string]any{{"id": 2, "name": "app.tgz", "size": 8, "browser_download_url": srv.URL + "/asset"}}); err != nil {
+				http.Error(response, err.Error(), http.StatusInternalServerError)
+			}
 		case request.URL.Path == "/asset":
 			asset(response, request)
 		default:

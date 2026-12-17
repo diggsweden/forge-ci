@@ -117,7 +117,8 @@ func TestRuntimeGitHubSharedPublicationProvenanceAndSign(t *testing.T) {
 				require.NoError(t, os.MkdirAll(dir, 0o700))
 			}
 
-			plan, _ := json.Marshal(map[string]any{"publications": []any{map[string]string{"target": "go", "repository": fixture.in.Plan.Images[0].ImageRepository, "tag": fixture.in.ReleaseTag}}})
+			plan, err := json.Marshal(map[string]any{"publications": []any{map[string]string{"target": "go", "repository": fixture.in.Plan.Images[0].ImageRepository, "tag": fixture.in.ReleaseTag}}})
+			require.NoError(t, err)
 			require.NoError(t, os.WriteFile("runtime-plan/runtime-plan.json", plan, 0o600))
 			require.NoError(t, os.WriteFile("bin/forge-ci", []byte(`#!/bin/sh
 set -eu

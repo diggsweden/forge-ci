@@ -140,7 +140,10 @@ func (f *fakeGitHub) handler() http.Handler {
 			}
 			f.mu.Unlock()
 			response.WriteHeader(http.StatusOK)
-			_ = json.NewEncoder(response).Encode(releases)
+
+			if err := json.NewEncoder(response).Encode(releases); err != nil {
+				http.Error(response, err.Error(), http.StatusInternalServerError)
+			}
 
 			return
 		}
@@ -198,7 +201,10 @@ func (f *fakeGitHub) handler() http.Handler {
 			}
 			f.mu.Unlock()
 			response.WriteHeader(http.StatusOK)
-			_ = json.NewEncoder(response).Encode(assetsToWire(assets))
+
+			if err := json.NewEncoder(response).Encode(assetsToWire(assets)); err != nil {
+				http.Error(response, err.Error(), http.StatusInternalServerError)
+			}
 		case strings.HasPrefix(path, "assets/") && request.Method == http.MethodDelete:
 			var id int64
 
@@ -230,7 +236,9 @@ func (f *fakeGitHub) handler() http.Handler {
 						asset.Name = in.Name
 						f.mu.Unlock()
 
-						_ = json.NewEncoder(response).Encode(assetToWire(asset))
+						if err := json.NewEncoder(response).Encode(assetToWire(asset)); err != nil {
+							http.Error(response, err.Error(), http.StatusInternalServerError)
+						}
 
 						return
 					}
@@ -383,7 +391,9 @@ func (f *fakeGitHub) uploadHandler() http.Handler {
 			delete(wire, "digest")
 		}
 
-		_ = json.NewEncoder(response).Encode(wire)
+		if err := json.NewEncoder(response).Encode(wire); err != nil {
+			http.Error(response, err.Error(), http.StatusInternalServerError)
+		}
 	})
 
 	return mux
