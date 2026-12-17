@@ -100,7 +100,7 @@ The GitHub workflows build the engine from the full 40-character commit their
 1. Install host tools through [MacPorts](https://www.macports.org/):
 
    ```bash
-   sudo port install mise just bash coreutils findutils gsed flock libxml2
+   sudo port install mise just bash coreutils findutils gsed flock libxml2 gnupg2
    export PATH="/opt/local/bin:/opt/local/sbin:$HOME/.local/bin:$PATH"
    ```
 
@@ -128,11 +128,13 @@ The GitHub workflows build the engine from the full 40-character commit their
    command -v bash                    # /opt/local/bin/bash
    bash --version                     # GNU bash 5.x
    gcp --version
+   gmv --version
    grealpath --version
    gfind --version
    gsed --version
    gsha256sum --version
-   command -v flock xmllint
+   gpg --version
+   command -v flock xmllint gpgconf
    ```
 
 4. Install the pinned project tools, including the uv-backed REUSE checker and
