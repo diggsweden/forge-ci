@@ -37,12 +37,17 @@ var defaultTransportProperties = []mavenProperty{
 	{key: "aether.connector.basic.threads", value: "3"},
 }
 
+const (
+	mavenDefineFlag  = "--define"
+	mavenDeployPhase = "deploy"
+)
+
 // mavenValueFlags are Maven CLI flags that consume the next argv token as
 // their value when not joined with "=". Tracking them prevents a flag value
 // like `-f deploy` from being mistaken for a deploy lifecycle phase.
 var mavenValueFlags = map[string]bool{
 	"-b": true, "--builder": true,
-	"-D": true, "--define": true,
+	"-D": true, mavenDefineFlag: true,
 	"-f": true, "--file": true,
 	"-gs": true, "--global-settings": true,
 	"-gt": true, "--global-toolchains": true,
@@ -88,7 +93,7 @@ func isDeployInvocation(args []string) bool {
 		}
 
 		goal, _, _ := strings.Cut(arg, "@")
-		if goal == "deploy" || goal == "site-deploy" {
+		if goal == mavenDeployPhase || goal == "site-deploy" {
 			return true
 		}
 
@@ -96,7 +101,7 @@ func isDeployInvocation(args []string) bool {
 			parts := strings.Split(goal, ":")
 			last := parts[len(parts)-1]
 
-			if parts[0] == "deploy" || last == "deploy" || last == "deploy-file" {
+			if parts[0] == mavenDeployPhase || last == mavenDeployPhase || last == "deploy-file" {
 				return true
 			}
 		}

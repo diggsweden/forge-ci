@@ -316,8 +316,8 @@ func TestRunInherit_RetriesTransient429And503AndSucceeds(t *testing.T) {
 	t.Parallel()
 
 	counter := filepath.Join(t.TempDir(), "attempts")
-	m := mockbinary.New(t)
-	m.Add("mvn", fmt.Sprintf(`
+	mock := mockbinary.New(t)
+	mock.Add("mvn", fmt.Sprintf(`
 count=0
 if [ -f %[1]q ]; then
 	count=$(cat %[1]q)
@@ -335,13 +335,13 @@ fi
 printf '[INFO] BUILD SUCCESS\n'
 `, counter))
 
-	a := mockMaven(m.Path("mvn"))
+	a := mockMaven(mock.Path("mvn"))
 	a.RetryDelay = time.Millisecond
 
 	var stdout, stderr bytes.Buffer
 
 	require.NoError(t, a.RunInherit(t.Context(), &stdout, &stderr, "install", "-DskipTests"))
-	require.Len(t, m.Invocations("mvn"), 3)
+	require.Len(t, mock.Invocations("mvn"), 3)
 	require.Contains(t, stdout.String(), "[INFO] BUILD SUCCESS")
 	require.Contains(t, stderr.String(), "attempt 1/3")
 	require.Contains(t, stderr.String(), "attempt 2/3")
@@ -404,23 +404,23 @@ func TestRunInherit_TransientAndPermanentClassification(t *testing.T) {
 			t.Parallel()
 
 			state := filepath.Join(t.TempDir(), "failed-once")
-			m := mockbinary.New(t)
-			m.Add("mvn", fmt.Sprintf("if [ ! -e %[1]q ]; then : > %[1]q; printf '%%s\\n' %[2]q; exit 1; fi", state, tc.output))
+			mock := mockbinary.New(t)
+			mock.Add("mvn", fmt.Sprintf("if [ ! -e %[1]q ]; then : > %[1]q; printf '%%s\\n' %[2]q; exit 1; fi", state, tc.output))
 
-			a := mockMaven(m.Path("mvn"))
+			a := mockMaven(mock.Path("mvn"))
 			a.RetryAttempts = 3
 			a.RetryDelay = time.Millisecond
 
 			err := a.RunInherit(t.Context(), &bytes.Buffer{}, &bytes.Buffer{}, "test")
 			if tc.wantRetry {
 				require.NoError(t, err)
-				require.Len(t, m.Invocations("mvn"), 2)
+				require.Len(t, mock.Invocations("mvn"), 2)
 
 				return
 			}
 
 			require.Error(t, err)
-			require.Len(t, m.Invocations("mvn"), 1, "permanent error must not retry")
+			require.Len(t, mock.Invocations("mvn"), 1, "permanent error must not retry")
 		})
 	}
 }

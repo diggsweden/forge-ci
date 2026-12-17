@@ -42,7 +42,8 @@ test "$DEPENDENCY_USERNAME" = reader
 
 	calls := mock.Invocations("mvn")
 	require.Len(t, calls, 1)
-	require.Equal(t, args, calls[0].Args)
+	require.Equal(t, args, calls[0].Args[:len(args)])
+	require.Contains(t, calls[0].Args, "-Daether.connector.http.retryHandler.count=5")
 	require.Equal(t, filepath.Join(dir, "module"), calls[0].Cwd)
 }
 

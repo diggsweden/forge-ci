@@ -81,35 +81,6 @@ func (a *Adapter) EvalExpression(ctx context.Context, expr string) (string, erro
 	}, retry.WithBackoff(retry.Exponential), retry.WithMaxWait(defaultRetryMaxWait))
 }
 
-func (a *Adapter) evalOnce(ctx context.Context, env, args []string) (string, []byte, []byte, error) {
-	cmd := safeexec.Command(ctx, a.bin(), args...)
-	cmd.Env = env
-	cmd.Dir = a.Dir
-
-	// The value is stdout alone. A JVM that prints a notice on stderr
-	// ("Picked up JAVA_TOOL_OPTIONS: ...") must not have it read back as the
-	// project version; stderr travels only on the error.
-	var stderr bytes.Buffer
-
-	cmd.Stderr = &stderr
-
-	out, err := cmd.Output()
-	if err != nil {
-		wrapped := safeexec.WrapError(err, a.bin(), "help:evaluate")
-		if stderr.Len() == 0 {
-			return "", out, nil, wrapped
-		}
-		// Defense-in-depth: a maven plugin diagnostic could in principle
-		// echo PEM key material or a JWT-shaped token. `help:evaluate`
-		// is a metadata query (no auth), so this is theoretical — but
-		// the redactor is a tripwire for any future plugin that would
-		// echo such material on stderr.
-		return "", out, stderr.Bytes(), fmt.Errorf("%w\n%s", wrapped, safeexec.RedactKeyMaterial(stderr.Bytes()))
-	}
-
-	return strings.TrimRight(string(out), "\n"), out, stderr.Bytes(), nil
-}
-
 // RunInherit invokes `mvn` with the given arguments and streams stdout
 // and stderr to the provided writers. Build/test/package steps want this
 // path so the user sees Maven's own progress in the CI log.
@@ -196,6 +167,35 @@ func firstArg(args []string) string {
 	}
 
 	return args[0]
+}
+
+func (a *Adapter) evalOnce(ctx context.Context, env, args []string) (string, []byte, []byte, error) {
+	cmd := safeexec.Command(ctx, a.bin(), args...)
+	cmd.Env = env
+	cmd.Dir = a.Dir
+
+	// The value is stdout alone. A JVM that prints a notice on stderr
+	// ("Picked up JAVA_TOOL_OPTIONS: ...") must not have it read back as the
+	// project version; stderr travels only on the error.
+	var stderr bytes.Buffer
+
+	cmd.Stderr = &stderr
+
+	out, err := cmd.Output()
+	if err != nil {
+		wrapped := safeexec.WrapError(err, a.bin(), "help:evaluate")
+		if stderr.Len() == 0 {
+			return "", out, nil, wrapped
+		}
+		// Defense-in-depth: a maven plugin diagnostic could in principle
+		// echo PEM key material or a JWT-shaped token. `help:evaluate`
+		// is a metadata query (no auth), so this is theoretical — but
+		// the redactor is a tripwire for any future plugin that would
+		// echo such material on stderr.
+		return "", out, stderr.Bytes(), fmt.Errorf("%w\n%s", wrapped, safeexec.RedactKeyMaterial(stderr.Bytes()))
+	}
+
+	return strings.TrimRight(string(out), "\n"), out, stderr.Bytes(), nil
 }
 
 func (a *Adapter) bin() string {

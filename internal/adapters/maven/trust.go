@@ -108,8 +108,8 @@ func (a *Adapter) trustedEnvironment(ctx context.Context, dir string, args ...st
 
 func callerMavenTruststore(args, env []string) bool {
 	for index, arg := range args {
-		property := strings.TrimPrefix(strings.TrimPrefix(arg, "-D"), "--define=")
-		if (arg == "-D" || arg == "--define") && index+1 < len(args) {
+		property := strings.TrimPrefix(strings.TrimPrefix(arg, "-D"), mavenDefineFlag+"=")
+		if (arg == "-D" || arg == mavenDefineFlag) && index+1 < len(args) {
 			property = args[index+1]
 		}
 
