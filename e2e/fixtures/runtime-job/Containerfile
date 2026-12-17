@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+
+# Supply a reviewed non-root scanner or signer base and only the checked
+# native CLI in the build context. Keep the two toolchains separate.
+ARG BASE
+FROM ${BASE}
+ARG ENGINE_SHA256
+COPY --chmod=0555 forge-ci /usr/local/bin/forge-ci
+# hadolint ignore=DL4006
+RUN test "$(id -u)" != 0 && \
+    printf '%s  /usr/local/bin/forge-ci\n' "$ENGINE_SHA256" | sha256sum -c - && \
+    forge-ci --version

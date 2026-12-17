@@ -1,0 +1,91 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+name: Resolved release image policy
+on: [push]
+env:
+  IMAGE_REPOSITORY: @REPO@
+  CI_IMAGE_BUILDER: kaniko
+  CI_IMAGE_BUILDER_JOB_IMAGE: ${{ vars.CI_IMAGE_BUILDER_JOB_IMAGE }}
+jobs:
+  policy:
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
+    container: ${{ vars.CI_IMAGE_BUILDER_JOB_IMAGE }}
+    outputs:
+      image-plan: ${{ steps.policy.outputs.image-plan }}
+    steps:
+      - uses: @SETUP@
+        with:
+          expected-sha256: @CHECKSUM@
+      - id: policy
+        run: |
+          set -euo pipefail
+          builder=$(forge-ci container builder-identity)
+          # Omit scan policy to exercise the default gate.
+          plan=$(jq -cn --arg repo "$IMAGE_REPOSITORY" --arg builder "$builder" '
+            {"image-repository":$repo,"candidate-tag":"staging-v0.0.1","final-tag-name":"v0.0.1",name:"final"} as $common |
+            {builds:[$common + {arch:"amd64",platform:"linux/amd64","container-file":"final/Containerfile",
+              context:"final",target:"selected","build-args":"",labels:"org.example.fixture=resolved-image-plan",
+              "builder-material-id":$builder}],
+             images:[$common + {role:"distroless","image-kind":"release",archs:"amd64",
+              "provenance-json":"{\"review_fixture\":\"resolved-image-plan\"}"}]}')
+          printf 'image-plan=%s\n' "$plan" >> "$FORGEJO_OUTPUT"
+  images:
+    needs: policy
+    uses: @WORKFLOW@
+    with:
+      runs-on: ${{ vars.CI_RUNNER_LABEL }}
+      build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER }}
+      forge-ci-repository: @LAYER@
+      forge-ci-sha: @SHA@
+      release-sha: ${{ forgejo.sha }}
+      release-tag: v0.0.1
+      image-repository: @REPO@
+      image-plan-json: ${{ needs.policy.outputs.image-plan }}
+      artifact-name: resolved-release-review
+      publish-image: @PUBLISH@
+      enforce-vulnerabilities: true
+      trivy-db-repository: ${{ vars.TRIVY_VULN_DB }}
+      trivy-java-db-repository: ${{ vars.TRIVY_JAVA_DB }}
+      trivy-cache-dir: ${{ vars.TRIVY_CACHE_DIR }}
+      trivy-db-max-age: ${{ vars.TRIVY_MAX_AGE }}
+    secrets:
+      RELEASE_REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
+  check:
+    needs: images
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
+    container: ${{ vars.CI_IMAGE_BUILDER_JOB_IMAGE }}
+    steps:
+      - env:
+          LEDGER_JSON: ${{ needs.images.outputs['ledger-json'] }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$LEDGER_JSON" | jq -e --arg repo "$IMAGE_REPOSITORY" '
+            length == 1 and .[0].role == "distroless" and .[0].image_kind == "release" and
+            (.[0].ref | startswith($repo + "@sha256:")) and
+            .[0].provenance.review_fixture == "resolved-image-plan"' >/dev/null
+          checksum=$(printf '%s' "$LEDGER_JSON" | sha256sum)
+          printf 'RESOLVED_LEDGER_OK:%s\n' "${checksum%% *}"
+  sign:
+    needs: [images, check]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
+    container: @SIGNER@
+    steps:
+      - uses: @SETUP@
+        with:
+          expected-sha256: @CHECKSUM@
+      - run: forge-ci artifact download --name resolved-release-review --dir dist
+      - env:
+          FORGE_CI_COSIGN_TRANSPARENCY: none
+          COSIGN_KEY: ${{ secrets.RELEASE_COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.RELEASE_COSIGN_PASSPHRASE }}
+          REGISTRY_TOKEN: ${{ secrets.RELEASE_REGISTRY_TOKEN }}
+          REGISTRY_USER: ${{ vars.RELEASE_REGISTRY_USER }}
+          SERVER_URL: ${{ forgejo.server_url }}
+          SOURCE_REPOSITORY: ${{ forgejo.repository }}
+        run: |
+          set -euo pipefail
+          forge-ci container release-images sign --dist-dir dist --tag v0.0.1 \
+            --server-url "$SERVER_URL" --repository "$SOURCE_REPOSITORY" \
+            --image-repository "$IMAGE_REPOSITORY" --method kms --key env://COSIGN_KEY \
+            --enable-slsa=false --enable-analyzed-container-sbom=false
+          echo RESOLVED_SIGNATURE_OK

@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+name: npm application development
+on:
+  workflow_dispatch:
+jobs:
+  snapshot:
+    uses: @ENGINE@/.forgejo/workflows/snapshot-images.yml@@PIN@
+    with:
+      branch: snapshot-check
+      artifacts-config: .forge-ci/npm-application.yml
+      forge-ci-repository: @ENGINE@
+      forge-ci-sha: @PIN@
+      runs-on: ${{ vars.CI_RUNNER_LABEL }}
+      build-runs-on-linux-amd64: ${{ vars.CI_RUNNER_LABEL_CONTAINER }}
+      image-repository: ${{ vars.SERVICE_IMAGE_REPOSITORY }}
+      registry-username: ${{ vars.DEVELOPMENT_REGISTRY_USERNAME }}
+    secrets:
+      SNAPSHOT_REGISTRY_PASSWORD: ${{ secrets.DEVELOPMENT_REGISTRY_TOKEN }}
+  checked-package:
+    needs: snapshot
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
+    container:
+      image: @IMAGE@
+    steps:
+      - uses: @ACTIONS@setup-forge-ci@@PIN@
+      - uses: @ACTIONS@checkout-consumer@@PIN@
+        with:
+          ref: ${{ needs.snapshot.outputs.source-sha }}
+      - name: Original npm lifecycle
+        env:
+          NODE_VERSION: '24.17.0'
+          CYCLONEDX_VERSION: '6.0.1'
+          npm_config_offline: 'true'
+        run: |
+          set -euo pipefail
+          home=$(mktemp -d)
+          trap 'rm -rf -- "$home"' EXIT
+          cp -R "$(npm config get cache)" "$home/cache"
+          export HOME="$home" npm_config_cache="$home/cache"
+          forge-ci build npm run
+          echo NPM_BUILD_OK
+      - name: Retain checked package before installed oracle
+        env:
+          SOURCE_SHA: ${{ needs.snapshot.outputs.source-sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          mkdir -p retained-package
+          cp -- ./*.tgz retained-package/
+          printf '%s\n' "$SOURCE_SHA" > retained-package/source-sha.txt
+          sha256sum retained-package/*.tgz > retained-package/SHA256SUMS
+          forge-ci artifact upload --name "npm-application-$SOURCE_SHA" --dir retained-package --if-no-files error
+          bash npm-oracle.sh "$PWD/retained-package"
+          echo "NPM_APPLICATION_ORACLE_OK:$SOURCE_SHA"

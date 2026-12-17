@@ -1,0 +1,196 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+name: Recover QA promotion
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {type: choice, options: [promote, rollback, mismatch], required: true}
+      original: {type: string, default: ''}
+permissions: {contents: read, actions: read}
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  DIGEST: ${{ vars.CHECKPOINT_DIGEST }}
+jobs:
+  prepare:
+    if: inputs.mode != 'rollback'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container: &runtime
+      image: '@RUNTIME@'
+      options: --user 1001:0
+    steps:
+      - &checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          repository: '@ENGINE@'
+          ref: '@SHA@'
+          path: _forge_ci_bootstrap
+          persist-credentials: false
+      - &bootstrap
+        name: Verify pinned CLI
+        uses: ./_forge_ci_bootstrap/.github/actions/consume-canonical-cli
+        with:
+          forge-ci-repository: '@ENGINE@'
+          forge-ci-sha: '@SHA@'
+          runtime-image: '@RUNTIME@'
+          tool-profile: runtime
+      - name: Seal checkpoint
+        env:
+          LEDGER: ${{ vars.RECOVERY_LEDGER }}
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          mkdir -p checkpoint/dist
+          printf '%s' "$LEDGER" > checkpoint/dist/release-images.json
+          for role in a b; do
+            printf '{"fixture":"primitive-recovery","image":"%s"}' "$role" > "checkpoint/dist/provenance-$role.json"
+          done
+          test "$(forge-ci release dist-digest --dist-dir checkpoint --manifest-root .)" = "$DIGEST"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with: {name: checkpoint, path: checkpoint/, retention-days: 1, if-no-files-found: error}
+  sign:
+    needs: prepare
+    permissions: &publish {contents: read, actions: read, packages: write}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container: *runtime
+    steps:
+      - *checkout
+      - *bootstrap
+      - &checkpoint
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with: {name: checkpoint, path: downloaded, run-id: '${{ github.run_id }}', github-token: '${{ github.token }}'}
+      - name: Change second attachment
+        if: inputs.mode == 'mismatch'
+        run: |
+          test -s downloaded/dist/provenance-b.json
+          echo '{"fixture":"foreign","image":"b"}' > downloaded/dist/provenance-b.json
+      - &validate
+        name: Validate exact checkpoint
+        run: |
+          forge-ci validate dist --dist-dir downloaded --manifest-root . --expected-digest "$DIGEST" \
+            --stage-dir evidence 2>"$RUNNER_TEMP/validation.txt"
+      - name: Confirm digest refusal
+        if: failure() && inputs.mode == 'mismatch'
+        run: |
+          grep -Fq 'staged dist digest mismatch across job boundary' "$RUNNER_TEMP/validation.txt"
+          test ! -e evidence
+      - name: Sign admitted images
+        if: success()
+        env:
+          MODE: ${{ inputs.mode }}
+          COSIGN_KEY: ${{ secrets.RECOVERY_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.RECOVERY_PASSWORD }}
+          FORGE_CI_COSIGN_TRANSPARENCY: none
+          REGISTRY_PASSWORD: ${{ github.token }}
+        run: |
+          test "$MODE" = promote
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$REGISTRY_PASSWORD" | cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          unset REGISTRY_PASSWORD
+          cosign signing-config create --no-default-rekor --no-default-fulcio --no-default-oidc --no-default-tsa --out "$DOCKER_CONFIG/config-sign.json"
+          cosign trusted-root create --out "$DOCKER_CONFIG/root.json"
+          for role in a b; do
+            ref=$(jq -er --arg role "$role" '.[] | select(.role == $role) | .ref' evidence/dist/release-images.json)
+            cosign sign --yes --signing-config "$DOCKER_CONFIG/config-sign.json" --trusted-root "$DOCKER_CONFIG/root.json" --key env://COSIGN_KEY "$ref"
+            forge-ci container attest --method kms --key env://COSIGN_KEY --type https://example.invalid/primitive/v1 --predicate "evidence/dist/provenance-$role.json" "$ref"
+          done
+  promote:
+    needs: [prepare, sign]
+    permissions: *publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container: *runtime
+    steps:
+      - *checkout
+      - *bootstrap
+      - *checkpoint
+      - *validate
+      - name: Recover original journal
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        if: github.run_attempt == 2
+        with: {name: recovery-1, path: state, run-id: '${{ github.run_id }}', github-token: '${{ github.token }}'}
+      - &verify
+        name: Verify both signed subjects
+        env:
+          REGISTRY_PASSWORD: ${{ github.token }}
+          PUBLIC_KEY: ${{ vars.RECOVERY_PUBLIC_KEY }}
+        run: |
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$REGISTRY_PASSWORD" | cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          unset REGISTRY_PASSWORD
+          printf '%s' "$PUBLIC_KEY" > "$DOCKER_CONFIG/key.pub"
+          for role in a b; do
+            ref=$(jq -er --arg role "$role" '.[] | select(.role == $role) | .ref' evidence/dist/release-images.json)
+            cosign verify --key "$DOCKER_CONFIG/key.pub" --insecure-ignore-tlog "$ref" >/dev/null
+            cosign verify-attestation --key "$DOCKER_CONFIG/key.pub" --insecure-ignore-tlog --type https://example.invalid/primitive/v1 "$ref" |
+              jq -e --arg role "$role" '(.payload | @base64d | fromjson).predicate == {fixture:"primitive-recovery", image:$role}'
+          done
+      - name: Promote QA
+        env:
+          LEDGER_EXPECTED_IMAGE_REPOSITORY: ${{ env.IMAGE }}
+          REGISTRY_PASSWORD: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+            test ! -e state
+          else
+            test "$GITHUB_RUN_ATTEMPT" = 2
+            test -s state/image-promotions-qa.jsonl
+          fi
+          forge-ci container release-images promote --dist-dir evidence/dist --state-dir state \
+            --tag v0.0.2 --stage qa --registry-username "$GITHUB_ACTOR" --dry-run=false
+          jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg source "$GITHUB_SHA" \
+            '{run:$run,attempt:$attempt,source:$source,command:"promotion-returned-success"}' > state/post-write.json
+          if [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]; then exit 42; fi
+      - name: Retain journal
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: recovery-${{ github.run_attempt }}
+          # The CLI's sibling .lock is not part of the recovery payload.
+          path: |
+            state/image-promotions-qa.jsonl
+            state/post-write.json
+          retention-days: 1
+          if-no-files-found: error
+  publish:
+    needs: promote
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Witness successful retry
+        run: test "$GITHUB_RUN_ATTEMPT" = 2
+  rollback:
+    if: inputs.mode == 'rollback'
+    permissions: *publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container: *runtime
+    steps:
+      - *checkout
+      - *bootstrap
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with: {name: checkpoint, path: downloaded, run-id: '${{ inputs.original }}', github-token: '${{ github.token }}'}
+      - *validate
+      - name: Recover original journal
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with: {name: recovery-1, path: state, run-id: '${{ inputs.original }}', github-token: '${{ github.token }}'}
+      - name: Restore QA
+        env:
+          LEDGER_EXPECTED_IMAGE_REPOSITORY: ${{ env.IMAGE }}
+          REGISTRY_PASSWORD: ${{ github.token }}
+          FORGE_CI_PACKAGE_API_TOKEN: ${{ github.token }}
+          ORIGINAL: ${{ inputs.original }}
+        run: |
+          test -s state/image-promotions-qa.jsonl
+          jq -e --arg run "$ORIGINAL" --arg source "$GITHUB_SHA" \
+            '.run == $run and .attempt == "1" and .source == $source and .command == "promotion-returned-success"' state/post-write.json
+          forge-ci container release-images rollback --dist-dir evidence/dist --state-dir state \
+            --tag v0.0.2 --stage qa --registry-username "$GITHUB_ACTOR" --dry-run=false
+      - *verify

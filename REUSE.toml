@@ -36,6 +36,8 @@ SPDX-License-Identifier = "CC0-1.0"
 path = [
   ".forge-ci/allowed_signers",
   ".gitignore",
+  "e2e/go.mod",
+  "e2e/go.sum",
   "blackbox/go.mod",
   "blackbox/go.sum",
   "blackbox/mise.lock",
@@ -79,6 +81,7 @@ SPDX-License-Identifier = "CC0-1.0"
 [[annotations]]
 path = [
   "examples/base-images/images/base/base.txt",
+  "e2e/fixtures/**",
   "blackbox/fixtures/**",
   "examples/base-images/images/debug/debug.txt",
   "examples/base-images/images/tools/tools.txt",

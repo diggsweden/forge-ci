@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+name: Maven reactor development
+on:
+  push:
+    branches: [development]
+jobs:
+  build:
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
+    container:
+      image: @IMAGE@
+    steps:
+      - uses: @ACTIONS@setup-forge-ci@@PIN@
+      - uses: @ACTIONS@checkout-consumer@@PIN@
+      - name: Give the arbitrary runner UID a private Maven home
+        run: |
+          home=$(mktemp -d)
+          printf 'HOME=%s\nMAVEN_OPTS=-Duser.home=%s\n' "$home" "$home" >> "$GITHUB_ENV"
+      - uses: @ACTIONS@build-maven@@PIN@
+        with:
+          commit: ${{ forgejo.sha }}
+          build-type: lib
+          profile: central-release
+  publish:
+    needs: build
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
+    container:
+      image: @IMAGE@
+    steps:
+      - uses: @ACTIONS@setup-forge-ci@@PIN@
+      - run: forge-ci artifact download --name maven-build-artifacts --dir dist
+      - name: Publish only the prebuilt reactor
+        env:
+          FORGEJO_TOKEN: ${{ secrets.RC_PACKAGE_TOKEN }}
+        run: |
+          set -eu
+          home=$(mktemp -d)
+          trap 'rm -rf -- "$home"' EXIT
+          export HOME="$home" MAVEN_OPTS="-Duser.home=$home"
+          forge-ci publish forge-packages deploy --project-type maven --from-build --snapshot --working-dir dist --version 0.1.0-SNAPSHOT
+  consume:
+    needs: publish
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL) }}
+    container:
+      image: @IMAGE@
+    steps:
+      - uses: @ACTIONS@setup-forge-ci@@PIN@
+      - uses: @ACTIONS@checkout-consumer@@PIN@
+      - name: Resolve only app from the registry in a fresh repository
+        env:
+          MAVEN_REGISTRY_URL: ${{ forgejo.server_url }}/api/packages/${{ forgejo.repository_owner }}/maven
+          SOURCE_SHA: ${{ forgejo.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          fresh=$(mktemp -d)
+          trap 'rm -rf -- "$fresh"' EXIT
+          export HOME="$fresh" MAVEN_OPTS="-Duser.home=$fresh"
+          cp -R consumer "$fresh/project"
+          cd "$fresh/project"
+          mv pom.xml.in pom.xml
+          forge-ci build maven exec --working-dir . -- --batch-mode --no-transfer-progress \
+            -U -Dmaven.repo.local="$fresh/cache" package org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies
+          java -cp 'target/classes:target/dependency/*' ReactorSmoke
+          # Only after the app-only smoke test, resolve both classifiers transitively.
+          for classifier in sources javadoc; do
+            forge-ci build maven exec --working-dir . -- --batch-mode --no-transfer-progress \
+              -U -Dmaven.repo.local="$fresh/cache" org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies \
+              -Dclassifier="$classifier" -DfailOnMissingClassifierArtifact=true
+          done
+          forge-ci artifact download --name maven-build-artifacts --dir producer
+          cache="$fresh/cache/@GROUP_PATH@"
+          version=@VERSION@
+          cmp producer/pom.xml "$cache/parent/$version/parent-$version.pom"
+          for module in library app; do
+            stem="$module-$version"
+            resolved="$cache/$module/$version/$stem"
+            cmp "producer/$module/pom.xml" "$resolved.pom"
+            for suffix in .jar -sources.jar -javadoc.jar; do
+              cmp "producer/$module/target/$stem$suffix" "$resolved$suffix"
+            done
+          done
+          echo "LIBRARY_REGISTRY_ORACLE_OK:$SOURCE_SHA"

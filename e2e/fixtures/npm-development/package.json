@@ -1,0 +1,7 @@
+{
+  "name": "fci-development",
+  "version": "0.1.0",
+  "bin": {"fci-development": "cli.js"},
+  "files": ["cli.js", "source.txt"],
+  "scripts": {"test": "node cli.js"}
+}

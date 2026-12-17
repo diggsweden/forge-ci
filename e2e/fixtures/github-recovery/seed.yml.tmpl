@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+name: Seed private QA images
+on: [push]
+permissions: {packages: write}
+jobs:
+  seed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - shell: bash
+        env:
+          PACKAGE_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$PACKAGE_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset PACKAGE_TOKEN
+          image="ghcr.io/$GITHUB_REPOSITORY"
+          printf 'FROM scratch\nCOPY marker /marker\n' > Dockerfile
+          for role in a b; do
+            for version in v0.0.1 staging-v0.0.2; do
+              printf '%s-%s\n' "$version" "$role" > marker
+              tags=(-t "$image:$version-$role")
+              if [[ "$version" == v0.0.1 ]]; then tags+=(-t "$image:stage-qa-$role"); fi
+              docker buildx build --push --provenance=false "${tags[@]}" \
+                --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" .
+            done
+          done

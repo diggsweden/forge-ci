@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+
+set shell := ['bash', '-euo', 'pipefail', '-c']
+
+# Default: list recipes.
+default:
+    @just --list
+
+# Run offline harness and fixture checks; CLI checks may skip without FORGE_CI_TEST_BINARY.
+test:
+    go test -race ./...
+    go test -tags=live,hosted -run '^TestOffline' ./tests/live/...
+
+# Compile the Forge Lab and hosted test binaries without running them.
+check-live-build:
+    go test -tags=live -c -o /dev/null ./tests/live/...
+    go test -tags=live,hosted -c -o /dev/null ./tests/live/...
+
+# Lint the default, Forge Lab and hosted builds.
+lint:
+    golangci-lint run ./...
+    golangci-lint run --build-tags=live ./...
+    golangci-lint run --build-tags=live,hosted ./...
+
+# Check the Forge Lab contract, credential lifetime and API identity (read-only).
+live-preflight:
+    go test -tags=live -v -count=1 -run '^TestPreflight$' ./tests/live/...
+
+# Build beside just's temporary script so just cleans up the binary.
+# exec lets just signal the launcher directly and preserves exit 130.
+verdict_build := 'go build -o "$0.bin" ./cmd/live-verdict'
+
+# Run matching Forge Lab scenarios (use . for all).
+[script('bash', '-euo', 'pipefail')]
+live scenario:
+    {{ verdict_build }}
+    exec "$0.bin" --run live '^Test(Offline|Cleanup$|Preflight$)' {{ quote(scenario) }}
+
+# Run GitHub scenarios only. The hosted binary also contains the lab suite.
+[script('bash', '-euo', 'pipefail')]
+hosted scenario:
+    {{ verdict_build }}
+    "$0.bin" --check {{ quote(scenario) }}
+    skip=$(go test -tags=live,hosted -list '^Test' ./tests/live | grep '^Test' | grep -Ev '^Test(GitHub|Hosted)' | paste -sd '|')
+    exec "$0.bin" --run live,hosted "^(${skip})$" {{ quote(scenario) }}
+
+# Pull a private GHCR image on Forgejo, outside the GitHub Actions session.
+[script('bash', '-euo', 'pipefail')]
+ghcr:
+    {{ verdict_build }}
+    exec "$0.bin" --run live,hosted '^$' '^TestInRunner_PrivateGHCRJobImage$/^forgejo$'
+
+# Reset the entire fci- namespace on selected Forge Lab endpoints, across all runs.
+live-clean:
+    FORGE_CI_E2E_RESET_NAMESPACE=1 go test -tags=live -v -count=1 -run '^TestCleanup$' ./tests/live/...

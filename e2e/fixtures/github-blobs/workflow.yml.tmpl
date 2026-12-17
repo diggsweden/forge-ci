@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+name: Shared layout blobs
+on: [push]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  seed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps: &roundtrip
+      - name: Checkout approved engine
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          repository: '@ENGINE@'
+          ref: '@SHA@'
+          path: _forge_ci_bootstrap
+          persist-credentials: false
+      - name: Verify runtime CLI
+        uses: ./_forge_ci_bootstrap/.github/actions/consume-canonical-cli
+        with:
+          forge-ci-repository: '@ENGINE@'
+          forge-ci-sha: '@SHA@'
+          runtime-image: '@IMAGE@'
+          tool-profile: host
+      - name: Checkout blob fixture
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          path: fixture
+          persist-credentials: false
+      - name: Store layout
+        uses: ./fixture/upload-blob-store
+        with: &upload
+          name: layout-${{ github.job }}
+          dir: fixture/data/${{ github.job }}
+          blob-store: blob
+          retention-days: '1'
+      - name: Record layout before retry
+        env: &read
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir evidence
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+            --jq ".artifacts[] | select(.name == \"layout-$GITHUB_JOB\") | .id" > evidence/before
+      - id: retry
+        continue-on-error: true
+        uses: ./fixture/upload-blob-store
+        with: *upload
+      - name: Require retry refusal
+        run: test '${{ steps.retry.outcome }}' = failure
+      - name: Record layout after retry
+        env: *read
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+            --jq ".artifacts[] | select(.name == \"layout-$GITHUB_JOB\") | .id" > evidence/after
+      - name: Restore shared blobs
+        env: *read
+        run: |
+          "$RUNNER_TEMP/forge-ci-canonical-bin/forge-ci" --provider github artifact download \
+            --name "layout-$GITHUB_JOB" --blob-store blob --dir evidence/restored
+      - name: Retain restored files
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: readback-${{ github.job }}
+          path: evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+  reuse:
+    needs: seed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps: *roundtrip
+  race-a:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps: *roundtrip
+  race-b:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps: *roundtrip

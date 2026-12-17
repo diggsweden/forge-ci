@@ -1,0 +1,8 @@
+[detect]
+auto = true
+
+[verify]
+checks = ["secrets", "sast", "commits", "yaml", "markdown", "shell", "xml"]
+
+[policy]
+block = ["secrets", "commits", "yaml", "markdown", "shell", "xml"]

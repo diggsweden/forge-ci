@@ -1,0 +1,9 @@
+{
+  "name": "frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/server.test.js",
+    "build": "node --check src/greeting.js && rm -rf .output && cp -R src .output"
+  }
+}

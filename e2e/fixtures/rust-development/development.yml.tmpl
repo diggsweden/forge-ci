@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+name: Rust development
+on:
+  push:
+    branches: [development]
+jobs:
+  development:
+    name: 'Check: Rust development'
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABEL_CONTAINER) }}
+    container:
+      image: ${{ vars.CI_IMAGE_BUILDER_JOB_IMAGE }}
+    timeout-minutes: 30
+    env:
+      FORGE_CI_PROVIDER: forgejo
+      CI_IMAGE_BUILDER: kaniko
+      CI_IMAGE_BUILDER_JOB_IMAGE: ${{ vars.CI_IMAGE_BUILDER_JOB_IMAGE }}
+      SOURCE_SHA: ${{ forgejo.sha }}
+    steps:
+      - uses: @ACTIONS@setup-forge-ci@@PIN@
+      - uses: @ACTIONS@checkout-consumer@@PIN@
+      - uses: @ACTIONS@setup-image-builder@@PIN@
+      - name: Build, scan and publish by digest
+        env:
+          IMAGE_REF: ${{ vars.DEVELOPMENT_IMAGE_REPOSITORY }}
+          REGISTRY_USER: ${{ vars.DEVELOPMENT_REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.DEVELOPMENT_REGISTRY_TOKEN }}
+        run: bash ci/produce.sh
+      # Kaniko removes the setup action's temporary binary during cleanup.
+      - run: .git/development-engine/forge-ci artifact upload --name "fc-rust-dev-$SOURCE_SHA" --dir development-artifacts

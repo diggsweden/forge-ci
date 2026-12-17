@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+FROM scratch AS unused
+COPY missing-unused-file /unused
+FROM scratch AS selected
+COPY marker.txt /marker.txt

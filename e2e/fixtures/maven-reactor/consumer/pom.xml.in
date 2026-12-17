@@ -1,0 +1,35 @@
+<!-- SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.example.fixture</groupId>
+  <artifactId>registry-consumer</artifactId>
+  <version>1</version>
+  <properties>
+    <maven.compiler.release>21</maven.compiler.release>
+  </properties>
+  <repositories>
+    <repository>
+      <id>scratch</id>
+      <url>${env.MAVEN_REGISTRY_URL}</url>
+      <snapshots><enabled>true</enabled><updatePolicy>always</updatePolicy></snapshots>
+    </repository>
+  </repositories>
+  <dependencies>
+    <!-- The parent and library must resolve transitively through app. -->
+    <dependency>
+      <groupId>org.example.fixture.reactor</groupId>
+      <artifactId>app</artifactId>
+      <version>0.1.0-SNAPSHOT</version>
+    </dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.15.0</version>
+      </plugin>
+    </plugins>
+  </build>
+</project>

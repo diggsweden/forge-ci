@@ -1,0 +1,9 @@
+{
+  "name": "@digg-e2e/npm-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node -e \"console.log('ok')\""
+  }
+}
