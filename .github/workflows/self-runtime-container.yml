@@ -10,14 +10,7 @@ on:
       - containers/runtime/**
       - scripts/bootstrap/**
       - scripts/ci/runtime-*.sh
-      - scripts/ci/engine-binary.sh
-      - .engine/bin/**
-      - cmd/forge-ci/**
-      - internal/**
-      - go.mod
-      - go.sum
       - .github/workflows/self-runtime-container.yml
-      - .github/workflows/build-cli.yml
   push:
     tags:
       - 'release-request/v*'
