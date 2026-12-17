@@ -137,9 +137,14 @@ func (a *Adapter) cacheDir() (string, error) {
 		return "", nil // Leave Trivy's connected default untouched.
 	}
 
-	root, err := os.UserCacheDir()
-	if err != nil {
-		return "", fmt.Errorf("locate Trivy mirror cache (set an absolute XDG_CACHE_HOME): %w: %w", err, errs.ErrPrerequisite)
+	root := os.Getenv("XDG_CACHE_HOME")
+	if root == "" {
+		var err error
+
+		root, err = os.UserCacheDir()
+		if err != nil {
+			return "", fmt.Errorf("locate Trivy mirror cache (set an absolute XDG_CACHE_HOME): %w: %w", err, errs.ErrPrerequisite)
+		}
 	}
 
 	if !filepath.IsAbs(root) {
