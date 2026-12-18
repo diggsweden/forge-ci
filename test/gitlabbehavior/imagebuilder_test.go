@@ -542,6 +542,14 @@ func TestReleaseSigning_ReadsTheHandoffThePolicyNames(t *testing.T) {
 func runReleaseFunction(t *testing.T, dir, body string, env ...string) (string, error) {
 	t.Helper()
 
+	output, err := releaseCommand(t, dir, body, env...).CombinedOutput()
+
+	return string(output), err
+}
+
+func releaseCommand(t *testing.T, dir, body string, env ...string) *exec.Cmd {
+	t.Helper()
+
 	ctx := commandContext(t)
 
 	script := filepath.Join(reporoot.Path(t), ".gitlab", "bin", "release.sh")
@@ -550,9 +558,22 @@ func runReleaseFunction(t *testing.T, dir, body string, env ...string) (string, 
 	command.Dir = dir
 	command.Env = append([]string{"PATH=" + componentTools(t), "HOME=" + dir}, env...)
 
-	output, err := command.CombinedOutput()
+	return command
+}
 
-	return string(output), err
+// The shell consumes stdout as data. Keep diagnostics (including the Go
+// test binary's coverage warnings) separate, but show them on failure.
+func releaseOutput(command *exec.Cmd) (string, error) {
+	var diagnostics bytes.Buffer
+
+	command.Stderr = &diagnostics
+
+	output, err := command.Output()
+	if err != nil {
+		return string(output) + diagnostics.String(), err
+	}
+
+	return string(output), nil
 }
 
 // releaseDocumentBody decodes the jobs document after a component's spec.

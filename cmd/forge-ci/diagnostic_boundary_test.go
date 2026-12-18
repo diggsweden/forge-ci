@@ -155,6 +155,11 @@ func runDiagnosticChild(t *testing.T, mode string, sig os.Signal, wantCode int) 
 	root := t.TempDir()
 	cmd.Dir = root
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + root, "TMPDIR=" + root, "RC_DIAGNOSTIC_CHILD=" + mode, "CI_TOKEN=fixture-env-token", "GPG_PRIVATE_KEY=fixture-env-key"}
+	// A covered test binary otherwise warns on the diagnostic stream.
+	if testing.CoverMode() != "" {
+		cmd.Env = append(cmd.Env, "GOCOVERDIR="+t.TempDir())
+	}
+
 	cmd.WaitDelay = time.Second
 
 	var stderr bytes.Buffer

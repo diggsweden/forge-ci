@@ -19,6 +19,7 @@ func FuzzEnrichGitHubSARIF(f *testing.F) {
 		[]byte(`{"runs":[{"results":[{}]}]}`),
 		[]byte(`{"runs":[{"results":[{"partialFingerprints":{"primaryLocationLineHash":"preserved"}}]}]}`),
 		[]byte(`[1,2,3]`),
+		[]byte(`[1e400]`), // Valid JSON outside the float64 range.
 		[]byte(`not json`),
 	}
 	for _, seed := range seeds {
@@ -31,9 +32,8 @@ func FuzzEnrichGitHubSARIF(f *testing.F) {
 			return
 		}
 
-		var doc any
-		if jsonErr := json.Unmarshal(out, &doc); jsonErr != nil {
-			t.Fatalf("output is not valid JSON: %v\n%s", jsonErr, out)
+		if !json.Valid(out) {
+			t.Fatalf("output is not valid JSON:\n%s", out)
 		}
 
 		out2, err := security.EnrichGitHubSARIF(out)

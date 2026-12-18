@@ -123,7 +123,9 @@ func TestReleaseExportJob_RunsForTheSelectedArchitectures(t *testing.T) {
 		{"arm64", "linux/amd64,linux/arm64", true},
 		{"arm64", "linux/amd64", false},
 	} {
-		out, err := runReleaseFunction(t, t.TempDir(), ownerCLI+"rc_export_selected "+test.arch+" '"+test.platforms+"'", "OWNER_CLI_BINARY="+os.Args[0])
+		command := releaseCommand(t, t.TempDir(), ownerCLI+"rc_export_selected "+test.arch+" '"+test.platforms+"'", "OWNER_CLI_BINARY="+os.Args[0])
+		out, err := releaseOutput(command)
+
 		if err != nil || strings.TrimSpace(out) != strconv.FormatBool(test.selected) {
 			t.Errorf("%s with release-platforms %q: selected=%s, want %v: %v", test.arch, test.platforms, out, test.selected, err)
 		}

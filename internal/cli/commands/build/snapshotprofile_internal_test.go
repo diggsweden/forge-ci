@@ -10,20 +10,15 @@ import (
 	"testing"
 
 	"github.com/diggsweden/forge-ci/internal/testutil/mockbinary"
-	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 	"github.com/stretchr/testify/require"
 )
 
 func TestSnapshotMavenProfile_AppliesToEveryPhaseAsOneArgument(t *testing.T) {
 	for _, kind := range []string{"app", "lib"} {
 		t.Run(kind, func(t *testing.T) {
-			env := testenv.New(t)
+			env := isolateMavenEnv(t)
 			t.Chdir(env.Temp)
 			require.NoError(t, os.WriteFile("pom.xml", []byte(`<project><modelVersion>4.0.0</modelVersion><groupId>fixture</groupId><artifactId>fixture</artifactId><version>1.2.3</version></project>`), 0o600))
-
-			// Record argv without asking a runner's JVM to import its lab CA.
-			env.Setenv("SSL_CERT_FILE", "")
-			env.Setenv("CI_SERVER_TLS_CA_FILE", "")
 
 			mock := mockbinary.New(t)
 			mock.Add("mvn", "")

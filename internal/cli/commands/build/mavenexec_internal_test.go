@@ -11,11 +11,26 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/diggsweden/forge-ci/internal/domain/errs"
+	"github.com/diggsweden/forge-ci/internal/testutil/isolatedenv"
 	"github.com/diggsweden/forge-ci/internal/testutil/mockbinary"
+	"github.com/diggsweden/forge-ci/internal/testutil/testenv"
 	"github.com/diggsweden/forge-ci/internal/testutil/testfs"
 )
 
+// A mock Maven invocation should see only JVM and trust inputs set by the test.
+func isolateMavenEnv(t *testing.T) *testenv.Env {
+	t.Helper()
+
+	env := testenv.New(t)
+	for _, key := range []string{"JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS", "MAVEN_OPTS", "MAVEN_ARGS", "SSL_CERT_FILE", "CI_SERVER_TLS_CA_FILE", "PRIVATE_DEPENDENCIES"} {
+		isolatedenv.Unsetenv(t, key)
+	}
+
+	return env
+}
+
 func TestMavenExec_ForwardsArgumentsDirectoryAndScopedEnvironment(t *testing.T) {
+	isolateMavenEnv(t)
 	mock := mockbinary.New(t)
 	mock.OnPath()
 	mock.Add("mvn", `test "$MAVEN_OPTS" = '-Xmx256m -Dfile.encoding=UTF-8'
@@ -26,7 +41,6 @@ test "$DEPENDENCY_USERNAME" = reader
 `)
 
 	for key, value := range map[string]string{
-		"SSL_CERT_FILE": "", "CI_SERVER_TLS_CA_FILE": "", "PRIVATE_DEPENDENCIES": "false",
 		"MAVEN_OPTS": "-Xmx256m -Dfile.encoding=UTF-8", "RELEASE_GPG_PRIVATE_KEY": "synthetic-private",
 		"MAVEN_CENTRAL_PASSWORD": "synthetic-publication", "DEPENDENCY_TOKEN": "read-only-token",
 	} {
@@ -49,6 +63,7 @@ test "$DEPENDENCY_USERNAME" = reader
 
 // The working directory is confined as `build maven run` confines it.
 func TestMavenExec_RefusesAWorkingDirOutsideTheWorkspace(t *testing.T) {
+	isolateMavenEnv(t)
 	mock := mockbinary.New(t)
 	mock.OnPath()
 	mock.Add("mvn", "exit 99")
@@ -63,6 +78,7 @@ func TestMavenExec_RefusesAWorkingDirOutsideTheWorkspace(t *testing.T) {
 }
 
 func TestBuild_MavenExecTrustAdmissionAndUsage(t *testing.T) {
+	isolateMavenEnv(t)
 	mock := mockbinary.New(t)
 	mock.OnPath()
 	mock.Add("mvn", "exit 99")
@@ -83,13 +99,10 @@ func TestBuild_MavenExecTrustAdmissionAndUsage(t *testing.T) {
 }
 
 func TestMavenExec_WithoutPrivateAccessScrubsDependencyToken(t *testing.T) {
+	isolateMavenEnv(t)
 	mock := mockbinary.New(t)
 	mock.OnPath()
 	mock.Add("mvn", `test -z "${DEPENDENCY_TOKEN-}"`)
-
-	for _, key := range []string{"SSL_CERT_FILE", "CI_SERVER_TLS_CA_FILE", "PRIVATE_DEPENDENCIES"} {
-		t.Setenv(key, "")
-	}
 
 	t.Setenv("DEPENDENCY_TOKEN", "must-not-reach-project")
 	require.NoError(t, mavenCmd().Run(t.Context(), []string{"maven", "exec", "--", "validate"}))

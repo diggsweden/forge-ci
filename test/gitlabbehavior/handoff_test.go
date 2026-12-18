@@ -308,9 +308,7 @@ func TestRelease_PublishesExactlyThePlannedPackages(t *testing.T) {
 					command.Env = append(command.Env, "RELEASE_PACKAGE_TOKEN=inert-canary-value")
 				}
 
-				out, err := command.CombinedOutput()
-
-				return string(out), err
+				return releaseOutput(command)
 			}
 
 			// Before anything is signed. The build job holds no package
