@@ -3,7 +3,7 @@ module github.com/diggsweden/forge-ci/e2e
 go 1.27.5
 
 require (
-	codefloe.com/itiquette/forge-lab-contract v0.96.2
+	codefloe.com/itiquette/forge-lab-contract v0.96.3
 	github.com/google/go-containerregistry v0.21.6
 	github.com/google/go-github/v91 v91.0.0
 	golang.org/x/crypto v0.62.0
