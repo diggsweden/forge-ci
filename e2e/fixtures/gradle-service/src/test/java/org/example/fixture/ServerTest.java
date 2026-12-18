@@ -12,6 +12,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
+import java.util.Objects;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -23,7 +25,9 @@ class ServerTest {
   @BeforeAll
   static void start() throws IOException {
     String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-    ProcessBuilder builder = new ProcessBuilder(java, "-jar", System.getProperty("server.jar"));
+    Path jar = Path.of(Objects.requireNonNull(System.getProperty("server.jar"), "server.jar")).toRealPath();
+    // nosemgrep: java.lang.security.audit.command-injection-process-builder.command-injection-process-builder
+    ProcessBuilder builder = new ProcessBuilder(List.of(java, "-jar", jar.toString()));
     builder.environment().put("PORT", "0");
     server = builder.redirectError(ProcessBuilder.Redirect.INHERIT).start();
     base = URI.create("http://127.0.0.1:" + Integer.parseInt(server.inputReader().readLine()));

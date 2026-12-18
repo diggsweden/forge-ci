@@ -28,6 +28,7 @@ func (d *GitHubDriver) UploadSARIF(ctx context.Context, repo Repo, private bool,
 		token = "invalid-" + rand.Text()
 	}
 	// #nosec G204 -- built from the operator's frozen source, never the fixture.
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	cmd := exec.CommandContext(ctx, binary, "security", "upload-sarif", "--provider", "github", "--repository", repo.Owner+"/"+repo.Name,
 		"--commit", head, "--ref", ref, "--category", category, "--sarif-file", report, "--token-file", "-")
 	cmd.Env = []string{githubNoColor}

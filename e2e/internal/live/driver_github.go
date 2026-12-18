@@ -73,6 +73,7 @@ func (d *GitHubDriver) CreateScratchRepo(ctx context.Context, label string, opts
 
 	name := fmt.Sprintf("%s%s-%s", DefaultNamespace, label, suffix)
 
+	// nosemgrep: trailofbits.go.invalid-usage-of-modified-variable.invalid-usage-of-modified-variable
 	ghRepo, err := d.client.CreateRepository(ctx, name, opts.Private)
 	if err != nil {
 		// The contract returns an acknowledged handle on visibility

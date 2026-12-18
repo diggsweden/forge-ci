@@ -165,6 +165,7 @@ func (d *GitHubDriver) SmokeRun(ctx context.Context, repo Repo, id int64, public
 
 func (d *GitHubDriver) hostedCLI(ctx context.Context, binary, dir, verb string, args ...string) ([]byte, error) {
 	// #nosec G204 -- frozen local CLI, test-owned arguments, token only on stdin.
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	cmd := exec.CommandContext(ctx, binary, append([]string{"hosted", verb, "--token-file", "-"}, args...)...)
 	cmd.Dir, cmd.Env = dir, []string{githubNoColor}
 	cmd.Stdin = strings.NewReader(d.doc.Token)

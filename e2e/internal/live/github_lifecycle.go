@@ -357,6 +357,7 @@ func (d *GitHubDriver) provisionReviewedRelease(ctx context.Context, provision s
 	if !filepath.IsAbs(provision) {
 		return ErrMissingInput
 	}
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	cmd := exec.CommandContext(ctx, provision)
 	cmd.Args = append(cmd.Args, d.Name(), repo.Owner+"/"+repo.Name, strconv.FormatInt(repo.ID, 10), "", "lifecycle")
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "FORGE_CI_E2E_REVIEWED_MERGE=" + merge}

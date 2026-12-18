@@ -25,6 +25,7 @@ func (d *GitHubDriver) PublishGitHub(ctx context.Context, repo Repo, private boo
 	}
 	argv := []string{"release", "publish", "--provider", d.Name(), "--repository", repo.Owner + "/" + repo.Name}
 	// #nosec G204 -- operator's local build and fixed test arguments.
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	cmd := exec.CommandContext(ctx, binary, slices.Concat(argv, args)...)
 	cmd.Dir = dir
 	cmd.Env = []string{githubNoColor, "GH_TOKEN=" + d.doc.Token}
