@@ -17,10 +17,12 @@
 //     --output-dir through internal/archive, which refuses what Buildah's
 //     export would write but a filesystem export must not: absolute or
 //     escaping symlinks, hardlinks, devices and other special files.
-//   - It replaces the job container's root filesystem with the image's, and
-//     with --cleanup, which every run passes, deletes it after the build, so
-//     a second build in the same job starts from its own base image, not from
-//     the first one's filesystem. Only mounts and the ignored paths survive:
+//   - It replaces the job container's root filesystem with the image's. Every
+//     run passes --pre-cleanup so the first build starts from its own base
+//     image rather than the job image's rootfs (for example, Debian glibc
+//     binaries in /usr/bin/* shadowing Alpine musl /bin/* utilities), and
+//     --cleanup so a second build in the same job starts clean too. Only mounts
+//     and the ignored paths survive:
 //     the kaniko job image keeps what later steps need under /kaniko, which
 //     kaniko never touches, and this adapter protects the layout, the context
 //     and the registry credentials with --ignore-path. /tmp does not
@@ -583,8 +585,10 @@ func layoutArguments(spec build, containerfile, layoutDir string) ([]string, err
 	args := []string{
 		"--context", "dir://" + contextDir,
 		"--no-push",
-		// The next build of this job must not start on this one's root
-		// filesystem: delete it once the layout is written.
+		// Neither the first build nor the next should inherit a prior root
+		// filesystem (the job image's Debian /usr/bin/* or an earlier build's):
+		// clean before stage 0 and again once the layout is written.
+		"--pre-cleanup",
 		"--cleanup",
 		// Content changes with unchanged mtime/size must still reach the image.
 		"--snapshot-mode=full",

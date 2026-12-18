@@ -135,7 +135,7 @@ func TestBuildToLayout_ArgvShape(t *testing.T) {
 
 	for _, want := range []string{
 		"--context dir://" + cwd,
-		"--no-push --cleanup",
+		"--no-push --pre-cleanup --cleanup",
 		"--oci-layout-path " + layout,
 		"--ignore-path " + layout,
 		"--ignore-path " + cwd,
@@ -326,8 +326,8 @@ func TestBuildArch_EachImageOfAJobStartsClean(t *testing.T) {
 
 		runs++
 
-		if !strings.Contains(line, " --cleanup ") {
-			t.Errorf("kaniko run %d keeps its filesystem for the next image: %s", runs, line)
+		if !strings.Contains(line, " --pre-cleanup ") || !strings.Contains(line, " --cleanup ") {
+			t.Errorf("kaniko run %d does not isolate its filesystem before and after the build: %s", runs, line)
 		}
 	}
 
