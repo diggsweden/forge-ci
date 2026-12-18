@@ -64,11 +64,14 @@ go = "1.27.5"
 # Built with the pinned Go above: a deadcode built with an older Go cannot
 # load this module. Not a nanolinter check; see `just lint-go-deadcode`.
 "go:golang.org/x/tools/cmd/deadcode" = "0.54.0"
+"go:github.com/oligot/go-mod-upgrade" = "0.13.0"
 "aqua:golangci/golangci-lint" = "2.16.0"         # go-golangci
 jq = "1.8.2"                                      # workflow/live-tier JSON utilities
 
 # Runtime dependency: SBOM generation and container-ledger signing invoke syft.
 "aqua:anchore/syft" = "1.57.2"
+# The offline Go image-handoff fixture generates the same SBOM as blackbox.
+"go:github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod" = "1.10.0"
 
 # Runtime dependency: signing and verification invoke cosign. The adapter uses
 # the cosign 3 signing-config interface and is tested against this version.
@@ -80,6 +83,12 @@ jq = "1.8.2"                                      # workflow/live-tier JSON util
 "aqua:astral-sh/uv" = "0.13.13"
 
 # Misc dev-loop utilities (not bound to a nanolinter check).
+# The integration suite renders fixture histories with both real backends.
+"aqua:git-chglog/git-chglog" = "0.15.4"
+"aqua:orhun/git-cliff" = "v2.14.2"
+# Native version-bump tests use npm and Cargo. Match blackbox/.mise.toml.
+node = "26.8.2"
+rust = { version = "1.94.0", profile = "minimal" }
 "aqua:goreleaser/goreleaser" = "2.20.5"          # release-snapshot
 "aqua:sharkdp/fd" = "v10.5.2"
 "aqua:BurntSushi/ripgrep" = "16.0.0"

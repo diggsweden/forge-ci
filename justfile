@@ -95,7 +95,7 @@ doctor: (_require-tool "nanolinter" nanolinter_hint)
 # companion strict compatibility; release CI also requires strict integration.
 [doc('▪ Local gate; container, network')]
 [group('development')]
-verify: (_job "verify" "mode=non-fixing; checks=lint + tagged compile-checks + unit/integration; integration may use containers and network") lint test
+verify: (_job "verify" "mode=non-fixing; checks=lint + tagged compile-checks + unit/integration; integration may use containers and network") (lint "--allow-dirty") test
 
 # Fix files, then run local checks; container, network
 [doc('Fix, then verify; container, network')]
@@ -712,8 +712,8 @@ upgrade-deps:
 # never cross a semver-major boundary; this is the deliberate escape hatch.
 [doc('Upgrade major versions; network')]
 [group('dependencies')]
-upgrade-major: (_require-tool "go-mod-upgrade" "Install: go install github.com/oligot/go-mod-upgrade@latest")
-    @go-mod-upgrade
+upgrade-major: (_require-tool "go-mod-upgrade" "Run just install-dev-tools")
+    @if test -t 0; then go-mod-upgrade; else go-mod-upgrade --list; fi
 
 # Rewrite every .mise.toml pin to the latest available version, then
 # install. Review the resulting diff before committing — this is a
@@ -807,15 +807,15 @@ hook-uninstall: (_require-tool "nanolinter" nanolinter_hint)
 [group('test')]
 test-blackbox scenario="":
     @if [ -z {{ quote(scenario) }} ]; then \
-      FORGE_CI_TEST_SOURCE="{{ justfile_directory() }}" just --justfile blackbox/justfile --working-directory blackbox test; \
+      FORGE_CI_TEST_SOURCE="{{ justfile_directory() }}" mise exec -C blackbox -- just test; \
     else \
-      FORGE_CI_TEST_SOURCE="{{ justfile_directory() }}" just --justfile blackbox/justfile --working-directory blackbox test-run {{ quote(scenario) }}; \
+      FORGE_CI_TEST_SOURCE="{{ justfile_directory() }}" mise exec -C blackbox -- just test-run {{ quote(scenario) }}; \
     fi
 
 [doc('Black-box; strict Linux profile, no skips; may download dependencies and run containers')]
 [group('test')]
 test-blackbox-strict:
-    @FORGE_CI_TEST_SOURCE="{{ justfile_directory() }}" just --justfile blackbox/justfile --working-directory blackbox test-strict
+    @FORGE_CI_TEST_SOURCE="{{ justfile_directory() }}" mise exec -C blackbox -- just test-strict
 
 [doc('Live; check Forge Lab contract, credential lifetime and API identity (read-only)')]
 [group('live')]

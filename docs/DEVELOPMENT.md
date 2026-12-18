@@ -172,6 +172,19 @@ jobs on AMD64 hosts, and ARM64 jobs on ARM64 hosts, such as an ARM64 Mac.
 Cross-compilation is separate from execution. Linux-only integration requires
 a native Linux environment; the external suite's strict profile is a Linux gate.
 
+### Additional test tools
+
+The root `just install-dev-tools` includes the changelog backends, npm and
+Cargo for strict integration tests, and `cyclonedx-gomod` for the offline
+image handoff test. Run `mise exec -C e2e -- just test` for the offline harness.
+
+Before `just test-blackbox` or `just test-blackbox-strict`, install the
+suite's separate locked toolchain once:
+
+```bash
+(cd blackbox && mise trust && just install-dev-tools)
+```
+
 ### Host capability matrix
 
 | Host | Native local gates | Cross-compilation | Container/runtime evidence | Strict external suite |
@@ -190,7 +203,9 @@ Skipped runtime rows remain **NOT PROVEN**, not successful evidence.
 Run `just` to see all available commands.
 
 `just verify` runs local lint, tagged compilation and integration tests,
-including the untagged unit tests. It can use containers and network access;
+including the untagged unit tests. Like `just verify-fix`, it allows local
+edits. Run `just lint` for the clean-tree check used by CI.
+Verification can use containers and network access;
 optional integration evidence may skip and is reported. CI has additional
 workflow-contract, smoke/fuzz and external black-box strict gates; see
 [Testing conventions](testing.md) for the scope and full live prerequisites.
