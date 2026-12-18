@@ -47,7 +47,7 @@ the table below summarizes the shipped families.
 | `forge-ci-runtime-base` | `debian:13-slim` (Trixie) | `forge-ci`, `bash`, `ca-certificates`, `curl`, `git`, `gnupg`, `gzip`, `jq`, `openssh-client` (`ssh-keygen` verifies SSH-signed tags), `libnss-wrapper` (`ssh` and `ssh-keygen` for a UID without a passwd entry), `tar`, `unzip`, `xz`, `zip`, `yq`, `git-cliff`, `gh`, `glab`, `mise`, `publiccode-parser`, `cosign`, `syft`, `templates/`, bootstrap installers |
 | `forge-ci-runtime` (full) | `runtime-base` | `trivy` |
 | `forge-ci-runtime-rust-stable` | `runtime-base` | Pinned Rust stable release + `cargo-cyclonedx` |
-| `forge-ci-runtime-go-1.27` | `runtime-base` | Go 1.27.4, `cyclonedx-gomod`, GCC, libc development headers and gettext |
+| `forge-ci-runtime-go-1.27` | `runtime-base` | Go 1.27.5, `cyclonedx-gomod`, GCC, libc development headers and gettext |
 | `forge-ci-runtime-java-25` | `runtime-base` | Eclipse Temurin JDK 25 LTS + Maven 3.10.x + Gradle 8.x |
 | `forge-ci-runtime-android-35` | `runtime-java-25` | Android cmdline-tools + platform-tools + build-tools 35 + android-35, no NDK |
 | `forge-ci-runtime-node-26` | `runtime-base` | Node 26 LTS + npm + corepack |
